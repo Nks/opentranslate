@@ -41,7 +41,7 @@ States: `open`, `claimed by <session> <date>`, `done (<commit>)`.
 | RN-13 | history store | open |
 | RN-14 | http client + LibreTranslate adapter | open |
 | RN-15 | Google adapter | open |
-| RN-16 | provider registry, switching, capability gate, language catalog | open |
+| RN-16 | provider registry, switching, capability gate, language catalog; language pair rules (shared/translation/language-pair.ts: not bridgeable, its types sit in shared/types/, so hand-ported into rust/app with its unit tests ported and the UI scenarios as proof) | open |
 | RN-17 | translation service: translate, cancel, detect | open |
 | RN-18 | documents workflow | open |
 | RN-19 | quick-translate controller + shortcut parsing | open |
@@ -77,6 +77,8 @@ States: `open`, `claimed by <session> <date>`, `done (<commit>)`.
 | RN-34 | final PR `feature/rust-next` -> develop | open |
 
 ## Open questions
+
+- Port rule (from the types reviews): a request field that today's Electron handler does not validate is never stricter in Rust: type it `Option<serde_json::Value>` and convert in the service exactly as JavaScript would. Any JSON the core writes (store files, harness lines) goes through one JavaScript-style serializer, so `1.0` prints `1` and `1e21` prints `1e+21`.
 
 - Number output: `serde_json` writes `350.0` for an f64 where `JSON.stringify` writes `350`, and the replay compares `3` and `3.0` as different. Every number the core writes (settings file, harness lines) must be formatted as JavaScript does (integer types where the value is an integer, or JS-compatible float formatting). Applies to RN-11 and RN-20 (found by T1, 2026-11-30).
 

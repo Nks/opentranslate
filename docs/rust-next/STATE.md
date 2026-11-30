@@ -28,7 +28,8 @@
 - The inventories show where the shipped app differs from the spec (no live quick-translate overlay, Q12); the gaps are listed for after cutover.
 - All eleven wave 0 files are in the branch. ADR-011 (harness design) and ADR-012 (shipped behavior is the contract) are set as defaults while the owner is away.
 - In the branch: the core API contract, 125 shared UI scenarios, verified platform research, the build image. ADR-013 sets how the fake provider is wired.
-- Running: the cargo workspace skeleton, the fake provider and the first oracle slice.
+- In the branch since: cargo workspace (57c5291), first unit port shared/errors (349736f, 790/790 cases), fake provider (83ace1a).
+- Running: core data types fix round, oracle storage slice, two more unit ports (shortcuts, language pair).
 - The test host is back since 16:50: the build image and a baseline run of today's gates are under way.
 - Next: proof infrastructure (oracle harness, case corpus) and the cargo workspace.
 
@@ -60,7 +61,9 @@
 | O2 | qw-rn-fake(2,3) | rn/fake | fake provider (ADR-013) | committed (gates green at b3ed898, Opus re-review MERGE). Follow-ups for the harness tasks: an abandoned upload leaves a null slot that hides later log entries until `__reset` (log.ts:76); a throw in buildLogEntry would leave `pending` raised (server.ts:128, unreachable today) |
 | O1 | qw-rn-oracle | rn/oracle | tests/parity/oracle: Electron stub, clock, ids, JSON-lines entry, storage channels | running since 17:15 |
 | E1 | qw-rn-errors(2,3) | rn/errors | layer-1 port of shared/errors/ (rust/errors-rs) | committed 349736f: all ten gates exit 0 at 846ecab (fmt, clippy, cargo test, rust-anything build/diff 790/790/gate with 51 fresh + 150 perturbed, pnpm install/lint/typecheck/test 115 files 1107 passed) |
-| T1 | qw-rn-types(2) | rn/types | rust/app DTO types + CoreError | 7981e54 gates green (50 tests); stand-in review: blocker f64 prints `.0` (test helper hid it), loose inputs today accepts (history query, settings providers, translate format/timeoutMs), nested unknown keys dropped, Language module. Fix round qw-rn-types2 since 18:10: JsNumber newtype, Option<Value> inputs, js_template_string, flatten extras |
+| T1 | qw-rn-types(2,3) | rn/types | rust/app DTO types + CoreError | 25da9b0: gates green (app 61); Opus final review HOLD: history add/list/toggle inputs still strict, no SettingsFile shell, Value numbers print 1.0/1e21. Port rule logged in MAP. Fix round qw-rn-types3 since 18:49 |
+| E2 | qw-rn-shortcuts | rn/shortcuts | layer-1 port of shared/shortcuts/ (rust/shortcuts-rs, ADR-014 shape) | running since 18:30 |
+| E3 | qw-rn-langpair | rn/langpair | layer-1 port of shared/translation/ | stopped 18:35, nothing written: rust-anything cannot bridge it (`bridgeable: 0`, types outside the unit). Moved to a hand port in RN-16 |
 
 Worktrees: `.worktrees/rn-<slug>` (self-ignoring `.worktrees/.gitignore`), all at c37fa58. Briefs and outputs: session scratchpad, `prompt-rn-<slug>.txt`, `rn-<slug>.*`. Launched 16:18; stall watcher `status.py --until-attention qw-rn-` in the background.
 
