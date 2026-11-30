@@ -1,0 +1,284 @@
+[
+  {
+    "id": "window-01",
+    "title": "Default closeBehavior ask: closing the window opens the tray-or-quit dialog with all controls",
+    "spec": "9.1",
+    "sources": ["rust/research/ui-main.md: 1.7 Close dialog", "rust/research/main-process.md: 7.2 Close", "rust/research/main-process.md: 10 Proposed scenarios item 24"],
+    "tags": ["env-dependent"],
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "wait-for", "text": "Configure a provider to start translating" },
+      { "do": "press-key", "key": "W", "modifiers": ["CommandOrControl"] },
+      { "do": "wait-for", "target": { "role": "dialog", "name": "Hide to tray or quit?" } },
+      { "do": "wait-for", "text": "OpenTranslate keeps a system-tray icon for quick access. Closing the window can either keep the app running in the tray or quit entirely." },
+      { "do": "wait-for", "target": { "role": "checkbox", "name": "Remember this choice" } },
+      { "do": "wait-for", "target": { "role": "button", "name": "Hide window to tray" } },
+      { "do": "wait-for", "target": { "role": "button", "name": "Quit OpenTranslate" } }
+    ]
+  },
+  {
+    "id": "window-02",
+    "title": "Escape cancels the dialog, window stays, next close asks again",
+    "spec": "9.1",
+    "sources": ["rust/research/ui-main.md: 6 Layer-3 scenarios item 28", "rust/research/main-process.md: 9 Traps for a native port item 17"],
+    "tags": ["env-dependent"],
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "wait-for", "text": "Configure a provider to start translating" },
+      { "do": "press-key", "key": "W", "modifiers": ["CommandOrControl"] },
+      { "do": "wait-for", "target": { "role": "dialog", "name": "Hide to tray or quit?" } },
+      { "do": "press-key", "key": "Escape", "modifiers": [] },
+      { "do": "expect-absent", "target": { "role": "dialog", "name": "Hide to tray or quit?" } },
+      { "do": "expect-text", "text": "Configure a provider to start translating" },
+      { "do": "press-key", "key": "W", "modifiers": ["CommandOrControl"] },
+      { "do": "wait-for", "target": { "role": "dialog", "name": "Hide to tray or quit?" } },
+      { "do": "press-key", "key": "Escape", "modifiers": [] }
+    ]
+  },
+  {
+    "id": "window-03",
+    "title": "Remember this choice plus Hide to tray: window hides, closeBehavior persists, tray item restores",
+    "spec": "9.1",
+    "sources": ["rust/research/ui-main.md: 6 Layer-3 scenarios item 29", "rust/research/main-process.md: 10 Proposed scenarios item 25", "rust/research/main-process.md: 5 Tray"],
+    "tags": ["env-dependent"],
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "wait-for", "text": "Configure a provider to start translating" },
+      { "do": "press-key", "key": "W", "modifiers": ["CommandOrControl"] },
+      { "do": "wait-for", "target": { "role": "dialog", "name": "Hide to tray or quit?" } },
+      { "do": "press", "target": { "role": "checkbox", "name": "Remember this choice" } },
+      { "do": "press", "target": { "role": "button", "name": "Hide window to tray" } },
+      { "do": "press", "target": { "role": "button", "name": "Open OpenTranslate" } },
+      { "do": "wait-for", "text": "Configure a provider to start translating" },
+      { "do": "press-key", "key": "W", "modifiers": ["CommandOrControl"] },
+      { "do": "expect-absent", "target": { "role": "dialog", "name": "Hide to tray or quit?" } }
+    ]
+  },
+  {
+    "id": "window-04",
+    "title": "Remember this choice plus Quit: app quits; after relaunch close quits without a dialog",
+    "spec": "9.1",
+    "sources": ["rust/research/main-process.md: 10 Proposed scenarios item 26", "rust/research/ui-main.md: 1.7 Close dialog"],
+    "tags": ["env-dependent"],
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "wait-for", "text": "Configure a provider to start translating" },
+      { "do": "press-key", "key": "W", "modifiers": ["CommandOrControl"] },
+      { "do": "wait-for", "target": { "role": "dialog", "name": "Hide to tray or quit?" } },
+      { "do": "press", "target": { "role": "checkbox", "name": "Remember this choice" } },
+      { "do": "press", "target": { "role": "button", "name": "Quit OpenTranslate" } },
+      { "do": "restart" },
+      { "do": "wait-for", "text": "Configure a provider to start translating" },
+      { "do": "press-key", "key": "W", "modifiers": ["CommandOrControl"] },
+      { "do": "expect-absent", "target": { "role": "dialog", "name": "Hide to tray or quit?" } }
+    ]
+  },
+  {
+    "id": "window-05",
+    "title": "closeBehavior hide applies live: close hides without dialog, tray item restores the window",
+    "spec": "9.1",
+    "sources": ["rust/research/main-process.md: 7.2 Close", "rust/research/main-process.md: 2.6 Change/disable at runtime", "rust/research/main-process.md: 9 Traps for a native port item 18"],
+    "tags": ["env-dependent"],
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "wait-for", "text": "Configure a provider to start translating" },
+      { "do": "configure-provider", "payload": { "app": { "closeBehavior": "hide" } } },
+      { "do": "press-key", "key": "W", "modifiers": ["CommandOrControl"] },
+      { "do": "expect-absent", "target": { "role": "dialog", "name": "Hide to tray or quit?" } },
+      { "do": "press", "target": { "role": "button", "name": "Open OpenTranslate" } },
+      { "do": "wait-for", "text": "Configure a provider to start translating" }
+    ]
+  },
+  {
+    "id": "window-06",
+    "title": "closeBehavior quit: close proceeds without the ask dialog",
+    "spec": "9.1",
+    "sources": ["rust/research/main-process.md: 7.2 Close", "rust/research/main-process.md: 10 Proposed scenarios item 29"],
+    "tags": ["env-dependent"],
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "wait-for", "text": "Configure a provider to start translating" },
+      { "do": "configure-provider", "payload": { "app": { "closeBehavior": "quit" } } },
+      { "do": "press-key", "key": "W", "modifiers": ["CommandOrControl"] },
+      { "do": "expect-absent", "target": { "role": "dialog", "name": "Hide to tray or quit?" } }
+    ]
+  },
+  {
+    "id": "window-07",
+    "title": "Tray hidden: ask behavior is skipped, close acts as default close",
+    "spec": "code-only",
+    "sources": ["rust/research/main-process.md: 9 Traps for a native port item 15", "rust/research/main-process.md: 7.2 Close"],
+    "tags": ["env-dependent"],
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "wait-for", "text": "Configure a provider to start translating" },
+      { "do": "configure-provider", "payload": { "app": { "showTray": false, "closeBehavior": "ask" } } },
+      { "do": "press-key", "key": "W", "modifiers": ["CommandOrControl"] },
+      { "do": "expect-absent", "target": { "role": "dialog", "name": "Hide to tray or quit?" } }
+    ]
+  },
+  {
+    "id": "window-08",
+    "title": "Tray menu shows Open OpenTranslate, Quick Translate and Quit, all always enabled",
+    "spec": "9.2",
+    "sources": ["rust/research/main-process.md: 5 Tray", "rust/research/main-process.md: 9 Traps for a native port item 21"],
+    "tags": ["env-dependent"],
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "wait-for", "text": "Open OpenTranslate" },
+      { "do": "expect-enabled", "target": { "role": "button", "name": "Open OpenTranslate" }, "enabled": true, "reason": "" },
+      { "do": "expect-enabled", "target": { "role": "button", "name": "Quick Translate" }, "enabled": true, "reason": "" },
+      { "do": "expect-enabled", "target": { "role": "button", "name": "Quit" }, "enabled": true, "reason": "" }
+    ]
+  },
+  {
+    "id": "window-09",
+    "title": "Tray Quit terminates the app with no close dialog",
+    "spec": "code-only",
+    "sources": ["rust/research/main-process.md: 10 Proposed scenarios item 23", "rust/research/main-process.md: 9 Traps for a native port item 20"],
+    "tags": ["env-dependent"],
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "wait-for", "text": "Open OpenTranslate" },
+      { "do": "press", "target": { "role": "button", "name": "Quit" } },
+      { "do": "expect-absent", "target": { "role": "dialog", "name": "Hide to tray or quit?" } }
+    ]
+  },
+  {
+    "id": "window-10",
+    "title": "Tray Quick Translate forwards the clipboard into the main window",
+    "spec": "9.2",
+    "sources": ["rust/research/main-process.md: 10 Proposed scenarios item 21", "rust/research/main-process.md: 3 On trigger (live path) tray variant", "rust/research/ui-main.md: 1.8 Quick-translate delivery into the main window"],
+    "tags": ["env-dependent", "libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [
+          { "code": "en", "name": "English", "targets": ["es", "fr", "de"] },
+          { "code": "es", "name": "Spanish", "targets": ["en", "fr", "de"] },
+          { "code": "fr", "name": "French", "targets": ["en", "es", "de"] },
+          { "code": "de", "name": "German", "targets": ["en", "es", "fr"] }
+        ] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } },
+        { "match": "POST /translate", "status": 200, "headers": {}, "body": { "translatedText": "Hola mundo", "detectedLanguage": { "language": "fr" } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "restart" },
+      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
+      { "do": "clipboard-set", "text": "Bonjour" },
+      { "do": "press", "target": { "role": "button", "name": "Quick Translate" } },
+      { "do": "wait-for", "text": "Bonjour" },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Source text" }, "value": "Bonjour" }
+    ]
+  },
+  {
+    "id": "window-11",
+    "title": "Tray icon click restores a hidden window",
+    "spec": "code-only",
+    "sources": ["rust/research/main-process.md: 10 Proposed scenarios item 22", "rust/research/main-process.md: 5 Tray"],
+    "tags": ["env-dependent"],
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "wait-for", "text": "Configure a provider to start translating" },
+      { "do": "press-key", "key": "W", "modifiers": ["CommandOrControl"] },
+      { "do": "wait-for", "target": { "role": "dialog", "name": "Hide to tray or quit?" } },
+      { "do": "press", "target": { "role": "button", "name": "Hide window to tray" } },
+      { "do": "press", "target": { "role": "button", "name": "OpenTranslate Desktop" } },
+      { "do": "wait-for", "text": "Configure a provider to start translating" }
+    ]
+  },
+  {
+    "id": "window-12",
+    "title": "Hide with tray disabled: relaunch focuses the hidden window through the single-instance path",
+    "spec": "code-only",
+    "sources": ["rust/research/linux-app.md: (e) Tray, single instance, autostart", "rust/research/main-process.md: 7.3 App-level lifecycle"],
+    "tags": ["env-dependent"],
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "wait-for", "text": "Configure a provider to start translating" },
+      { "do": "configure-provider", "payload": { "app": { "showTray": false, "closeBehavior": "hide" } } },
+      { "do": "press-key", "key": "W", "modifiers": ["CommandOrControl"] },
+      { "do": "expect-absent", "target": { "role": "dialog", "name": "Hide to tray or quit?" } },
+      { "do": "launch", "fresh": false },
+      { "do": "wait-for", "text": "Configure a provider to start translating" }
+    ]
+  },
+  {
+    "id": "window-13",
+    "title": "showTray false removes the tray menu items",
+    "spec": "code-only",
+    "sources": ["rust/research/main-process.md: 5 Tray", "rust/research/main-process.md: 2.6 Change/disable at runtime"],
+    "tags": ["env-dependent"],
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "wait-for", "text": "Open OpenTranslate" },
+      { "do": "configure-provider", "payload": { "app": { "showTray": false } } },
+      { "do": "expect-absent", "target": { "role": "button", "name": "Open OpenTranslate" } }
+    ]
+  },
+  {
+    "id": "window-14",
+    "title": "Second launch focuses the existing window instead of opening another one",
+    "spec": "code-only",
+    "sources": ["rust/research/main-process.md: 10 Proposed scenarios item 28", "rust/research/main-process.md: 7.3 App-level lifecycle"],
+    "tags": ["env-dependent"],
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "wait-for", "text": "Configure a provider to start translating" },
+      { "do": "launch", "fresh": false },
+      { "do": "expect-text", "text": "Configure a provider to start translating" }
+    ]
+  },
+  {
+    "id": "window-15",
+    "title": "Dialog Escape cancel keeps typed input and window state untouched",
+    "spec": "9.1",
+    "sources": ["rust/research/ui-main.md: 1.7 Close dialog", "rust/research/main-process.md: 9 Traps for a native port item 17"],
+    "tags": ["env-dependent", "libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [
+          { "code": "en", "name": "English", "targets": ["es", "fr", "de"] },
+          { "code": "es", "name": "Spanish", "targets": ["en", "fr", "de"] },
+          { "code": "fr", "name": "French", "targets": ["en", "es", "de"] },
+          { "code": "de", "name": "German", "targets": ["en", "es", "fr"] }
+        ] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "restart" },
+      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
+      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "Hello" },
+      { "do": "press-key", "key": "W", "modifiers": ["CommandOrControl"] },
+      { "do": "wait-for", "target": { "role": "dialog", "name": "Hide to tray or quit?" } },
+      { "do": "press-key", "key": "Escape", "modifiers": [] },
+      { "do": "expect-absent", "target": { "role": "dialog", "name": "Hide to tray or quit?" } },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Source text" }, "value": "Hello" },
+      { "do": "expect-text", "text": "5 characters" }
+    ]
+  },
+  {
+    "id": "window-16",
+    "title": "Checkbox checked but Escape dismissal persists nothing; next close asks again",
+    "spec": "9.1",
+    "sources": ["rust/research/ui-main.md: 1.7 Close dialog", "rust/research/ui-main.md: 6 Layer-3 scenarios item 28"],
+    "tags": ["env-dependent"],
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "wait-for", "text": "Configure a provider to start translating" },
+      { "do": "press-key", "key": "W", "modifiers": ["CommandOrControl"] },
+      { "do": "wait-for", "target": { "role": "dialog", "name": "Hide to tray or quit?" } },
+      { "do": "press", "target": { "role": "checkbox", "name": "Remember this choice" } },
+      { "do": "press-key", "key": "Escape", "modifiers": [] },
+      { "do": "expect-absent", "target": { "role": "dialog", "name": "Hide to tray or quit?" } },
+      { "do": "press-key", "key": "W", "modifiers": ["CommandOrControl"] },
+      { "do": "wait-for", "target": { "role": "dialog", "name": "Hide to tray or quit?" } },
+      { "do": "press-key", "key": "Escape", "modifiers": [] }
+    ]
+  }
+]

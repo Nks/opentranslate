@@ -1,0 +1,874 @@
+[
+  {
+    "id": "main-01",
+    "title": "No enabled provider: empty state replaces both panes, selectors disabled with reason",
+    "spec": "10.1",
+    "sources": ["rust/research/ui-main.md: 1.4 Empty provider state", "rust/research/ui-main.md: 1.1 Top bar"],
+    "tags": [],
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "wait-for", "text": "Configure a provider to start translating" },
+      { "do": "expect-text", "target": { "role": "heading", "name": "Configure a provider to start translating" }, "text": "Configure a provider to start translating" },
+      { "do": "expect-text", "target": { "role": "button", "name": "Open provider settings" }, "text": "Open Settings" },
+      { "do": "expect-absent", "target": { "role": "textbox", "name": "Source text" } },
+      { "do": "expect-absent", "target": { "role": "textbox", "name": "Translated text" } },
+      { "do": "expect-text", "text": "Provider has no languages" },
+      { "do": "expect-enabled", "target": { "role": "combobox", "name": "Source language" }, "enabled": false, "reason": "Active provider returned no languages — pick another provider in Settings" },
+      { "do": "expect-enabled", "target": { "role": "combobox", "name": "Target language" }, "enabled": false, "reason": "Active provider returned no languages — pick another provider in Settings" }
+    ]
+  },
+  {
+    "id": "main-02",
+    "title": "Boot with one enabled provider: selector values, placeholders, provider badge, Ready",
+    "spec": "10.1",
+    "sources": ["rust/research/ui-main.md: 6 Layer-3 scenarios item 2", "rust/research/ui-main.md: 9 Brief corrections item 7"],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [
+          { "code": "en", "name": "English", "targets": ["es", "fr", "de"] },
+          { "code": "es", "name": "Spanish", "targets": ["en", "fr", "de"] },
+          { "code": "fr", "name": "French", "targets": ["en", "es", "de"] },
+          { "code": "de", "name": "German", "targets": ["en", "es", "fr"] }
+        ] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "restart" },
+      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
+      { "do": "expect-value", "target": { "role": "combobox", "name": "Translation provider" }, "value": "LibreTranslate" },
+      { "do": "expect-value", "target": { "role": "combobox", "name": "Source language" }, "value": "Auto Detect" },
+      { "do": "expect-text", "text": "Select language" },
+      { "do": "expect-text", "text": "Type or paste text here..." },
+      { "do": "expect-text", "text": "libretranslate" },
+      { "do": "expect-text", "text": "Ready" }
+    ]
+  },
+  {
+    "id": "main-03",
+    "title": "Happy path: type text, translated result lands in output, history row written",
+    "spec": "10.1",
+    "sources": ["rust/research/ui-main.md: 2.4 Success"],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [
+          { "code": "en", "name": "English", "targets": ["es", "fr", "de"] },
+          { "code": "es", "name": "Spanish", "targets": ["en", "fr", "de"] },
+          { "code": "fr", "name": "French", "targets": ["en", "es", "de"] },
+          { "code": "de", "name": "German", "targets": ["en", "es", "fr"] }
+        ] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } },
+        { "match": "POST /translate", "status": 200, "headers": {}, "body": { "translatedText": "Hola mundo", "detectedLanguage": { "language": "es" } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "restart" },
+      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
+      { "do": "select", "target": { "role": "combobox", "name": "Target language" }, "option": "Spanish" },
+      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "Hello world" },
+      { "do": "wait-for", "target": { "role": "textbox", "name": "Translated text" } },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Translated text" }, "value": "Hola mundo" },
+      { "do": "expect-text", "text": "Ready" },
+      { "do": "expect-history-rows", "count": 1 }
+    ]
+  },
+  {
+    "id": "main-04",
+    "title": "Google happy path: translation via v2 fake, raw provider id badge",
+    "spec": "10.1",
+    "sources": ["rust/research/ui-main.md: 9 Brief corrections item 7", "rust/research/ipc-translation.md: 3.1 Google Cloud Translation"],
+    "tags": ["google"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /language/translate/v2/languages", "status": 200, "headers": {}, "body": { "data": { "languages": [
+          { "language": "en", "name": "English" },
+          { "language": "es", "name": "Spanish" },
+          { "language": "fr", "name": "French" },
+          { "language": "de", "name": "German" }
+        ] } } },
+        { "match": "POST /language/translate/v2", "status": 200, "headers": {}, "body": { "data": { "translations": [
+          { "translatedText": "Hola mundo", "detectedSourceLanguage": "es" }
+        ] } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "providers": { "google": { "enabled": true, "authMode": "api-key" } } } },
+      { "do": "restart" },
+      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
+      { "do": "select", "target": { "role": "combobox", "name": "Target language" }, "option": "Spanish" },
+      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "Hello world" },
+      { "do": "wait-for", "target": { "role": "textbox", "name": "Translated text" } },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Translated text" }, "value": "Hola mundo" },
+      { "do": "expect-text", "text": "google" },
+      { "do": "expect-history-rows", "count": 1 }
+    ]
+  },
+  {
+    "id": "main-05",
+    "title": "Character counter counts input; Clear button appears with non-empty input",
+    "spec": "10.1",
+    "sources": ["rust/research/ui-main.md: 1.2 Input pane", "rust/research/ui-main.md: 6 Layer-3 scenarios item 5"],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [
+          { "code": "en", "name": "English", "targets": ["es", "fr", "de"] },
+          { "code": "es", "name": "Spanish", "targets": ["en", "fr", "de"] },
+          { "code": "fr", "name": "French", "targets": ["en", "es", "de"] },
+          { "code": "de", "name": "German", "targets": ["en", "es", "fr"] }
+        ] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } },
+        { "match": "POST /translate", "status": 200, "headers": {}, "body": { "translatedText": "Hola mundo", "detectedLanguage": { "language": "es" } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "restart" },
+      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
+      { "do": "expect-absent", "target": { "role": "button", "name": "Clear input" } },
+      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "Hello" },
+      { "do": "expect-text", "text": "5 characters" },
+      { "do": "expect-enabled", "target": { "role": "button", "name": "Clear input" }, "enabled": true, "reason": "" }
+    ]
+  },
+  {
+    "id": "main-06",
+    "title": "Clear empties input and output, hides itself, status returns to Ready",
+    "spec": "10.1",
+    "sources": ["rust/research/ui-main.md: 1.2 Input pane", "rust/research/ui-main.md: 6 Layer-3 scenarios item 6"],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [
+          { "code": "en", "name": "English", "targets": ["es", "fr", "de"] },
+          { "code": "es", "name": "Spanish", "targets": ["en", "fr", "de"] },
+          { "code": "fr", "name": "French", "targets": ["en", "es", "de"] },
+          { "code": "de", "name": "German", "targets": ["en", "es", "fr"] }
+        ] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } },
+        { "match": "POST /translate", "status": 200, "headers": {}, "body": { "translatedText": "Hola mundo", "detectedLanguage": { "language": "es" } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "restart" },
+      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
+      { "do": "select", "target": { "role": "combobox", "name": "Target language" }, "option": "Spanish" },
+      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "Hello world" },
+      { "do": "wait-for", "target": { "role": "textbox", "name": "Translated text" } },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Translated text" }, "value": "Hola mundo" },
+      { "do": "press", "target": { "role": "button", "name": "Clear input" } },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Source text" }, "value": "" },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Translated text" }, "value": "" },
+      { "do": "expect-absent", "target": { "role": "button", "name": "Clear input" } },
+      { "do": "expect-text", "text": "Ready" }
+    ]
+  },
+  {
+    "id": "main-07",
+    "title": "Whitespace-only input sends nothing: output and history stay empty",
+    "spec": "10.1",
+    "sources": ["rust/research/ui-main.md: 2.2 Empty", "rust/research/ui-main.md: 6 Layer-3 scenarios item 4"],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [
+          { "code": "en", "name": "English", "targets": ["es", "fr", "de"] },
+          { "code": "es", "name": "Spanish", "targets": ["en", "fr", "de"] },
+          { "code": "fr", "name": "French", "targets": ["en", "es", "de"] },
+          { "code": "de", "name": "German", "targets": ["en", "es", "fr"] }
+        ] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } },
+        { "match": "POST /translate", "status": 200, "headers": {}, "body": { "translatedText": "Hola mundo", "detectedLanguage": { "language": "es" } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "restart" },
+      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
+      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "   " },
+      { "do": "wait-for", "text": "Ready" },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Translated text" }, "value": "" },
+      { "do": "expect-history-rows", "count": 0 }
+    ]
+  },
+  {
+    "id": "main-08",
+    "title": "Copy button label and accessible name flip to copied state",
+    "spec": "13",
+    "sources": ["rust/research/ui-main.md: 1.3 Output pane", "rust/research/ui-main.md: 6 Layer-3 scenarios item 21"],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [
+          { "code": "en", "name": "English", "targets": ["es", "fr", "de"] },
+          { "code": "es", "name": "Spanish", "targets": ["en", "fr", "de"] },
+          { "code": "fr", "name": "French", "targets": ["en", "es", "de"] },
+          { "code": "de", "name": "German", "targets": ["en", "es", "fr"] }
+        ] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } },
+        { "match": "POST /translate", "status": 200, "headers": {}, "body": { "translatedText": "Hola mundo", "detectedLanguage": { "language": "es" } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "restart" },
+      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
+      { "do": "select", "target": { "role": "combobox", "name": "Target language" }, "option": "Spanish" },
+      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "Hello world" },
+      { "do": "wait-for", "target": { "role": "textbox", "name": "Translated text" } },
+      { "do": "press", "target": { "role": "button", "name": "Copy translation" } },
+      { "do": "expect-text", "target": { "role": "button", "name": "Translation copied" }, "text": "Copied" }
+    ]
+  },
+  {
+    "id": "main-09",
+    "title": "Swap button disabled while source is Auto Detect, no reason text exposed",
+    "spec": "10.1",
+    "sources": ["rust/research/ui-main.md: 1.1 Top bar", "rust/research/ui-main.md: 9 Brief corrections item 8"],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [
+          { "code": "en", "name": "English", "targets": ["es", "fr", "de"] },
+          { "code": "es", "name": "Spanish", "targets": ["en", "fr", "de"] },
+          { "code": "fr", "name": "French", "targets": ["en", "es", "de"] },
+          { "code": "de", "name": "German", "targets": ["en", "es", "fr"] }
+        ] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "restart" },
+      { "do": "wait-for", "target": { "role": "combobox", "name": "Source language" } },
+      { "do": "expect-value", "target": { "role": "combobox", "name": "Source language" }, "value": "Auto Detect" },
+      { "do": "expect-enabled", "target": { "role": "button", "name": "Swap languages" }, "enabled": false, "reason": "" }
+    ]
+  },
+  {
+    "id": "main-10",
+    "title": "Swap exchanges explicit codes and moves output text into input",
+    "spec": "10.1",
+    "sources": ["rust/research/ui-main.md: 6 Layer-3 scenarios item 8", "rust/research/ui-main.md: 8 Verified against tests"],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [
+          { "code": "en", "name": "English", "targets": ["es", "fr", "de"] },
+          { "code": "es", "name": "Spanish", "targets": ["en", "fr", "de"] },
+          { "code": "fr", "name": "French", "targets": ["en", "es", "de"] },
+          { "code": "de", "name": "German", "targets": ["en", "es", "fr"] }
+        ] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } },
+        { "match": "POST /translate", "status": 200, "headers": {}, "body": { "translatedText": "Hola mundo", "detectedLanguage": { "language": "en" } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "restart" },
+      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
+      { "do": "select", "target": { "role": "combobox", "name": "Source language" }, "option": "English" },
+      { "do": "select", "target": { "role": "combobox", "name": "Target language" }, "option": "Spanish" },
+      { "do": "expect-enabled", "target": { "role": "button", "name": "Swap languages" }, "enabled": true, "reason": "" },
+      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "Hello world" },
+      { "do": "wait-for", "target": { "role": "textbox", "name": "Translated text" } },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Translated text" }, "value": "Hola mundo" },
+      { "do": "press", "target": { "role": "button", "name": "Swap languages" } },
+      { "do": "expect-value", "target": { "role": "combobox", "name": "Source language" }, "value": "English" },
+      { "do": "expect-value", "target": { "role": "combobox", "name": "Target language" }, "value": "Spanish" },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Source text" }, "value": "Hola mundo" },
+      { "do": "wait-for", "text": "Ready" },
+      { "do": "expect-history-rows", "count": 2 }
+    ]
+  },
+  {
+    "id": "main-11",
+    "title": "Auto Detect is the first source item; reselecting it returns control to auto",
+    "spec": "10.1",
+    "sources": ["rust/research/ui-main.md: 1.1 Top bar", "rust/research/ui-main.md: 6 Layer-3 scenarios item 10"],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [
+          { "code": "en", "name": "English", "targets": ["es", "fr", "de"] },
+          { "code": "es", "name": "Spanish", "targets": ["en", "fr", "de"] },
+          { "code": "fr", "name": "French", "targets": ["en", "es", "de"] },
+          { "code": "de", "name": "German", "targets": ["en", "es", "fr"] }
+        ] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "restart" },
+      { "do": "wait-for", "target": { "role": "combobox", "name": "Source language" } },
+      { "do": "press", "target": { "role": "combobox", "name": "Source language" } },
+      { "do": "wait-for", "target": { "role": "option", "name": "Auto Detect" } },
+      { "do": "select", "target": { "role": "combobox", "name": "Source language" }, "option": "German" },
+      { "do": "expect-value", "target": { "role": "combobox", "name": "Source language" }, "value": "German" },
+      { "do": "select", "target": { "role": "combobox", "name": "Source language" }, "option": "Auto Detect" },
+      { "do": "expect-value", "target": { "role": "combobox", "name": "Source language" }, "value": "Auto Detect" }
+    ]
+  },
+  {
+    "id": "main-12",
+    "title": "Picking the current target as source demotes target to previous explicit code",
+    "spec": "10.1",
+    "sources": ["rust/research/ui-main.md: 4.5 Conflict rules inside the pair", "rust/research/ui-main.md: 6 Layer-3 scenarios item 11"],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [
+          { "code": "en", "name": "English", "targets": ["es", "fr", "de"] },
+          { "code": "es", "name": "Spanish", "targets": ["en", "fr", "de"] },
+          { "code": "fr", "name": "French", "targets": ["en", "es", "de"] },
+          { "code": "de", "name": "German", "targets": ["en", "es", "fr"] }
+        ] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "restart" },
+      { "do": "wait-for", "target": { "role": "combobox", "name": "Target language" } },
+      { "do": "select", "target": { "role": "combobox", "name": "Source language" }, "option": "English" },
+      { "do": "select", "target": { "role": "combobox", "name": "Target language" }, "option": "French" },
+      { "do": "select", "target": { "role": "combobox", "name": "Source language" }, "option": "French" },
+      { "do": "expect-value", "target": { "role": "combobox", "name": "Source language" }, "value": "French" },
+      { "do": "expect-value", "target": { "role": "combobox", "name": "Target language" }, "value": "English" }
+    ]
+  },
+  {
+    "id": "main-13",
+    "title": "Language list search filters by name or code and restores on clear",
+    "spec": "13",
+    "sources": ["rust/research/ui-main.md: 1.1 Top bar", "rust/research/ui-main.md: 6 Layer-3 scenarios item 12"],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [
+          { "code": "en", "name": "English", "targets": ["es", "fr", "de"] },
+          { "code": "es", "name": "Spanish", "targets": ["en", "fr", "de"] },
+          { "code": "fr", "name": "French", "targets": ["en", "es", "de"] },
+          { "code": "de", "name": "German", "targets": ["en", "es", "fr"] }
+        ] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "restart" },
+      { "do": "wait-for", "target": { "role": "combobox", "name": "Target language" } },
+      { "do": "press", "target": { "role": "combobox", "name": "Target language" } },
+      { "do": "wait-for", "text": "Search languages..." },
+      { "do": "type", "into": { "role": "textbox", "name": "Search languages..." }, "text": "fr" },
+      { "do": "wait-for", "target": { "role": "option", "name": "French" } },
+      { "do": "expect-absent", "target": { "role": "option", "name": "German" } },
+      { "do": "expect-absent", "target": { "role": "option", "name": "Spanish" } },
+      { "do": "type", "into": { "role": "textbox", "name": "Search languages..." }, "text": "" },
+      { "do": "wait-for", "target": { "role": "option", "name": "German" } },
+      { "do": "wait-for", "target": { "role": "option", "name": "Spanish" } }
+    ]
+  },
+  {
+    "id": "main-14",
+    "title": "Provider returning zero languages: selectors disabled with tooltip reason; translate still runs with en fallback",
+    "spec": "10.1",
+    "sources": ["rust/research/ui-main.md: 6 Layer-3 scenarios item 13", "rust/research/ui-main.md: 9 Brief corrections item 5", "rust/DECISIONS.md: ADR-012"],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } },
+        { "match": "POST /translate", "status": 200, "headers": {}, "body": { "translatedText": "Hola mundo", "detectedLanguage": { "language": "es" } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "restart" },
+      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
+      { "do": "expect-enabled", "target": { "role": "combobox", "name": "Source language" }, "enabled": false, "reason": "Active provider returned no languages — pick another provider in Settings" },
+      { "do": "expect-enabled", "target": { "role": "combobox", "name": "Target language" }, "enabled": false, "reason": "Active provider returned no languages — pick another provider in Settings" },
+      { "do": "expect-text", "text": "Provider has no languages" },
+      { "do": "expect-enabled", "target": { "role": "textbox", "name": "Source text" }, "enabled": true, "reason": "" },
+      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "Hello" },
+      { "do": "wait-for", "target": { "role": "textbox", "name": "Translated text" } },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Translated text" }, "value": "Hola mundo" }
+    ]
+  },
+  {
+    "id": "main-15",
+    "title": "Provider selector lists exactly the enabled providers' display names",
+    "spec": "10.1",
+    "sources": ["rust/research/ui-main.md: 6 Layer-3 scenarios item 14", "rust/research/ipc-translation.md: 3.4 providers:list DTO"],
+    "tags": ["google", "libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /language/translate/v2/languages", "status": 200, "headers": {}, "body": { "data": { "languages": [
+          { "language": "en", "name": "English" },
+          { "language": "es", "name": "Spanish" },
+          { "language": "fr", "name": "French" },
+          { "language": "de", "name": "German" }
+        ] } } },
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [
+          { "code": "en", "name": "English", "targets": ["es", "fr", "de"] },
+          { "code": "es", "name": "Spanish", "targets": ["en", "fr", "de"] },
+          { "code": "fr", "name": "French", "targets": ["en", "es", "de"] },
+          { "code": "de", "name": "German", "targets": ["en", "es", "fr"] }
+        ] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "providers": { "google": { "enabled": true, "authMode": "api-key" }, "libretranslate": { "enabled": true } } } },
+      { "do": "restart" },
+      { "do": "wait-for", "target": { "role": "combobox", "name": "Translation provider" } },
+      { "do": "press", "target": { "role": "combobox", "name": "Translation provider" } },
+      { "do": "wait-for", "target": { "role": "option", "name": "Google Cloud Translation" } },
+      { "do": "wait-for", "target": { "role": "option", "name": "LibreTranslate" } }
+    ]
+  },
+  {
+    "id": "main-16",
+    "title": "Switch to provider with smaller catalog: unsupported source falls to Auto Detect, unsupported target to first target-capable code",
+    "spec": "10.1",
+    "sources": ["rust/research/ui-main.md: 4.3 Reconcile on provider switch", "rust/research/ipc-translation.md: 2.2.1 revalidateSelection"],
+    "tags": ["google", "libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /language/translate/v2/languages", "status": 200, "headers": {}, "body": { "data": { "languages": [
+          { "language": "en", "name": "English" },
+          { "language": "es", "name": "Spanish" },
+          { "language": "fr", "name": "French" },
+          { "language": "de", "name": "German" }
+        ] } } },
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [
+          { "code": "en", "name": "English", "targets": ["es"] },
+          { "code": "es", "name": "Spanish", "targets": ["en"] }
+        ] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "providers": { "google": { "enabled": true, "authMode": "api-key" }, "libretranslate": { "enabled": true } } } },
+      { "do": "restart" },
+      { "do": "wait-for", "target": { "role": "combobox", "name": "Source language" } },
+      { "do": "expect-value", "target": { "role": "combobox", "name": "Translation provider" }, "value": "Google Cloud Translation" },
+      { "do": "select", "target": { "role": "combobox", "name": "Source language" }, "option": "German" },
+      { "do": "select", "target": { "role": "combobox", "name": "Target language" }, "option": "French" },
+      { "do": "select", "target": { "role": "combobox", "name": "Translation provider" }, "option": "LibreTranslate" },
+      { "do": "expect-value", "target": { "role": "combobox", "name": "Source language" }, "value": "Auto Detect" },
+      { "do": "expect-value", "target": { "role": "combobox", "name": "Target language" }, "value": "English" }
+    ]
+  },
+  {
+    "id": "main-17",
+    "title": "Provider switch with failing connection: banner shows raw main message, input disabled with placeholder",
+    "spec": "15",
+    "sources": ["rust/research/ui-main.md: 1.5 Provider error banner", "rust/research/ui-main.md: 6 Layer-3 scenarios item 16", "rust/research/ipc-translation.md: 3.1 Google Cloud Translation"],
+    "tags": ["google"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /language/translate/v2/languages", "status": 401, "headers": {}, "body": { "error": { "message": "Invalid API Key", "status": "UNAUTHENTICATED" } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "providers": { "google": { "enabled": true, "authMode": "api-key" } } } },
+      { "do": "restart" },
+      { "do": "wait-for", "text": "google: Invalid API Key" },
+      { "do": "wait-for", "target": { "role": "button", "name": "Dismiss error" } },
+      { "do": "expect-enabled", "target": { "role": "textbox", "name": "Source text" }, "enabled": false, "reason": "" },
+      { "do": "expect-text", "text": "Configure a provider to translate" }
+    ]
+  },
+  {
+    "id": "main-18",
+    "title": "Dismissing the banner removes it while panes stay disabled",
+    "spec": "15",
+    "sources": ["rust/research/ui-main.md: 1.5 Provider error banner", "rust/research/ui-main.md: 6 Layer-3 scenarios item 17"],
+    "tags": ["google"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /language/translate/v2/languages", "status": 401, "headers": {}, "body": { "error": { "message": "Invalid API Key", "status": "UNAUTHENTICATED" } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "providers": { "google": { "enabled": true, "authMode": "api-key" } } } },
+      { "do": "restart" },
+      { "do": "wait-for", "target": { "role": "button", "name": "Dismiss error" } },
+      { "do": "press", "target": { "role": "button", "name": "Dismiss error" } },
+      { "do": "expect-absent", "target": { "role": "button", "name": "Dismiss error" } },
+      { "do": "expect-enabled", "target": { "role": "textbox", "name": "Source text" }, "enabled": false, "reason": "" }
+    ]
+  },
+  {
+    "id": "main-19",
+    "title": "Translate fails 429: status shows rate-limited text, Retry and Show details present, Ready absent",
+    "spec": "15",
+    "sources": ["rust/research/ui-main.md: 2.3 Error states", "rust/research/ui-main.md: 6 Layer-3 scenarios item 18"],
+    "tags": ["google"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /language/translate/v2/languages", "status": 200, "headers": {}, "body": { "data": { "languages": [
+          { "language": "en", "name": "English" },
+          { "language": "es", "name": "Spanish" },
+          { "language": "fr", "name": "French" },
+          { "language": "de", "name": "German" }
+        ] } } },
+        { "match": "POST /language/translate/v2", "status": 429, "headers": {}, "body": { "error": { "message": "Too Many Requests", "status": "RESOURCE_EXHAUSTED" } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "providers": { "google": { "enabled": true, "authMode": "api-key" } } } },
+      { "do": "restart" },
+      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
+      { "do": "select", "target": { "role": "combobox", "name": "Target language" }, "option": "Spanish" },
+      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "Hello" },
+      { "do": "wait-for", "text": "Provider rate-limited the request. Wait a moment and retry." },
+      { "do": "expect-text", "target": { "role": "button", "name": "Retry translation" }, "text": "Retry" },
+      { "do": "expect-text", "target": { "role": "button", "name": "Show error details" }, "text": "Show details" },
+      { "do": "expect-absent", "target": { "role": "text", "name": "Ready" } }
+    ]
+  },
+  {
+    "id": "main-20",
+    "title": "Error details panel opens with the app-authored message and its own copy button",
+    "spec": "15",
+    "sources": ["rust/research/ui-main.md: 1.6 Status bar", "rust/research/ui-main.md: 6 Layer-3 scenarios item 19"],
+    "tags": ["google"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /language/translate/v2/languages", "status": 200, "headers": {}, "body": { "data": { "languages": [
+          { "language": "en", "name": "English" },
+          { "language": "es", "name": "Spanish" },
+          { "language": "fr", "name": "French" },
+          { "language": "de", "name": "German" }
+        ] } } },
+        { "match": "POST /language/translate/v2", "status": 429, "headers": {}, "body": { "error": { "message": "Too Many Requests", "status": "RESOURCE_EXHAUSTED" } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "providers": { "google": { "enabled": true, "authMode": "api-key" } } } },
+      { "do": "restart" },
+      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
+      { "do": "select", "target": { "role": "combobox", "name": "Target language" }, "option": "Spanish" },
+      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "Hello" },
+      { "do": "wait-for", "target": { "role": "button", "name": "Show error details" } },
+      { "do": "press", "target": { "role": "button", "name": "Show error details" } },
+      { "do": "wait-for", "text": "google: Too Many Requests" },
+      { "do": "expect-text", "target": { "role": "button", "name": "Hide error details" }, "text": "Hide details" },
+      { "do": "expect-enabled", "target": { "role": "button", "name": "Copy error detail" }, "enabled": true, "reason": "" }
+    ]
+  },
+  {
+    "id": "main-21",
+    "title": "Retry re-runs the request; while the fake still answers 429 the same error stays",
+    "spec": "15",
+    "sources": ["rust/research/ui-main.md: 1.6 Status bar", "rust/research/ui-main.md: 6 Layer-3 scenarios item 23"],
+    "tags": ["google"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /language/translate/v2/languages", "status": 200, "headers": {}, "body": { "data": { "languages": [
+          { "language": "en", "name": "English" },
+          { "language": "es", "name": "Spanish" },
+          { "language": "fr", "name": "French" },
+          { "language": "de", "name": "German" }
+        ] } } },
+        { "match": "POST /language/translate/v2", "status": 429, "headers": {}, "body": { "error": { "message": "Too Many Requests", "status": "RESOURCE_EXHAUSTED" } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "providers": { "google": { "enabled": true, "authMode": "api-key" } } } },
+      { "do": "restart" },
+      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
+      { "do": "select", "target": { "role": "combobox", "name": "Target language" }, "option": "Spanish" },
+      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "Hello" },
+      { "do": "wait-for", "text": "Provider rate-limited the request. Wait a moment and retry." },
+      { "do": "press", "target": { "role": "button", "name": "Retry translation" } },
+      { "do": "wait-for", "text": "Provider rate-limited the request. Wait a moment and retry." },
+      { "do": "expect-history-rows", "count": 0 }
+    ]
+  },
+  {
+    "id": "main-22",
+    "title": "Translate fails 400 RESOURCE_EXHAUSTED: quota exceeded text in status bar",
+    "spec": "15",
+    "sources": ["rust/research/ui-main.md: 2.3 Error states", "rust/research/ipc-translation.md: 3.1 Google Cloud Translation"],
+    "tags": ["google"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /language/translate/v2/languages", "status": 200, "headers": {}, "body": { "data": { "languages": [
+          { "language": "en", "name": "English" },
+          { "language": "es", "name": "Spanish" },
+          { "language": "fr", "name": "French" },
+          { "language": "de", "name": "German" }
+        ] } } },
+        { "match": "POST /language/translate/v2", "status": 400, "headers": {}, "body": { "error": { "message": "Quota exceeded for quota metric", "status": "RESOURCE_EXHAUSTED" } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "providers": { "google": { "enabled": true, "authMode": "api-key" } } } },
+      { "do": "restart" },
+      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
+      { "do": "select", "target": { "role": "combobox", "name": "Target language" }, "option": "Spanish" },
+      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "Hello" },
+      { "do": "wait-for", "text": "Translation quota exceeded for this provider." }
+    ]
+  },
+  {
+    "id": "main-23",
+    "title": "Translate fails 403: authentication failure text in status bar",
+    "spec": "15",
+    "sources": ["rust/research/ui-main.md: 2.3 Error states", "rust/research/ipc-translation.md: 4.2 User-facing text"],
+    "tags": ["google"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /language/translate/v2/languages", "status": 200, "headers": {}, "body": { "data": { "languages": [
+          { "language": "en", "name": "English" },
+          { "language": "es", "name": "Spanish" },
+          { "language": "fr", "name": "French" },
+          { "language": "de", "name": "German" }
+        ] } } },
+        { "match": "POST /language/translate/v2", "status": 403, "headers": {}, "body": { "error": { "message": "Permission denied", "status": "PERMISSION_DENIED" } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "providers": { "google": { "enabled": true, "authMode": "api-key" } } } },
+      { "do": "restart" },
+      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
+      { "do": "select", "target": { "role": "combobox", "name": "Target language" }, "option": "Spanish" },
+      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "Hello" },
+      { "do": "wait-for", "text": "Provider rejected the credentials. Check Settings → Providers." }
+    ]
+  },
+  {
+    "id": "main-24",
+    "title": "Translate fails 400 INVALID_ARGUMENT language error: unsupported language text in status bar",
+    "spec": "15",
+    "sources": ["rust/research/ui-main.md: 2.3 Error states", "rust/research/ipc-translation.md: 3.1 Google Cloud Translation"],
+    "tags": ["google"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /language/translate/v2/languages", "status": 200, "headers": {}, "body": { "data": { "languages": [
+          { "language": "en", "name": "English" },
+          { "language": "es", "name": "Spanish" },
+          { "language": "fr", "name": "French" },
+          { "language": "de", "name": "German" }
+        ] } } },
+        { "match": "POST /language/translate/v2", "status": 400, "headers": {}, "body": { "error": { "message": "Language pair not supported", "status": "INVALID_ARGUMENT" } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "providers": { "google": { "enabled": true, "authMode": "api-key" } } } },
+      { "do": "restart" },
+      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
+      { "do": "select", "target": { "role": "combobox", "name": "Target language" }, "option": "Spanish" },
+      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "Hello" },
+      { "do": "wait-for", "text": "The selected language is not supported by this provider." }
+    ]
+  },
+  {
+    "id": "main-25",
+    "title": "Translate fails 500: endpoint unreachable text in status bar",
+    "spec": "15",
+    "sources": ["rust/research/ui-main.md: 2.3 Error states", "rust/research/ipc-translation.md: 3.1 Google Cloud Translation"],
+    "tags": ["google"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /language/translate/v2/languages", "status": 200, "headers": {}, "body": { "data": { "languages": [
+          { "language": "en", "name": "English" },
+          { "language": "es", "name": "Spanish" },
+          { "language": "fr", "name": "French" },
+          { "language": "de", "name": "German" }
+        ] } } },
+        { "match": "POST /language/translate/v2", "status": 500, "headers": {}, "body": { "error": { "message": "Internal error encountered", "status": "INTERNAL" } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "providers": { "google": { "enabled": true, "authMode": "api-key" } } } },
+      { "do": "restart" },
+      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
+      { "do": "select", "target": { "role": "combobox", "name": "Target language" }, "option": "Spanish" },
+      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "Hello" },
+      { "do": "wait-for", "text": "Could not reach the translation provider. Check the endpoint URL in Settings." }
+    ]
+  },
+  {
+    "id": "main-26",
+    "title": "Translate answers 200 with malformed body: invalid provider response text in status bar",
+    "spec": "15",
+    "sources": ["rust/research/ui-main.md: 2.3 Error states", "rust/research/ipc-translation.md: 3.1 Google Cloud Translation"],
+    "tags": ["google"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /language/translate/v2/languages", "status": 200, "headers": {}, "body": { "data": { "languages": [
+          { "language": "en", "name": "English" },
+          { "language": "es", "name": "Spanish" },
+          { "language": "fr", "name": "French" },
+          { "language": "de", "name": "German" }
+        ] } } },
+        { "match": "POST /language/translate/v2", "status": 200, "headers": {}, "body": { "data": {} } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "providers": { "google": { "enabled": true, "authMode": "api-key" } } } },
+      { "do": "restart" },
+      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
+      { "do": "select", "target": { "role": "combobox", "name": "Target language" }, "option": "Spanish" },
+      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "Hello" },
+      { "do": "wait-for", "text": "Provider returned an unexpected response." },
+      { "do": "expect-history-rows", "count": 0 }
+    ]
+  },
+  {
+    "id": "main-27",
+    "title": "LibreTranslate 400 text-flow rejection matching the document regex shows unsupported document type text",
+    "spec": "15",
+    "sources": ["rust/research/ipc-translation.md: 5 Traps for a Rust port item 22", "rust/research/ui-main.md: 2.3 Error states"],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [
+          { "code": "en", "name": "English", "targets": ["es", "fr", "de"] },
+          { "code": "es", "name": "Spanish", "targets": ["en", "fr", "de"] },
+          { "code": "fr", "name": "French", "targets": ["en", "es", "de"] },
+          { "code": "de", "name": "German", "targets": ["en", "es", "fr"] }
+        ] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } },
+        { "match": "POST /translate", "status": 400, "headers": {}, "body": { "error": "File format not supported" } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "restart" },
+      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
+      { "do": "select", "target": { "role": "combobox", "name": "Target language" }, "option": "Spanish" },
+      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "Hello" },
+      { "do": "wait-for", "text": "This file type is not supported for translation." }
+    ]
+  },
+  {
+    "id": "main-28",
+    "title": "Explicit pair and history persist across restart; text never persists",
+    "spec": "10.1",
+    "sources": ["rust/research/ui-main.md: 6 Layer-3 scenarios item 25", "rust/research/ui-main.md: 4.1 What is remembered"],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [
+          { "code": "en", "name": "English", "targets": ["es", "fr", "de"] },
+          { "code": "es", "name": "Spanish", "targets": ["en", "fr", "de"] },
+          { "code": "fr", "name": "French", "targets": ["en", "es", "de"] },
+          { "code": "de", "name": "German", "targets": ["en", "es", "fr"] }
+        ] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } },
+        { "match": "POST /translate", "status": 200, "headers": {}, "body": { "translatedText": "Hola mundo", "detectedLanguage": { "language": "fr" } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "restart" },
+      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
+      { "do": "select", "target": { "role": "combobox", "name": "Source language" }, "option": "French" },
+      { "do": "select", "target": { "role": "combobox", "name": "Target language" }, "option": "German" },
+      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "Bonjour" },
+      { "do": "wait-for", "target": { "role": "textbox", "name": "Translated text" } },
+      { "do": "expect-history-rows", "count": 1 },
+      { "do": "restart" },
+      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
+      { "do": "expect-value", "target": { "role": "combobox", "name": "Translation provider" }, "value": "LibreTranslate" },
+      { "do": "expect-value", "target": { "role": "combobox", "name": "Source language" }, "value": "French" },
+      { "do": "expect-value", "target": { "role": "combobox", "name": "Target language" }, "value": "German" },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Source text" }, "value": "" },
+      { "do": "expect-history-rows", "count": 1 }
+    ]
+  },
+  {
+    "id": "main-29",
+    "title": "Saved provider id no longer in registry: bootstrap picks first enabled, pair reconciles to its catalog",
+    "spec": "10.1",
+    "sources": ["rust/research/ui-main.md: 6 Layer-3 scenarios item 26", "rust/research/ui-main.md: 4.2 Restore at startup"],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [
+          { "code": "en", "name": "English", "targets": ["es"] },
+          { "code": "es", "name": "Spanish", "targets": ["en"] }
+        ] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "providers": { "libretranslate": { "enabled": true } }, "app": { "activeProvider": { "providerId": "deepl", "sourceSelection": { "mode": "explicit", "code": "de" }, "targetLanguage": "fr" } } } },
+      { "do": "restart" },
+      { "do": "wait-for", "target": { "role": "combobox", "name": "Source language" } },
+      { "do": "expect-value", "target": { "role": "combobox", "name": "Translation provider" }, "value": "LibreTranslate" },
+      { "do": "expect-value", "target": { "role": "combobox", "name": "Source language" }, "value": "Auto Detect" },
+      { "do": "expect-value", "target": { "role": "combobox", "name": "Target language" }, "value": "English" }
+    ]
+  },
+  {
+    "id": "main-30",
+    "title": "Auto-detected language equals target: target switches to first differing target-history entry",
+    "spec": "10.1",
+    "sources": ["rust/research/ui-main.md: 4.4 Auto-switch of the target", "rust/research/ui-main.md: 6 Layer-3 scenarios item 9"],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [
+          { "code": "en", "name": "English", "targets": ["es", "fr", "de"] },
+          { "code": "es", "name": "Spanish", "targets": ["en", "fr", "de"] },
+          { "code": "fr", "name": "French", "targets": ["en", "es", "de"] },
+          { "code": "de", "name": "German", "targets": ["en", "es", "fr"] }
+        ] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } },
+        { "match": "POST /translate", "status": 200, "headers": {}, "body": { "translatedText": "Hola mundo", "detectedLanguage": { "language": "en" } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "providers": { "libretranslate": { "enabled": true } }, "app": { "targetHistory": ["de", "es"] } } },
+      { "do": "restart" },
+      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
+      { "do": "select", "target": { "role": "combobox", "name": "Target language" }, "option": "English" },
+      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "Hello" },
+      { "do": "wait-for", "text": "Ready" },
+      { "do": "expect-value", "target": { "role": "combobox", "name": "Target language" }, "value": "German" },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Translated text" }, "value": "Hola mundo" },
+      { "do": "expect-history-rows", "count": 2 }
+    ]
+  }
+]

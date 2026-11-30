@@ -1,0 +1,470 @@
+[
+  {
+    "id": "qt-01",
+    "title": "Clipboard C+C chord brings text into the main window and translates it",
+    "spec": "10.2",
+    "sources": ["rust/research/ui-main.md: 1.8 Quick-translate delivery into the main window", "rust/research/main-process.md: 3 On trigger (live path)", "rust/DECISIONS.md: ADR-012"],
+    "tags": ["env-dependent", "libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [
+          { "code": "en", "name": "English", "targets": ["es", "fr", "de"] },
+          { "code": "es", "name": "Spanish", "targets": ["en", "fr", "de"] },
+          { "code": "fr", "name": "French", "targets": ["en", "es", "de"] },
+          { "code": "de", "name": "German", "targets": ["en", "es", "fr"] }
+        ] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } },
+        { "match": "POST /translate", "status": 200, "headers": {}, "body": { "translatedText": "Hola mundo", "detectedLanguage": { "language": "fr" } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "restart" },
+      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
+      { "do": "clipboard-set", "text": "Bonjour" },
+      { "do": "press-key", "key": "C", "modifiers": ["CommandOrControl"] },
+      { "do": "press-key", "key": "C", "modifiers": ["CommandOrControl"] },
+      { "do": "wait-for", "text": "Bonjour" },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Source text" }, "value": "Bonjour" },
+      { "do": "wait-for", "target": { "role": "textbox", "name": "Translated text" } },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Translated text" }, "value": "Hola mundo" }
+    ]
+  },
+  {
+    "id": "qt-02",
+    "title": "Chord with whitespace-only clipboard changes nothing",
+    "spec": "10.2",
+    "sources": ["rust/research/ui-main.md: 6 Layer-3 scenarios item 31", "rust/research/main-process.md: 3 On trigger (live path)"],
+    "tags": ["env-dependent", "libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [
+          { "code": "en", "name": "English", "targets": ["es", "fr", "de"] },
+          { "code": "es", "name": "Spanish", "targets": ["en", "fr", "de"] },
+          { "code": "fr", "name": "French", "targets": ["en", "es", "de"] },
+          { "code": "de", "name": "German", "targets": ["en", "es", "fr"] }
+        ] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } },
+        { "match": "POST /translate", "status": 200, "headers": {}, "body": { "translatedText": "Hola mundo", "detectedLanguage": { "language": "es" } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "restart" },
+      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
+      { "do": "clipboard-set", "text": "   " },
+      { "do": "press-key", "key": "C", "modifiers": ["CommandOrControl"] },
+      { "do": "press-key", "key": "C", "modifiers": ["CommandOrControl"] },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Source text" }, "value": "" },
+      { "do": "expect-history-rows", "count": 0 }
+    ]
+  },
+  {
+    "id": "qt-03",
+    "title": "Single modifier+C press is a normal copy and does nothing",
+    "spec": "10.2",
+    "sources": ["rust/research/ui-main.md: 6 Layer-3 scenarios item 32", "rust/research/main-process.md: 1.2 Detector algorithm"],
+    "tags": ["env-dependent", "libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [
+          { "code": "en", "name": "English", "targets": ["es", "fr", "de"] },
+          { "code": "es", "name": "Spanish", "targets": ["en", "fr", "de"] },
+          { "code": "fr", "name": "French", "targets": ["en", "es", "de"] },
+          { "code": "de", "name": "German", "targets": ["en", "es", "fr"] }
+        ] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } },
+        { "match": "POST /translate", "status": 200, "headers": {}, "body": { "translatedText": "Hola mundo", "detectedLanguage": { "language": "es" } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "restart" },
+      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
+      { "do": "clipboard-set", "text": "Bonjour" },
+      { "do": "press-key", "key": "C", "modifiers": ["CommandOrControl"] },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Source text" }, "value": "" },
+      { "do": "expect-history-rows", "count": 0 }
+    ]
+  },
+  {
+    "id": "qt-04",
+    "title": "Three rapid chord taps deliver exactly one translation",
+    "spec": "10.2",
+    "sources": ["rust/research/main-process.md: 10 Proposed scenarios item 5", "rust/research/main-process.md: 1.2 Detector algorithm"],
+    "tags": ["env-dependent", "libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [
+          { "code": "en", "name": "English", "targets": ["es", "fr", "de"] },
+          { "code": "es", "name": "Spanish", "targets": ["en", "fr", "de"] },
+          { "code": "fr", "name": "French", "targets": ["en", "es", "de"] },
+          { "code": "de", "name": "German", "targets": ["en", "es", "fr"] }
+        ] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } },
+        { "match": "POST /translate", "status": 200, "headers": {}, "body": { "translatedText": "Hola mundo", "detectedLanguage": { "language": "fr" } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "restart" },
+      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
+      { "do": "clipboard-set", "text": "Bonjour" },
+      { "do": "press-key", "key": "C", "modifiers": ["CommandOrControl"] },
+      { "do": "press-key", "key": "C", "modifiers": ["CommandOrControl"] },
+      { "do": "press-key", "key": "C", "modifiers": ["CommandOrControl"] },
+      { "do": "wait-for", "text": "Bonjour" },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Source text" }, "value": "Bonjour" },
+      { "do": "wait-for", "text": "Ready" },
+      { "do": "expect-history-rows", "count": 1 }
+    ]
+  },
+  {
+    "id": "qt-05",
+    "title": "Chord fires even with extra modifiers held; observer checks only the primary",
+    "spec": "10.2",
+    "sources": ["rust/research/main-process.md: 10 Proposed scenarios item 6", "rust/research/main-process.md: 1.1 Observer"],
+    "tags": ["env-dependent", "libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [
+          { "code": "en", "name": "English", "targets": ["es", "fr", "de"] },
+          { "code": "es", "name": "Spanish", "targets": ["en", "fr", "de"] },
+          { "code": "fr", "name": "French", "targets": ["en", "es", "de"] },
+          { "code": "de", "name": "German", "targets": ["en", "es", "fr"] }
+        ] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } },
+        { "match": "POST /translate", "status": 200, "headers": {}, "body": { "translatedText": "Hola mundo", "detectedLanguage": { "language": "fr" } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "restart" },
+      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
+      { "do": "clipboard-set", "text": "Bonjour" },
+      { "do": "press-key", "key": "C", "modifiers": ["CommandOrControl", "Shift"] },
+      { "do": "press-key", "key": "C", "modifiers": ["CommandOrControl", "Shift"] },
+      { "do": "wait-for", "text": "Bonjour" },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Source text" }, "value": "Bonjour" }
+    ]
+  },
+  {
+    "id": "qt-06",
+    "title": "Chord with new clipboard text replaces the input, translation re-runs",
+    "spec": "10.2",
+    "sources": ["rust/research/ui-main.md: 6 Layer-3 scenarios item 33"],
+    "tags": ["env-dependent", "libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [
+          { "code": "en", "name": "English", "targets": ["es", "fr", "de"] },
+          { "code": "es", "name": "Spanish", "targets": ["en", "fr", "de"] },
+          { "code": "fr", "name": "French", "targets": ["en", "es", "de"] },
+          { "code": "de", "name": "German", "targets": ["en", "es", "fr"] }
+        ] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } },
+        { "match": "POST /translate", "status": 200, "headers": {}, "body": { "translatedText": "Hola mundo", "detectedLanguage": { "language": "es" } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "restart" },
+      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
+      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "Hello" },
+      { "do": "wait-for", "target": { "role": "textbox", "name": "Translated text" } },
+      { "do": "clipboard-set", "text": "Hola" },
+      { "do": "press-key", "key": "C", "modifiers": ["CommandOrControl"] },
+      { "do": "press-key", "key": "C", "modifiers": ["CommandOrControl"] },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Source text" }, "value": "Hola" },
+      { "do": "wait-for", "text": "Ready" },
+      { "do": "expect-history-rows", "count": 2 }
+    ]
+  },
+  {
+    "id": "qt-07",
+    "title": "Quick translate keeps the target when detected source differs from it",
+    "spec": "10.2",
+    "sources": ["rust/research/main-process.md: 10 Proposed scenarios item 14", "rust/research/ui-main.md: 4.4 Auto-switch of the target"],
+    "tags": ["env-dependent", "libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [
+          { "code": "en", "name": "English", "targets": ["es", "fr", "de"] },
+          { "code": "es", "name": "Spanish", "targets": ["en", "fr", "de"] },
+          { "code": "fr", "name": "French", "targets": ["en", "es", "de"] },
+          { "code": "de", "name": "German", "targets": ["en", "es", "fr"] }
+        ] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } },
+        { "match": "POST /translate", "status": 200, "headers": {}, "body": { "translatedText": "Good morning", "detectedLanguage": { "language": "es" } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "restart" },
+      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
+      { "do": "select", "target": { "role": "combobox", "name": "Target language" }, "option": "English" },
+      { "do": "clipboard-set", "text": "Buenos días" },
+      { "do": "press-key", "key": "C", "modifiers": ["CommandOrControl"] },
+      { "do": "press-key", "key": "C", "modifiers": ["CommandOrControl"] },
+      { "do": "wait-for", "text": "Good morning" },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Source text" }, "value": "Buenos días" },
+      { "do": "expect-value", "target": { "role": "combobox", "name": "Target language" }, "value": "English" },
+      { "do": "expect-history-rows", "count": 1 }
+    ]
+  },
+  {
+    "id": "qt-08",
+    "title": "Chord without any enabled provider shows nothing; delivered text is never persisted",
+    "spec": "10.2",
+    "sources": ["rust/research/ui-main.md: 1.2 Input pane", "rust/research/ui-main.md: 4.3 Reconcile on provider switch", "rust/research/main-process.md: 3 On trigger (live path)"],
+    "tags": ["env-dependent", "libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [
+          { "code": "en", "name": "English", "targets": ["es", "fr", "de"] },
+          { "code": "es", "name": "Spanish", "targets": ["en", "fr", "de"] },
+          { "code": "fr", "name": "French", "targets": ["en", "es", "de"] },
+          { "code": "de", "name": "German", "targets": ["en", "es", "fr"] }
+        ] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } },
+        { "match": "POST /translate", "status": 200, "headers": {}, "body": { "translatedText": "Hola mundo", "detectedLanguage": { "language": "fr" } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "wait-for", "text": "Configure a provider to start translating" },
+      { "do": "clipboard-set", "text": "Bonjour" },
+      { "do": "press-key", "key": "C", "modifiers": ["CommandOrControl"] },
+      { "do": "press-key", "key": "C", "modifiers": ["CommandOrControl"] },
+      { "do": "expect-absent", "target": { "role": "textbox", "name": "Source text" } },
+      { "do": "configure-provider", "payload": { "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "restart" },
+      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Source text" }, "value": "" },
+      { "do": "expect-history-rows", "count": 0 }
+    ]
+  },
+  {
+    "id": "qt-09",
+    "title": "Enable switch off disables the chord; toggling back on restores it",
+    "spec": "code-only",
+    "sources": ["rust/research/main-process.md: 10 Proposed scenarios item 11", "rust/research/main-process.md: 2.6 Change/disable at runtime"],
+    "tags": ["env-dependent", "libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [
+          { "code": "en", "name": "English", "targets": ["es", "fr", "de"] },
+          { "code": "es", "name": "Spanish", "targets": ["en", "fr", "de"] },
+          { "code": "fr", "name": "French", "targets": ["en", "es", "de"] },
+          { "code": "de", "name": "German", "targets": ["en", "es", "fr"] }
+        ] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } },
+        { "match": "POST /translate", "status": 200, "headers": {}, "body": { "translatedText": "Hola mundo", "detectedLanguage": { "language": "fr" } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "providers": { "libretranslate": { "enabled": true } }, "app": { "shortcuts": { "quickTranslate": "CommandOrControl+C+C", "openMain": "CommandOrControl+Shift+T", "quickTranslateEnabled": false } } } },
+      { "do": "restart" },
+      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
+      { "do": "clipboard-set", "text": "Bonjour" },
+      { "do": "press-key", "key": "C", "modifiers": ["CommandOrControl"] },
+      { "do": "press-key", "key": "C", "modifiers": ["CommandOrControl"] },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Source text" }, "value": "" },
+      { "do": "configure-provider", "payload": { "app": { "shortcuts": { "quickTranslate": "CommandOrControl+C+C", "openMain": "CommandOrControl+Shift+T", "quickTranslateEnabled": true } } } },
+      { "do": "press-key", "key": "C", "modifiers": ["CommandOrControl"] },
+      { "do": "press-key", "key": "C", "modifiers": ["CommandOrControl"] },
+      { "do": "wait-for", "text": "Bonjour" },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Source text" }, "value": "Bonjour" }
+    ]
+  },
+  {
+    "id": "qt-10",
+    "title": "Live re-registration with an alt-primary chord fails with the not-applied warning; old chord keeps working",
+    "spec": "13.3",
+    "sources": ["rust/research/main-process.md: 2.6 Change/disable at runtime", "rust/research/main-process.md: 10 Proposed scenarios item 7"],
+    "tags": ["env-dependent", "libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [
+          { "code": "en", "name": "English", "targets": ["es", "fr", "de"] },
+          { "code": "es", "name": "Spanish", "targets": ["en", "fr", "de"] },
+          { "code": "fr", "name": "French", "targets": ["en", "es", "de"] },
+          { "code": "de", "name": "German", "targets": ["en", "es", "fr"] }
+        ] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } },
+        { "match": "POST /translate", "status": 200, "headers": {}, "body": { "translatedText": "Hola mundo", "detectedLanguage": { "language": "fr" } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "restart" },
+      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
+      { "do": "configure-provider", "payload": { "app": { "shortcuts": { "quickTranslate": "Alt+Shift+C+C", "openMain": "CommandOrControl+Shift+T", "quickTranslateEnabled": true } } } },
+      { "do": "wait-for", "text": "The new quick-translate shortcut could not be registered" },
+      { "do": "expect-text", "target": { "role": "alert", "name": "Quick Translate shortcut not applied" }, "text": "The new quick-translate shortcut could not be registered" },
+      { "do": "press", "target": { "role": "button", "name": "OK" } },
+      { "do": "clipboard-set", "text": "Bonjour" },
+      { "do": "press-key", "key": "C", "modifiers": ["CommandOrControl"] },
+      { "do": "press-key", "key": "C", "modifiers": ["CommandOrControl"] },
+      { "do": "wait-for", "text": "Bonjour" },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Source text" }, "value": "Bonjour" }
+    ]
+  },
+  {
+    "id": "qt-11",
+    "title": "macOS without Accessibility permission shows the one-shot info dialog with Open System Settings and Later",
+    "spec": "10.2",
+    "sources": ["rust/research/main-process.md: 4 macOS Accessibility permission", "rust/research/main-process.md: 10 Proposed scenarios item 17"],
+    "tags": ["env-dependent"],
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "wait-for", "text": "Enable the quick translate shortcut" },
+      { "do": "expect-text", "target": { "role": "alert", "name": "Accessibility permission required" }, "text": "Enable the quick translate shortcut" },
+      { "do": "wait-for", "target": { "role": "button", "name": "Open System Settings" } },
+      { "do": "wait-for", "target": { "role": "button", "name": "Later" } },
+      { "do": "press", "target": { "role": "button", "name": "Later" } },
+      { "do": "expect-absent", "target": { "role": "alert", "name": "Accessibility permission required" } },
+      { "do": "clipboard-set", "text": "Bonjour" },
+      { "do": "press-key", "key": "C", "modifiers": ["CommandOrControl"] },
+      { "do": "press-key", "key": "C", "modifiers": ["CommandOrControl"] },
+      { "do": "expect-absent", "target": { "role": "textbox", "name": "Source text" } },
+      { "do": "expect-text", "text": "Configure a provider to start translating" }
+    ]
+  },
+  {
+    "id": "qt-12",
+    "title": "Enable switch toggled off then on re-runs the permission gate; chord works without relaunch",
+    "spec": "10.2",
+    "sources": ["rust/research/main-process.md: 10 Proposed scenarios item 19", "rust/research/main-process.md: 4 macOS Accessibility permission"],
+    "tags": ["env-dependent", "libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [
+          { "code": "en", "name": "English", "targets": ["es", "fr", "de"] },
+          { "code": "es", "name": "Spanish", "targets": ["en", "fr", "de"] },
+          { "code": "fr", "name": "French", "targets": ["en", "es", "de"] },
+          { "code": "de", "name": "German", "targets": ["en", "es", "fr"] }
+        ] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } },
+        { "match": "POST /translate", "status": 200, "headers": {}, "body": { "translatedText": "Hola mundo", "detectedLanguage": { "language": "fr" } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "providers": { "libretranslate": { "enabled": true } }, "app": { "shortcuts": { "quickTranslate": "CommandOrControl+C+C", "openMain": "CommandOrControl+Shift+T", "quickTranslateEnabled": false } } } },
+      { "do": "restart" },
+      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
+      { "do": "configure-provider", "payload": { "app": { "shortcuts": { "quickTranslate": "CommandOrControl+C+C", "openMain": "CommandOrControl+Shift+T", "quickTranslateEnabled": true } } } },
+      { "do": "clipboard-set", "text": "Bonjour" },
+      { "do": "press-key", "key": "C", "modifiers": ["CommandOrControl"] },
+      { "do": "press-key", "key": "C", "modifiers": ["CommandOrControl"] },
+      { "do": "wait-for", "text": "Bonjour" },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Source text" }, "value": "Bonjour" }
+    ]
+  },
+  {
+    "id": "qt-13",
+    "title": "Quick translate keeps an explicit German target when detection answers English",
+    "spec": "10.2",
+    "sources": ["rust/research/main-process.md: 10 Proposed scenarios item 14", "rust/research/ui-main.md: 4.4 Auto-switch of the target"],
+    "tags": ["env-dependent", "libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [
+          { "code": "en", "name": "English", "targets": ["es", "fr", "de"] },
+          { "code": "es", "name": "Spanish", "targets": ["en", "fr", "de"] },
+          { "code": "fr", "name": "French", "targets": ["en", "es", "de"] },
+          { "code": "de", "name": "German", "targets": ["en", "es", "fr"] }
+        ] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } },
+        { "match": "POST /translate", "status": 200, "headers": {}, "body": { "translatedText": "Hola mundo", "detectedLanguage": { "language": "en" } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "restart" },
+      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
+      { "do": "select", "target": { "role": "combobox", "name": "Target language" }, "option": "German" },
+      { "do": "clipboard-set", "text": "Bonjour" },
+      { "do": "press-key", "key": "C", "modifiers": ["CommandOrControl"] },
+      { "do": "press-key", "key": "C", "modifiers": ["CommandOrControl"] },
+      { "do": "wait-for", "target": { "role": "textbox", "name": "Translated text" } },
+      { "do": "expect-value", "target": { "role": "combobox", "name": "Target language" }, "value": "German" },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Translated text" }, "value": "Hola mundo" }
+    ]
+  },
+  {
+    "id": "qt-14",
+    "title": "Four rapid chord taps fire two chords and deliver the text twice",
+    "spec": "10.2",
+    "sources": ["rust/research/main-process.md: 1.2 Detector algorithm", "rust/research/main-process.md: 9 Traps for a native port item 7"],
+    "tags": ["env-dependent", "libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [
+          { "code": "en", "name": "English", "targets": ["es", "fr", "de"] },
+          { "code": "es", "name": "Spanish", "targets": ["en", "fr", "de"] },
+          { "code": "fr", "name": "French", "targets": ["en", "es", "de"] },
+          { "code": "de", "name": "German", "targets": ["en", "es", "fr"] }
+        ] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } },
+        { "match": "POST /translate", "status": 200, "headers": {}, "body": { "translatedText": "Hola mundo", "detectedLanguage": { "language": "fr" } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "restart" },
+      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
+      { "do": "clipboard-set", "text": "Bonjour" },
+      { "do": "press-key", "key": "C", "modifiers": ["CommandOrControl"] },
+      { "do": "press-key", "key": "C", "modifiers": ["CommandOrControl"] },
+      { "do": "press-key", "key": "C", "modifiers": ["CommandOrControl"] },
+      { "do": "press-key", "key": "C", "modifiers": ["CommandOrControl"] },
+      { "do": "wait-for", "text": "Ready" },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Source text" }, "value": "Bonjour" },
+      { "do": "expect-history-rows", "count": 2 }
+    ]
+  },
+  {
+    "id": "qt-15",
+    "title": "Quick translate with no explicit target runs with the en fallback; placeholder stays",
+    "spec": "10.2",
+    "sources": ["rust/research/ui-main.md: 9 Brief corrections item 5", "rust/DECISIONS.md: ADR-012"],
+    "tags": ["env-dependent", "libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [
+          { "code": "en", "name": "English", "targets": ["es", "fr", "de"] },
+          { "code": "es", "name": "Spanish", "targets": ["en", "fr", "de"] },
+          { "code": "fr", "name": "French", "targets": ["en", "es", "de"] },
+          { "code": "de", "name": "German", "targets": ["en", "es", "fr"] }
+        ] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } },
+        { "match": "POST /translate", "status": 200, "headers": {}, "body": { "translatedText": "Hola mundo", "detectedLanguage": { "language": "fr" } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "restart" },
+      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
+      { "do": "clipboard-set", "text": "Bonjour" },
+      { "do": "press-key", "key": "C", "modifiers": ["CommandOrControl"] },
+      { "do": "press-key", "key": "C", "modifiers": ["CommandOrControl"] },
+      { "do": "wait-for", "target": { "role": "textbox", "name": "Translated text" } },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Translated text" }, "value": "Hola mundo" },
+      { "do": "expect-text", "text": "Select language" }
+    ]
+  }
+]
