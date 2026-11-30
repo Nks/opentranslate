@@ -131,6 +131,7 @@ export default [
       'playwright.config.ts',
       'nuxt.config.ts',
       'app/app.config.ts',
+      'rust/**',
     ],
   },
 
