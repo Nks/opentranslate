@@ -6,7 +6,7 @@
 - Q13: The macOS project is best generated from a text manifest with xcodegen, which is not installed here (`brew install xcodegen`, also in CI). Install it, or keep a hand-edited Xcode project? Recommendation: install xcodegen. Blocks the macOS app wave.
 - Q14: Minimum macOS version for the native app? Electron 44, which ships today, supports macOS 13 Ventura and later. macOS 14 gives the Observation framework (@Observable); macOS 13 means the older ObservableObject pattern, same features otherwise (MenuBarExtra and Window need 13). Recommendation: macOS 13, so nobody who runs v0.1.1 today loses the app. Blocks the macOS app wave.
 - Q15: Linux floor and packages. The modern libadwaita widgets (AdwAlertDialog, AdwPreferencesDialog) need libadwaita 1.5: Ubuntu 24.04 has it (GTK 4.14), Ubuntu 22.04 (1.1) and Debian 12 (1.2) do not; the AppImage GTK plugin is still marked experimental. Today the app ships AppImage + deb and runs on all of them. Options: (a) libadwaita 1.5 floor, deb for Ubuntu 24.04+ / Debian 13, Flatpak (bundles the GNOME runtime, so any distro) in place of AppImage; (b) a lower floor (libadwaita 1.2) with older widgets, AppImage + deb as today. Recommendation: (a). Blocks the Linux packaging task only.
-- Q16: The code-review service the harness uses for every branch answers `Your workspace is out of credits` (17:20 and 17:39). Its stand-in, a read-only Qwen reviewer, takes each review meanwhile, so nothing waits. Refill when convenient if you want that reviewer back. FYI only.
+- Q16: The automatic code-review service used for every branch answers `Your workspace is out of credits` (since 17:20). A stand-in reviewer takes each review meanwhile, so nothing waits. Refill when convenient if you want the usual reviewer back. FYI only.
 - Q17: Rust strings cannot hold a lone UTF-16 surrogate. When the error formatter cuts a provider message at 200 units and the cut splits an emoji, today's app keeps half the emoji (a lone surrogate, shown as a replacement glyph); the Rust port writes U+FFFD (also shown as a replacement glyph). Accept this as a recorded known difference? Recommendation: yes; the screen looks the same. Until then no case covers the split.
 
 ## Answered owner questions
@@ -24,14 +24,10 @@
 - Q8: End state? Owner: "Delete at cutover (Recommended)".
 
 ## Report
-- Baseline cut: feature/rust-next is develop plus PR #70 (a791236); the owner's decisions are recorded as ADR-001 to ADR-010.
-- The inventories show where the shipped app differs from the spec (no live quick-translate overlay, Q12); the gaps are listed for after cutover.
-- All eleven wave 0 files are in the branch. ADR-011 (harness design) and ADR-012 (shipped behavior is the contract) are set as defaults while the owner is away.
-- In the branch: the core API contract, 125 shared UI scenarios, verified platform research, the build image. ADR-013 sets how the fake provider is wired.
-- In the branch since: cargo workspace (57c5291), first unit port shared/errors (349736f, 790/790 cases), fake provider (83ace1a).
-- Running: core data types fix round, oracle storage slice, two more unit ports (shortcuts, language pair).
-- The test host is back since 16:50: the build image and a baseline run of today's gates are under way.
-- Next: proof infrastructure (oracle harness, case corpus) and the cargo workspace.
+- Wave 0 is done: behavior inventory, verified platform research, the core API contract, 125 shared UI scenarios, the build image.
+- Proof infrastructure in the branch: the cargo workspace, the fake provider, and the first unit port (shared/errors, 790 of 790 recorded cases exact). The storage oracle, the core data types and the shortcuts port are in fix rounds after review.
+- Defaults set while the owner is away: ADR-011 to ADR-014; open questions Q9, Q12 to Q17 wait for the owner.
+- Next: oracle slices for providers and documents, the hand-ported core modules (errors, settings, history), more unit ports.
 
 ## Workers (wave 0, launched 2026-11-30)
 
@@ -59,10 +55,10 @@
 | D1 | qw-rn-devimage | rn/devimage | rust/docker/dev.Dockerfile, image translator/dev:1, container translator-tests | done 17:05 (run ended on a plan line before typecheck/lint/e2e; I ran those) |
 | W1 | qw-rn-workspace(2) | rn/workspace | cargo workspace skeleton | committed 57c5291: gates green at adddf40 (fmt, clippy, 3 tests); stand-in review fixed; Opus final review MERGE. Follow-ups in MAP (RN-05b, RN-20, RN-21) |
 | O2 | qw-rn-fake(2,3) | rn/fake | fake provider (ADR-013) | committed (gates green at b3ed898, Opus re-review MERGE). Follow-ups for the harness tasks: an abandoned upload leaves a null slot that hides later log entries until `__reset` (log.ts:76); a throw in buildLogEntry would leave `pending` raised (server.ts:128, unreachable today) |
-| O1 | qw-rn-oracle | rn/oracle | tests/parity/oracle: Electron stub, clock, ids, JSON-lines entry, storage channels | running since 17:15 |
+| O1 | qw-rn-oracle(2) | rn/oracle | tests/parity/oracle: Electron stub, clock, ids, JSON-lines entry, storage channels | 9526fa0: my gates green (1114 tests, typecheck, lint; bundle smoke ok); stand-in review: 5 minor + 2 nit, chief one control lines racing a suspended call (nondeterministic transcripts). Fix round qw-rn-oracle2 since 18:58 |
 | E1 | qw-rn-errors(2,3) | rn/errors | layer-1 port of shared/errors/ (rust/errors-rs) | committed 349736f: all ten gates exit 0 at 846ecab (fmt, clippy, cargo test, rust-anything build/diff 790/790/gate with 51 fresh + 150 perturbed, pnpm install/lint/typecheck/test 115 files 1107 passed) |
 | T1 | qw-rn-types(2,3) | rn/types | rust/app DTO types + CoreError | 25da9b0: gates green (app 61); Opus final review HOLD: history add/list/toggle inputs still strict, no SettingsFile shell, Value numbers print 1.0/1e21. Port rule logged in MAP. Fix round qw-rn-types3 since 18:49 |
-| E2 | qw-rn-shortcuts | rn/shortcuts | layer-1 port of shared/shortcuts/ (rust/shortcuts-rs, ADR-014 shape) | running since 18:30 |
+| E2 | qw-rn-shortcuts | rn/shortcuts | layer-1 port of shared/shortcuts/ (rust/shortcuts-rs) | c5e6f70: 2 of 5 exports ported (formatter, keycode), 491/491 exact, gate passed (report); 3 stay in TS (RN-19 hand port). My gates and stand-in review running |
 | E3 | qw-rn-langpair | rn/langpair | layer-1 port of shared/translation/ | stopped 18:35, nothing written: rust-anything cannot bridge it (`bridgeable: 0`, types outside the unit). Moved to a hand port in RN-16 |
 
 Worktrees: `.worktrees/rn-<slug>` (self-ignoring `.worktrees/.gitignore`), all at c37fa58. Briefs and outputs: session scratchpad, `prompt-rn-<slug>.txt`, `rn-<slug>.*`. Launched 16:18; stall watcher `status.py --until-attention qw-rn-` in the background.

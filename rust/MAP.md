@@ -44,7 +44,7 @@ States: `open`, `claimed by <session> <date>`, `done (<commit>)`.
 | RN-16 | provider registry, switching, capability gate, language catalog; language pair rules (shared/translation/language-pair.ts: not bridgeable, its types sit in shared/types/, so hand-ported into rust/app with its unit tests ported and the UI scenarios as proof) | open |
 | RN-17 | translation service: translate, cancel, detect | open |
 | RN-18 | documents workflow | open |
-| RN-19 | quick-translate controller + shortcut parsing | open |
+| RN-19 | quick-translate controller + shortcut parsing: parseQuickTranslateShortcut, validateQuickTranslateShortcut, formatShortcutForDisplay stay in TypeScript under rust-anything (NodeJS type, instanceof): hand-port into rust/app; formatQuickTranslateShortcut and resolveUiohookKeycode ported in rust/shortcuts-rs | open |
 | RN-20 | `rust/harness` binary, contract replay 100% | open |
 
 ## Wave 3 - macOS app (`macos/`)

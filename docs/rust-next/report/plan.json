@@ -36,6 +36,17 @@
   "R2",
   "R4",
   "R5",
+  "C1",
+  "V1",
+  "V2",
+  "V3",
+  "F1",
+  "S1b",
+  "S1a",
+  "D1",
+  "W1",
+  "E1",
+  "O2",
   {
    "title": "Feature branch into develop",
    "mr": null
@@ -181,10 +192,11 @@
    "status": "progress",
    "branch": "rn/contract",
    "criteria": [
-    0,
+    1,
     1
    ],
-   "estimate_h": 2
+   "estimate_h": 2,
+   "mr": "https://github.com/Nks/opentranslate/commit/bf19ec0f8d420c036994d7022fcdd97071105615"
   },
   {
    "id": "V1",
@@ -193,9 +205,10 @@
    "status": "progress",
    "branch": "rn/vf-macos",
    "criteria": [
-    0,
+    1,
     1
-   ]
+   ],
+   "mr": "https://github.com/Nks/opentranslate/commit/9395624c4ab1f3606025ce66e2990ff243cd079b"
   },
   {
    "id": "V2",
@@ -204,9 +217,10 @@
    "status": "progress",
    "branch": "rn/vf-linux",
    "criteria": [
-    0,
+    1,
     1
-   ]
+   ],
+   "mr": "https://github.com/Nks/opentranslate/commit/e7aaa93a9c935173e16a30ec590e829e6e58a6b8"
   },
   {
    "id": "V3",
@@ -215,9 +229,10 @@
    "status": "progress",
    "branch": "rn/vf-desktop",
    "criteria": [
-    0,
+    1,
     1
-   ]
+   ],
+   "mr": "https://github.com/Nks/opentranslate/commit/e1a8598aafd09d19dad6095db80eddbcb08956d1"
   },
   {
    "id": "S1a",
@@ -226,10 +241,11 @@
    "status": "progress",
    "branch": "rn/sc-main",
    "criteria": [
-    0,
+    1,
     1
    ],
-   "estimate_h": 2
+   "estimate_h": 2,
+   "mr": "https://github.com/Nks/opentranslate/commit/d3f0682206f040b55fa4779666649d2199636706"
   },
   {
    "id": "S1b",
@@ -238,10 +254,11 @@
    "status": "progress",
    "branch": "rn/sc-screens",
    "criteria": [
-    0,
+    1,
     1
    ],
-   "estimate_h": 2
+   "estimate_h": 2,
+   "mr": "https://github.com/Nks/opentranslate/commit/b776fa8dd207d22331d7bf70543698ad0b59fcd9"
   },
   {
    "id": "F1",
@@ -250,21 +267,97 @@
    "status": "progress",
    "branch": "rn/gauth",
    "criteria": [
+    1,
+    1
+   ],
+   "mr": "https://github.com/Nks/opentranslate/commit/37f568f87f6b9ac5265fc2a2e8b8e248496f8268"
+  },
+  {
+   "id": "D1",
+   "ticket": "RN-04",
+   "title": "Test host image and baseline gates",
+   "status": "progress",
+   "mr": "https://github.com/Nks/opentranslate/commit/c4da11718d83639d31380be803b12e19dd078217",
+   "criteria": [
+    1,
+    1
+   ],
+   "branch": "feature/rust-next"
+  },
+  {
+   "id": "W1",
+   "ticket": "RN-05",
+   "title": "Cargo workspace skeleton",
+   "status": "progress",
+   "mr": "https://github.com/Nks/opentranslate/commit/57c52912a065c82562975fc9aa182d1cf049ad02",
+   "criteria": [
+    1,
+    1
+   ],
+   "branch": "feature/rust-next"
+  },
+  {
+   "id": "O2",
+   "ticket": "RN-06",
+   "title": "Fake provider (ADR-013)",
+   "status": "progress",
+   "mr": "https://github.com/Nks/opentranslate/commit/83ace1a07d549a4d072c123733450d644dbac14e",
+   "criteria": [
+    1,
+    1
+   ],
+   "branch": "feature/rust-next"
+  },
+  {
+   "id": "O1",
+   "ticket": "RN-06",
+   "title": "Oracle: storage channels",
+   "status": "progress",
+   "branch": "rn/oracle",
+   "criteria": [
     0,
     1
    ]
   },
   {
-   "id": "RN-04",
-   "ticket": "RN-04",
-   "title": "Test host image: Rust, GTK4, Node, rust-anything, Xvfb",
-   "status": "todo"
+   "id": "E1",
+   "ticket": "RN-08",
+   "title": "Unit port: shared/errors (790/790)",
+   "status": "progress",
+   "mr": "https://github.com/Nks/opentranslate/commit/349736f7c6ec4f73697c6b4395301d64a1a03e69",
+   "criteria": [
+    1,
+    1
+   ],
+   "branch": "feature/rust-next"
   },
   {
-   "id": "RN-05",
-   "ticket": "RN-05",
-   "title": "Cargo workspace skeleton and CI jobs",
-   "status": "todo"
+   "id": "E2",
+   "ticket": "RN-08",
+   "title": "Unit port: shared/shortcuts (2 of 5 exports)",
+   "status": "progress",
+   "branch": "rn/shortcuts",
+   "criteria": [
+    0,
+    1
+   ]
+  },
+  {
+   "id": "E3",
+   "ticket": "RN-08",
+   "title": "Unit port: shared/translation (not bridgeable, moved to RN-16)",
+   "status": "dropped"
+  },
+  {
+   "id": "T1",
+   "ticket": "RN-10",
+   "title": "Core data types and error model",
+   "status": "progress",
+   "branch": "rn/types",
+   "criteria": [
+    0,
+    1
+   ]
   },
   {
    "id": "RN-06",

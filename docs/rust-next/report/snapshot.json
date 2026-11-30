@@ -1,17 +1,17 @@
 {
- "read_at": "2026-11-30T16:42:52-05:00",
+ "read_at": "2026-11-30T18:57:24-05:00",
  "sprints": [
   {
    "name": "Wave 0 - inventory and research",
-   "state": "active"
+   "state": "closed"
   },
   {
    "name": "Wave 1 - proof infrastructure",
-   "state": "future"
+   "state": "active"
   },
   {
    "name": "Wave 2 - core",
-   "state": "future"
+   "state": "active"
   },
   {
    "name": "Wave 3 - macOS app",
@@ -38,22 +38,22 @@
    "sprint": "Wave 0 - inventory and research"
   },
   "RN-03": {
-   "status": "In Progress",
+   "status": "Done",
    "estimate_h": 8,
    "sprint": "Wave 0 - inventory and research"
   },
   "RN-04": {
-   "status": "To Do",
+   "status": "Done",
    "estimate_h": 4,
    "sprint": "Wave 0 - inventory and research"
   },
   "RN-05": {
-   "status": "In Progress",
+   "status": "Done",
    "estimate_h": 4,
    "sprint": "Wave 0 - inventory and research"
   },
   "RN-06": {
-   "status": "To Do",
+   "status": "In Progress",
    "estimate_h": 12,
    "sprint": "Wave 1 - proof infrastructure"
   },
@@ -63,12 +63,12 @@
    "sprint": "Wave 1 - proof infrastructure"
   },
   "RN-08": {
-   "status": "To Do",
+   "status": "In Progress",
    "estimate_h": 8,
    "sprint": "Wave 1 - proof infrastructure"
   },
   "RN-10": {
-   "status": "To Do",
+   "status": "In Progress",
    "estimate_h": 6,
    "sprint": "Wave 2 - core"
   },
@@ -213,6 +213,61 @@
    "state": "merged",
    "target": "feature branch",
    "merged_at": "2026-11-30T16:41:06-05:00"
+  },
+  "https://github.com/Nks/opentranslate/commit/bf19ec0f8d420c036994d7022fcdd97071105615": {
+   "state": "merged",
+   "target": "feature branch",
+   "merged_at": "2026-11-30T17:13:25-05:00"
+  },
+  "https://github.com/Nks/opentranslate/commit/9395624c4ab1f3606025ce66e2990ff243cd079b": {
+   "state": "merged",
+   "target": "feature branch",
+   "merged_at": "2026-11-30T16:49:23-05:00"
+  },
+  "https://github.com/Nks/opentranslate/commit/e7aaa93a9c935173e16a30ec590e829e6e58a6b8": {
+   "state": "merged",
+   "target": "feature branch",
+   "merged_at": "2026-11-30T16:59:07-05:00"
+  },
+  "https://github.com/Nks/opentranslate/commit/e1a8598aafd09d19dad6095db80eddbcb08956d1": {
+   "state": "merged",
+   "target": "feature branch",
+   "merged_at": "2026-11-30T17:04:42-05:00"
+  },
+  "https://github.com/Nks/opentranslate/commit/d3f0682206f040b55fa4779666649d2199636706": {
+   "state": "merged",
+   "target": "feature branch",
+   "merged_at": "2026-11-30T17:12:20-05:00"
+  },
+  "https://github.com/Nks/opentranslate/commit/b776fa8dd207d22331d7bf70543698ad0b59fcd9": {
+   "state": "merged",
+   "target": "feature branch",
+   "merged_at": "2026-11-30T17:11:56-05:00"
+  },
+  "https://github.com/Nks/opentranslate/commit/37f568f87f6b9ac5265fc2a2e8b8e248496f8268": {
+   "state": "merged",
+   "target": "feature branch",
+   "merged_at": "2026-11-30T17:04:09-05:00"
+  },
+  "https://github.com/Nks/opentranslate/commit/c4da11718d83639d31380be803b12e19dd078217": {
+   "state": "merged",
+   "target": "feature branch",
+   "merged_at": "2026-11-30T17:06:09-05:00"
+  },
+  "https://github.com/Nks/opentranslate/commit/57c52912a065c82562975fc9aa182d1cf049ad02": {
+   "state": "merged",
+   "target": "feature branch",
+   "merged_at": "2026-11-30T17:35:11-05:00"
+  },
+  "https://github.com/Nks/opentranslate/commit/83ace1a07d549a4d072c123733450d644dbac14e": {
+   "state": "merged",
+   "target": "feature branch",
+   "merged_at": "2026-11-30T18:30:00-05:00"
+  },
+  "https://github.com/Nks/opentranslate/commit/349736f7c6ec4f73697c6b4395301d64a1a03e69": {
+   "state": "merged",
+   "target": "feature branch",
+   "merged_at": "2026-11-30T18:28:28-05:00"
   }
  }
 }
