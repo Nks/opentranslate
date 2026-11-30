@@ -1,0 +1,658 @@
+[
+  {
+    "id": "documents-01",
+    "title": "With no enabled provider the Documents screen shows the empty state and no workspace",
+    "spec": "10.4",
+    "sources": [
+      "rust/research/ui-screens.md: 7.6 Empty provider state (app/components/EmptyProviderState.vue, app/pages/documents.vue:49-51, :147)",
+      "rust/research/ipc-documents.md: 1. status rule 1 (electron/services/documents/service.ts:57-61)"
+    ],
+    "tags": [],
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "press", "target": { "role": "link", "name": "Documents" } },
+      { "do": "wait-for", "target": { "role": "heading", "name": "Configure a provider to start translating" } },
+      { "do": "expect-text", "text": "OpenTranslate Desktop needs a configured translation provider before it can translate text. Open Settings to enable Google Cloud Translation or LibreTranslate." },
+      { "do": "wait-for", "target": { "role": "button", "name": "Open provider settings" } },
+      { "do": "expect-absent", "target": { "role": "status", "name": "Document capability" } },
+      { "do": "expect-absent", "target": { "role": "button", "name": "Choose file" } },
+      { "do": "expect-absent", "target": { "role": "button", "name": "Translate document" } }
+    ]
+  },
+  {
+    "id": "documents-02",
+    "title": "A supported fake deployment translates a picked file and reports the saved output",
+    "spec": "10.4",
+    "sources": [
+      "rust/research/ui-screens.md: 7.3 Capability indicator, 7.4 Drop zone, 7.5 Translate action and result",
+      "rust/research/ipc-documents.md: 7.3 formats normalization (shared/documents/formats.ts:13-18)",
+      "rust/research/ipc-documents.md: 7.6 output naming (electron/services/documents/service.ts:69-78)",
+      "rust/research/ipc-documents.md: 7.4 upload shape (electron/providers/libretranslate/http-client.ts:170-189)"
+    ],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [{ "code": "en", "name": "English", "targets": ["es", "pt", "de", "ru"] }, { "code": "es", "name": "Spanish", "targets": ["en", "pt", "de", "ru"] }, { "code": "pt", "name": "Portuguese", "targets": ["en", "es", "de", "ru"] }, { "code": "de", "name": "German", "targets": ["en", "es", "pt", "ru"] }, { "code": "ru", "name": "Russian", "targets": ["en", "es", "pt", "de"] }] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": true, "supportedFilesFormat": [".TXT", "odt"] } },
+        { "match": "POST /translate_file", "status": 200, "headers": {}, "body": { "translatedFileUrl": "<origin>/download_file/0b9e.notes.txt" } },
+        { "match": "GET /download_file/0b9e.notes.txt", "status": 200, "headers": { "Content-Type": "application/octet-stream" }, "body": "Bonjour le monde" }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "switch-provider", "id": "libretranslate" },
+      { "do": "restart" },
+      { "do": "press", "target": { "role": "link", "name": "Documents" } },
+      { "do": "wait-for", "target": { "role": "status", "name": "Document capability" } },
+      { "do": "expect-text", "target": { "role": "status", "name": "Document capability" }, "text": "Document translation available" },
+      { "do": "wait-for", "target": { "role": "list", "name": "Supported formats" } },
+      { "do": "expect-text", "target": { "role": "list", "name": "Supported formats" }, "text": ".txt" },
+      { "do": "expect-text", "target": { "role": "list", "name": "Supported formats" }, "text": ".odt" },
+      { "do": "expect-enabled", "target": { "role": "button", "name": "Choose file" }, "enabled": true },
+      { "do": "pick-file", "fixture": "notes.txt" },
+      { "do": "wait-for", "target": { "role": "text", "name": "Selected document" } },
+      { "do": "expect-text", "target": { "role": "text", "name": "Selected document" }, "text": "notes.txt" },
+      { "do": "expect-text", "target": { "role": "button", "name": "Choose file" }, "text": "Choose another file" },
+      { "do": "expect-text", "target": { "role": "button", "name": "Translate document" }, "text": "Translate to Russian" },
+      { "do": "expect-enabled", "target": { "role": "button", "name": "Translate document" }, "enabled": true },
+      { "do": "press", "target": { "role": "button", "name": "Translate document" } },
+      { "do": "wait-for", "text": "Translation saved" },
+      { "do": "wait-for", "target": { "role": "button", "name": "Show in folder" } },
+      { "do": "expect-file-exists", "name": "notes.ru.translated.txt" },
+      { "do": "press", "target": { "role": "button", "name": "Copy output path" } },
+      { "do": "expect-text", "target": { "role": "button", "name": "Copy output path" }, "text": "Copied" }
+    ]
+  },
+  {
+    "id": "documents-03",
+    "title": "Google reports no document support and the whole workflow is disabled with that reason",
+    "spec": "10.4",
+    "sources": [
+      "rust/research/ipc-documents.md: 1. status rule 2 (electron/services/documents/service.ts:63-67, electron/providers/google/adapter.ts:126-134)",
+      "rust/research/ui-screens.md: 7.3 Capability indicator, 7.4 Drop zone, 7.5 blocked reasons"
+    ],
+    "tags": ["google"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /language/translate/v2/languages", "status": 200, "headers": {}, "body": { "data": { "languages": [{ "language": "en", "name": "English" }, { "language": "es", "name": "Spanish" }] } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "google", "sourceSelection": { "mode": "auto" }, "targetLanguage": "es" } }, "providers": { "google": { "enabled": true, "authMode": "api-key" } } } },
+      { "do": "switch-provider", "id": "google" },
+      { "do": "restart" },
+      { "do": "press", "target": { "role": "link", "name": "Documents" } },
+      { "do": "wait-for", "target": { "role": "status", "name": "Document capability" } },
+      { "do": "expect-text", "target": { "role": "status", "name": "Document capability" }, "text": "Document translation not supported by this provider" },
+      { "do": "expect-absent", "target": { "role": "list", "name": "Supported formats" } },
+      { "do": "expect-enabled", "target": { "role": "button", "name": "Choose file" }, "enabled": false, "reason": "Document translation is unavailable" },
+      { "do": "expect-text", "text": "Document translation is unavailable" },
+      { "do": "expect-enabled", "target": { "role": "button", "name": "Translate document" }, "enabled": false, "reason": "Document translation not supported by this provider" }
+    ]
+  },
+  {
+    "id": "documents-04",
+    "title": "A LibreTranslate deployment with filesTranslation false reports the same unsupported line",
+    "spec": "10.4",
+    "sources": [
+      "rust/research/ipc-documents.md: 7.3 LibreTranslate source of truth (electron/providers/libretranslate/mapper.ts:131-133)",
+      "rust/research/ipc-documents.md: 11. case status-disabled-flag"
+    ],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [{ "code": "en", "name": "English", "targets": ["es", "ru"] }, { "code": "ru", "name": "Russian", "targets": ["en"] }] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "switch-provider", "id": "libretranslate" },
+      { "do": "restart" },
+      { "do": "press", "target": { "role": "link", "name": "Documents" } },
+      { "do": "wait-for", "target": { "role": "status", "name": "Document capability" } },
+      { "do": "expect-text", "target": { "role": "status", "name": "Document capability" }, "text": "Document translation not supported by this provider" },
+      { "do": "expect-enabled", "target": { "role": "button", "name": "Translate document" }, "enabled": false, "reason": "Document translation not supported by this provider" }
+    ]
+  },
+  {
+    "id": "documents-05",
+    "title": "A 404 on /frontend/settings means no file API, reported as unsupported not as an error",
+    "spec": "10.4",
+    "sources": [
+      "rust/research/ipc-documents.md: 7.3 (electron/providers/libretranslate/http-client.ts:152-157)",
+      "rust/research/ipc-documents.md: 11. case status-404"
+    ],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [{ "code": "en", "name": "English", "targets": ["ru"] }, { "code": "ru", "name": "Russian", "targets": ["en"] }] },
+        { "match": "GET /frontend/settings", "status": 404, "headers": {}, "body": { "error": "not found" } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "switch-provider", "id": "libretranslate" },
+      { "do": "restart" },
+      { "do": "press", "target": { "role": "link", "name": "Documents" } },
+      { "do": "wait-for", "target": { "role": "status", "name": "Document capability" } },
+      { "do": "expect-text", "target": { "role": "status", "name": "Document capability" }, "text": "Document translation not supported by this provider" },
+      { "do": "expect-absent", "target": { "role": "list", "name": "Supported formats" } }
+    ]
+  },
+  {
+    "id": "documents-06",
+    "title": "A capability probe that answers a non-object body surfaces the invalid-response line, not unsupported",
+    "spec": "10.4",
+    "sources": [
+      "rust/research/ipc-documents.md: 1. error table (electron/providers/libretranslate/mapper.ts:121-127)",
+      "rust/research/ipc-documents.md: 11. case status-bad-shape",
+      "rust/research/ipc-translation.md: 4.2 friendly text (shared/errors/format.ts:5-26)"
+    ],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [{ "code": "en", "name": "English", "targets": ["ru"] }, { "code": "ru", "name": "Russian", "targets": ["en"] }] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": 42 }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "switch-provider", "id": "libretranslate" },
+      { "do": "restart" },
+      { "do": "press", "target": { "role": "link", "name": "Documents" } },
+      { "do": "wait-for", "target": { "role": "status", "name": "Document capability" } },
+      { "do": "expect-text", "target": { "role": "status", "name": "Document capability" }, "text": "Provider returned an unexpected response." },
+      { "do": "expect-enabled", "target": { "role": "button", "name": "Choose file" }, "enabled": false, "reason": "Document translation is unavailable" }
+    ]
+  },
+  {
+    "id": "documents-07",
+    "title": "Format badges show the normalized list: lowercased, dot-prefixed, deduped, invalid entries dropped",
+    "spec": "10.4",
+    "sources": [
+      "rust/research/ipc-documents.md: 7.3 formats normalization (shared/documents/formats.ts:1, :13-18, :25-43)",
+      "rust/research/ipc-documents.md: 11. case status-formats-normalized"
+    ],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [{ "code": "en", "name": "English", "targets": ["ru"] }, { "code": "ru", "name": "Russian", "targets": ["en"] }] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": true, "supportedFilesFormat": ["TXT", "pdf", "pdf", "bad..name", "waytoolongextension1234567890"] } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "switch-provider", "id": "libretranslate" },
+      { "do": "restart" },
+      { "do": "press", "target": { "role": "link", "name": "Documents" } },
+      { "do": "wait-for", "target": { "role": "list", "name": "Supported formats" } },
+      { "do": "expect-text", "target": { "role": "list", "name": "Supported formats" }, "text": ".txt" },
+      { "do": "expect-text", "target": { "role": "list", "name": "Supported formats" }, "text": ".pdf" },
+      { "do": "expect-text", "target": { "role": "status", "name": "Document capability" }, "text": "Document translation available" }
+    ]
+  },
+  {
+    "id": "documents-08",
+    "title": "With a supported provider but no file the translate button is off and says why",
+    "spec": "10.4",
+    "sources": [
+      "rust/research/ui-screens.md: 7.5 blocked reason table (app/composables/useDocumentTranslation.ts:68-88)",
+      "rust/research/ui-screens.md: 7.4 Drop zone (app/components/DocumentDropZone.vue:25-27)"
+    ],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [{ "code": "en", "name": "English", "targets": ["ru"] }, { "code": "ru", "name": "Russian", "targets": ["en"] }] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": true, "supportedFilesFormat": [".TXT", "odt"] } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "switch-provider", "id": "libretranslate" },
+      { "do": "restart" },
+      { "do": "press", "target": { "role": "link", "name": "Documents" } },
+      { "do": "wait-for", "target": { "role": "status", "name": "Document capability" } },
+      { "do": "expect-text", "text": "Drop a document here" },
+      { "do": "expect-absent", "target": { "role": "text", "name": "Selected document" } },
+      { "do": "expect-text", "target": { "role": "button", "name": "Translate document" }, "text": "Translate to Russian" },
+      { "do": "expect-enabled", "target": { "role": "button", "name": "Translate document" }, "enabled": false, "reason": "Choose or drop a document first." }
+    ]
+  },
+  {
+    "id": "documents-09",
+    "title": "A catalog with no target-capable language leaves the target unset and the button plain",
+    "spec": "10.4",
+    "sources": [
+      "rust/research/ipc-translation.md: 3.2 languages mapping (electron/providers/libretranslate/mapper.ts:62-67)",
+      "rust/research/ui-main.md: 4.3 step 4 pickFirstSupportedTarget (app/composables/useTranslation.ts:148-159)",
+      "rust/research/ui-screens.md: 7.2 header selectors (app/components/LanguageSelector.vue:99-119)"
+    ],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [{ "code": "en", "name": "English", "targets": [] }] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": true, "supportedFilesFormat": [".TXT"] } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": null } }, "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "switch-provider", "id": "libretranslate" },
+      { "do": "restart" },
+      { "do": "press", "target": { "role": "link", "name": "Documents" } },
+      { "do": "wait-for", "target": { "role": "status", "name": "Document capability" } },
+      { "do": "expect-value", "target": { "role": "combobox", "name": "Target language" }, "value": "Provider has no languages" },
+      { "do": "expect-enabled", "target": { "role": "combobox", "name": "Target language" }, "enabled": false },
+      { "do": "pick-file", "fixture": "notes.txt" },
+      { "do": "wait-for", "target": { "role": "text", "name": "Selected document" } },
+      { "do": "expect-text", "target": { "role": "button", "name": "Translate document" }, "text": "Translate" },
+      { "do": "expect-enabled", "target": { "role": "button", "name": "Translate document" }, "enabled": false, "reason": "Select a target language." }
+    ]
+  },
+  {
+    "id": "documents-10",
+    "title": "Picking an extension the provider does not accept raises the alert with its category and raw detail",
+    "spec": "10.4",
+    "sources": [
+      "rust/research/ipc-documents.md: 7.1 step 6 (electron/services/documents/source-file.ts:155-169)",
+      "rust/research/ipc-documents.md: 11. case pick-extension-mismatch",
+      "rust/research/ui-screens.md: 7.7 Error panel (app/components/DocumentErrorPanel.vue:32-86)"
+    ],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [{ "code": "en", "name": "English", "targets": ["ru"] }, { "code": "ru", "name": "Russian", "targets": ["en"] }] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": true, "supportedFilesFormat": [".TXT", "odt"] } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "switch-provider", "id": "libretranslate" },
+      { "do": "restart" },
+      { "do": "press", "target": { "role": "link", "name": "Documents" } },
+      { "do": "wait-for", "target": { "role": "status", "name": "Document capability" } },
+      { "do": "pick-file", "fixture": "report.pdf" },
+      { "do": "wait-for", "text": "This file type is not supported for translation." },
+      { "do": "expect-text", "target": { "role": "text", "name": "Error category" }, "text": "Unsupported document type" },
+      { "do": "press", "target": { "role": "button", "name": "Show error details" } },
+      { "do": "expect-text", "target": { "role": "text", "name": "Full error detail" }, "text": "document: unsupported file type \".pdf\" — Supported formats: .txt, .odt" },
+      { "do": "wait-for", "target": { "role": "button", "name": "Copy error details" } },
+      { "do": "press", "target": { "role": "button", "name": "Dismiss error" } },
+      { "do": "expect-absent", "target": { "role": "text", "name": "This file type is not supported for translation." } },
+      { "do": "expect-absent", "target": { "role": "text", "name": "Selected document" } },
+      { "do": "expect-enabled", "target": { "role": "button", "name": "Translate document" }, "enabled": false, "reason": "Choose or drop a document first." }
+    ]
+  },
+  {
+    "id": "documents-11",
+    "title": "A zero-byte document is rejected with the empty-file line under the unsupported category",
+    "spec": "10.4",
+    "sources": [
+      "rust/research/ipc-documents.md: 7.1 step 5 (electron/services/documents/source-file.ts:109-114)",
+      "rust/research/ipc-documents.md: 11. case pick-empty-file"
+    ],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [{ "code": "en", "name": "English", "targets": ["ru"] }, { "code": "ru", "name": "Russian", "targets": ["en"] }] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": true, "supportedFilesFormat": [".TXT"] } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "switch-provider", "id": "libretranslate" },
+      { "do": "restart" },
+      { "do": "press", "target": { "role": "link", "name": "Documents" } },
+      { "do": "wait-for", "target": { "role": "status", "name": "Document capability" } },
+      { "do": "pick-file", "fixture": "empty.txt" },
+      { "do": "wait-for", "text": "This file type is not supported for translation." },
+      { "do": "expect-text", "target": { "role": "text", "name": "Error category" }, "text": "Unsupported document type" },
+      { "do": "press", "target": { "role": "button", "name": "Show error details" } },
+      { "do": "expect-text", "target": { "role": "text", "name": "Full error detail" }, "text": "document: file is empty — Pick a non-empty document." }
+    ]
+  },
+  {
+    "id": "documents-12",
+    "title": "A file that cannot be opened reports the internal-app line and never names the path",
+    "spec": "10.4",
+    "sources": [
+      "rust/research/ipc-documents.md: 7.1 step 3 (electron/services/documents/source-file.ts:60-66)",
+      "rust/research/ipc-documents.md: 11. case pick-missing",
+      "rust/research/ipc-translation.md: 4.2 friendly text (shared/errors/format.ts:5-26)"
+    ],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [{ "code": "en", "name": "English", "targets": ["ru"] }, { "code": "ru", "name": "Russian", "targets": ["en"] }] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": true, "supportedFilesFormat": [".TXT"] } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "switch-provider", "id": "libretranslate" },
+      { "do": "restart" },
+      { "do": "press", "target": { "role": "link", "name": "Documents" } },
+      { "do": "wait-for", "target": { "role": "status", "name": "Document capability" } },
+      { "do": "pick-file", "fixture": "missing.txt" },
+      { "do": "wait-for", "text": "Something went wrong. See details for the underlying error." },
+      { "do": "expect-text", "target": { "role": "text", "name": "Error category" }, "text": "Internal app error" },
+      { "do": "press", "target": { "role": "button", "name": "Show error details" } },
+      { "do": "expect-text", "target": { "role": "text", "name": "Full error detail" }, "text": "document: file could not be opened — Pick the file again." },
+      { "do": "expect-absent", "target": { "role": "text", "name": "missing.txt" } }
+    ]
+  },
+  {
+    "id": "documents-13",
+    "title": "Choosing a directory is refused as not a regular file",
+    "spec": "10.4",
+    "sources": [
+      "rust/research/ipc-documents.md: 7.1 step 5 (electron/services/documents/source-file.ts:101-108)",
+      "rust/research/ipc-documents.md: 11. case pick-directory"
+    ],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [{ "code": "en", "name": "English", "targets": ["ru"] }, { "code": "ru", "name": "Russian", "targets": ["en"] }] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": true, "supportedFilesFormat": [".TXT"] } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "switch-provider", "id": "libretranslate" },
+      { "do": "restart" },
+      { "do": "press", "target": { "role": "link", "name": "Documents" } },
+      { "do": "wait-for", "target": { "role": "status", "name": "Document capability" } },
+      { "do": "pick-file", "fixture": "a-directory" },
+      { "do": "wait-for", "text": "This file type is not supported for translation." },
+      { "do": "expect-text", "target": { "role": "text", "name": "Error category" }, "text": "Unsupported document type" },
+      { "do": "press", "target": { "role": "button", "name": "Show error details" } },
+      { "do": "expect-text", "target": { "role": "text", "name": "Full error detail" }, "text": "document: not a regular file — Pick a document file." }
+    ]
+  },
+  {
+    "id": "documents-14",
+    "title": "Escape dismisses a shown error panel anywhere on the page",
+    "spec": "10.4",
+    "sources": [
+      "rust/research/ui-screens.md: 7.7 Error panel (app/pages/documents.vue:89-91)",
+      "rust/research/ui-screens.md: 8. Documents scenario 38"
+    ],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [{ "code": "en", "name": "English", "targets": ["ru"] }, { "code": "ru", "name": "Russian", "targets": ["en"] }] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": true, "supportedFilesFormat": [".TXT"] } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "switch-provider", "id": "libretranslate" },
+      { "do": "restart" },
+      { "do": "press", "target": { "role": "link", "name": "Documents" } },
+      { "do": "wait-for", "target": { "role": "status", "name": "Document capability" } },
+      { "do": "pick-file", "fixture": "report.pdf" },
+      { "do": "wait-for", "text": "This file type is not supported for translation." },
+      { "do": "press-key", "key": "Escape", "modifiers": [] },
+      { "do": "expect-absent", "target": { "role": "text", "name": "This file type is not supported for translation." } }
+    ]
+  },
+  {
+    "id": "documents-15",
+    "title": "Switching provider on the page clears the selection and re-checks capability",
+    "spec": "10.4",
+    "sources": [
+      "rust/research/ui-screens.md: 7.2 header (app/pages/documents.vue:75-78), 7.4",
+      "rust/research/ipc-documents.md: 6. what clears a selection item 2 (app/composables/useDocumentTranslation.ts:121-126)"
+    ],
+    "tags": ["google", "libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [{ "code": "en", "name": "English", "targets": ["ru"] }, { "code": "ru", "name": "Russian", "targets": ["en"] }] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": true, "supportedFilesFormat": [".TXT"] } },
+        { "match": "GET /language/translate/v2/languages", "status": 200, "headers": {}, "body": { "data": { "languages": [{ "language": "en", "name": "English" }, { "language": "es", "name": "Spanish" }] } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "google": { "enabled": true, "authMode": "api-key" }, "libretranslate": { "enabled": true } } } },
+      { "do": "switch-provider", "id": "libretranslate" },
+      { "do": "restart" },
+      { "do": "press", "target": { "role": "link", "name": "Documents" } },
+      { "do": "wait-for", "target": { "role": "status", "name": "Document capability" } },
+      { "do": "pick-file", "fixture": "notes.txt" },
+      { "do": "wait-for", "target": { "role": "text", "name": "Selected document" } },
+      { "do": "select", "target": { "role": "combobox", "name": "Translation provider" }, "option": "Google Cloud Translation" },
+      { "do": "expect-absent", "target": { "role": "text", "name": "Selected document" } },
+      { "do": "expect-absent", "target": { "role": "button", "name": "Show in folder" } },
+      { "do": "expect-text", "target": { "role": "status", "name": "Document capability" }, "text": "Document translation not supported by this provider" },
+      { "do": "expect-enabled", "target": { "role": "button", "name": "Choose file" }, "enabled": false, "reason": "Document translation is unavailable" }
+    ]
+  },
+  {
+    "id": "documents-16",
+    "title": "A target the new catalog lacks falls back to its first target-capable language",
+    "spec": "10.4",
+    "sources": [
+      "rust/research/ipc-translation.md: 2.2.1 revalidateSelection (electron/services/language-catalog/catalog.ts:41-71)",
+      "rust/research/ui-main.md: 4.3 Reconcile on provider switch (app/composables/useTranslation.ts:178-189)"
+    ],
+    "tags": ["google", "libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [{ "code": "en", "name": "English", "targets": ["ru"] }, { "code": "ru", "name": "Russian", "targets": ["en"] }] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": true, "supportedFilesFormat": [".TXT"] } },
+        { "match": "GET /language/translate/v2/languages", "status": 200, "headers": {}, "body": { "data": { "languages": [{ "language": "en", "name": "English" }, { "language": "es", "name": "Spanish" }] } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "google": { "enabled": true, "authMode": "api-key" }, "libretranslate": { "enabled": true } } } },
+      { "do": "switch-provider", "id": "libretranslate" },
+      { "do": "restart" },
+      { "do": "press", "target": { "role": "link", "name": "Documents" } },
+      { "do": "wait-for", "target": { "role": "status", "name": "Document capability" } },
+      { "do": "expect-value", "target": { "role": "combobox", "name": "Target language" }, "value": "Russian" },
+      { "do": "expect-value", "target": { "role": "combobox", "name": "Source language" }, "value": "Auto Detect" },
+      { "do": "select", "target": { "role": "combobox", "name": "Translation provider" }, "option": "Google Cloud Translation" },
+      { "do": "expect-value", "target": { "role": "combobox", "name": "Target language" }, "value": "English" },
+      { "do": "expect-value", "target": { "role": "combobox", "name": "Source language" }, "value": "Auto Detect" }
+    ]
+  },
+  {
+    "id": "documents-17",
+    "title": "Source language picks an explicit entry and returns to Auto Detect with no provider call",
+    "spec": "10.4",
+    "sources": [
+      "rust/research/ui-screens.md: 7.2 Header controls (app/components/LanguageSelector.vue:17-18, :99-119)",
+      "rust/research/ui-main.md: 1.1 Language selector list rules"
+    ],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [{ "code": "en", "name": "English", "targets": ["es", "ru"] }, { "code": "es", "name": "Spanish", "targets": ["en", "ru"] }, { "code": "ru", "name": "Russian", "targets": ["en"] }] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": true, "supportedFilesFormat": [".TXT"] } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "switch-provider", "id": "libretranslate" },
+      { "do": "restart" },
+      { "do": "press", "target": { "role": "link", "name": "Documents" } },
+      { "do": "wait-for", "target": { "role": "combobox", "name": "Source language" } },
+      { "do": "expect-value", "target": { "role": "combobox", "name": "Source language" }, "value": "Auto Detect" },
+      { "do": "select", "target": { "role": "combobox", "name": "Source language" }, "option": "Spanish" },
+      { "do": "expect-value", "target": { "role": "combobox", "name": "Source language" }, "value": "Spanish" },
+      { "do": "expect-value", "target": { "role": "combobox", "name": "Target language" }, "value": "Russian" },
+      { "do": "select", "target": { "role": "combobox", "name": "Source language" }, "option": "Auto Detect" },
+      { "do": "expect-value", "target": { "role": "combobox", "name": "Source language" }, "value": "Auto Detect" }
+    ]
+  },
+  {
+    "id": "documents-18",
+    "title": "A provider switch whose catalog call is rejected shows the dismissible banner",
+    "spec": "10.4",
+    "sources": [
+      "rust/research/ui-screens.md: 7.6 Provider error banner (app/components/ProviderErrorBanner.vue, app/pages/documents.vue:149-152)",
+      "rust/research/ipc-translation.md: 2.2 result error field (electron/services/translation/handlers.ts:117-122)",
+      "rust/research/ipc-translation.md: 6. case 27 translate_libre_401"
+    ],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 401, "headers": {}, "body": { "error": "Invalid API key" } },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "restart" },
+      { "do": "press", "target": { "role": "link", "name": "Documents" } },
+      { "do": "wait-for", "text": "libretranslate: http 401 — Invalid API key" },
+      { "do": "wait-for", "target": { "role": "button", "name": "Dismiss error" } },
+      { "do": "press", "target": { "role": "button", "name": "Dismiss error" } },
+      { "do": "expect-absent", "target": { "role": "text", "name": "libretranslate: http 401 — Invalid API key" } }
+    ]
+  },
+  {
+    "id": "documents-19",
+    "title": "A rate-limited upload surfaces the friendly rate-limit line with its category",
+    "spec": "10.4",
+    "sources": [
+      "rust/research/ipc-documents.md: 8 error mapping (electron/providers/libretranslate/mapper.ts:153-187, shared/errors/http-mapper.ts:23-49)",
+      "rust/research/ipc-documents.md: 11. case upload-error-matrix"
+    ],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [{ "code": "en", "name": "English", "targets": ["ru"] }, { "code": "ru", "name": "Russian", "targets": ["en"] }] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": true, "supportedFilesFormat": [".TXT"] } },
+        { "match": "POST /translate_file", "status": 429, "headers": {}, "body": { "error": "Too many requests" } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "switch-provider", "id": "libretranslate" },
+      { "do": "restart" },
+      { "do": "press", "target": { "role": "link", "name": "Documents" } },
+      { "do": "wait-for", "target": { "role": "status", "name": "Document capability" } },
+      { "do": "pick-file", "fixture": "notes.txt" },
+      { "do": "press", "target": { "role": "button", "name": "Translate document" } },
+      { "do": "wait-for", "text": "Provider rate-limited the request. Wait a moment and retry." },
+      { "do": "expect-text", "target": { "role": "text", "name": "Error category" }, "text": "Rate limited" },
+      { "do": "press", "target": { "role": "button", "name": "Show error details" } },
+      { "do": "expect-text", "target": { "role": "text", "name": "Full error detail" }, "text": "libretranslate: http 429 — Too many requests" }
+    ]
+  },
+  {
+    "id": "documents-20",
+    "title": "An upload response without translatedFileUrl is an invalid provider response",
+    "spec": "10.4",
+    "sources": [
+      "rust/research/ipc-documents.md: 7.5 (electron/providers/libretranslate/mapper.ts:138-151)",
+      "rust/research/ipc-documents.md: 11. case upload-url-missing"
+    ],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [{ "code": "en", "name": "English", "targets": ["ru"] }, { "code": "ru", "name": "Russian", "targets": ["en"] }] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": true, "supportedFilesFormat": [".TXT"] } },
+        { "match": "POST /translate_file", "status": 200, "headers": {}, "body": { "ok": true } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "switch-provider", "id": "libretranslate" },
+      { "do": "restart" },
+      { "do": "press", "target": { "role": "link", "name": "Documents" } },
+      { "do": "wait-for", "target": { "role": "status", "name": "Document capability" } },
+      { "do": "pick-file", "fixture": "notes.txt" },
+      { "do": "press", "target": { "role": "button", "name": "Translate document" } },
+      { "do": "wait-for", "text": "Provider returned an unexpected response." },
+      { "do": "expect-text", "target": { "role": "text", "name": "Error category" }, "text": "Invalid provider response" },
+      { "do": "press", "target": { "role": "button", "name": "Show error details" } },
+      { "do": "expect-text", "target": { "role": "text", "name": "Full error detail" }, "text": "libretranslate: /translate_file response missing translatedFileUrl" }
+    ]
+  },
+  {
+    "id": "documents-21",
+    "title": "A download URL on another origin is refused before any request leaves",
+    "spec": "10.4",
+    "sources": [
+      "rust/research/ipc-documents.md: 7.5 origin lock (electron/services/http/provider-http.ts:96-109, :219-225)",
+      "rust/research/ipc-documents.md: 11. case download-other-origin"
+    ],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [{ "code": "en", "name": "English", "targets": ["ru"] }, { "code": "ru", "name": "Russian", "targets": ["en"] }] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": true, "supportedFilesFormat": [".TXT"] } },
+        { "match": "POST /translate_file", "status": 200, "headers": {}, "body": { "translatedFileUrl": "http://download.invalid/file/notes.txt" } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "switch-provider", "id": "libretranslate" },
+      { "do": "restart" },
+      { "do": "press", "target": { "role": "link", "name": "Documents" } },
+      { "do": "wait-for", "target": { "role": "status", "name": "Document capability" } },
+      { "do": "pick-file", "fixture": "notes.txt" },
+      { "do": "press", "target": { "role": "button", "name": "Translate document" } },
+      { "do": "wait-for", "text": "Provider returned an unexpected response." },
+      { "do": "expect-text", "target": { "role": "text", "name": "Error category" }, "text": "Invalid provider response" },
+      { "do": "press", "target": { "role": "button", "name": "Show error details" } },
+      { "do": "expect-text", "target": { "role": "text", "name": "Full error detail" }, "text": "libretranslate: download URL is not on the configured endpoint origin" },
+      { "do": "expect-absent", "target": { "role": "text", "name": "Translation saved" } }
+    ]
+  },
+  {
+    "id": "documents-22",
+    "title": "Selecting a second file drops the previous result panel",
+    "spec": "10.4",
+    "sources": [
+      "rust/research/ui-screens.md: 7.4 (app/composables/useDocumentTranslation.ts:100-104)",
+      "rust/research/ui-screens.md: 7.5 Result panel (app/components/DocumentResult.vue:19-49)"
+    ],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [{ "code": "en", "name": "English", "targets": ["ru"] }, { "code": "ru", "name": "Russian", "targets": ["en"] }] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": true, "supportedFilesFormat": [".TXT"] } },
+        { "match": "POST /translate_file", "status": 200, "headers": {}, "body": { "translatedFileUrl": "<origin>/download_file/0b9e.notes.txt" } },
+        { "match": "GET /download_file/0b9e.notes.txt", "status": 200, "headers": { "Content-Type": "application/octet-stream" }, "body": "Bonjour le monde" }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "switch-provider", "id": "libretranslate" },
+      { "do": "restart" },
+      { "do": "press", "target": { "role": "link", "name": "Documents" } },
+      { "do": "wait-for", "target": { "role": "status", "name": "Document capability" } },
+      { "do": "pick-file", "fixture": "notes.txt" },
+      { "do": "press", "target": { "role": "button", "name": "Translate document" } },
+      { "do": "wait-for", "text": "Translation saved" },
+      { "do": "pick-file", "fixture": "notes2.txt" },
+      { "do": "expect-text", "target": { "role": "text", "name": "Selected document" }, "text": "notes2.txt" },
+      { "do": "expect-absent", "target": { "role": "button", "name": "Show in folder" } },
+      { "do": "expect-absent", "target": { "role": "text", "name": "Translation saved" } }
+    ]
+  }
+]

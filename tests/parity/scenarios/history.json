@@ -1,0 +1,500 @@
+[
+  {
+    "id": "history-01",
+    "title": "Empty history shows its copy, hides Clear All, and the back button returns to the translator",
+    "spec": "10.3",
+    "sources": [
+      "rust/research/ui-screens.md: 1.1 Controls (app/pages/history.vue:42-72)",
+      "rust/research/ui-screens.md: 1.4 States (app/pages/history.vue:93-103)"
+    ],
+    "tags": [],
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "press", "target": { "role": "link", "name": "History" } },
+      { "do": "wait-for", "target": { "role": "heading", "name": "History" } },
+      { "do": "expect-text", "text": "No translation history yet" },
+      { "do": "expect-absent", "target": { "role": "button", "name": "Clear all history" } },
+      { "do": "wait-for", "target": { "role": "textbox", "name": "Search history" } },
+      { "do": "press", "target": { "role": "button", "name": "Back to translate" } },
+      { "do": "expect-absent", "target": { "role": "heading", "name": "History" } }
+    ]
+  },
+  {
+    "id": "history-02",
+    "title": "One successful text translation appears as a row with meta line, visible labels and accessible names",
+    "spec": "10.3",
+    "sources": [
+      "rust/research/ui-screens.md: 1.3 Entry row rendering (app/components/HistoryEntry.vue:26-35)",
+      "rust/research/ui-screens.md: 1.1 Controls (app/components/HistoryEntry.vue:38-54)",
+      "rust/research/ipc-translation.md: 2.3 history write (app/composables/useTranslation.ts:105-120)",
+      "rust/research/ipc-translation.md: 3.2 LibreTranslate requests (electron/providers/libretranslate/http-client.ts:112-149)"
+    ],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [{ "code": "en", "name": "English", "targets": ["es", "pt", "de", "ru"] }, { "code": "es", "name": "Spanish", "targets": ["en", "pt", "de", "ru"] }, { "code": "pt", "name": "Portuguese", "targets": ["en", "es", "de", "ru"] }, { "code": "de", "name": "German", "targets": ["en", "es", "pt", "ru"] }, { "code": "ru", "name": "Russian", "targets": ["en", "es", "pt", "de"] }] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } },
+        { "match": "POST /translate", "status": 200, "headers": {}, "body": { "translatedText": "Hola", "detectedLanguage": { "language": "es", "confidence": 0.9 } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "switch-provider", "id": "libretranslate" },
+      { "do": "restart" },
+      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "cat food" },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Translated text" }, "value": "Hola" },
+      { "do": "press", "target": { "role": "link", "name": "History" } },
+      { "do": "wait-for", "target": { "role": "heading", "name": "History" } },
+      { "do": "expect-history-rows", "count": 1 },
+      { "do": "expect-text", "text": "es → ru · libretranslate ·" },
+      { "do": "expect-text", "text": "cat food" },
+      { "do": "expect-text", "text": "Hola" },
+      { "do": "expect-absent", "target": { "role": "text", "name": "No translation history yet" } },
+      { "do": "wait-for", "target": { "role": "button", "name": "Reopen in editor" } },
+      { "do": "expect-text", "target": { "role": "button", "name": "Reopen in editor" }, "text": "Open" },
+      { "do": "expect-text", "target": { "role": "button", "name": "Delete entry" }, "text": "Delete" },
+      { "do": "expect-text", "target": { "role": "button", "name": "Clear all history" }, "text": "Clear All" }
+    ]
+  },
+  {
+    "id": "history-03",
+    "title": "Searching a matching substring narrows the list to one row",
+    "spec": "10.3",
+    "sources": [
+      "rust/research/ui-screens.md: 1.2 Behavior (app/composables/useHistory.ts:22-26)",
+      "rust/research/ui-screens.md: 1.5 IPC history:search (electron/services/history/store.ts:140-148)"
+    ],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [{ "code": "en", "name": "English", "targets": ["es", "pt", "de", "ru"] }, { "code": "es", "name": "Spanish", "targets": ["en", "pt", "de", "ru"] }, { "code": "pt", "name": "Portuguese", "targets": ["en", "es", "de", "ru"] }, { "code": "de", "name": "German", "targets": ["en", "es", "pt", "ru"] }, { "code": "ru", "name": "Russian", "targets": ["en", "es", "pt", "de"] }] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } },
+        { "match": "POST /translate", "status": 200, "headers": {}, "body": { "translatedText": "Hola", "detectedLanguage": { "language": "es", "confidence": 0.9 } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "switch-provider", "id": "libretranslate" },
+      { "do": "restart" },
+      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "cat food" },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Translated text" }, "value": "Hola" },
+      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "dog" },
+      { "do": "press", "target": { "role": "link", "name": "History" } },
+      { "do": "expect-history-rows", "count": 2 },
+      { "do": "type", "into": { "role": "textbox", "name": "Search history" }, "text": "cat" },
+      { "do": "expect-history-rows", "count": 1 },
+      { "do": "expect-text", "text": "cat food" }
+    ]
+  },
+  {
+    "id": "history-04",
+    "title": "A search with no match shows the quoted no-results line and hides Clear All",
+    "spec": "10.3",
+    "sources": [
+      "rust/research/ui-screens.md: 1.4 States (app/pages/history.vue:97-99)"
+    ],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [{ "code": "en", "name": "English", "targets": ["es", "pt", "de", "ru"] }, { "code": "es", "name": "Spanish", "targets": ["en", "pt", "de", "ru"] }, { "code": "pt", "name": "Portuguese", "targets": ["en", "es", "de", "ru"] }, { "code": "de", "name": "German", "targets": ["en", "es", "pt", "ru"] }, { "code": "ru", "name": "Russian", "targets": ["en", "es", "pt", "de"] }] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } },
+        { "match": "POST /translate", "status": 200, "headers": {}, "body": { "translatedText": "Hola", "detectedLanguage": { "language": "es", "confidence": 0.9 } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "switch-provider", "id": "libretranslate" },
+      { "do": "restart" },
+      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "cat food" },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Translated text" }, "value": "Hola" },
+      { "do": "press", "target": { "role": "link", "name": "History" } },
+      { "do": "type", "into": { "role": "textbox", "name": "Search history" }, "text": "zzz" },
+      { "do": "wait-for", "text": "No results for \"zzz\"" },
+      { "do": "expect-history-rows", "count": 0 },
+      { "do": "expect-absent", "target": { "role": "button", "name": "Clear all history" } }
+    ]
+  },
+  {
+    "id": "history-05",
+    "title": "A whitespace-only query reloads the full list instead of searching",
+    "spec": "10.3",
+    "sources": [
+      "rust/research/ui-screens.md: PN-2 (app/composables/useHistory.ts:22-26)",
+      "rust/research/ui-screens.md: 1.2 Behavior"
+    ],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [{ "code": "en", "name": "English", "targets": ["es", "pt", "de", "ru"] }, { "code": "es", "name": "Spanish", "targets": ["en", "pt", "de", "ru"] }, { "code": "pt", "name": "Portuguese", "targets": ["en", "es", "de", "ru"] }, { "code": "de", "name": "German", "targets": ["en", "es", "pt", "ru"] }, { "code": "ru", "name": "Russian", "targets": ["en", "es", "pt", "de"] }] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } },
+        { "match": "POST /translate", "status": 200, "headers": {}, "body": { "translatedText": "Hola", "detectedLanguage": { "language": "es", "confidence": 0.9 } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "switch-provider", "id": "libretranslate" },
+      { "do": "restart" },
+      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "cat food" },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Translated text" }, "value": "Hola" },
+      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "dog" },
+      { "do": "press", "target": { "role": "link", "name": "History" } },
+      { "do": "type", "into": { "role": "textbox", "name": "Search history" }, "text": "zzz" },
+      { "do": "wait-for", "text": "No results for \"zzz\"" },
+      { "do": "type", "into": { "role": "textbox", "name": "Search history" }, "text": " " },
+      { "do": "expect-history-rows", "count": 2 },
+      { "do": "expect-absent", "target": { "role": "text", "name": "No results for \" \"" } }
+    ]
+  },
+  {
+    "id": "history-06",
+    "title": "Search matches the translated text and folds ASCII case",
+    "spec": "10.3",
+    "sources": [
+      "rust/research/ui-screens.md: 1.5 IPC history:search (electron/services/history/store.ts:140-148)",
+      "rust/research/ui-screens.md: PN-1"
+    ],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [{ "code": "en", "name": "English", "targets": ["es", "pt", "de", "ru"] }, { "code": "es", "name": "Spanish", "targets": ["en", "pt", "de", "ru"] }, { "code": "pt", "name": "Portuguese", "targets": ["en", "es", "de", "ru"] }, { "code": "de", "name": "German", "targets": ["en", "es", "pt", "ru"] }, { "code": "ru", "name": "Russian", "targets": ["en", "es", "pt", "de"] }] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } },
+        { "match": "POST /translate", "status": 200, "headers": {}, "body": { "translatedText": "Hola", "detectedLanguage": { "language": "es", "confidence": 0.9 } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "switch-provider", "id": "libretranslate" },
+      { "do": "restart" },
+      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "cat food" },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Translated text" }, "value": "Hola" },
+      { "do": "press", "target": { "role": "link", "name": "History" } },
+      { "do": "type", "into": { "role": "textbox", "name": "Search history" }, "text": "hola" },
+      { "do": "expect-history-rows", "count": 1 }
+    ]
+  },
+  {
+    "id": "history-07",
+    "title": "A percent sign in the query acts as a live SQL LIKE wildcard and matches every row",
+    "spec": "10.3",
+    "sources": [
+      "rust/research/ipc-storage.md: 1.4 Search semantics (electron/services/history/store.ts:76-78, :141)",
+      "rust/research/ipc-storage.md: 7. Brief corrections item 5"
+    ],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [{ "code": "en", "name": "English", "targets": ["es", "pt", "de", "ru"] }, { "code": "es", "name": "Spanish", "targets": ["en", "pt", "de", "ru"] }, { "code": "pt", "name": "Portuguese", "targets": ["en", "es", "de", "ru"] }, { "code": "de", "name": "German", "targets": ["en", "es", "pt", "ru"] }, { "code": "ru", "name": "Russian", "targets": ["en", "es", "pt", "de"] }] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } },
+        { "match": "POST /translate", "status": 200, "headers": {}, "body": { "translatedText": "Hola", "detectedLanguage": { "language": "es", "confidence": 0.9 } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "switch-provider", "id": "libretranslate" },
+      { "do": "restart" },
+      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "cat food" },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Translated text" }, "value": "Hola" },
+      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "dog" },
+      { "do": "press", "target": { "role": "link", "name": "History" } },
+      { "do": "expect-history-rows", "count": 2 },
+      { "do": "type", "into": { "role": "textbox", "name": "Search history" }, "text": "%" },
+      { "do": "expect-history-rows", "count": 2 }
+    ]
+  },
+  {
+    "id": "history-08",
+    "title": "An underscore in the query matches exactly one character",
+    "spec": "10.3",
+    "sources": [
+      "rust/research/ipc-storage.md: 1.4 Search semantics (electron/services/history/store.ts:76-78, :141)"
+    ],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [{ "code": "en", "name": "English", "targets": ["es", "pt", "de", "ru"] }, { "code": "es", "name": "Spanish", "targets": ["en", "pt", "de", "ru"] }, { "code": "pt", "name": "Portuguese", "targets": ["en", "es", "de", "ru"] }, { "code": "de", "name": "German", "targets": ["en", "es", "pt", "ru"] }, { "code": "ru", "name": "Russian", "targets": ["en", "es", "pt", "de"] }] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } },
+        { "match": "POST /translate", "status": 200, "headers": {}, "body": { "translatedText": "Hola", "detectedLanguage": { "language": "es", "confidence": 0.9 } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "switch-provider", "id": "libretranslate" },
+      { "do": "restart" },
+      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "cat food" },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Translated text" }, "value": "Hola" },
+      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "dog" },
+      { "do": "press", "target": { "role": "link", "name": "History" } },
+      { "do": "type", "into": { "role": "textbox", "name": "Search history" }, "text": "_at" },
+      { "do": "expect-history-rows", "count": 1 },
+      { "do": "expect-text", "text": "cat food" }
+    ]
+  },
+  {
+    "id": "history-09",
+    "title": "Deleting a row needs no confirmation and empties the screen",
+    "spec": "10.3",
+    "sources": [
+      "rust/research/ui-screens.md: 1.2 Behavior (app/composables/useHistory.ts:36-43)",
+      "rust/research/ui-screens.md: 9. Brief corrections BC-1"
+    ],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [{ "code": "en", "name": "English", "targets": ["es", "pt", "de", "ru"] }, { "code": "es", "name": "Spanish", "targets": ["en", "pt", "de", "ru"] }, { "code": "pt", "name": "Portuguese", "targets": ["en", "es", "de", "ru"] }, { "code": "de", "name": "German", "targets": ["en", "es", "pt", "ru"] }, { "code": "ru", "name": "Russian", "targets": ["en", "es", "pt", "de"] }] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } },
+        { "match": "POST /translate", "status": 200, "headers": {}, "body": { "translatedText": "Hola", "detectedLanguage": { "language": "es", "confidence": 0.9 } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "switch-provider", "id": "libretranslate" },
+      { "do": "restart" },
+      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "cat food" },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Translated text" }, "value": "Hola" },
+      { "do": "press", "target": { "role": "link", "name": "History" } },
+      { "do": "press", "target": { "role": "button", "name": "Delete entry" } },
+      { "do": "expect-history-rows", "count": 0 },
+      { "do": "expect-text", "text": "No translation history yet" },
+      { "do": "expect-absent", "target": { "role": "button", "name": "Clear all history" } }
+    ]
+  },
+  {
+    "id": "history-10",
+    "title": "A deleted row stays deleted across an app restart",
+    "spec": "10.3",
+    "sources": [
+      "rust/research/ui-screens.md: 1.5 IPC history:delete (electron/services/history/store.ts:150-152)",
+      "rust/research/ipc-storage.md: 3.13 history:delete"
+    ],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [{ "code": "en", "name": "English", "targets": ["es", "pt", "de", "ru"] }, { "code": "es", "name": "Spanish", "targets": ["en", "pt", "de", "ru"] }, { "code": "pt", "name": "Portuguese", "targets": ["en", "es", "de", "ru"] }, { "code": "de", "name": "German", "targets": ["en", "es", "pt", "ru"] }, { "code": "ru", "name": "Russian", "targets": ["en", "es", "pt", "de"] }] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } },
+        { "match": "POST /translate", "status": 200, "headers": {}, "body": { "translatedText": "Hola", "detectedLanguage": { "language": "es", "confidence": 0.9 } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "switch-provider", "id": "libretranslate" },
+      { "do": "restart" },
+      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "cat food" },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Translated text" }, "value": "Hola" },
+      { "do": "press", "target": { "role": "link", "name": "History" } },
+      { "do": "press", "target": { "role": "button", "name": "Delete entry" } },
+      { "do": "expect-history-rows", "count": 0 },
+      { "do": "restart" },
+      { "do": "press", "target": { "role": "link", "name": "History" } },
+      { "do": "wait-for", "target": { "role": "heading", "name": "History" } },
+      { "do": "expect-history-rows", "count": 0 },
+      { "do": "expect-text", "text": "No translation history yet" }
+    ]
+  },
+  {
+    "id": "history-11",
+    "title": "Clear All wipes every row at once, hides itself, and the empty state survives a restart",
+    "spec": "10.3",
+    "sources": [
+      "rust/research/ui-screens.md: 1.2 Behavior (app/composables/useHistory.ts:45-52)",
+      "rust/research/ipc-storage.md: 3.14 history:clear (electron/services/history/store.ts:154-156)"
+    ],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [{ "code": "en", "name": "English", "targets": ["es", "pt", "de", "ru"] }, { "code": "es", "name": "Spanish", "targets": ["en", "pt", "de", "ru"] }, { "code": "pt", "name": "Portuguese", "targets": ["en", "es", "de", "ru"] }, { "code": "de", "name": "German", "targets": ["en", "es", "pt", "ru"] }, { "code": "ru", "name": "Russian", "targets": ["en", "es", "pt", "de"] }] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } },
+        { "match": "POST /translate", "status": 200, "headers": {}, "body": { "translatedText": "Hola", "detectedLanguage": { "language": "es", "confidence": 0.9 } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "switch-provider", "id": "libretranslate" },
+      { "do": "restart" },
+      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "cat food" },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Translated text" }, "value": "Hola" },
+      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "dog" },
+      { "do": "press", "target": { "role": "link", "name": "History" } },
+      { "do": "expect-history-rows", "count": 2 },
+      { "do": "press", "target": { "role": "button", "name": "Clear all history" } },
+      { "do": "expect-history-rows", "count": 0 },
+      { "do": "expect-absent", "target": { "role": "button", "name": "Clear all history" } },
+      { "do": "expect-text", "text": "No translation history yet" },
+      { "do": "restart" },
+      { "do": "press", "target": { "role": "link", "name": "History" } },
+      { "do": "expect-history-rows", "count": 0 }
+    ]
+  },
+  {
+    "id": "history-12",
+    "title": "Reopen in editor loads an explicit-source row into the panes and the language pair",
+    "spec": "10.3",
+    "sources": [
+      "rust/research/ui-screens.md: 1.2 Behavior (app/pages/history.vue:21-34)",
+      "rust/research/ui-main.md: 1.2 Input pane, 1.3 Output pane"
+    ],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [{ "code": "en", "name": "English", "targets": ["es", "pt", "de", "ru"] }, { "code": "es", "name": "Spanish", "targets": ["en", "pt", "de", "ru"] }, { "code": "pt", "name": "Portuguese", "targets": ["en", "es", "de", "ru"] }, { "code": "de", "name": "German", "targets": ["en", "es", "pt", "ru"] }, { "code": "ru", "name": "Russian", "targets": ["en", "es", "pt", "de"] }] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } },
+        { "match": "POST /translate", "status": 200, "headers": {}, "body": { "translatedText": "Hola" } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "explicit", "code": "en" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "switch-provider", "id": "libretranslate" },
+      { "do": "restart" },
+      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "Hello" },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Translated text" }, "value": "Hola" },
+      { "do": "press", "target": { "role": "link", "name": "History" } },
+      { "do": "expect-text", "text": "en → ru · libretranslate ·" },
+      { "do": "press", "target": { "role": "button", "name": "Reopen in editor" } },
+      { "do": "expect-absent", "target": { "role": "heading", "name": "History" } },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Source text" }, "value": "Hello" },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Translated text" }, "value": "Hola" },
+      { "do": "expect-value", "target": { "role": "combobox", "name": "Source language" }, "value": "English" },
+      { "do": "expect-value", "target": { "role": "combobox", "name": "Target language" }, "value": "Russian" }
+    ]
+  },
+  {
+    "id": "history-13",
+    "title": "An auto-detected row with no provider detection stores the literal auto code and still reopens its texts",
+    "spec": "10.3",
+    "sources": [
+      "rust/research/ui-screens.md: 1.2 Behavior quirk (app/composables/useTranslation.ts:106-109)",
+      "rust/research/ipc-translation.md: 2.3 history write fields (app/composables/useTranslation.ts:105-120)"
+    ],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [{ "code": "en", "name": "English", "targets": ["es", "pt", "de", "ru"] }, { "code": "es", "name": "Spanish", "targets": ["en", "pt", "de", "ru"] }, { "code": "pt", "name": "Portuguese", "targets": ["en", "es", "de", "ru"] }, { "code": "de", "name": "German", "targets": ["en", "es", "pt", "ru"] }, { "code": "ru", "name": "Russian", "targets": ["en", "es", "pt", "de"] }] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } },
+        { "match": "POST /translate", "status": 200, "headers": {}, "body": { "translatedText": "Hola" } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "switch-provider", "id": "libretranslate" },
+      { "do": "restart" },
+      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "Hello" },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Translated text" }, "value": "Hola" },
+      { "do": "press", "target": { "role": "link", "name": "History" } },
+      { "do": "expect-text", "text": "auto → ru · libretranslate ·" },
+      { "do": "press", "target": { "role": "button", "name": "Reopen in editor" } },
+      { "do": "expect-absent", "target": { "role": "heading", "name": "History" } },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Source text" }, "value": "Hello" },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Translated text" }, "value": "Hola" }
+    ]
+  },
+  {
+    "id": "history-14",
+    "title": "Rows survive an app restart and the card controls come back",
+    "spec": "10.3",
+    "sources": [
+      "rust/research/ipc-storage.md: 1.4 history.db (electron/main/ipc-setup.ts:210)",
+      "rust/research/ui-screens.md: 1.1 Controls"
+    ],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [{ "code": "en", "name": "English", "targets": ["es", "pt", "de", "ru"] }, { "code": "es", "name": "Spanish", "targets": ["en", "pt", "de", "ru"] }, { "code": "pt", "name": "Portuguese", "targets": ["en", "es", "de", "ru"] }, { "code": "de", "name": "German", "targets": ["en", "es", "pt", "ru"] }, { "code": "ru", "name": "Russian", "targets": ["en", "es", "pt", "de"] }] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } },
+        { "match": "POST /translate", "status": 200, "headers": {}, "body": { "translatedText": "Hola", "detectedLanguage": { "language": "es", "confidence": 0.9 } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "switch-provider", "id": "libretranslate" },
+      { "do": "restart" },
+      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "cat food" },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Translated text" }, "value": "Hola" },
+      { "do": "restart" },
+      { "do": "press", "target": { "role": "link", "name": "History" } },
+      { "do": "wait-for", "target": { "role": "heading", "name": "History" } },
+      { "do": "expect-history-rows", "count": 1 },
+      { "do": "wait-for", "target": { "role": "button", "name": "Clear all history" } },
+      { "do": "wait-for", "target": { "role": "button", "name": "Reopen in editor" } }
+    ]
+  },
+  {
+    "id": "history-15",
+    "title": "The search query is view state only and is gone after a restart",
+    "spec": "10.3",
+    "sources": [
+      "rust/research/ui-screens.md: 1.1 Controls (app/pages/history.vue:66-72)",
+      "rust/research/ui-main.md: 4.1 What is remembered"
+    ],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [{ "code": "en", "name": "English", "targets": ["es", "pt", "de", "ru"] }, { "code": "es", "name": "Spanish", "targets": ["en", "pt", "de", "ru"] }, { "code": "pt", "name": "Portuguese", "targets": ["en", "es", "de", "ru"] }, { "code": "de", "name": "German", "targets": ["en", "es", "pt", "ru"] }, { "code": "ru", "name": "Russian", "targets": ["en", "es", "pt", "de"] }] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } },
+        { "match": "POST /translate", "status": 200, "headers": {}, "body": { "translatedText": "Hola", "detectedLanguage": { "language": "es", "confidence": 0.9 } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "switch-provider", "id": "libretranslate" },
+      { "do": "restart" },
+      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "cat food" },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Translated text" }, "value": "Hola" },
+      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "dog" },
+      { "do": "press", "target": { "role": "link", "name": "History" } },
+      { "do": "type", "into": { "role": "textbox", "name": "Search history" }, "text": "zzz" },
+      { "do": "wait-for", "text": "No results for \"zzz\"" },
+      { "do": "restart" },
+      { "do": "press", "target": { "role": "link", "name": "History" } },
+      { "do": "expect-history-rows", "count": 2 },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Search history" }, "value": "" },
+      { "do": "expect-absent", "target": { "role": "text", "name": "No results for \"zzz\"" } }
+    ]
+  },
+  {
+    "id": "history-16",
+    "title": "Each row records the provider that produced it after a provider switch",
+    "spec": "10.3",
+    "sources": [
+      "rust/research/ipc-translation.md: 2.3 history write (app/composables/useTranslation.ts:105-120)",
+      "rust/research/ipc-translation.md: 3.1 Google requests (electron/providers/google/http-client.ts:98-136)",
+      "rust/research/ui-main.md: 1.1 Provider selector"
+    ],
+    "tags": ["google", "libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [{ "code": "en", "name": "English", "targets": ["es", "pt", "de", "ru"] }, { "code": "es", "name": "Spanish", "targets": ["en", "pt", "de", "ru"] }, { "code": "pt", "name": "Portuguese", "targets": ["en", "es", "de", "ru"] }, { "code": "de", "name": "German", "targets": ["en", "es", "pt", "ru"] }, { "code": "ru", "name": "Russian", "targets": ["en", "es", "pt", "de"] }] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } },
+        { "match": "POST /translate", "status": 200, "headers": {}, "body": { "translatedText": "Hola", "detectedLanguage": { "language": "es", "confidence": 0.9 } } },
+        { "match": "GET /language/translate/v2/languages", "status": 200, "headers": {}, "body": { "data": { "languages": [{ "language": "en", "name": "English" }, { "language": "es", "name": "Spanish" }] } } },
+        { "match": "POST /language/translate/v2", "status": 200, "headers": {}, "body": { "data": { "translations": [{ "translatedText": "Hola", "detectedSourceLanguage": "es" }] } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "google": { "enabled": true, "authMode": "api-key" }, "libretranslate": { "enabled": true } } } },
+      { "do": "switch-provider", "id": "libretranslate" },
+      { "do": "restart" },
+      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "cat food" },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Translated text" }, "value": "Hola" },
+      { "do": "select", "target": { "role": "combobox", "name": "Translation provider" }, "option": "Google Cloud Translation" },
+      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "Good morning" },
+      { "do": "press", "target": { "role": "link", "name": "History" } },
+      { "do": "expect-history-rows", "count": 2 },
+      { "do": "expect-text", "text": "es → ru · libretranslate ·" },
+      { "do": "expect-text", "text": "es → en · google ·" }
+    ]
+  }
+]

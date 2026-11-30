@@ -1,0 +1,611 @@
+[
+  {
+    "id": "settings-01",
+    "title": "Settings opens on General with the five tabs and the schema defaults in the controls",
+    "spec": "13.3",
+    "sources": [
+      "rust/research/ui-screens.md: 2.1 Shell (app/pages/settings.vue:56-85)",
+      "rust/research/ui-screens.md: 3.1 General tab (app/components/SettingsGeneralTab.vue:39-75)",
+      "rust/research/ipc-storage.md: 1.2 default settings JSON (shared/schemas/settings.ts:84-109)"
+    ],
+    "tags": [],
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "press", "target": { "role": "link", "name": "Settings" } },
+      { "do": "wait-for", "target": { "role": "heading", "name": "Settings" } },
+      { "do": "wait-for", "target": { "role": "tab", "name": "General" } },
+      { "do": "wait-for", "target": { "role": "tab", "name": "Providers" } },
+      { "do": "wait-for", "target": { "role": "tab", "name": "Shortcuts" } },
+      { "do": "wait-for", "target": { "role": "tab", "name": "Advanced" } },
+      { "do": "wait-for", "target": { "role": "tab", "name": "About" } },
+      { "do": "expect-value", "target": { "role": "combobox", "name": "Theme" }, "value": "System" },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Debounce milliseconds" }, "value": "350" },
+      { "do": "expect-value", "target": { "role": "combobox", "name": "History retention mode" }, "value": "Keep forever" },
+      { "do": "wait-for", "target": { "role": "switch", "name": "Translation history" } },
+      { "do": "expect-absent", "target": { "role": "text", "name": "Saved" } }
+    ]
+  },
+  {
+    "id": "settings-02",
+    "title": "Choosing Dark saves at once and survives a restart",
+    "spec": "13.3",
+    "sources": [
+      "rust/research/ui-screens.md: 3.1 General tab (app/components/SettingsGeneralTab.vue:39-48)",
+      "rust/research/ui-screens.md: 2.1 Save message (app/composables/useSettingsPage.ts:64-79)"
+    ],
+    "tags": [],
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "press", "target": { "role": "link", "name": "Settings" } },
+      { "do": "select", "target": { "role": "combobox", "name": "Theme" }, "option": "Dark" },
+      { "do": "wait-for", "text": "Saved" },
+      { "do": "restart" },
+      { "do": "press", "target": { "role": "link", "name": "Settings" } },
+      { "do": "expect-value", "target": { "role": "combobox", "name": "Theme" }, "value": "Dark" }
+    ]
+  },
+  {
+    "id": "settings-03",
+    "title": "A debounce above the 5000 clamp is refused, names the failing path, and stores nothing",
+    "spec": "13.3",
+    "sources": [
+      "rust/research/ui-screens.md: 3.1 Debounce (shared/schemas/settings.ts:73, :87)",
+      "rust/research/ipc-storage.md: 1.2.4 message template (electron/services/settings/store.ts:318-321)",
+      "rust/research/ipc-storage.md: 6. case 3 (settings:update reject)"
+    ],
+    "tags": [],
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "press", "target": { "role": "link", "name": "Settings" } },
+      { "do": "type", "into": { "role": "textbox", "name": "Debounce milliseconds" }, "text": "6000" },
+      { "do": "wait-for", "text": "Invalid settings update at app.debounceMs" },
+      { "do": "restart" },
+      { "do": "press", "target": { "role": "link", "name": "Settings" } },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Debounce milliseconds" }, "value": "350" }
+    ]
+  },
+  {
+    "id": "settings-04",
+    "title": "A debounce inside the clamp saves and persists",
+    "spec": "13.3",
+    "sources": [
+      "rust/research/ui-screens.md: 3.1 Debounce (shared/schemas/settings.ts:73)",
+      "rust/research/ipc-storage.md: 6. case 2 (plain update + byte check)"
+    ],
+    "tags": [],
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "press", "target": { "role": "link", "name": "Settings" } },
+      { "do": "type", "into": { "role": "textbox", "name": "Debounce milliseconds" }, "text": "500" },
+      { "do": "wait-for", "text": "Saved" },
+      { "do": "restart" },
+      { "do": "press", "target": { "role": "link", "name": "Settings" } },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Debounce milliseconds" }, "value": "500" }
+    ]
+  },
+  {
+    "id": "settings-05",
+    "title": "History retention picks one of the three labels and persists the choice",
+    "spec": "13.3",
+    "sources": [
+      "rust/research/ui-screens.md: 3.1 Retention (app/components/SettingsGeneralTab.vue:26-31, :66-75)",
+      "rust/research/ui-screens.md: 3.1 Retention semantics (electron/services/history/store.ts:88-95)"
+    ],
+    "tags": [],
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "press", "target": { "role": "link", "name": "Settings" } },
+      { "do": "wait-for", "target": { "role": "combobox", "name": "History retention mode" } },
+      { "do": "select", "target": { "role": "combobox", "name": "History retention mode" }, "option": "Last 100 entries" },
+      { "do": "wait-for", "text": "Saved" },
+      { "do": "restart" },
+      { "do": "press", "target": { "role": "link", "name": "Settings" } },
+      { "do": "expect-value", "target": { "role": "combobox", "name": "History retention mode" }, "value": "Last 100 entries" },
+      { "do": "select", "target": { "role": "combobox", "name": "History retention mode" }, "option": "Last 30 days" },
+      { "do": "expect-value", "target": { "role": "combobox", "name": "History retention mode" }, "value": "Last 30 days" }
+    ]
+  },
+  {
+    "id": "settings-06",
+    "title": "Turning Translation history off saves and later successful translations write no row",
+    "spec": "13.3",
+    "sources": [
+      "rust/research/ui-screens.md: 3.1 History switch (app/components/SettingsGeneralTab.vue:59-64)",
+      "rust/research/ui-screens.md: 9. Brief corrections BC-6",
+      "rust/research/ipc-storage.md: 1.4 Disabling history (electron/services/history/store.ts:101-104)"
+    ],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [{ "code": "en", "name": "English", "targets": ["es", "pt", "de", "ru"] }, { "code": "es", "name": "Spanish", "targets": ["en", "pt", "de", "ru"] }, { "code": "pt", "name": "Portuguese", "targets": ["en", "es", "de", "ru"] }, { "code": "de", "name": "German", "targets": ["en", "es", "pt", "ru"] }, { "code": "ru", "name": "Russian", "targets": ["en", "es", "pt", "de"] }] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } },
+        { "match": "POST /translate", "status": 200, "headers": {}, "body": { "translatedText": "Hola", "detectedLanguage": { "language": "es", "confidence": 0.9 } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "switch-provider", "id": "libretranslate" },
+      { "do": "restart" },
+      { "do": "press", "target": { "role": "link", "name": "Settings" } },
+      { "do": "press", "target": { "role": "switch", "name": "Translation history" } },
+      { "do": "wait-for", "text": "Saved" },
+      { "do": "press", "target": { "role": "button", "name": "Back to translate" } },
+      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "cat food" },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Translated text" }, "value": "Hola" },
+      { "do": "press", "target": { "role": "link", "name": "History" } },
+      { "do": "expect-history-rows", "count": 0 },
+      { "do": "expect-text", "text": "No translation history yet" }
+    ]
+  },
+  {
+    "id": "settings-07",
+    "title": "The Providers tab lists both descriptor headings with their verbatim descriptions",
+    "spec": "13.3",
+    "sources": [
+      "rust/research/ui-screens.md: 3.2 Providers tab (app/components/SettingsProvidersTab.vue:27-32)",
+      "rust/research/ipc-translation.md: 3.4 providers:list DTO (electron/providers/google/descriptor.ts:18-21, electron/providers/libretranslate/descriptor.ts:18-20)"
+    ],
+    "tags": [],
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "press", "target": { "role": "link", "name": "Settings" } },
+      { "do": "press", "target": { "role": "tab", "name": "Providers" } },
+      { "do": "wait-for", "target": { "role": "heading", "name": "Google Cloud Translation" } },
+      { "do": "wait-for", "target": { "role": "heading", "name": "LibreTranslate" } },
+      { "do": "expect-text", "text": "Official Google Cloud Translation API. Supports Basic (v2) and Advanced (v3) editions; Advanced is required for document translation. Authentication is either a service-account JSON key or a v2 API key." },
+      { "do": "expect-text", "text": "Open-source translation API. Works with the public libretranslate.com endpoint, a private deployment, or a local self-hosted instance." }
+    ]
+  },
+  {
+    "id": "settings-08",
+    "title": "Service-account-only Google fields hide when Authentication moves to API key",
+    "spec": "13.3",
+    "sources": [
+      "rust/research/ui-screens.md: 3.3 dependsOn rule (app/components/ProviderSettingsForm.vue:40-46)",
+      "rust/research/ipc-translation.md: 3.4 Google settingsFields dependsOn (electron/providers/google/descriptor.ts:63-75)"
+    ],
+    "tags": [],
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "press", "target": { "role": "link", "name": "Settings" } },
+      { "do": "press", "target": { "role": "tab", "name": "Providers" } },
+      { "do": "wait-for", "target": { "role": "text", "name": "Service account credentials (JSON file)" } },
+      { "do": "wait-for", "target": { "role": "text", "name": "API edition" } },
+      { "do": "expect-value", "target": { "role": "combobox", "name": "Authentication" }, "value": "Service account JSON" },
+      { "do": "select", "target": { "role": "combobox", "name": "Authentication" }, "option": "API key (Basic / v2 only)" },
+      { "do": "expect-absent", "target": { "role": "text", "name": "Service account credentials (JSON file)" } },
+      { "do": "expect-absent", "target": { "role": "text", "name": "API edition" } },
+      { "do": "expect-text", "text": "Saved" }
+    ]
+  },
+  {
+    "id": "settings-09",
+    "title": "Location appears only for the Advanced edition and vanishes for Basic",
+    "spec": "13.3",
+    "sources": [
+      "rust/research/ui-screens.md: 3.3.1 Google fields (electron/providers/google/descriptor.ts:78-103)",
+      "rust/research/ipc-translation.md: 3.4 enumOptions labels"
+    ],
+    "tags": [],
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "press", "target": { "role": "link", "name": "Settings" } },
+      { "do": "press", "target": { "role": "tab", "name": "Providers" } },
+      { "do": "expect-absent", "target": { "role": "text", "name": "Location (Advanced only)" } },
+      { "do": "select", "target": { "role": "combobox", "name": "API edition" }, "option": "Advanced (v3) — required for documents" },
+      { "do": "wait-for", "target": { "role": "text", "name": "Location (Advanced only)" } },
+      { "do": "select", "target": { "role": "combobox", "name": "API edition" }, "option": "Basic (v2)" },
+      { "do": "expect-absent", "target": { "role": "text", "name": "Location (Advanced only)" } }
+    ]
+  },
+  {
+    "id": "settings-10",
+    "title": "Browsing to a file that is not JSON shows the validator line and stores no path",
+    "spec": "13.3",
+    "sources": [
+      "rust/research/ui-screens.md: 3.3.3 file-path validation (electron/services/settings/credentials-validator.ts:41-44)",
+      "rust/research/ipc-storage.md: 3.6 settings:pick-file step 6"
+    ],
+    "tags": [],
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "press", "target": { "role": "link", "name": "Settings" } },
+      { "do": "press", "target": { "role": "tab", "name": "Providers" } },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Service account credentials (JSON file)" }, "value": "No file selected" },
+      { "do": "pick-file", "fixture": "not-json.json" },
+      { "do": "wait-for", "text": "File is not valid JSON." },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Service account credentials (JSON file)" }, "value": "No file selected" }
+    ]
+  },
+  {
+    "id": "settings-11",
+    "title": "A service-account file missing one required key reports the singular form",
+    "spec": "13.3",
+    "sources": [
+      "rust/research/ui-screens.md: 3.3.3 error strings (electron/services/settings/credentials-validator.ts:64-68)",
+      "rust/research/ipc-storage.md: 3.6 step 6 required-key order"
+    ],
+    "tags": [],
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "press", "target": { "role": "link", "name": "Settings" } },
+      { "do": "press", "target": { "role": "tab", "name": "Providers" } },
+      { "do": "pick-file", "fixture": "missing-one-key.json" },
+      { "do": "wait-for", "text": "Missing required key: project_id." },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Service account credentials (JSON file)" }, "value": "No file selected" }
+    ]
+  },
+  {
+    "id": "settings-12",
+    "title": "A service-account file missing two keys lists them in required-key order",
+    "spec": "13.3",
+    "sources": [
+      "rust/research/ipc-storage.md: 6. case 46 pick missing keys (electron/services/settings/credentials-validator.ts:14-18, :64-68)"
+    ],
+    "tags": [],
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "press", "target": { "role": "link", "name": "Settings" } },
+      { "do": "press", "target": { "role": "tab", "name": "Providers" } },
+      { "do": "pick-file", "fixture": "missing-keys.json" },
+      { "do": "wait-for", "text": "Missing required keys: private_key, project_id." }
+    ]
+  },
+  {
+    "id": "settings-13",
+    "title": "A typed API key is stored write-only, reported as Stored on the next form mount, and survives a restart",
+    "spec": "13.3",
+    "sources": [
+      "rust/research/ui-screens.md: 3.3.4 secret fields (app/components/ProviderSettingsForm.vue:228-243, :120-137)",
+      "rust/research/ipc-storage.md: 3.7 secrets:set, 3.8 secrets:test"
+    ],
+    "tags": [],
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "press", "target": { "role": "link", "name": "Settings" } },
+      { "do": "press", "target": { "role": "tab", "name": "Providers" } },
+      { "do": "expect-absent", "target": { "role": "text", "name": "Stored" } },
+      { "do": "type", "into": { "role": "textbox", "name": "Google Cloud API key" }, "text": "AIzaTESTKEY" },
+      { "do": "press", "target": { "role": "button", "name": "Back to translate" } },
+      { "do": "press", "target": { "role": "link", "name": "Settings" } },
+      { "do": "press", "target": { "role": "tab", "name": "Providers" } },
+      { "do": "wait-for", "text": "Stored" },
+      { "do": "restart" },
+      { "do": "press", "target": { "role": "link", "name": "Settings" } },
+      { "do": "press", "target": { "role": "tab", "name": "Providers" } },
+      { "do": "wait-for", "text": "Stored" }
+    ]
+  },
+  {
+    "id": "settings-14",
+    "title": "Test Connection on a healthy fake LibreTranslate reports the loaded language count",
+    "spec": "13.3",
+    "sources": [
+      "rust/research/ui-screens.md: 3.3.5 Test connection (app/composables/useSettingsPage.ts:131-144)",
+      "rust/research/ui-screens.md: 3.2 Test button name (app/components/SettingsProvidersTab.vue:42-51)",
+      "rust/research/ipc-translation.md: 3.2 LibreTranslate switch makes two calls (electron/providers/libretranslate/http-client.ts:112-158)"
+    ],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [{ "code": "en", "name": "English", "targets": ["es", "pt", "de", "ru"] }, { "code": "es", "name": "Spanish", "targets": ["en", "pt", "de", "ru"] }, { "code": "pt", "name": "Portuguese", "targets": ["en", "es", "de", "ru"] }, { "code": "de", "name": "German", "targets": ["en", "es", "pt", "ru"] }, { "code": "ru", "name": "Russian", "targets": ["en", "es", "pt", "de"] }] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "press", "target": { "role": "link", "name": "Settings" } },
+      { "do": "press", "target": { "role": "tab", "name": "Providers" } },
+      { "do": "press", "target": { "role": "button", "name": "Test LibreTranslate connection" } },
+      { "do": "wait-for", "text": "OK — 5 languages loaded" }
+    ]
+  },
+  {
+    "id": "settings-15",
+    "title": "Test Connection on a healthy fake Google in API-key mode reports its two languages",
+    "spec": "13.3",
+    "sources": [
+      "rust/research/ui-screens.md: 3.3.5 Test connection",
+      "rust/research/ipc-translation.md: 3.1 Google languages request (electron/providers/google/http-client.ts:98-105)",
+      "rust/research/parity-harness.md: (c) keep Google cases in api-key mode"
+    ],
+    "tags": ["google"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /language/translate/v2/languages", "status": 200, "headers": {}, "body": { "data": { "languages": [{ "language": "en", "name": "English" }, { "language": "es", "name": "Spanish" }] } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "press", "target": { "role": "link", "name": "Settings" } },
+      { "do": "press", "target": { "role": "tab", "name": "Providers" } },
+      { "do": "select", "target": { "role": "combobox", "name": "Authentication" }, "option": "API key (Basic / v2 only)" },
+      { "do": "press", "target": { "role": "button", "name": "Test Google Cloud Translation connection" } },
+      { "do": "wait-for", "text": "OK — 2 languages loaded" }
+    ]
+  },
+  {
+    "id": "settings-16",
+    "title": "Test Connection on a fake LibreTranslate that rejects the key shows the provider line as the result text",
+    "spec": "13.3",
+    "sources": [
+      "rust/research/ui-screens.md: 3.3.5 steps 3-5 (app/composables/useSettingsPage.ts:137-138)",
+      "rust/research/ipc-translation.md: 6. case 27 translate_libre_401 (electron/providers/libretranslate/mapper.ts:158)"
+    ],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 401, "headers": {}, "body": { "error": "Invalid API key" } },
+        { "match": "GET /frontend/settings", "status": 401, "headers": {}, "body": { "error": "Invalid API key" } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "press", "target": { "role": "link", "name": "Settings" } },
+      { "do": "press", "target": { "role": "tab", "name": "Providers" } },
+      { "do": "press", "target": { "role": "button", "name": "Test LibreTranslate connection" } },
+      { "do": "wait-for", "text": "libretranslate: http 401 — Invalid API key" }
+    ]
+  },
+  {
+    "id": "settings-17",
+    "title": "The Shortcuts tab shows the recorder help text and the platform-formatted default chord",
+    "spec": "13.3",
+    "sources": [
+      "rust/research/ui-screens.md: 3.4 Shortcuts tab (app/components/SettingsShortcutsTab.vue:46-57)",
+      "rust/research/ui-screens.md: 3.4 Stored default (shared/shortcuts/quick-translate.ts:51, :29-49)"
+    ],
+    "tags": [],
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "press", "target": { "role": "link", "name": "Settings" } },
+      { "do": "press", "target": { "role": "tab", "name": "Shortcuts" } },
+      { "do": "expect-text", "text": "Click the field, then press the key combo you want. The chord pattern (same key pressed twice) is fixed." },
+      { "do": "expect-text", "text": "Ctrl+C+C" },
+      { "do": "wait-for", "target": { "role": "button", "name": "Clear shortcut" } },
+      { "do": "wait-for", "target": { "role": "switch", "name": "Enable quick translate" } }
+    ]
+  },
+  {
+    "id": "settings-18",
+    "title": "The recorder enters recording mode and Escape cancels it without saving",
+    "spec": "13.3",
+    "sources": [
+      "rust/research/ui-screens.md: 4.1 Button content by state (app/components/ShortcutRecorder.vue:166-195)",
+      "rust/research/ui-screens.md: 4.2 Recording flow step 2 (:106-110)"
+    ],
+    "tags": [],
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "press", "target": { "role": "link", "name": "Settings" } },
+      { "do": "press", "target": { "role": "tab", "name": "Shortcuts" } },
+      { "do": "press", "target": { "role": "button", "name": "Quick translate shortcut" } },
+      { "do": "wait-for", "text": "Press shortcut… (Esc to cancel)" },
+      { "do": "wait-for", "target": { "role": "button", "name": "Cancel recording" } },
+      { "do": "press-key", "key": "Escape", "modifiers": [] },
+      { "do": "expect-absent", "target": { "role": "text", "name": "Press shortcut… (Esc to cancel)" } },
+      { "do": "expect-absent", "target": { "role": "button", "name": "Cancel recording" } },
+      { "do": "expect-text", "text": "Ctrl+C+C" },
+      { "do": "expect-absent", "target": { "role": "text", "name": "Saved" } }
+    ]
+  },
+  {
+    "id": "settings-19",
+    "title": "A bare key during recording reports the modifier error and keeps recording; Ctrl+Shift+K twice commits",
+    "spec": "13.3",
+    "sources": [
+      "rust/research/ui-screens.md: 4.2 Recording flow steps 5-7 (app/components/ShortcutRecorder.vue:120-137)",
+      "rust/research/ui-screens.md: 8. Scenario 24-25",
+      "rust/research/ui-screens.md: 3.4 main re-applies the global hook on save (electron/main/ipc-setup.ts:149-160)"
+    ],
+    "tags": ["env-dependent"],
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "press", "target": { "role": "link", "name": "Settings" } },
+      { "do": "press", "target": { "role": "tab", "name": "Shortcuts" } },
+      { "do": "press", "target": { "role": "button", "name": "Quick translate shortcut" } },
+      { "do": "press-key", "key": "k", "modifiers": [] },
+      { "do": "wait-for", "text": "Shortcut must include at least one modifier (Ctrl/⌘/Alt/Shift)" },
+      { "do": "expect-text", "text": "Press shortcut… (Esc to cancel)" },
+      { "do": "press-key", "key": "k", "modifiers": ["Ctrl", "Shift"] },
+      { "do": "press-key", "key": "k", "modifiers": ["Ctrl", "Shift"] },
+      { "do": "expect-absent", "target": { "role": "text", "name": "Press shortcut… (Esc to cancel)" } },
+      { "do": "wait-for", "text": "Saved" }
+    ]
+  },
+  {
+    "id": "settings-20",
+    "title": "Clear shortcut cannot clear: the tab refuses the empty value and the old chord stays",
+    "spec": "13.3",
+    "sources": [
+      "rust/research/ui-screens.md: 4.3 Clear button (app/components/SettingsShortcutsTab.vue:20-30)",
+      "rust/research/ui-screens.md: 9. Brief corrections BC-4"
+    ],
+    "tags": [],
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "press", "target": { "role": "link", "name": "Settings" } },
+      { "do": "press", "target": { "role": "tab", "name": "Shortcuts" } },
+      { "do": "press", "target": { "role": "button", "name": "Clear shortcut" } },
+      { "do": "wait-for", "text": "Shortcut cannot be empty. Record a new combo or keep the current one." },
+      { "do": "expect-text", "text": "Ctrl+C+C" },
+      { "do": "expect-absent", "target": { "role": "text", "name": "(not set — click to record)" } }
+    ]
+  },
+  {
+    "id": "settings-21",
+    "title": "The Advanced tab names what reset will not touch, and a zero timeout is refused",
+    "spec": "13.3",
+    "sources": [
+      "rust/research/ui-screens.md: 3.5 Advanced tab (app/components/SettingsAdvancedTab.vue:45-68)",
+      "rust/research/ui-screens.md: 2.1 Save message (app/composables/useSettingsPage.ts:75)",
+      "rust/research/ipc-storage.md: 1.2.4 step 3 path label (electron/services/settings/store.ts:318-321)"
+    ],
+    "tags": [],
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "press", "target": { "role": "link", "name": "Settings" } },
+      { "do": "press", "target": { "role": "tab", "name": "Advanced" } },
+      { "do": "expect-text", "text": "Clears stored settings and the renderer cache. Translation history and credentials in the OS keychain are not affected." },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Request timeout" }, "value": "15000" },
+      { "do": "type", "into": { "role": "textbox", "name": "Request timeout" }, "text": "0" },
+      { "do": "wait-for", "text": "Error: " },
+      { "do": "expect-text", "text": "Invalid settings update at app." },
+      { "do": "restart" },
+      { "do": "press", "target": { "role": "link", "name": "Settings" } },
+      { "do": "press", "target": { "role": "tab", "name": "Advanced" } },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Request timeout" }, "value": "15000" }
+    ]
+  },
+  {
+    "id": "settings-22",
+    "title": "Reset Local Data opens the confirmation dialog and Cancel leaves the settings file alone",
+    "spec": "13.3",
+    "sources": [
+      "rust/research/ui-screens.md: 5. Reset local data (app/components/ResetDataConfirmDialog.vue:28-59)",
+      "rust/research/ui-screens.md: 3.5 Advanced tab (app/components/SettingsAdvancedTab.vue:55-63)"
+    ],
+    "tags": [],
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "press", "target": { "role": "link", "name": "Settings" } },
+      { "do": "select", "target": { "role": "combobox", "name": "Theme" }, "option": "Dark" },
+      { "do": "wait-for", "text": "Saved" },
+      { "do": "press", "target": { "role": "tab", "name": "Advanced" } },
+      { "do": "press", "target": { "role": "button", "name": "Reset all local data" } },
+      { "do": "wait-for", "target": { "role": "dialog", "name": "Reset all local data?" } },
+      { "do": "expect-text", "text": "This will erase stored settings and the renderer cache (cached languages, last-used provider). Translation history and provider credentials in the OS keychain are not affected." },
+      { "do": "wait-for", "target": { "role": "button", "name": "Cancel reset" } },
+      { "do": "press", "target": { "role": "button", "name": "Cancel reset" } },
+      { "do": "expect-absent", "target": { "role": "dialog", "name": "Reset all local data?" } },
+      { "do": "press", "target": { "role": "tab", "name": "General" } },
+      { "do": "expect-value", "target": { "role": "combobox", "name": "Theme" }, "value": "Dark" }
+    ]
+  },
+  {
+    "id": "settings-23",
+    "title": "Confirming the reset restores defaults, keeps history and the keychain, and toasts the outcome",
+    "spec": "13.3",
+    "sources": [
+      "rust/research/ui-screens.md: 5. Reset local data (app/composables/useResetLocalData.ts:10-30)",
+      "rust/research/ipc-storage.md: 3.5 settings:reset (electron/services/settings/store.ts:334-344)"
+    ],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [{ "code": "en", "name": "English", "targets": ["es", "pt", "de", "ru"] }, { "code": "es", "name": "Spanish", "targets": ["en", "pt", "de", "ru"] }, { "code": "pt", "name": "Portuguese", "targets": ["en", "es", "de", "ru"] }, { "code": "de", "name": "German", "targets": ["en", "es", "pt", "ru"] }, { "code": "ru", "name": "Russian", "targets": ["en", "es", "pt", "de"] }] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } },
+        { "match": "POST /translate", "status": 200, "headers": {}, "body": { "translatedText": "Hola", "detectedLanguage": { "language": "es", "confidence": 0.9 } } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "switch-provider", "id": "libretranslate" },
+      { "do": "restart" },
+      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "cat food" },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Translated text" }, "value": "Hola" },
+      { "do": "press", "target": { "role": "link", "name": "Settings" } },
+      { "do": "select", "target": { "role": "combobox", "name": "Theme" }, "option": "Dark" },
+      { "do": "type", "into": { "role": "textbox", "name": "Debounce milliseconds" }, "text": "500" },
+      { "do": "press", "target": { "role": "tab", "name": "Providers" } },
+      { "do": "type", "into": { "role": "textbox", "name": "API key" }, "text": "test-libre-key" },
+      { "do": "press", "target": { "role": "tab", "name": "Advanced" } },
+      { "do": "press", "target": { "role": "button", "name": "Reset all local data" } },
+      { "do": "press", "target": { "role": "button", "name": "Confirm reset local data" } },
+      { "do": "wait-for", "text": "Local data reset" },
+      { "do": "expect-text", "text": "Stored settings cleared. History and keychain credentials were not affected." },
+      { "do": "expect-absent", "target": { "role": "dialog", "name": "Reset all local data?" } },
+      { "do": "press", "target": { "role": "tab", "name": "General" } },
+      { "do": "expect-value", "target": { "role": "combobox", "name": "Theme" }, "value": "System" },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Debounce milliseconds" }, "value": "350" },
+      { "do": "expect-value", "target": { "role": "combobox", "name": "History retention mode" }, "value": "Keep forever" },
+      { "do": "press", "target": { "role": "tab", "name": "Providers" } },
+      { "do": "wait-for", "text": "Stored" },
+      { "do": "press", "target": { "role": "button", "name": "Back to translate" } },
+      { "do": "press", "target": { "role": "link", "name": "History" } },
+      { "do": "expect-history-rows", "count": 1 }
+    ]
+  },
+  {
+    "id": "settings-24",
+    "title": "The About tab shows the product heading and the MIT lines, and no version string",
+    "spec": "13.3",
+    "sources": [
+      "rust/research/ui-screens.md: 3.6 About tab (app/components/SettingsAboutTab.vue:6-17)",
+      "rust/research/ui-screens.md: 9. Brief corrections BC-3"
+    ],
+    "tags": [],
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "press", "target": { "role": "link", "name": "Settings" } },
+      { "do": "press", "target": { "role": "tab", "name": "About" } },
+      { "do": "wait-for", "target": { "role": "heading", "name": "OpenTranslate Desktop" } },
+      { "do": "expect-text", "text": "MIT-licensed desktop translator with a two-pane workflow." },
+      { "do": "expect-text", "text": "License: MIT" },
+      { "do": "expect-absent", "target": { "role": "text", "name": "Built with Electron, Nuxt 4, and Nuxt UI." } }
+    ]
+  },
+  {
+    "id": "settings-25",
+    "title": "Enabling LibreTranslate makes the translator usable on the next window mount",
+    "spec": "13.3",
+    "sources": [
+      "rust/research/ui-screens.md: 3.2 Providers tab (app/components/SettingsProvidersTab.vue)",
+      "rust/research/ui-main.md: 1.4 Empty provider state, 2.1 Startup (app/composables/useProviderBootstrap.ts:9-26)"
+    ],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [{ "code": "en", "name": "English", "targets": ["es", "pt", "de", "ru"] }, { "code": "es", "name": "Spanish", "targets": ["en", "pt", "de", "ru"] }, { "code": "pt", "name": "Portuguese", "targets": ["en", "es", "de", "ru"] }, { "code": "de", "name": "German", "targets": ["en", "es", "pt", "ru"] }, { "code": "ru", "name": "Russian", "targets": ["en", "es", "pt", "de"] }] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "expect-text", "text": "Configure a provider to start translating" },
+      { "do": "press", "target": { "role": "link", "name": "Settings" } },
+      { "do": "press", "target": { "role": "tab", "name": "Providers" } },
+      { "do": "press", "target": { "role": "switch", "name": "Enable LibreTranslate" } },
+      { "do": "wait-for", "text": "Saved" },
+      { "do": "press", "target": { "role": "button", "name": "Back to translate" } },
+      { "do": "expect-absent", "target": { "role": "heading", "name": "Configure a provider to start translating" } },
+      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
+      { "do": "expect-value", "target": { "role": "combobox", "name": "Translation provider" }, "value": "LibreTranslate" }
+    ]
+  },
+  {
+    "id": "settings-26",
+    "title": "An ftp endpoint for the active provider is refused by its own scheme rule and the stored URL survives",
+    "spec": "13.3",
+    "sources": [
+      "rust/research/ipc-storage.md: 1.2.1 LibreTranslate schema refine (shared/schemas/provider-settings.ts:23-34)",
+      "rust/research/ipc-storage.md: 6. case 7 provider bad url patch (electron/services/settings/store.ts:87-90)",
+      "rust/research/ui-screens.md: 3.3.2 LibreTranslate fields (electron/providers/libretranslate/descriptor.ts:33-38)"
+    ],
+    "tags": ["libretranslate"],
+    "fake_provider": {
+      "routes": [
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [{ "code": "en", "name": "English", "targets": ["es", "pt", "de", "ru"] }, { "code": "es", "name": "Spanish", "targets": ["en", "pt", "de", "ru"] }, { "code": "pt", "name": "Portuguese", "targets": ["en", "es", "de", "ru"] }, { "code": "de", "name": "German", "targets": ["en", "es", "pt", "ru"] }, { "code": "ru", "name": "Russian", "targets": ["en", "es", "pt", "de"] }] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } }
+      ]
+    },
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
+      { "do": "switch-provider", "id": "libretranslate" },
+      { "do": "restart" },
+      { "do": "press", "target": { "role": "link", "name": "Settings" } },
+      { "do": "press", "target": { "role": "tab", "name": "Providers" } },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Endpoint URL" }, "value": "https://libretranslate.com" },
+      { "do": "type", "into": { "role": "textbox", "name": "Endpoint URL" }, "text": "ftp://nope.example" },
+      { "do": "wait-for", "text": "endpoint must use http or https" },
+      { "do": "expect-text", "text": "Invalid settings patch for provider \"libretranslate\"" },
+      { "do": "restart" },
+      { "do": "press", "target": { "role": "link", "name": "Settings" } },
+      { "do": "press", "target": { "role": "tab", "name": "Providers" } },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Endpoint URL" }, "value": "https://libretranslate.com" }
+    ]
+  }
+]
