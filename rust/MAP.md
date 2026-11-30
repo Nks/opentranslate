@@ -1,0 +1,85 @@
+# rust-next map
+
+Goal: OpenTranslate Desktop rewritten as a Rust core + Swift macOS app + GTK4 Linux app, proven to behave as the Electron app does (ADR-001, ADR-003). Live state: `docs/rust-next/STATE.md`. Decisions: `DECISIONS.md`. Terms: `GLOSSARY.md`. Research: `research/`.
+
+States: `open`, `claimed by <session> <date>`, `done (<commit>)`.
+
+## Wave 0 - inventory and research
+
+| Task | Unit | State |
+|---|---|---|
+| RN-01 | IPC behavior inventory: settings + secrets + history (`research/ipc-storage.md`) | claimed 2026-11-30 |
+| RN-01 | IPC behavior inventory: providers, translation, language catalog, errors, http (`research/ipc-translation.md`) | claimed 2026-11-30 |
+| RN-01 | IPC behavior inventory: documents (`research/ipc-documents.md`) | claimed 2026-11-30 |
+| RN-01 | Behavior inventory: quick-translate, shortcuts, windows, tray, menus (`research/main-process.md`) | claimed 2026-11-30 |
+| RN-02 | UI inventory: main window + overlay (`research/ui-main.md`) | claimed 2026-11-30 |
+| RN-02 | UI inventory: history, settings, documents screens (`research/ui-screens.md`) | claimed 2026-11-30 |
+| RN-03 | macOS app: UniFFI + Swift build + XCUITest (`research/macos-app.md`) | claimed 2026-11-30 |
+| RN-03 | Linux app: gtk4-rs/libadwaita, AT-SPI tests, packaging (`research/linux-app.md`) | claimed 2026-11-30 |
+| RN-03 | Global shortcut, clipboard, overlay, tray per platform (`research/desktop-integration.md`) | claimed 2026-11-30 |
+| RN-03 | Core crates: http, sqlite, keyring, validation, Google auth (`research/core-crates.md`) | claimed 2026-11-30 |
+| RN-03 | Parity harness: headless oracle + rust-anything app cases (`research/parity-harness.md`) | claimed 2026-11-30 |
+| RN-04 | Homelab image: rust, GTK4/libadwaita dev, node 22, pnpm, rust-anything, Xvfb + AT-SPI | open (homelab down) |
+| RN-05 | Cargo workspace skeleton + CI jobs | open |
+
+## Wave 1 - proof infrastructure
+
+| Task | Unit | State |
+|---|---|---|
+| RN-06 | Node oracle harness + fake providers | open |
+| RN-07 | Contract case corpus per channel, recorded twice | open |
+| RN-08 | rust-anything bridges + recordings for pure units | open |
+
+## Wave 2 - Rust core (`rust/app`)
+
+| Task | Unit | State |
+|---|---|---|
+| RN-10 | shared types, error categories, schemas | open |
+| RN-11 | settings store | open |
+| RN-12 | secrets vault | open |
+| RN-13 | history store | open |
+| RN-14 | http client + LibreTranslate adapter | open |
+| RN-15 | Google adapter | open |
+| RN-16 | provider registry, switching, capability gate, language catalog | open |
+| RN-17 | translation service: translate, cancel, detect | open |
+| RN-18 | documents workflow | open |
+| RN-19 | quick-translate controller + shortcut parsing | open |
+| RN-20 | `rust/harness` binary, contract replay 100% | open |
+
+## Wave 3 - macOS app (`macos/`)
+
+| Task | Unit | State |
+|---|---|---|
+| RN-21 | UniFFI surface + Swift package build | open |
+| RN-22 | main window: two panes, provider + language controls | open |
+| RN-23 | history, settings, documents screens | open |
+| RN-24 | quick-translate overlay, global shortcut, menu bar, app menu | open |
+| RN-25 | XCUITest parity scenarios | open |
+
+## Wave 4 - Linux app (`rust/linux`)
+
+| Task | Unit | State |
+|---|---|---|
+| RN-26 | main window | open |
+| RN-27 | history, settings, documents screens | open |
+| RN-28 | quick-translate overlay, global shortcut, tray | open |
+| RN-29 | AT-SPI parity scenarios | open |
+
+## Wave 5 - parity, packaging, cutover
+
+| Task | Unit | State |
+|---|---|---|
+| RN-30 | Electron Playwright runner on the shared scenario list | open |
+| RN-31 | parity matrix across all three layers | open |
+| RN-32 | packaging: macOS dmg (ad-hoc signed), Linux AppImage + deb; CI | open |
+| RN-33 | cutover: delete Electron/Nuxt, rewrite AGENTS.md, spec, docs, CI | open |
+| RN-34 | final PR `feature/rust-next` -> develop | open |
+
+## Open questions
+
+- Minimum macOS and GTK/libadwaita versions: after `research/macos-app.md` and `research/linux-app.md`.
+- Linux global shortcut on Wayland: after `research/desktop-integration.md`.
+
+## Out of scope
+
+Windows (ADR-002), OCR, speech, browser extension, sync, a third provider (AGENTS.md "Product Boundary").

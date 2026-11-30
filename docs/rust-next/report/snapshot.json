@@ -1,0 +1,197 @@
+{
+ "read_at": "2026-11-30T16:12:05-05:00",
+ "sprints": [
+  {
+   "name": "Wave 0 - inventory and research",
+   "state": "active"
+  },
+  {
+   "name": "Wave 1 - proof infrastructure",
+   "state": "future"
+  },
+  {
+   "name": "Wave 2 - core",
+   "state": "future"
+  },
+  {
+   "name": "Wave 3 - macOS app",
+   "state": "future"
+  },
+  {
+   "name": "Wave 4 - Linux app",
+   "state": "future"
+  },
+  {
+   "name": "Wave 5 - parity and cutover",
+   "state": "future"
+  }
+ ],
+ "tickets": {
+  "RN-01": {
+   "status": "In Progress",
+   "estimate_h": 8,
+   "sprint": "Wave 0 - inventory and research"
+  },
+  "RN-02": {
+   "status": "In Progress",
+   "estimate_h": 4,
+   "sprint": "Wave 0 - inventory and research"
+  },
+  "RN-03": {
+   "status": "In Progress",
+   "estimate_h": 8,
+   "sprint": "Wave 0 - inventory and research"
+  },
+  "RN-04": {
+   "status": "To Do",
+   "estimate_h": 4,
+   "sprint": "Wave 0 - inventory and research"
+  },
+  "RN-05": {
+   "status": "To Do",
+   "estimate_h": 4,
+   "sprint": "Wave 0 - inventory and research"
+  },
+  "RN-06": {
+   "status": "To Do",
+   "estimate_h": 12,
+   "sprint": "Wave 1 - proof infrastructure"
+  },
+  "RN-07": {
+   "status": "To Do",
+   "estimate_h": 8,
+   "sprint": "Wave 1 - proof infrastructure"
+  },
+  "RN-08": {
+   "status": "To Do",
+   "estimate_h": 8,
+   "sprint": "Wave 1 - proof infrastructure"
+  },
+  "RN-10": {
+   "status": "To Do",
+   "estimate_h": 6,
+   "sprint": "Wave 2 - core"
+  },
+  "RN-11": {
+   "status": "To Do",
+   "estimate_h": 6,
+   "sprint": "Wave 2 - core"
+  },
+  "RN-12": {
+   "status": "To Do",
+   "estimate_h": 4,
+   "sprint": "Wave 2 - core"
+  },
+  "RN-13": {
+   "status": "To Do",
+   "estimate_h": 6,
+   "sprint": "Wave 2 - core"
+  },
+  "RN-14": {
+   "status": "To Do",
+   "estimate_h": 8,
+   "sprint": "Wave 2 - core"
+  },
+  "RN-15": {
+   "status": "To Do",
+   "estimate_h": 6,
+   "sprint": "Wave 2 - core"
+  },
+  "RN-16": {
+   "status": "To Do",
+   "estimate_h": 6,
+   "sprint": "Wave 2 - core"
+  },
+  "RN-17": {
+   "status": "To Do",
+   "estimate_h": 6,
+   "sprint": "Wave 2 - core"
+  },
+  "RN-18": {
+   "status": "To Do",
+   "estimate_h": 10,
+   "sprint": "Wave 2 - core"
+  },
+  "RN-19": {
+   "status": "To Do",
+   "estimate_h": 6,
+   "sprint": "Wave 2 - core"
+  },
+  "RN-20": {
+   "status": "To Do",
+   "estimate_h": 6,
+   "sprint": "Wave 2 - core"
+  },
+  "RN-21": {
+   "status": "To Do",
+   "estimate_h": 8,
+   "sprint": "Wave 3 - macOS app"
+  },
+  "RN-22": {
+   "status": "To Do",
+   "estimate_h": 12,
+   "sprint": "Wave 3 - macOS app"
+  },
+  "RN-23": {
+   "status": "To Do",
+   "estimate_h": 12,
+   "sprint": "Wave 3 - macOS app"
+  },
+  "RN-24": {
+   "status": "To Do",
+   "estimate_h": 12,
+   "sprint": "Wave 3 - macOS app"
+  },
+  "RN-25": {
+   "status": "To Do",
+   "estimate_h": 10,
+   "sprint": "Wave 3 - macOS app"
+  },
+  "RN-26": {
+   "status": "To Do",
+   "estimate_h": 12,
+   "sprint": "Wave 4 - Linux app"
+  },
+  "RN-27": {
+   "status": "To Do",
+   "estimate_h": 12,
+   "sprint": "Wave 4 - Linux app"
+  },
+  "RN-28": {
+   "status": "To Do",
+   "estimate_h": 12,
+   "sprint": "Wave 4 - Linux app"
+  },
+  "RN-29": {
+   "status": "To Do",
+   "estimate_h": 10,
+   "sprint": "Wave 4 - Linux app"
+  },
+  "RN-30": {
+   "status": "To Do",
+   "estimate_h": 6,
+   "sprint": "Wave 5 - parity and cutover"
+  },
+  "RN-31": {
+   "status": "To Do",
+   "estimate_h": 4,
+   "sprint": "Wave 5 - parity and cutover"
+  },
+  "RN-32": {
+   "status": "To Do",
+   "estimate_h": 10,
+   "sprint": "Wave 5 - parity and cutover"
+  },
+  "RN-33": {
+   "status": "To Do",
+   "estimate_h": 6,
+   "sprint": "Wave 5 - parity and cutover"
+  },
+  "RN-34": {
+   "status": "To Do",
+   "estimate_h": 2,
+   "sprint": "Wave 5 - parity and cutover"
+  }
+ },
+ "mrs": {}
+}

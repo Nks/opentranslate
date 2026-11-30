@@ -1,0 +1,336 @@
+{
+ "title": "OpenTranslate rust-next",
+ "eyebrow": "Rust core, Swift macOS app, GTK4 Linux app - proven against the Electron app",
+ "tracker_url": "https://github.com/Nks/opentranslate/tree/feature/rust-next",
+ "forbidden": [
+  "homelab",
+  "192.168",
+  "Qwen",
+  "qwen",
+  "Codex",
+  "codex",
+  "claude-local",
+  "ai.wmt.dev",
+  "WMT",
+  "scratchpad"
+ ],
+ "links": [
+  {
+   "title": "Branch feature/rust-next",
+   "url": "https://github.com/Nks/opentranslate/tree/feature/rust-next"
+  },
+  {
+   "title": "PR #70 (in the baseline)",
+   "url": "https://github.com/Nks/opentranslate/pull/70"
+  }
+ ],
+ "merge_order": [
+  {
+   "title": "Feature branch into develop",
+   "mr": null
+  }
+ ],
+ "tasks": [
+  {
+   "id": "I1",
+   "ticket": "RN-01",
+   "title": "Behavior inventory: settings, secrets, history",
+   "status": "progress",
+   "branch": "rn/inv-storage",
+   "criteria": [
+    0,
+    1
+   ]
+  },
+  {
+   "id": "I2",
+   "ticket": "RN-01",
+   "title": "Behavior inventory: providers, translation, language catalog, errors",
+   "status": "progress",
+   "branch": "rn/inv-translation",
+   "criteria": [
+    0,
+    1
+   ]
+  },
+  {
+   "id": "I3",
+   "ticket": "RN-01",
+   "title": "Behavior inventory: documents",
+   "status": "progress",
+   "branch": "rn/inv-documents",
+   "criteria": [
+    0,
+    1
+   ]
+  },
+  {
+   "id": "I4",
+   "ticket": "RN-01",
+   "title": "Behavior inventory: quick-translate, shortcuts, windows, tray, menus",
+   "status": "progress",
+   "branch": "rn/inv-main",
+   "criteria": [
+    0,
+    1
+   ]
+  },
+  {
+   "id": "U1",
+   "ticket": "RN-02",
+   "title": "UI inventory: main window and overlay",
+   "status": "progress",
+   "branch": "rn/ui-main",
+   "criteria": [
+    0,
+    1
+   ]
+  },
+  {
+   "id": "U2",
+   "ticket": "RN-02",
+   "title": "UI inventory: history, settings, documents screens",
+   "status": "progress",
+   "branch": "rn/ui-screens",
+   "criteria": [
+    0,
+    1
+   ]
+  },
+  {
+   "id": "R1",
+   "ticket": "RN-03",
+   "title": "Research: macOS app on UniFFI, Swift build, XCUITest",
+   "status": "progress",
+   "branch": "rn/rs-macos",
+   "criteria": [
+    0,
+    1
+   ]
+  },
+  {
+   "id": "R2",
+   "ticket": "RN-03",
+   "title": "Research: GTK4 app, AT-SPI tests, Linux packaging",
+   "status": "progress",
+   "branch": "rn/rs-linux",
+   "criteria": [
+    0,
+    1
+   ]
+  },
+  {
+   "id": "R3",
+   "ticket": "RN-03",
+   "title": "Research: global shortcut, clipboard, overlay, tray",
+   "status": "progress",
+   "branch": "rn/rs-desktop",
+   "criteria": [
+    0,
+    1
+   ]
+  },
+  {
+   "id": "R4",
+   "ticket": "RN-03",
+   "title": "Research: core crates (http, sqlite, keyring, validation, Google auth)",
+   "status": "progress",
+   "branch": "rn/rs-crates",
+   "criteria": [
+    0,
+    1
+   ]
+  },
+  {
+   "id": "R5",
+   "ticket": "RN-03",
+   "title": "Research: parity harness and recorded cases",
+   "status": "progress",
+   "branch": "rn/rs-parity",
+   "criteria": [
+    0,
+    1
+   ]
+  },
+  {
+   "id": "RN-04",
+   "ticket": "RN-04",
+   "title": "Test host image: Rust, GTK4, Node, rust-anything, Xvfb",
+   "status": "todo"
+  },
+  {
+   "id": "RN-05",
+   "ticket": "RN-05",
+   "title": "Cargo workspace skeleton and CI jobs",
+   "status": "todo"
+  },
+  {
+   "id": "RN-06",
+   "ticket": "RN-06",
+   "title": "Node oracle harness and fake providers",
+   "status": "todo"
+  },
+  {
+   "id": "RN-07",
+   "ticket": "RN-07",
+   "title": "Contract case corpus per channel",
+   "status": "todo"
+  },
+  {
+   "id": "RN-08",
+   "ticket": "RN-08",
+   "title": "Unit-layer bridges and recordings",
+   "status": "todo"
+  },
+  {
+   "id": "RN-10",
+   "ticket": "RN-10",
+   "title": "Core: shared types, errors, schemas",
+   "status": "todo"
+  },
+  {
+   "id": "RN-11",
+   "ticket": "RN-11",
+   "title": "Core: settings store",
+   "status": "todo"
+  },
+  {
+   "id": "RN-12",
+   "ticket": "RN-12",
+   "title": "Core: secrets vault",
+   "status": "todo"
+  },
+  {
+   "id": "RN-13",
+   "ticket": "RN-13",
+   "title": "Core: history store",
+   "status": "todo"
+  },
+  {
+   "id": "RN-14",
+   "ticket": "RN-14",
+   "title": "Core: http client and LibreTranslate adapter",
+   "status": "todo"
+  },
+  {
+   "id": "RN-15",
+   "ticket": "RN-15",
+   "title": "Core: Google adapter",
+   "status": "todo"
+  },
+  {
+   "id": "RN-16",
+   "ticket": "RN-16",
+   "title": "Core: provider registry, capability gate, language catalog",
+   "status": "todo"
+  },
+  {
+   "id": "RN-17",
+   "ticket": "RN-17",
+   "title": "Core: translation service",
+   "status": "todo"
+  },
+  {
+   "id": "RN-18",
+   "ticket": "RN-18",
+   "title": "Core: documents workflow",
+   "status": "todo"
+  },
+  {
+   "id": "RN-19",
+   "ticket": "RN-19",
+   "title": "Core: quick-translate and shortcut parsing",
+   "status": "todo"
+  },
+  {
+   "id": "RN-20",
+   "ticket": "RN-20",
+   "title": "Parity binary, contract replay 100%",
+   "status": "todo"
+  },
+  {
+   "id": "RN-21",
+   "ticket": "RN-21",
+   "title": "macOS: UniFFI surface and Swift package",
+   "status": "todo"
+  },
+  {
+   "id": "RN-22",
+   "ticket": "RN-22",
+   "title": "macOS: main window",
+   "status": "todo"
+  },
+  {
+   "id": "RN-23",
+   "ticket": "RN-23",
+   "title": "macOS: history, settings, documents",
+   "status": "todo"
+  },
+  {
+   "id": "RN-24",
+   "ticket": "RN-24",
+   "title": "macOS: overlay, shortcut, menu bar",
+   "status": "todo"
+  },
+  {
+   "id": "RN-25",
+   "ticket": "RN-25",
+   "title": "macOS: XCUITest scenarios",
+   "status": "todo"
+  },
+  {
+   "id": "RN-26",
+   "ticket": "RN-26",
+   "title": "Linux: main window",
+   "status": "todo"
+  },
+  {
+   "id": "RN-27",
+   "ticket": "RN-27",
+   "title": "Linux: history, settings, documents",
+   "status": "todo"
+  },
+  {
+   "id": "RN-28",
+   "ticket": "RN-28",
+   "title": "Linux: overlay, shortcut, tray",
+   "status": "todo"
+  },
+  {
+   "id": "RN-29",
+   "ticket": "RN-29",
+   "title": "Linux: AT-SPI scenarios",
+   "status": "todo"
+  },
+  {
+   "id": "RN-30",
+   "ticket": "RN-30",
+   "title": "Electron scenario runner",
+   "status": "todo"
+  },
+  {
+   "id": "RN-31",
+   "ticket": "RN-31",
+   "title": "Parity matrix",
+   "status": "todo"
+  },
+  {
+   "id": "RN-32",
+   "ticket": "RN-32",
+   "title": "Packaging and CI",
+   "status": "todo"
+  },
+  {
+   "id": "RN-33",
+   "ticket": "RN-33",
+   "title": "Cutover: delete Electron, rewrite docs",
+   "status": "todo"
+  },
+  {
+   "id": "RN-34",
+   "ticket": "RN-34",
+   "title": "Final PR into develop",
+   "status": "todo"
+  }
+ ]
+}
