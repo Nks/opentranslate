@@ -37,4 +37,6 @@ S7 (2026-11-30, Q6 Flow, selected): "Direct commits, one final PR (Recommended)"
 
 S8 (2026-11-30, Q7 Data, selected): "Migrate settings+history, re-enter key (Recommended)" - "Read the same settings file and history DB (same schema, same paths) so nothing is lost; API keys move to macOS Keychain / libsecret and the user re-enters the key once. No Chromium crypto reimplemented."
 
+S10 (2026-11-30 16:29, after /auto-mode-setup): "Continue work on the items. I am offline."
+
 S9 (2026-11-30, Q8 End state, selected): "Delete at cutover (Recommended)" - "Electron/Nuxt stays as the oracle until the full parity run is green, then the last commits remove it (and its CI/packaging), AGENTS.md + spec rewritten for the Rust/Swift/GTK stack. Git history keeps the old code."

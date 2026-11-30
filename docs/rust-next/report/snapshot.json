@@ -1,5 +1,5 @@
 {
- "read_at": "2026-11-30T16:12:05-05:00",
+ "read_at": "2026-11-30T16:34:47-05:00",
  "sprints": [
   {
    "name": "Wave 0 - inventory and research",
@@ -48,7 +48,7 @@
    "sprint": "Wave 0 - inventory and research"
   },
   "RN-05": {
-   "status": "To Do",
+   "status": "In Progress",
    "estimate_h": 4,
    "sprint": "Wave 0 - inventory and research"
   },
@@ -193,5 +193,21 @@
    "sprint": "Wave 5 - parity and cutover"
   }
  },
- "mrs": {}
+ "mrs": {
+  "https://github.com/Nks/opentranslate/commit/e51459666ec7e9231709443a613368dd72002e04": {
+   "state": "merged",
+   "target": "feature branch",
+   "merged_at": "2026-11-30T16:33:03-05:00"
+  },
+  "https://github.com/Nks/opentranslate/commit/23c71eac7f849cf313a10c92983d14aad3308fd9": {
+   "state": "merged",
+   "target": "feature branch",
+   "merged_at": "2026-11-30T16:29:49-05:00"
+  },
+  "https://github.com/Nks/opentranslate/commit/15b14605d02538c4d70b1c5b3af8e0b2d8c23c01": {
+   "state": "merged",
+   "target": "feature branch",
+   "merged_at": "2026-11-30T16:28:07-05:00"
+  }
+ }
 }

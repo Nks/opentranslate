@@ -25,6 +25,15 @@
   }
  ],
  "merge_order": [
+  "R3",
+  "R1",
+  "I1",
+  "I2",
+  "I3",
+  "I4",
+  "U1",
+  "U2",
+  "R2",
   {
    "title": "Feature branch into develop",
    "mr": null
@@ -38,9 +47,10 @@
    "status": "progress",
    "branch": "rn/inv-storage",
    "criteria": [
-    0,
+    1,
     1
-   ]
+   ],
+   "mr": "https://github.com/Nks/opentranslate/commit/e51459666ec7e9231709443a613368dd72002e04"
   },
   {
    "id": "I2",
@@ -49,9 +59,10 @@
    "status": "progress",
    "branch": "rn/inv-translation",
    "criteria": [
-    0,
+    1,
     1
-   ]
+   ],
+   "mr": "https://github.com/Nks/opentranslate/commit/e51459666ec7e9231709443a613368dd72002e04"
   },
   {
    "id": "I3",
@@ -60,9 +71,10 @@
    "status": "progress",
    "branch": "rn/inv-documents",
    "criteria": [
-    0,
+    1,
     1
-   ]
+   ],
+   "mr": "https://github.com/Nks/opentranslate/commit/e51459666ec7e9231709443a613368dd72002e04"
   },
   {
    "id": "I4",
@@ -71,9 +83,10 @@
    "status": "progress",
    "branch": "rn/inv-main",
    "criteria": [
-    0,
+    1,
     1
-   ]
+   ],
+   "mr": "https://github.com/Nks/opentranslate/commit/e51459666ec7e9231709443a613368dd72002e04"
   },
   {
    "id": "U1",
@@ -82,9 +95,10 @@
    "status": "progress",
    "branch": "rn/ui-main",
    "criteria": [
-    0,
+    1,
     1
-   ]
+   ],
+   "mr": "https://github.com/Nks/opentranslate/commit/e51459666ec7e9231709443a613368dd72002e04"
   },
   {
    "id": "U2",
@@ -93,9 +107,10 @@
    "status": "progress",
    "branch": "rn/ui-screens",
    "criteria": [
-    0,
+    1,
     1
-   ]
+   ],
+   "mr": "https://github.com/Nks/opentranslate/commit/e51459666ec7e9231709443a613368dd72002e04"
   },
   {
    "id": "R1",
@@ -104,9 +119,10 @@
    "status": "progress",
    "branch": "rn/rs-macos",
    "criteria": [
-    0,
+    1,
     1
-   ]
+   ],
+   "mr": "https://github.com/Nks/opentranslate/commit/23c71eac7f849cf313a10c92983d14aad3308fd9"
   },
   {
    "id": "R2",
@@ -115,9 +131,10 @@
    "status": "progress",
    "branch": "rn/rs-linux",
    "criteria": [
-    0,
+    1,
     1
-   ]
+   ],
+   "mr": "https://github.com/Nks/opentranslate/commit/e51459666ec7e9231709443a613368dd72002e04"
   },
   {
    "id": "R3",
@@ -126,9 +143,10 @@
    "status": "progress",
    "branch": "rn/rs-desktop",
    "criteria": [
-    0,
+    1,
     1
-   ]
+   ],
+   "mr": "https://github.com/Nks/opentranslate/commit/15b14605d02538c4d70b1c5b3af8e0b2d8c23c01"
   },
   {
    "id": "R4",
@@ -147,6 +165,51 @@
    "title": "Research: parity harness and recorded cases",
    "status": "progress",
    "branch": "rn/rs-parity",
+   "criteria": [
+    0,
+    1
+   ]
+  },
+  {
+   "id": "C1",
+   "ticket": "RN-05",
+   "title": "Core API contract (rust/CONTRACT.md)",
+   "status": "progress",
+   "branch": "rn/contract",
+   "criteria": [
+    0,
+    1
+   ],
+   "estimate_h": 2
+  },
+  {
+   "id": "V1",
+   "ticket": "RN-03",
+   "title": "Verify macOS research against primary docs",
+   "status": "progress",
+   "branch": "rn/vf-macos",
+   "criteria": [
+    0,
+    1
+   ]
+  },
+  {
+   "id": "V2",
+   "ticket": "RN-03",
+   "title": "Verify Linux research against primary docs",
+   "status": "progress",
+   "branch": "rn/vf-linux",
+   "criteria": [
+    0,
+    1
+   ]
+  },
+  {
+   "id": "V3",
+   "ticket": "RN-03",
+   "title": "Verify desktop integration research",
+   "status": "progress",
+   "branch": "rn/vf-desktop",
    "criteria": [
     0,
     1
