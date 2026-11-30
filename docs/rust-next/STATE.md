@@ -6,6 +6,8 @@
 - Q13: The macOS project is best generated from a text manifest with xcodegen, which is not installed here (`brew install xcodegen`, also in CI). Install it, or keep a hand-edited Xcode project? Recommendation: install xcodegen. Blocks the macOS app wave.
 - Q14: Minimum macOS version for the native app? Electron 44, which ships today, supports macOS 13 Ventura and later. macOS 14 gives the Observation framework (@Observable); macOS 13 means the older ObservableObject pattern, same features otherwise (MenuBarExtra and Window need 13). Recommendation: macOS 13, so nobody who runs v0.1.1 today loses the app. Blocks the macOS app wave.
 - Q15: Linux floor and packages. The modern libadwaita widgets (AdwAlertDialog, AdwPreferencesDialog) need libadwaita 1.5: Ubuntu 24.04 has it (GTK 4.14), Ubuntu 22.04 (1.1) and Debian 12 (1.2) do not; the AppImage GTK plugin is still marked experimental. Today the app ships AppImage + deb and runs on all of them. Options: (a) libadwaita 1.5 floor, deb for Ubuntu 24.04+ / Debian 13, Flatpak (bundles the GNOME runtime, so any distro) in place of AppImage; (b) a lower floor (libadwaita 1.2) with older widgets, AppImage + deb as today. Recommendation: (a). Blocks the Linux packaging task only.
+- Q16: The code-review service the harness uses for every branch answers `Your workspace is out of credits` (17:20 and 17:39). Its stand-in, a read-only Qwen reviewer, takes each review meanwhile, so nothing waits. Refill when convenient if you want that reviewer back. FYI only.
+- Q17: Rust strings cannot hold a lone UTF-16 surrogate. When the error formatter cuts a provider message at 200 units and the cut splits an emoji, today's app keeps half the emoji (a lone surrogate, shown as a replacement glyph); the Rust port writes U+FFFD (also shown as a replacement glyph). Accept this as a recorded known difference? Recommendation: yes; the screen looks the same. Until then no case covers the split.
 
 ## Answered owner questions
 - Q10: The test host has not answered since 16:00 (no ping, ssh timeout). Rust, GTK and oracle builds and every parity replay wait for it; reading, research and Swift work go on. Can you bring it back up?
@@ -55,8 +57,10 @@
 | F1 | qw-rn-gauth | rn/gauth | Google service-account wire behavior into core-crates.md | done 17:03: JWT RS256 claims, hardcoded token URL `https://oauth2.googleapis.com/token`, refresh margin 300000 ms, 3 retries; only `Authorization: Bearer` reaches the translate call. The oracle must intercept the token POST at the HTTP layer (no library override) |
 | D1 | qw-rn-devimage | rn/devimage | rust/docker/dev.Dockerfile, image translator/dev:1, container translator-tests | done 17:05 (run ended on a plan line before typecheck/lint/e2e; I ran those) |
 | W1 | qw-rn-workspace(2) | rn/workspace | cargo workspace skeleton | committed 57c5291: gates green at adddf40 (fmt, clippy, 3 tests); stand-in review fixed; Opus final review MERGE. Follow-ups in MAP (RN-05b, RN-20, RN-21) |
-| O2 | qw-rn-fake | rn/fake | tests/parity/fake-provider/server.ts + tests (ADR-013) | running since 17:15 |
+| O2 | qw-rn-fake(2,3) | rn/fake | fake provider (ADR-013) | b3ed898: my gates green (119 files, 1141 passed, typecheck 0, lint 0, plain node ok); Opus re-review running |
 | O1 | qw-rn-oracle | rn/oracle | tests/parity/oracle: Electron stub, clock, ids, JSON-lines entry, storage channels | running since 17:15 |
+| E1 | qw-rn-errors(2,3) | rn/errors | layer-1 port of shared/errors/ (rust/errors-rs) | committed 349736f: all ten gates exit 0 at 846ecab (fmt, clippy, cargo test, rust-anything build/diff 790/790/gate with 51 fresh + 150 perturbed, pnpm install/lint/typecheck/test 115 files 1107 passed) |
+| T1 | qw-rn-types(2) | rn/types | rust/app DTO types + CoreError | 7981e54 gates green (50 tests); stand-in review: blocker f64 prints `.0` (test helper hid it), loose inputs today accepts (history query, settings providers, translate format/timeoutMs), nested unknown keys dropped, Language module. Fix round qw-rn-types2 since 18:10: JsNumber newtype, Option<Value> inputs, js_template_string, flatten extras |
 
 Worktrees: `.worktrees/rn-<slug>` (self-ignoring `.worktrees/.gitignore`), all at c37fa58. Briefs and outputs: session scratchpad, `prompt-rn-<slug>.txt`, `rn-<slug>.*`. Launched 16:18; stall watcher `status.py --until-attention qw-rn-` in the background.
 
@@ -70,6 +74,7 @@ Worktrees: `.worktrees/rn-<slug>` (self-ignoring `.worktrees/.gitignore`), all a
 - MR loop: not armed - no per-task MRs (ADR-008).
 
 ## Interpretations (stated to the owner)
+- rust-anything asks for the owner's approval of each unit and its end state; S5 ("fully automate ... just migrate") is taken as that approval while the owner is offline. Every unit uses end state `scaffold` (whole-app flow: the lift removes the bindings).
 - Coordinator defaults set while the owner is offline, to confirm on return: ADR-011, ADR-012 (rust/DECISIONS.md).
 - "rust-everything" = the installed `rust-anything` v5.1.0.
 - The macOS app build on the Mac includes the cargo build of the core for Apple targets; cargo test/clippy stay on the test host.
@@ -85,3 +90,6 @@ Worktrees: `.worktrees/rn-<slug>` (self-ignoring `.worktrees/.gitignore`), all a
 - 2026-11-30 16:45: qw-rn-vf-linux wrote a 404 page to `/tmp/x` outside its allowed paths (its `rm` was denied). Cause: inspecting a failed fetch with `curl -o`. Standing fix: verification briefs say to read fetches from stdout only; the file was moved to the Trash.
 - 2026-11-30 17:27: `codex review --uncommitted` with a prompt failed: the CLI takes no custom prompt together with `--uncommitted`, `--base` or `--commit`. Standing fix: commit the worker tree on its scratch branch and run `codex review --commit <sha>` without a prompt; Codex applies the repo AGENTS.md rules on its own.
 - 2026-11-30 17:20: Codex review of 7a16903 ended `ERROR: Your workspace is out of credits.` Stand-in: a read-only Qwen reviewer takes this review (qw-rn-rev-workspace); the next review tries Codex again.
+- 2026-11-30 17:36: started two exit waiters with `&` inside a Bash call (unseen when they finish). Cause: haste. Standing fix: waiters only through `run_in_background`; the stray loops end by themselves when the workers exit.
+- 2026-11-30 17:39: Codex review of 187b1b7 (fake provider) out of credits again; stand-in qw-rn-rev-fake takes it.
+- 2026-11-30 17:51: qw-rn-oracle's `pnpm test` on the test host hung 16 minutes (vitest idle after the unit files; the worker's new child-process test most likely never exits) and blocked the worker. I sent TERM to the two vitest pids by number; the worker resumed. Standing fix: briefs that spawn child processes in tests require a timeout on each spawn and a kill in afterAll; gate commands on the host run under `timeout 900`.

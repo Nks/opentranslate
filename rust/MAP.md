@@ -35,7 +35,7 @@ States: `open`, `claimed by <session> <date>`, `done (<commit>)`.
 
 | Task | Unit | State |
 |---|---|---|
-| RN-10 | shared types, error categories, schemas | open |
+| RN-10 | shared types, error categories, schemas | T1 types in review; errors-rs (layer 1) in review; JS-only exports of shared/errors (formatErrorMessage, formatErrorCategory, isKnownCategory, AppError, toErrorCategory, mapHttpStatusToCategory) to port by hand in rust/app error module |
 | RN-11 | settings store | open |
 | RN-12 | secrets vault | open |
 | RN-13 | history store | open |
@@ -77,6 +77,8 @@ States: `open`, `claimed by <session> <date>`, `done (<commit>)`.
 | RN-34 | final PR `feature/rust-next` -> develop | open |
 
 ## Open questions
+
+- Number output: `serde_json` writes `350.0` for an f64 where `JSON.stringify` writes `350`, and the replay compares `3` and `3.0` as different. Every number the core writes (settings file, harness lines) must be formatted as JavaScript does (integer types where the value is an integer, or JS-compatible float formatting). Applies to RN-11 and RN-20 (found by T1, 2026-11-30).
 
 - Rust floor: `rust-version = "1.100"`, toolchain 1.100.1 (coordinator default, 57c5291); record as an ADR together with the libadwaita floor (Q15).
 - `uniffi` default features pull its bindgen into the dependency graph: trim in RN-21. The harness placeholder output follows no protocol: replace in RN-20.
