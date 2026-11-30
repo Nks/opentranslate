@@ -53,3 +53,28 @@ Decision: `rust/` is a cargo workspace. `rust/app`: the core library crate (`ope
 ## ADR-010: Security boundary carried over
 Status: accepted (2026-11-30, AGENTS.md "Security Rules")
 Decision: the core never hands a secret to a UI (no get-secret in the FFI, as there is no `secrets:get` channel); UIs never call providers; logs redact secrets and translation content by default; the clipboard is read only after an explicit quick-translate; every value crossing the FFI is validated in the core; file paths are screened in the core; no telemetry.
+
+## ADR-011: Parity harness design
+Status: proposed (2026-11-30, coordinator default while the owner is offline; from research/parity-harness.md)
+Context: ADR-003 needs one protocol both implementations speak, a fake provider both call, and deterministic runs. rust-anything's `--effects http` cannot see the provider traffic: the Node client builds its own undici Agent and ignores proxy variables (research/parity-harness.md, section d).
+Decision:
+- The oracle (`tests/parity/oracle/`) bundles the Electron main-process handler graph with esbuild, with `electron` stubbed, and speaks JSON lines on stdin/stdout. `rust-anything app record` records it as a CLI (one stdin transcript per case, trycmd files in `rust/app-cases/`); `app replay --build <rust/harness binary>` replays the Rust side.
+- One loopback fake provider (`tests/parity/fake-provider/`), scripted per case, serves Google v2, the Google token endpoint and LibreTranslate.
+- Provider base URLs and the Google token URL: the oracle swaps them inside the harness only (no shipped TypeScript change); the Rust core takes them as constructor dependencies that default to the production constants and cannot be set from settings or the environment.
+- Normalization: temp paths with `--normalize name=regex`; the `app:get-version` value; clock and ids pinned by control lines.
+- Error text: app-authored message text is compared exactly; text appended from an underlying library or OS error (for example `provider-http.ts:131`) is compared by category only.
+- Multipart bodies are compared structurally (fields and file bytes).
+- Layer 3: `tests/parity/scenarios/<id>.json` with neutral verbs and one selector table per app; app-authored visible strings are identical across the three apps; OS-provided dialogs are out; scenarios that need OS permissions are tagged `env-dependent`.
+- Google service-account mode stays in scope through the fake token endpoint.
+
+## ADR-012: Shipped behavior is the contract
+Status: proposed (2026-11-30, coordinator default while the owner is offline; from the inventories)
+Context: the inventories found shipped behavior that differs from the spec. ADR-003 proves "behaves the same" against the shipped app; rust-anything ports bugs as they are and fixes them only after the gate passes.
+Decision: the port reproduces what ships, including:
+- Data directory `opentranslate-desktop` (package.json `name`): `~/Library/Application Support/opentranslate-desktop` on macOS, the folder the owner's installed app uses (checked 2026-11-30); `~/.config/opentranslate-desktop` on Linux.
+- `translation:cancel` discards the result; the provider request still completes.
+- The `tls_error` category exists but is never emitted.
+- The UI writes history (`history:add`) after a successful translation; `translation:translate` writes none.
+- A missing target language falls back to `en` (`app/composables/useTranslation.ts:52`).
+- Quick-translate brings the main window forward with the clipboard text, unless the owner decides otherwise (Q12).
+Consequences: each spec-versus-shipped gap is listed under "After cutover" in MAP.md, to fix one change at a time once parity holds.

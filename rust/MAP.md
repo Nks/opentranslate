@@ -83,3 +83,14 @@ States: `open`, `claimed by <session> <date>`, `done (<commit>)`.
 ## Out of scope
 
 Windows (ADR-002), OCR, speech, browser extension, sync, a third provider (AGENTS.md "Product Boundary").
+
+## After cutover (spec gaps found by the inventories, fixed one change at a time)
+
+- Quick-translate overlay (spec 10.2) is not live; the shipped path focuses the main window (Q12).
+- `translation:cancel` does not abort the provider request.
+- `tls_error` is never emitted; certificate failures surface as network errors.
+- Spec 10.1 output-pane controls (replace input with output, last translated time) are missing.
+- Spec 10.1 rule 7: translation runs with target `en` when none is selected.
+- Spec 10.3 copy-source / copy-translation buttons in history are missing; "Clear All" has no confirmation.
+- Spec 13.3 settings missing: launch at startup, default target language, open-main-window shortcut, diagnostic logs.
+- Shortcut recorder "Clear shortcut" cannot clear.
