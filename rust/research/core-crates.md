@@ -63,14 +63,95 @@ repositories, Electron docs, Google docs. Nothing was built or run here.
 
 ### Findings (today's behavior)
 
+Wire behavior re-checked 2026-11-30 by reading the shipped dependency itself: `google-auth-library@11.3.0` with its
+vendored gtoken (`build/src/gtoken/`), plus `jws@4.0.1`, `jwa@2.0.1`, `gaxios@7.3.1`, `node-fetch@3.3.2`, all under
+`/Users/nks/Projects/experiments/translator/node_modules/`. Path shorthands below:
+`GAL/<f>` = `google-auth-library@11.3.0/build/src/<f>`, `GO/<f>` = `.pnpm/gaxios@7.3.1/node_modules/gaxios/build/cjs/src/<f>`,
+`JWS/<f>` = `.pnpm/jws@4.0.1/node_modules/jws/lib/<f>`, `JWA` = `.pnpm/jwa@2.0.1/node_modules/jwa/index.js`,
+`NF/<f>` = `.pnpm/node-fetch@3.3.2/node_modules/node-fetch/src/<f>`.
+
 | # | Behavior | Source |
 |---|----------|--------|
 | 1 | Both auth modes exist. `api-key` mode: key appended as `?key=`/`&key=` query param, `getAccessToken()` always throws `` `google: api-key mode does not issue bearer tokens - caller must use the ?key= query parameter` `` with category `AuthenticationFailure` | `electron/providers/google/auth.ts:116-134`, `electron/providers/google/http-client.ts:58-67` |
-| 2 | `service-account` mode: `new GoogleAuth({ keyFile: input.credentialsJsonPath, scopes: ['https://www.googleapis.com/auth/cloud-translation'] })` (scope is `auth.ts:62`); access token fetched per call from the cached client, failures wrapped as `AuthenticationFailure` `` google: failed to obtain access token - ${message} `` | `electron/providers/google/auth.ts:57-94` |
-| 3 | Token used as `Authorization: Bearer ${...}` header only in non-api-key mode | `electron/providers/google/http-client.ts:79-85` |
+| 2 | `service-account` mode: `new GoogleAuth({ keyFile: input.credentialsJsonPath, scopes: ['https://www.googleapis.com/auth/cloud-translation'] })` (scope is `auth.ts:62`); `getAccessToken()` returns the token cached on the client and hits the network only when the cached token is missing or expiring within 300000 ms (rows below); failures wrapped as `AuthenticationFailure` `` google: failed to obtain access token - ${message} `` - the separator in `auth.ts:90` is a literal U+2014 dash, rendered `-` here (no-em-dash rule for this file); the library error rides along as `cause` | `electron/providers/google/auth.ts:57-94`, `GAL/auth/oauth2client.js:302-326`, `GAL/auth/authclient.js:31` |
+| 3 | Token used as `Authorization: Bearer ${...}` header only in non-api-key mode, built by the app, not by the library | `electron/providers/google/http-client.ts:79-85`, `electron/services/http/provider-http.ts:152-156` |
 | 4 | Library version today: `google-auth-library` `^11.3.0` | `package.json:68` |
-| 5 | Client + auth object are cached per adapter instance (`cachedClient`) | `electron/providers/google/adapter.ts:66-86` |
+| 5 | Client + auth object cached per adapter instance (`cachedClient`); the `GoogleAuth` also memoizes its client in `cachedCredential`, so one adapter = one JWT client = one token cache | `electron/providers/google/adapter.ts:66-86`, `GAL/auth/googleauth.js:743-745,528-533` |
 | 6 | Service-account JSON is validated at pick time: required string keys `client_email`, `private_key`, `project_id`; messages `File is not valid JSON.`, `JSON root must be an object.`, `` Missing required key${missing.length > 1 ? 's' : ''}: ${missing.join(', ')}. `` | `electron/services/settings/credentials-validator.ts:14-18,40-73` |
+
+#### Client selection (which class, which method)
+
+| # | Fact | Source |
+|---|------|--------|
+| b1 | `new GoogleAuth({keyFile, scopes})`: `keyFilename = opts.keyFilename \|\| opts.keyFile`, `scopes` stored, `clientOptions = {}` (none passed) | `GAL/auth/googleauth.js:92-107`, `electron/providers/google/auth.ts:60-63` |
+| b2 | `auth.getClient()` → `#determineClient()` → `keyFilename` branch: `path.resolve(keyFilename)`, `fs.createReadStream`, `fromStreamAsync` (per-call `getClient` hits `cachedCredential` from b3 onward) | `GAL/auth/googleauth.js:743-777` |
+| b3 | Valid-JSON key file → `fromJSON` `else` branch (`type: service_account` matches no special type): `options.scopes = this.scopes; client = new JWT(options); client.fromJSON(json)`, then cached (`jsonContent` + `cachedCredential`) | `GAL/auth/googleauth.js:482-520,528-534,561-565` |
+| b4 | Class used: `JWT extends OAuth2Client`. File fields read: `client_email`→`email`, `private_key`→`key`, `private_key_id`→`keyId`, `project_id`→`projectId`, `quota_project_id`→`quotaProjectId`, `universe_domain`→`universeDomain`; throws `The incoming JSON object does not contain a client_email field` / `...private_key field` | `GAL/auth/jwtclient.js:22,226-243` |
+| b5 | Fresh JWT starts with `credentials = { refresh_token: 'jwt-placeholder', expiry_date: 1 }` so the first `getAccessToken()` always refreshes | `GAL/auth/jwtclient.js:54` |
+| b6 | The method the app uses is `client.getAccessToken()` (returns `{ token }`, auth.ts uses `token.token`); the library header methods `getRequestHeaders`/`getRequestMetadataAsync` are never called by the app. With user scopes set and `universeDomain = 'googleapis.com'` they would delegate to the OAuth2 bearer path (not the self-signed JWTAccess path): `useSelfSignedJWT = (!hasUserScopes() && url) \|\| (useJWTAccessWithScope && hasAnyScopes()) \|\| universeDomain !== DEFAULT_UNIVERSE` → false here | `electron/providers/google/auth.ts:68-69`, `GAL/auth/oauth2client.js:294-326,335-391`, `GAL/auth/jwtclient.js:71-120`, `GAL/auth/authclient.js:27,50` |
+| b7 | Invalid-JSON file contents → fallback `new JWT({ ...clientOptions, keyFile })`, i.e. with NO scopes (clientOptions is `{}`); missing/unreadable file → stream `error` event rejects `getClient` (e.g. `ENOENT: no such file or directory, open '<path>'`). Either way the failure reaches auth.ts's catch | `GAL/auth/googleauth.js:556-579` |
+| b8 | `auth.getProjectId()` (auth.ts:97; interface has it, no production call site - only `tests/unit/electron/providers/google/auth.test.ts`): resolves env `GCLOUD_PROJECT`/`GOOGLE_CLOUD_PROJECT` (and lowercase) BEFORE the key file's `project_id`, then `GOOGLE_APPLICATION_CREDENTIALS` file, then `exec('gcloud config config-helper --format json')`, then GCE metadata server | `electron/providers/google/auth.ts:21,95-109`, `GAL/auth/googleauth.js:157-180,614-664,690-698`, grep of `.getProjectId()` over `electron shared app tests` |
+
+#### The JWT assertion (the `assertion` form field)
+
+A fresh assertion is signed on every refresh.
+
+| Part | Exact value or source | Code |
+|------|----------------------|------|
+| Header | `{"alg":"RS256"}` only: `{ alg: ALG_RS256 }` with `const ALG_RS256 = 'RS256'`; no `typ`, no `kid`. `keyId` is parsed from `private_key_id` but never handed to `GoogleToken`, so it never reaches the header. Header bytes = base64url of `JSON.stringify(header)` (padding stripped, `+`->`-`, `/`->`_`) | `GAL/gtoken/jwsSign.js:20,48-52`, `GAL/auth/jwtclient.js:239,204-217`, `JWS/sign-stream.js:9-23`, `JWS/tostring.js:4-10` |
+| `iss` | `tokenOptions.iss` = JWT `email` = key-file `client_email` | `GAL/gtoken/jwsSign.js:31`, `GAL/auth/jwtclient.js:207,237` |
+| `scope` | scopes array joined with single spaces (`typeof scope === 'object'` -> `scope.join(' ')`) -> the string `https://www.googleapis.com/auth/cloud-translation`; a JSON string, not an array | `GAL/gtoken/jwsSign.js:32`, `GAL/gtoken/googleToken.js:43-45`, `GAL/auth/jwtclient.js:209`, `electron/providers/google/auth.ts:62` |
+| `aud` | `'https://oauth2.googleapis.com/token'` - the same constant as the token endpoint, hardcoded | `GAL/gtoken/jwsSign.js:22,33` |
+| `iat` | `Math.floor(new Date().getTime() / 1000)` (floored unix seconds) | `GAL/gtoken/jwsSign.js:29,35` |
+| `exp` | `iat + 3600` -> assertion lifetime 3600 s | `GAL/gtoken/jwsSign.js:34` |
+| `sub` | `tokenOptions.sub` = JWT `subject` = unset -> `undefined`; `JSON.stringify` drops the key (absent from the signed payload) | `GAL/gtoken/jwsSign.js:36`, `GAL/auth/jwtclient.js:50,207` |
+| extra claims | `...tokenOptions.additionalClaims` - unset in this flow, spreads nothing | `GAL/gtoken/jwsSign.js:37`, `GAL/auth/jwtclient.js:51,212` |
+| Signature | `crypto.createSign('RSA-SHA' + 256)` over `<b64url(header)>.<b64url(payload)>`, key = `private_key` PEM verbatim, output base64url via `fromBase64` (`=` stripped, `+`->`-`, `/`->`_`); JWS = `header.payload.signature` | `JWA:159-168,89-94`, `JWS/sign-stream.js:18-23,25-34`, `GAL/gtoken/jwsSign.js:46-52` |
+
+#### The token request
+
+| Field | Exact value | Code |
+|-------|-------------|------|
+| URL | `const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token'`, hardcoded in `generateRequestOptions`; nothing in the shipped flow can override it (see trap 6): auth.ts passes no `transporter`/`endpoints` options and the gtoken path ignores `OAuth2Client.endpoints.oauth2TokenUrl` | `GAL/gtoken/getToken.js:19,29-30`, `electron/providers/google/auth.ts:60-63`, `GAL/auth/oauth2client.js:86-95`, `GAL/auth/jwtclient.js:187-191` |
+| Method | `POST` | `GAL/gtoken/getToken.js:29` |
+| Content type | Body is a `URLSearchParams` passed through gaxios untouched, so node-fetch sets `application/x-www-form-urlencoded;charset=UTF-8` | `GAL/gtoken/getToken.js:31`, `GO/gaxios.js:341,352-354`, `NF/body.js:314-315` |
+| Form fields | Exactly two: `grant_type` = `urn:ietf:params:oauth:grant-type:jwt-bearer` (`const GOOGLE_GRANT_TYPE`) and `assertion` = the signed JWS. No `client_id`, no `scope` field | `GAL/gtoken/getToken.js:21,31-34` |
+| Other request headers | `Accept: application/json` (gaxios sets lowercase `accept` for `responseType: 'json'`); the auth client's own gaxios instance adds `x-goog-api-client: gl-node/<node version minus leading v>` and `User-Agent: google-api-nodejs-client/11.3.0` via its request interceptor (these land on the TOKEN request only) | `GAL/gtoken/getToken.js:35`, `GO/gaxios.js:376-378`, `GAL/auth/authclient.js:68,175-189`, `GAL/shared.cjs:16-20`, `google-auth-library@11.3.0/package.json` `version` |
+| Transport | gaxios -> node-fetch 3.3.2 (its own dep), not the app's undici agent; no `timeout` set anywhere on this request; gaxios consults `HTTPS_PROXY`/`https_proxy`/`HTTP_PROXY`/`http_proxy` env and builds an `HttpsProxyAgent` - env-dependent, outside-repo behavior, named and stopped | `GO/gaxios.js:379-399,431-441,526-531`, `google-auth-library/package.json` deps (`gaxios ^7.1.4`), `gaxios@7.3.1/package.json` deps (`node-fetch ^3.3.2`) |
+
+#### Token response, expiry, caching, refresh-ahead, races, retries
+
+| # | Behavior | Source |
+|---|----------|--------|
+| c1 | Response fields read: `access_token` and `expires_in` (via `token.expires_in ?? 0`), `id_token` (getter); `token_type` from the response is ignored - client-side tokens are built with hardcoded `token_type: 'Bearer'` | `GAL/auth/jwtclient.js:192-197`, `GAL/gtoken/googleToken.js:54-62`, `GAL/gtoken/tokenHandler.js:86-87` |
+| c2 | Expiry computed at the moment the response is handled: `tokenExpiresAt = new Date().getTime() + (token.expires_in ?? 0) * 1000`; stored as `credentials.expiry_date`; no clock-skew subtraction | `GAL/gtoken/tokenHandler.js:86-87`, `GAL/auth/jwtclient.js:195` |
+| c3 | Caching is per JWT client instance: `getAccessTokenAsync` reuses `credentials.access_token` unless missing or `isTokenExpiring()`; `refreshAccessTokenAsync` overwrites `this.credentials` after each network refresh. No process-wide cache; a new adapter/provider switch = new GoogleAuth = new token stream | `GAL/auth/oauth2client.js:287-326`, `GAL/auth/googleauth.js:744-745`, `electron/providers/google/adapter.ts:69-74` |
+| c4 | Refresh-ahead margin: `eagerRefreshThresholdMillis = DEFAULT_EAGER_REFRESH_THRESHOLD_MILLIS = 5 * 60 * 1000` (= 300000 ms) because auth.ts sets no option (field only overridden when the option is present); `isTokenExpiring()` = `` expiryDate ? expiryDate <= new Date().getTime() + this.eagerRefreshThresholdMillis : false `` | `GAL/auth/authclient.js:31,48,73-75`, `GAL/auth/oauth2client.js:812-817`, `electron/providers/google/auth.ts:60-63` |
+| c5 | gtoken's own margin is `this.tokenOptions.eagerRefreshThresholdMillis ?? 0` (= 0, never set by `createGToken`) and never applies: every `JWT.refreshTokenNoCache` runs with `forceRefresh: this.isTokenExpiring()` which is true whenever it is reached (only entered when the client-level 300000 ms check says expiring), and `forceRefresh` bypasses both gtoken cache returns | `GAL/gtoken/tokenHandler.js:43-49,69-79`, `GAL/auth/jwtclient.js:187-191` |
+| c6 | Race for a token: two concurrent `getAccessToken()` calls both reach `refreshToken('jwt-placeholder')`; the second finds the same in-flight promise in the per-client `refreshTokenPromises` Map (keyed by the placeholder string), so one POST serves both; entry deleted on settle. gtoken's own `inFlightRequest` dedupe is skipped because forceRefresh is true | `GAL/auth/oauth2client.js:50,219-237,287-293`, `GAL/gtoken/tokenHandler.js:72-75,90-93` |
+| c7 | Retries on the token POST: `generateRequestOptions` sets `retryConfig: { httpMethodsToRetry: ['POST'] }`; gaxios then applies defaults because a retryConfig exists: `retry: 3`, `noResponseRetries: 2`, `statusCodesToRetry: [[100,199],[408,408],[429,429],[500,599]]`, backoff delays: first retry `retryDelay ?? 100` = 100 ms, later retries `(Math.pow(2, currentRetryAttempt) - 1) / 2 * 1000` with no base (100/500/1500 ms), `retryDelayMultiplier: 2`; aborted requests never retried. So 400/401/403 never retry, 408/429/5xx retry up to 3 times, connect failures up to 2 times | `GAL/gtoken/getToken.js:36-38`, `GO/retry.js:16-47,50-64,93-133,151-163`, `GO/gaxios.js:170-179` |
+| c8 | Note `OAuth2Client.RETRY_CONFIG` (`retry: true` spread) applies to the base OAuth2 flows, not this one: JWT overrides `refreshTokenNoCache` and goes through gtoken's own options | `GAL/auth/authclient.js:276-283`, `GAL/auth/jwtclient.js:187`, `GAL/auth/oauth2client.js:197-198` |
+
+#### Headers that reach the translation request
+
+| Header | Exact value or absence | Source |
+|--------|------------------------|--------|
+| `Authorization` | `` `Bearer ${await input.auth.getAccessToken()}` `` - only when `getApiKey()` returned `null` (service-account mode); built app-side | `electron/providers/google/http-client.ts:70-85` |
+| `Accept` | `application/json` (or the per-request `accept`), app kernel | `electron/services/http/provider-http.ts:152-156` |
+| `Content-Type` | `application/x-www-form-urlencoded` (ASCII hyphen form, no charset) for form bodies, app kernel | `electron/services/http/provider-http.ts:164-169` |
+| `x-goog-user-project` | NEVER reaches the translation request. `addSharedMetadataHeaders` (sets it from `quotaProjectId`) runs only inside the library's `getRequestMetadataAsync`, which the app never calls; the key file's `quota_project_id` is parsed onto the client but unused | `GAL/auth/authclient.js:145-153`, `GAL/auth/jwtclient.js:241`, `electron/providers/google/http-client.ts:82-84` |
+| `x-goog-api-client` | NEVER on the translation request; the `gl-node/<version>` value is added only by the auth client's gaxios interceptor, i.e. only on the token-endpoint request | `GAL/auth/authclient.js:175-189`, `electron/providers/google/http-client.ts:38`, `electron/services/http/provider-http.ts:116-123` |
+
+#### Error mapping for token failures
+
+| Case | What the library throws | What the app emits | Source |
+|------|-------------------------|--------------------|--------|
+| 400/401/403 (or any non-2xx) from the token endpoint with the OAuth body shape `{"error":"<code>","error_description":"<text>"}` | `GaxiosError`; message initially the extracted error: bare `res.data.error` string when `error` is a string (e.g. `invalid_grant`), else AIP-193 body fields, else the fallback `` Request failed with status code ${translatedResponse.status} ``; `.status`/`.response.status` set; then gtoken rewrites the message to `` `${errorData.error}: ${errorData.error_description}` `` only when `err.response.data.error` exists | `ErrorCategory.AuthenticationFailure`, `` `google: failed to obtain access token - ${message}` `` (U+2014 in source); status is NOT inspected - 400, 401 and 403 all collapse to one category | `GO/gaxios.js:146-156`, `GO/common.js:147-209`, `GAL/gtoken/getToken.js:55-63`, `electron/providers/google/auth.ts:79-93` |
+| 403/404 "Could not refresh access token: ..." rewording | only exists in `OAuth2Client.getRequestMetadataAsync`'s catch - not on the `getAccessToken()` path the app uses | n/a | `GAL/auth/oauth2client.js:375-381` |
+| Network failure (DNS refused/unreachable) | node-fetch `FetchError` `` `request to https://oauth2.googleapis.com/token failed, reason: <system message>` `` (system part from Node), wrapped by gaxios as `GaxiosError` with the same message, no `response`, `code` = the system code (e.g. `ENOTFOUND`), after up to 2 no-response retries; the reason text itself is out-of-repo (Node/OS), named dependency | same `AuthenticationFailure` wrap; the library message lands after the `- ` (U+2014) inside the app message | `NF/index.js:108`, `GO/gaxios.js:159-169`, `GO/common.js:123-134`, `GO/retry.js:104-107`, `electron/providers/google/auth.ts:84-92` |
+| Key file missing / unreadable | `getClient()` rejects with the stream error (e.g. `ENOENT: no such file or directory, open '<path>'`) before any HTTP | `AuthenticationFailure` with the same wrap (thrown inside the `try`) | `GAL/auth/googleauth.js:556-558`, `electron/providers/google/auth.ts:67-93` |
+| 200 response without `access_token` | `getAccessTokenAsync` returns `{ token: undefined }` | auth.ts throws its own AppError `google: no access token returned by auth client` | `GAL/auth/oauth2client.js:321`, `electron/providers/google/auth.ts:71-76` |
+| How the user sees these | the renderer splits the app message at the first U+2014 dash: `HINT_RE = / whitespace U+2014 whitespace (.+) $/` (characters as in source), so the shown hint = the library message after the dash; label for `AuthenticationFailure` = `Authentication failed` | `shared/errors/format.ts:32,47,65-73` |
 
 ### Rust options (checked today)
 
@@ -82,10 +163,16 @@ repositories, Electron docs, Google docs. Nothing was built or run here.
 
 ### Recommendation
 
-- Hand-rolled JWT-bearer: `jsonwebtoken = "12.0.0"` (features default, `use_pem` for PKCS#8 `private_key`) signing with `RS256`, plus the core's reqwest client POSTing `grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer` and the assertion to `https://oauth2.googleapis.com/token`. One HTTP stack, exact match to what `google-auth-library` does, and the error text stays under core control (must reproduce `google: failed to obtain access token - <message>` as `AuthenticationFailure`).
-- Token cache to match: one `tokio::sync::Mutex` per auth provider holding `{ access_token, expires_at }`; refresh only when expired (today the library refreshes on demand). Keep a small safety margin (google-auth-library/gtoken behavior margin was not verified today; open question).
+- Hand-rolled JWT-bearer confirmed as the parity path: `jsonwebtoken = "12.0.0"` (default features + `use_pem`) + the core's reqwest client. The full wire contract is now read out of the library's own code (tables above); the port reproduces exactly:
+  - JWT: header `{"alg":"RS256"}` only (no `typ`, no `kid` even when `private_key_id` exists); claims `iss` = `client_email`, `scope` = the space-joined string `https://www.googleapis.com/auth/cloud-translation` (string, not array), `aud` = `https://oauth2.googleapis.com/token`, `iat` = floored unix seconds, `exp` = `iat + 3600`; no `sub`. Re-sign a fresh assertion on every refresh. jsonwebtoken caveat: its serialized header may add `typ` by default - construct the header with `alg` only and diff a produced JWT against a fixture before trusting it (not opened this run).
+  - Request: `POST https://oauth2.googleapis.com/token`, `Content-Type: application/x-www-form-urlencoded;charset=UTF-8`, body exactly the two fields `grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer` and `assertion` (URLSearchParams percent-encodes the colons: wire bytes `grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=<b64url>.<b64url>.<b64url>`), `Accept: application/json`.
+  - Response: take `access_token`; `expires_at = instant-of-handling + expires_in * 1000` (no skew subtraction); ignore the response `token_type`.
+  - Cache: one `tokio::sync::Mutex` per core auth-provider instance holding `{ access_token, expires_at }`; refresh only when `expires_at <= now + Duration::from_millis(300000)` (today's `DEFAULT_EAGER_REFRESH_THRESHOLD_MILLIS = 5 * 60 * 1000`); concurrent callers join the in-flight refresh (today: per-client promise dedupe keyed on the `jwt-placeholder` string). One cache per provider instance, never process-wide.
+  - Token-request retries to match: POST retried on statuses 100-199, 408, 429, 5xx with max 3 retries; no-response (connect) errors max 2; delays 100 ms, 500 ms, 1500 ms. No timeout on the token request (asymmetry with the translation client's 15000 ms).
+  - Error texts to reproduce verbatim: `` google: failed to obtain access token - <msg> `` (the dash is U+2014 in the shipped string - emit U+2014 in Rust), `google: no access token returned by auth client`, and the library's `` <error>: <error_description> `` composition for token-endpoint bodies. Every token failure (400, 401, 403, network) is `AuthenticationFailure`; do not split categories.
+  - Token requests today honor `HTTPS_PROXY`/`HTTP_PROXY` env (gaxios) while translation requests never proxy (section (a) #2). For the port, use the no-proxy translation client for tokens too and record this as a deliberate deviation, or wire proxy env only if the owner insists; decide with open question 6.
 - Scope string exactly `https://www.googleapis.com/auth/cloud-translation` (auth.ts:62). API-key mode must never build a token client (auth.ts:116-134).
-- If the owner prefers a crate: `gcp_auth 0.13.0` via `CustomServiceAccount` only (never `provider()`), accepting a second TLS/HTTP stack in the tree.
+- `gcp_auth 0.13.0` remains the owner's alternative (`CustomServiceAccount` only, never `provider()`), but every one of the pinned constants above (3600 s assertion, 300000 ms margin, no-response-retry budget, `sub`/`kid` absence) is now hand-written-territory-cheap, and the crate's own refresh/retry choices are unverified against this wire, so hand-rolled is the cheaper parity path.
 
 ### Traps
 
@@ -94,6 +181,9 @@ repositories, Electron docs, Google docs. Nothing was built or run here.
 3. google-auth-library's token endpoint errors surface today through `auth.ts:88-92` as `AuthenticationFailure`; a raw reqwest token-POST failure needs the same wrapping or parity breaks on bad-key tests.
 4. Today the adapter caches the client for its lifetime; a Rust cache must not outlive provider switch (handlers build a new adapter per `provider:switch`, `electron/services/translation/handlers.ts:92-103`).
 5. Service-account JSON is read by file path from settings (`credentialsJsonPath`); the contents never go through IPC today (credentials-validator.ts header comment) - keep the same rule at the FFI boundary.
+6. The token URL is not overridable through any option the shipped code can reach: auth.ts passes only `keyFile`/`scopes` (auth.ts:60-63), `clientOptions` stays `{}`, and the vendored gtoken hardcodes the URL (GAL/gtoken/getToken.js:19,29-30; `OAuth2Client.endpoints` is never consulted on the JWT-bearer path). ADR-011's "the oracle swaps the Google token URL" therefore needs a different seam: inject a fake `GoogleAuthProvider` via `deps.authProvider` (adapter.ts:73) or alias `google-auth-library` in the esbuild oracle bundle.
+7. A fake token server that scripts a 500 will see 3 extra POSTs (500 -> retries at +100 ms, +500 ms, +1500 ms) before the error surfaces (c7); parity scripts should answer 200 on the first try, or reproduce the budget, or the recorded wall-clock and request counts diverge.
+8. The 300000 ms margin (c4) is what makes "per-call auth presence" in ADR-003 timing-sensitive: consecutive translations within one hour of a fresh token produce ZERO token traffic; only the first call and the calls inside the last 5 minutes of each ~1 h token do. The harness must pin the clock on both sides (it is already required by ADR-003) or fake a small `expires_in` to force refreshes.
 
 ## (c) SQLite
 
@@ -333,6 +423,8 @@ thiserror = "2.0.21"
 3. Brief (g) assumes `translation:cancel` stops the request. It does not: the `AbortController` signal is never wired into the adapter or HTTP kernel (grep of `abortSignal` across `electron` shows only the three http files; the adapter factory receives no signal, `electron/services/translation/handlers.ts:92-101`). Cancel discards results only (`electron/services/translation/orchestrator.ts:41-66`).
 4. Brief (f) names a keyring feature `apple-native`: keyring 4.2.0 has no such feature; macOS support arrives via the `v1` preset pulling `apple-native-keyring-store/keychain` (crates.io feature list). The sync/async Linux choice is `zbus-secret-service-keyring-store` (default in `v1`) vs `dbus-secret-service-keyring-store`, with the same synchronous v1 API over both.
 5. Brief (h) is accurate about the repo facts; the missing piece is that Electron prefers `productName` only if it sits in the app's `package.json`, and this repo's package.json has none - see (h) and open question 1.
+6. Section (b) row 2 (earlier revision of this file) said the access token was "fetched per call from the cached client". The library itself caches the token on the client and refreshes over the network only when it is missing or expires within `5 * 60 * 1000` ms (`GAL/auth/oauth2client.js:302-326,812-817`, `GAL/auth/authclient.js:31`); the per-call `getAccessToken()` usually costs no HTTP. Also: the wrapped-failure message separator in `auth.ts:90` is a literal U+2014 dash, not the ASCII `-` rendered throughout this file; ADR-003 compares app-authored message text exactly, so the Rust port must emit U+2014.
+7. ADR-011 (`rust/DECISIONS.md:63`) assumes the oracle can swap "the Google token URL" inside the harness; the shipped flow offers no option to redirect it (trap 6). The swap must ride on a fake `GoogleAuthProvider` (adapter.ts:73) or an esbuild module alias, or the fake token endpoint goes unused for service-account mode.
 
 ## Open questions for the owner
 
@@ -341,5 +433,5 @@ thiserror = "2.0.21"
 3. `secrets:test` must return `lastUpdated` (`electron/services/settings/handlers.ts:86-90`). Store it where: second keyring item, keyring attributes, or a small metadata JSON next to settings?
 4. Contract harness: is the provider-request `body` comparison for `/translate_file` multipart done structurally (fields + file bytes) or byte-wise? Byte-wise cannot pass across undici vs reqwest boundaries.
 5. `tls_error`: keep the category permanently dead (parity), or schedule a follow-up that classifies cert failures in both stacks?
-6. Google auth: confirm the hand-rolled JWT-bearer (jsonwebtoken + reqwest) over `gcp_auth`, accepting that token-refresh edge behavior is then core-owned.
-7. Token-refresh margin: google-auth-library's expiry margin was not verified today; pick a Rust refresh-ahead (or none) and pin it in the harness before comparing `Authorization` headers timing-wise.
+6. Google auth: the hand-rolled JWT-bearer (jsonwebtoken + reqwest) is now fully spec'd from the library's own code - see section (b) tables (header `{"alg":"RS256"}`, claims `iss`/`scope`/`aud`/`exp`=`iat+3600`/`iat`, no `sub`/`kid`/`typ`, two form fields, 300000 ms margin, retry budget 3-on-5xx/2-on-connect). Decision left: adopt it core-owned, including reproducing the gaxios retry table, the no-timeout token request and the proxy-env asymmetry (token POSTs proxy today, translation requests do not), or take the deviations (no retries on token POST, a finite token timeout, no proxy for tokens) as recorded gaps against the oracle. `gcp_auth 0.13.0` remains possible but keeps its own unverified refresh/retry choices and a second HTTP stack.
+7. Token-refresh margin: resolved by code this run - the only margin the shipped flow uses is `DEFAULT_EAGER_REFRESH_THRESHOLD_MILLIS = 5 * 60 * 1000` (300000 ms, `GAL/auth/authclient.js:31,73-75`, consumed at `GAL/auth/oauth2client.js:303,812-817`); gtoken's own `eagerRefreshThresholdMillis ?? 0` (`GAL/gtoken/tokenHandler.js:48`) never applies (trap: forceRefresh is always true on that path). Remaining action: set the Rust constant to the same 300000 ms and pin the clock in the contract harness so the "one POST per ~55 minutes of use" boundary is compared deterministically.
