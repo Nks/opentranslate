@@ -25,7 +25,8 @@
 - Baseline cut: feature/rust-next is develop plus PR #70 (a791236); the owner's decisions are recorded as ADR-001 to ADR-010.
 - The inventories show where the shipped app differs from the spec (no live quick-translate overlay, Q12); the gaps are listed for after cutover.
 - All eleven wave 0 files are in the branch. ADR-011 (harness design) and ADR-012 (shipped behavior is the contract) are set as defaults while the owner is away.
-- Running: the core API contract, the shared scenario list, and a pass that checks the platform research against primary documentation.
+- In the branch: the core API contract, 125 shared UI scenarios, verified platform research, the build image. ADR-013 sets how the fake provider is wired.
+- Running: the cargo workspace skeleton, the fake provider and the first oracle slice.
 - The test host is back since 16:50: the build image and a baseline run of today's gates are under way.
 - Next: proof infrastructure (oracle harness, case corpus) and the cargo workspace.
 
@@ -45,7 +46,7 @@
 | R4 | qw-rn-rs-crates | rn/rs-crates | rust/research/core-crates.md | done 16:39, committed 17de1b3 |
 | R5 | qw-rn-rs-parity | rn/rs-parity | rust/research/parity-harness.md | done 16:39, committed 17de1b3 |
 
-| C1 | qw-rn-contract(2,3) | rn/contract, rn/contract3 | rust/CONTRACT.md (core API contract) | rounds 1-2 committed 442f5a5 (554 lines: 25 channels, ErrorParts app_text/detail split, data dir, token URL override); round 3 qw-rn-contract3 running since 17:08: explicit cancellation (UniFFI has none) |
+| C1 | qw-rn-contract(2,3) | rn/contract, rn/contract3 | rust/CONTRACT.md | done: 442f5a5 + bf19ec0 (explicit cancellation) |
 | V1 | qw-rn-vf-macos | rn/vf-macos | verify rust/research/macos-app.md with curl docs fetches | done 16:49 (UniFFI 0.33.0 has no cancellation: cancel flag instead; Electron 44 floor is macOS 13) |
 | V2 | qw-rn-vf-linux | rn/vf-linux | verify rust/research/linux-app.md | done 16:58 (gtk4 0.11.5, libadwaita 0.9.2, GTK_A11Y=test backend for CI; distro floor Q15) |
 | V3 | qw-rn-vf-desktop | rn/vf-desktop | verify rust/research/desktop-integration.md | running since 16:34 |
@@ -53,7 +54,9 @@
 | S1b | qw-rn-sc-screens | rn/sc-screens | tests/parity/scenarios/{history,settings,documents}.json | done 17:11: 64 scenarios (16/26/22), structure checked |
 | F1 | qw-rn-gauth | rn/gauth | Google service-account wire behavior into core-crates.md | done 17:03: JWT RS256 claims, hardcoded token URL `https://oauth2.googleapis.com/token`, refresh margin 300000 ms, 3 retries; only `Authorization: Bearer` reaches the translate call. The oracle must intercept the token POST at the HTTP layer (no library override) |
 | D1 | qw-rn-devimage | rn/devimage | rust/docker/dev.Dockerfile, image translator/dev:1, container translator-tests | done 17:05 (run ended on a plan line before typecheck/lint/e2e; I ran those) |
-| W1 | qw-rn-workspace | rn/workspace | cargo workspace skeleton: rust/app, harness, ffi, linux | running since 17:13 |
+| W1 | qw-rn-workspace(2) | rn/workspace | cargo workspace skeleton | committed 57c5291: gates green at adddf40 (fmt, clippy, 3 tests); stand-in review fixed; Opus final review MERGE. Follow-ups in MAP (RN-05b, RN-20, RN-21) |
+| O2 | qw-rn-fake | rn/fake | tests/parity/fake-provider/server.ts + tests (ADR-013) | running since 17:15 |
+| O1 | qw-rn-oracle | rn/oracle | tests/parity/oracle: Electron stub, clock, ids, JSON-lines entry, storage channels | running since 17:15 |
 
 Worktrees: `.worktrees/rn-<slug>` (self-ignoring `.worktrees/.gitignore`), all at c37fa58. Briefs and outputs: session scratchpad, `prompt-rn-<slug>.txt`, `rn-<slug>.*`. Launched 16:18; stall watcher `status.py --until-attention qw-rn-` in the background.
 
@@ -80,3 +83,5 @@ Worktrees: `.worktrees/rn-<slug>` (self-ignoring `.worktrees/.gitignore`), all a
 - 2026-11-30 16:15: dropped the `Co-Authored-By` trailer from commits. Cause: the owner's rule (no AI co-author lines) outranks the session's attribution reminder. Standing fix: commits carry no AI attribution.
 - 2026-11-30 16:44: the brief amendment to qw-rn-contract (ADR-011/012 points) was held, not delivered. Cause: workers run in bypass permissions mode and this session in auto mode, so cross-session messages wait for an approval nobody can give. Standing fix: no mid-run corrections while the modes differ; new facts go into a fresh fix-round brief after the run (the contract gets one with ADR-011/012). A runaway is stopped by its pid instead.
 - 2026-11-30 16:45: qw-rn-vf-linux wrote a 404 page to `/tmp/x` outside its allowed paths (its `rm` was denied). Cause: inspecting a failed fetch with `curl -o`. Standing fix: verification briefs say to read fetches from stdout only; the file was moved to the Trash.
+- 2026-11-30 17:27: `codex review --uncommitted` with a prompt failed: the CLI takes no custom prompt together with `--uncommitted`, `--base` or `--commit`. Standing fix: commit the worker tree on its scratch branch and run `codex review --commit <sha>` without a prompt; Codex applies the repo AGENTS.md rules on its own.
+- 2026-11-30 17:20: Codex review of 7a16903 ended `ERROR: Your workspace is out of credits.` Stand-in: a read-only Qwen reviewer takes this review (qw-rn-rev-workspace); the next review tries Codex again.

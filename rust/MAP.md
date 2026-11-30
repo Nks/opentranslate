@@ -19,8 +19,9 @@ States: `open`, `claimed by <session> <date>`, `done (<commit>)`.
 | RN-03 | Global shortcut, clipboard, overlay, tray per platform (`research/desktop-integration.md`) | claimed 2026-11-30 |
 | RN-03 | Core crates: http, sqlite, keyring, validation, Google auth (`research/core-crates.md`) | claimed 2026-11-30 |
 | RN-03 | Parity harness: headless oracle + rust-anything app cases (`research/parity-harness.md`) | claimed 2026-11-30 |
-| RN-04 | Test host image: rust, GTK4/libadwaita dev, node 24, pnpm 10.34.7, rust-anything 5.1.0, Xvfb + AT-SPI; baseline TS gates | claimed 2026-11-30 |
-| RN-05 | Cargo workspace skeleton + CI jobs | open |
+| RN-04 | Test host image: rust, GTK4/libadwaita dev, node 24, pnpm 10.34.7, rust-anything 5.1.0, Xvfb + AT-SPI; baseline TS gates | done (c4da117) |
+| RN-05 | Cargo workspace skeleton | done (57c5291) |
+| RN-05b | CI jobs for the workspace: gate the GTK crate to Linux (`default-members` or target-gated deps; a plain `cargo build` on macOS fails at pkg-config today), pin Apple targets in rust-toolchain.toml with RN-21 | open |
 
 ## Wave 1 - proof infrastructure
 
@@ -76,6 +77,9 @@ States: `open`, `claimed by <session> <date>`, `done (<commit>)`.
 | RN-34 | final PR `feature/rust-next` -> develop | open |
 
 ## Open questions
+
+- Rust floor: `rust-version = "1.100"`, toolchain 1.100.1 (coordinator default, 57c5291); record as an ADR together with the libadwaita floor (Q15).
+- `uniffi` default features pull its bindgen into the dependency graph: trim in RN-21. The harness placeholder output follows no protocol: replace in RN-20.
 
 - Minimum macOS and GTK/libadwaita versions: after `research/macos-app.md` and `research/linux-app.md`.
 - Linux global shortcut on Wayland: after `research/desktop-integration.md`.
