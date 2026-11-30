@@ -1,0 +1,15 @@
+[package]
+name = "opentranslate-ffi"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+opentranslate-core = { path = "../app" }
+uniffi = "0.33"
+
+[lints]
+workspace = true
