@@ -64,7 +64,7 @@ Decision:
 - Normalization: temp paths with `--normalize name=regex`; the `app:get-version` value; clock and ids pinned by control lines.
 - Error text: app-authored message text is compared exactly; text appended from an underlying library or OS error (for example `provider-http.ts:131`) is compared by category only.
 - Multipart bodies are compared structurally (fields and file bytes).
-- Layer 3: `tests/parity/scenarios/<id>.json` with neutral verbs and one selector table per app; app-authored visible strings are identical across the three apps; OS-provided dialogs are out; scenarios that need OS permissions are tagged `env-dependent`.
+- Layer 3: `tests/parity/scenarios/<screen>.json`, each a list of scenarios in neutral verbs that name elements by role and visible name; app-authored visible strings are identical across the three apps, so no per-app selector tables (an override table only where a platform forces a different name); OS-provided dialogs are out; scenarios that need OS permissions are tagged `env-dependent`.
 - Google service-account mode stays in scope through the fake token endpoint.
 
 ## ADR-012: Shipped behavior is the contract
