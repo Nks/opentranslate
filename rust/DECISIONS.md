@@ -78,3 +78,11 @@ Decision: the port reproduces what ships, including:
 - A missing target language falls back to `en` (`app/composables/useTranslation.ts:52`).
 - Quick-translate brings the main window forward with the clipboard text, unless the owner decides otherwise (Q12).
 Consequences: each spec-versus-shipped gap is listed under "After cutover" in MAP.md, to fix one change at a time once parity holds.
+
+## ADR-013: Fake provider wiring for the contract replay
+Status: proposed (2026-11-30, coordinator default while the owner is offline)
+Context: CONTRACT.md section 9 has an `endpoint_override` line with fixed ports and says each harness emits `http` lines, but not who records the provider requests. Two recorders (one in Node, one in Rust) would each normalize requests their own way.
+Decision:
+- One fake provider, `tests/parity/fake-provider/server.mjs`: plain Node ESM, no build step, grown from `tests/support/libre-emulator.ts`. It serves the LibreTranslate paths, the Google v2 paths and the Google token path, on 127.0.0.1 with port 0, and prints `{"port":N}` as its first stdout line. Routes use the scenario `fake_provider` shape (`match`, `status`, `headers`, `body`, plus optional `delay_ms`, `gzip`, `raw`). Control paths: `POST /__routes` replaces the script, `GET /__log?since=N` returns the ordered request log, each entry already normalized (method, path, query, the request headers that matter, form or JSON body, a structural multipart summary, whether auth was sent).
+- Each harness (the Node oracle and `rust/harness`) handles a request line `{"t":"fake","routes":[...]}`: it starts the fake as a child process the first time, posts the routes, and points every provider endpoint at it. After each `call` it pulls the new log entries and writes them as `http` lines before that call's terminal line. Cases use `fake`; `endpoint_override` stays for hand-written tests.
+Consequences: request normalization lives in one place; the Rust harness needs `node` at test time, which the dev image has.
