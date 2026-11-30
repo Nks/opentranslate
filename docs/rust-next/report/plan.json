@@ -34,6 +34,8 @@
   "U1",
   "U2",
   "R2",
+  "R4",
+  "R5",
   {
    "title": "Feature branch into develop",
    "mr": null
@@ -155,9 +157,10 @@
    "status": "progress",
    "branch": "rn/rs-crates",
    "criteria": [
-    0,
+    1,
     1
-   ]
+   ],
+   "mr": "https://github.com/Nks/opentranslate/commit/17de1b3b5ff87992a41bc60b710b03675ea35565"
   },
   {
    "id": "R5",
@@ -166,9 +169,10 @@
    "status": "progress",
    "branch": "rn/rs-parity",
    "criteria": [
-    0,
+    1,
     1
-   ]
+   ],
+   "mr": "https://github.com/Nks/opentranslate/commit/17de1b3b5ff87992a41bc60b710b03675ea35565"
   },
   {
    "id": "C1",
@@ -210,6 +214,41 @@
    "title": "Verify desktop integration research",
    "status": "progress",
    "branch": "rn/vf-desktop",
+   "criteria": [
+    0,
+    1
+   ]
+  },
+  {
+   "id": "S1a",
+   "ticket": "RN-07",
+   "title": "Scenario list: main window, quick-translate, window lifecycle",
+   "status": "progress",
+   "branch": "rn/sc-main",
+   "criteria": [
+    0,
+    1
+   ],
+   "estimate_h": 2
+  },
+  {
+   "id": "S1b",
+   "ticket": "RN-07",
+   "title": "Scenario list: history, settings, documents",
+   "status": "progress",
+   "branch": "rn/sc-screens",
+   "criteria": [
+    0,
+    1
+   ],
+   "estimate_h": 2
+  },
+  {
+   "id": "F1",
+   "ticket": "RN-03",
+   "title": "Google service-account wire behavior",
+   "status": "progress",
+   "branch": "rn/gauth",
    "criteria": [
     0,
     1

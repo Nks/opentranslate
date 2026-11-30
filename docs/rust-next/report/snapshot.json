@@ -1,5 +1,5 @@
 {
- "read_at": "2026-11-30T16:34:47-05:00",
+ "read_at": "2026-11-30T16:42:52-05:00",
  "sprints": [
   {
    "name": "Wave 0 - inventory and research",
@@ -28,12 +28,12 @@
  ],
  "tickets": {
   "RN-01": {
-   "status": "In Progress",
+   "status": "Done",
    "estimate_h": 8,
    "sprint": "Wave 0 - inventory and research"
   },
   "RN-02": {
-   "status": "In Progress",
+   "status": "Done",
    "estimate_h": 4,
    "sprint": "Wave 0 - inventory and research"
   },
@@ -58,7 +58,7 @@
    "sprint": "Wave 1 - proof infrastructure"
   },
   "RN-07": {
-   "status": "To Do",
+   "status": "In Progress",
    "estimate_h": 8,
    "sprint": "Wave 1 - proof infrastructure"
   },
@@ -208,6 +208,11 @@
    "state": "merged",
    "target": "feature branch",
    "merged_at": "2026-11-30T16:28:07-05:00"
+  },
+  "https://github.com/Nks/opentranslate/commit/17de1b3b5ff87992a41bc60b710b03675ea35565": {
+   "state": "merged",
+   "target": "feature branch",
+   "merged_at": "2026-11-30T16:41:06-05:00"
   }
  }
 }

@@ -19,7 +19,7 @@ States: `open`, `claimed by <session> <date>`, `done (<commit>)`.
 | RN-03 | Global shortcut, clipboard, overlay, tray per platform (`research/desktop-integration.md`) | claimed 2026-11-30 |
 | RN-03 | Core crates: http, sqlite, keyring, validation, Google auth (`research/core-crates.md`) | claimed 2026-11-30 |
 | RN-03 | Parity harness: headless oracle + rust-anything app cases (`research/parity-harness.md`) | claimed 2026-11-30 |
-| RN-04 | Homelab image: rust, GTK4/libadwaita dev, node 22, pnpm, rust-anything, Xvfb + AT-SPI | open (homelab down) |
+| RN-04 | Test host image: rust, GTK4/libadwaita dev, node 24, pnpm 10.34.7, rust-anything 5.1.0, Xvfb + AT-SPI; baseline TS gates | claimed 2026-11-30 |
 | RN-05 | Cargo workspace skeleton + CI jobs | open |
 
 ## Wave 1 - proof infrastructure

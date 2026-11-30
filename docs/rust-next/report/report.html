@@ -114,7 +114,7 @@ footer { padding: 8px 20px 32px; }
 <header class="top"><div class="wrap top-row"><div>
 <p class="eyebrow">Rust core, Swift macOS app, GTK4 Linux app - proven against the Electron app</p>
 <h1>OpenTranslate rust-next</h1>
-<p class="muted">Updated Mon 30 Nov 2026, 16:34 EST. Tracker and merge requests read <span class="">Mon 30 Nov 16:34</span>.</p></div>
+<p class="muted">Updated Mon 30 Nov 2026, 16:42 EST. Tracker and merge requests read <span class="">Mon 30 Nov 16:42</span>.</p></div>
 <button type="button" id="theme" class="theme-btn">Theme: auto</button></div></header>
 <main class="wrap">
 <section class="card" id="questions">
@@ -136,30 +136,30 @@ footer { padding: 8px 20px 32px; }
 </section>
 <section class="tiles" aria-label="Key figures">
 <div class="tile hero"><p class="tile-value">6%</p><p class="tile-label">built, weighted by estimate</p></div>
-<div class="tile"><p class="tile-value">9 / 45</p><p class="tile-label">tasks merged</p></div>
+<div class="tile"><p class="tile-value">11 / 48</p><p class="tile-label">tasks merged</p></div>
 <div class="tile"><p class="tile-value">0</p><p class="tile-label">open tasks partly built</p></div>
-<div class="tile"><p class="tile-value">6</p><p class="tile-label">in review or in progress</p></div>
+<div class="tile"><p class="tile-value">7</p><p class="tile-label">in review or in progress</p></div>
 <div class="tile"><p class="tile-value">254 h</p><p class="tile-label">estimated in total</p></div>
 </section>
 <section class="card" id="completion">
 <h2>Completion</h2>
-<div class="bar" role="img" aria-label="6% merged, 0% built, not merged yet, 0% in review, 3% in progress, 91% to do"><span class="seg done" style="width:5.91%" title="Merged: 9 tasks, 6% of the estimate"></span><span class="seg progress" style="width:2.76%" title="In progress: 6 tasks, 3% of the estimate"></span></div>
+<div class="bar" role="img" aria-label="6% merged, 0% built, not merged yet, 0% in review, 4% in progress, 90% to do"><span class="seg done" style="width:6.47%" title="Merged: 11 tasks, 6% of the estimate"></span><span class="seg progress" style="width:3.76%" title="In progress: 7 tasks, 4% of the estimate"></span></div>
 <ul class="legend">
-<li><span class="key done"></span>Merged <strong>6%</strong> <span class="muted">(9 tasks)</span></li>
+<li><span class="key done"></span>Merged <strong>6%</strong> <span class="muted">(11 tasks)</span></li>
 <li><span class="key built"></span>Built, not merged yet <strong>0%</strong> <span class="muted">(0 tasks)</span></li>
 <li><span class="key review"></span>In review <strong>0%</strong> <span class="muted">(0 tasks)</span></li>
-<li><span class="key progress"></span>In progress <strong>3%</strong> <span class="muted">(6 tasks)</span></li>
-<li><span class="key todo"></span>To do <strong>91%</strong> <span class="muted">(30 tasks)</span></li>
+<li><span class="key progress"></span>In progress <strong>4%</strong> <span class="muted">(7 tasks)</span></li>
+<li><span class="key todo"></span>To do <strong>90%</strong> <span class="muted">(30 tasks)</span></li>
 </ul>
-<p class="muted small">Across 45 tasks; dropped tasks are left out. Weighted by estimate: a merged task counts in full, an open one by the share of its acceptance criteria verified met.</p>
+<p class="muted small">Across 48 tasks; dropped tasks are left out. Weighted by estimate: a merged task counts in full, an open one by the share of its acceptance criteria verified met.</p>
 </section>
 <section class="card" id="where">
 <h2>Where we are</h2>
 <ul class="now">
 <li>Baseline cut: feature/rust-next is develop plus PR #70 (a791236); the owner&#x27;s decisions are recorded as ADR-001 to ADR-010.</li>
-<li>Wave 0: nine of eleven inventory and research files are in the branch; the inventories show where the shipped app differs from the spec (no live quick-translate overlay, Q12).</li>
-<li>Running: the core API contract and a pass that checks the platform research against primary documentation.</li>
-<li>The test host is unreachable: core builds and parity replays wait for it (Q10).</li>
+<li>The inventories show where the shipped app differs from the spec (no live quick-translate overlay, Q12); the gaps are listed for after cutover.</li>
+<li>All eleven wave 0 files are in the branch. ADR-011 (harness design) and ADR-012 (shipped behavior is the contract) are set as defaults while the owner is away.</li>
+<li>Running: the core API contract, the shared scenario list, and a pass that checks the platform research against primary documentation.</li>
 </ul>
 </section>
 <section class="card" id="recent">
@@ -167,6 +167,8 @@ footer { padding: 8px 20px 32px; }
 <div class="table-scroll"><table>
 <thead><tr><th scope="col">Task</th><th scope="col">Ticket</th><th scope="col">What</th><th scope="col">MR</th><th scope="col">Merged</th></tr></thead>
 <tbody>
+<tr><td class="tid">R4</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-03">RN-03</a></td><td>Research: core crates (http, sqlite, keyring, validation, Google auth)</td><td><a href="https://github.com/Nks/opentranslate/commit/17de1b3b5ff87992a41bc60b710b03675ea35565">!17de1b3b5ff87992a41bc60b710b03675ea35565</a></td><td class="nowrap">Mon 16:41</td></tr>
+<tr><td class="tid">R5</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-03">RN-03</a></td><td>Research: parity harness and recorded cases</td><td><a href="https://github.com/Nks/opentranslate/commit/17de1b3b5ff87992a41bc60b710b03675ea35565">!17de1b3b5ff87992a41bc60b710b03675ea35565</a></td><td class="nowrap">Mon 16:41</td></tr>
 <tr><td class="tid">I1</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-01">RN-01</a></td><td>Behavior inventory: settings, secrets, history</td><td><a href="https://github.com/Nks/opentranslate/commit/e51459666ec7e9231709443a613368dd72002e04">!e51459666ec7e9231709443a613368dd72002e04</a></td><td class="nowrap">Mon 16:33</td></tr>
 <tr><td class="tid">I2</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-01">RN-01</a></td><td>Behavior inventory: providers, translation, language catalog, errors</td><td><a href="https://github.com/Nks/opentranslate/commit/e51459666ec7e9231709443a613368dd72002e04">!e51459666ec7e9231709443a613368dd72002e04</a></td><td class="nowrap">Mon 16:33</td></tr>
 <tr><td class="tid">I3</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-01">RN-01</a></td><td>Behavior inventory: documents</td><td><a href="https://github.com/Nks/opentranslate/commit/e51459666ec7e9231709443a613368dd72002e04">!e51459666ec7e9231709443a613368dd72002e04</a></td><td class="nowrap">Mon 16:33</td></tr>
@@ -191,8 +193,8 @@ footer { padding: 8px 20px 32px; }
 <div class="table-scroll"><table>
 <thead><tr><th scope="col">Sprint</th><th scope="col">Tasks</th><th scope="col">Hours</th><th scope="col">Built</th></tr></thead>
 <tbody>
-<tr><td>Wave 0 - inventory and research (now)</td><td>17</td><td>28</td><td><span class="mini" title="54% of the hours built"><span style="width:53.57%"></span></span>54%</td></tr>
-<tr><td>Wave 1 - proof infrastructure</td><td>3</td><td>28</td><td><span class="mini" title="0% of the hours built"><span style="width:0.00%"></span></span>0%</td></tr>
+<tr><td>Wave 0 - inventory and research (now)</td><td>18</td><td>28</td><td><span class="mini" title="59% of the hours built"><span style="width:58.73%"></span></span>59%</td></tr>
+<tr><td>Wave 1 - proof infrastructure</td><td>5</td><td>28</td><td><span class="mini" title="0% of the hours built"><span style="width:0.00%"></span></span>0%</td></tr>
 <tr><td>Wave 2 - core</td><td>11</td><td>70</td><td><span class="mini" title="0% of the hours built"><span style="width:0.00%"></span></span>0%</td></tr>
 <tr><td>Wave 3 - macOS app</td><td>5</td><td>54</td><td><span class="mini" title="0% of the hours built"><span style="width:0.00%"></span></span>0%</td></tr>
 <tr><td>Wave 4 - Linux app</td><td>4</td><td>46</td><td><span class="mini" title="0% of the hours built"><span style="width:0.00%"></span></span>0%</td></tr>
@@ -202,7 +204,7 @@ footer { padding: 8px 20px 32px; }
 </section>
 <section class="card" id="tasks">
 <h2>Tasks</h2>
-<details open><summary>Wave 0 - inventory and research (now) <span class="muted">(17)</span></summary>
+<details open><summary>Wave 0 - inventory and research (now) <span class="muted">(18)</span></summary>
 <div class="table-scroll"><table>
 <thead><tr><th scope="col">Task</th><th scope="col">Ticket</th><th scope="col">What</th><th scope="col">MR</th><th scope="col">Status</th><th scope="col">Estimate</th><th scope="col">After</th></tr></thead>
 <tbody>
@@ -212,26 +214,29 @@ footer { padding: 8px 20px 32px; }
 <tr><td class="tid">I4</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-01">RN-01</a></td><td>Behavior inventory: quick-translate, shortcuts, windows, tray, menus</td><td><a href="https://github.com/Nks/opentranslate/commit/e51459666ec7e9231709443a613368dd72002e04">!e51459666ec7e9231709443a613368dd72002e04</a></td><td><span class="pill done">merged</span></td><td>2h</td><td class="mono">-</td></tr>
 <tr><td class="tid">U1</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-02">RN-02</a></td><td>UI inventory: main window and overlay</td><td><a href="https://github.com/Nks/opentranslate/commit/e51459666ec7e9231709443a613368dd72002e04">!e51459666ec7e9231709443a613368dd72002e04</a></td><td><span class="pill done">merged</span></td><td>2h</td><td class="mono">-</td></tr>
 <tr><td class="tid">U2</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-02">RN-02</a></td><td>UI inventory: history, settings, documents screens</td><td><a href="https://github.com/Nks/opentranslate/commit/e51459666ec7e9231709443a613368dd72002e04">!e51459666ec7e9231709443a613368dd72002e04</a></td><td><span class="pill done">merged</span></td><td>2h</td><td class="mono">-</td></tr>
-<tr><td class="tid">R1</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-03">RN-03</a></td><td>Research: macOS app on UniFFI, Swift build, XCUITest</td><td><a href="https://github.com/Nks/opentranslate/commit/23c71eac7f849cf313a10c92983d14aad3308fd9">!23c71eac7f849cf313a10c92983d14aad3308fd9</a></td><td><span class="pill done">merged</span></td><td>1h</td><td class="mono">-</td></tr>
-<tr><td class="tid">R2</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-03">RN-03</a></td><td>Research: GTK4 app, AT-SPI tests, Linux packaging</td><td><a href="https://github.com/Nks/opentranslate/commit/e51459666ec7e9231709443a613368dd72002e04">!e51459666ec7e9231709443a613368dd72002e04</a></td><td><span class="pill done">merged</span></td><td>1h</td><td class="mono">-</td></tr>
-<tr><td class="tid">R3</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-03">RN-03</a></td><td>Research: global shortcut, clipboard, overlay, tray</td><td><a href="https://github.com/Nks/opentranslate/commit/15b14605d02538c4d70b1c5b3af8e0b2d8c23c01">!15b14605d02538c4d70b1c5b3af8e0b2d8c23c01</a></td><td><span class="pill done">merged</span></td><td>1h</td><td class="mono">-</td></tr>
-<tr><td class="tid">R4</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-03">RN-03</a></td><td>Research: core crates (http, sqlite, keyring, validation, Google auth)</td><td><span class="mono muted">rn/rs-crates</span></td><td><span class="pill progress">in progress</span></td><td>1h</td><td class="mono">-</td></tr>
-<tr><td class="tid">R5</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-03">RN-03</a></td><td>Research: parity harness and recorded cases</td><td><span class="mono muted">rn/rs-parity</span></td><td><span class="pill progress">in progress</span></td><td>1h</td><td class="mono">-</td></tr>
+<tr><td class="tid">R1</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-03">RN-03</a></td><td>Research: macOS app on UniFFI, Swift build, XCUITest</td><td><a href="https://github.com/Nks/opentranslate/commit/23c71eac7f849cf313a10c92983d14aad3308fd9">!23c71eac7f849cf313a10c92983d14aad3308fd9</a></td><td><span class="pill done">merged</span></td><td>0.9h</td><td class="mono">-</td></tr>
+<tr><td class="tid">R2</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-03">RN-03</a></td><td>Research: GTK4 app, AT-SPI tests, Linux packaging</td><td><a href="https://github.com/Nks/opentranslate/commit/e51459666ec7e9231709443a613368dd72002e04">!e51459666ec7e9231709443a613368dd72002e04</a></td><td><span class="pill done">merged</span></td><td>0.9h</td><td class="mono">-</td></tr>
+<tr><td class="tid">R3</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-03">RN-03</a></td><td>Research: global shortcut, clipboard, overlay, tray</td><td><a href="https://github.com/Nks/opentranslate/commit/15b14605d02538c4d70b1c5b3af8e0b2d8c23c01">!15b14605d02538c4d70b1c5b3af8e0b2d8c23c01</a></td><td><span class="pill done">merged</span></td><td>0.9h</td><td class="mono">-</td></tr>
+<tr><td class="tid">R4</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-03">RN-03</a></td><td>Research: core crates (http, sqlite, keyring, validation, Google auth)</td><td><a href="https://github.com/Nks/opentranslate/commit/17de1b3b5ff87992a41bc60b710b03675ea35565">!17de1b3b5ff87992a41bc60b710b03675ea35565</a></td><td><span class="pill done">merged</span></td><td>0.9h</td><td class="mono">-</td></tr>
+<tr><td class="tid">R5</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-03">RN-03</a></td><td>Research: parity harness and recorded cases</td><td><a href="https://github.com/Nks/opentranslate/commit/17de1b3b5ff87992a41bc60b710b03675ea35565">!17de1b3b5ff87992a41bc60b710b03675ea35565</a></td><td><span class="pill done">merged</span></td><td>0.9h</td><td class="mono">-</td></tr>
 <tr><td class="tid">C1</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-05">RN-05</a></td><td>Core API contract (rust/CONTRACT.md)</td><td><span class="mono muted">rn/contract</span></td><td><span class="pill progress">in progress</span></td><td>2h</td><td class="mono">-</td></tr>
-<tr><td class="tid">V1</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-03">RN-03</a></td><td>Verify macOS research against primary docs</td><td><span class="mono muted">rn/vf-macos</span></td><td><span class="pill progress">in progress</span></td><td>1h</td><td class="mono">-</td></tr>
-<tr><td class="tid">V2</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-03">RN-03</a></td><td>Verify Linux research against primary docs</td><td><span class="mono muted">rn/vf-linux</span></td><td><span class="pill progress">in progress</span></td><td>1h</td><td class="mono">-</td></tr>
-<tr><td class="tid">V3</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-03">RN-03</a></td><td>Verify desktop integration research</td><td><span class="mono muted">rn/vf-desktop</span></td><td><span class="pill progress">in progress</span></td><td>1h</td><td class="mono">-</td></tr>
+<tr><td class="tid">V1</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-03">RN-03</a></td><td>Verify macOS research against primary docs</td><td><span class="mono muted">rn/vf-macos</span></td><td><span class="pill progress">in progress</span></td><td>0.9h</td><td class="mono">-</td></tr>
+<tr><td class="tid">V2</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-03">RN-03</a></td><td>Verify Linux research against primary docs</td><td><span class="mono muted">rn/vf-linux</span></td><td><span class="pill progress">in progress</span></td><td>0.9h</td><td class="mono">-</td></tr>
+<tr><td class="tid">V3</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-03">RN-03</a></td><td>Verify desktop integration research</td><td><span class="mono muted">rn/vf-desktop</span></td><td><span class="pill progress">in progress</span></td><td>0.9h</td><td class="mono">-</td></tr>
+<tr><td class="tid">F1</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-03">RN-03</a></td><td>Google service-account wire behavior</td><td><span class="mono muted">rn/gauth</span></td><td><span class="pill progress">in progress</span></td><td>0.9h</td><td class="mono">-</td></tr>
 <tr><td class="tid">RN-04</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-04">RN-04</a></td><td>Test host image: Rust, GTK4, Node, rust-anything, Xvfb</td><td><span class="muted">-</span></td><td><span class="pill todo">to do</span></td><td>4h</td><td class="mono">-</td></tr>
 <tr><td class="tid">RN-05</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-05">RN-05</a></td><td>Cargo workspace skeleton and CI jobs</td><td><span class="muted">-</span></td><td><span class="pill todo">to do</span></td><td>2h</td><td class="mono">-</td></tr>
 </tbody>
 </table></div>
 </details>
-<details open><summary>Wave 1 - proof infrastructure <span class="muted">(3)</span></summary>
+<details open><summary>Wave 1 - proof infrastructure <span class="muted">(5)</span></summary>
 <div class="table-scroll"><table>
 <thead><tr><th scope="col">Task</th><th scope="col">Ticket</th><th scope="col">What</th><th scope="col">MR</th><th scope="col">Status</th><th scope="col">Estimate</th><th scope="col">After</th></tr></thead>
 <tbody>
+<tr><td class="tid">S1a</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-07">RN-07</a></td><td>Scenario list: main window, quick-translate, window lifecycle</td><td><span class="mono muted">rn/sc-main</span></td><td><span class="pill progress">in progress</span></td><td>2h</td><td class="mono">-</td></tr>
+<tr><td class="tid">S1b</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-07">RN-07</a></td><td>Scenario list: history, settings, documents</td><td><span class="mono muted">rn/sc-screens</span></td><td><span class="pill progress">in progress</span></td><td>2h</td><td class="mono">-</td></tr>
 <tr><td class="tid">RN-06</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-06">RN-06</a></td><td>Node oracle harness and fake providers</td><td><span class="muted">-</span></td><td><span class="pill todo">to do</span></td><td>12h</td><td class="mono">-</td></tr>
-<tr><td class="tid">RN-07</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-07">RN-07</a></td><td>Contract case corpus per channel</td><td><span class="muted">-</span></td><td><span class="pill todo">to do</span></td><td>8h</td><td class="mono">-</td></tr>
+<tr><td class="tid">RN-07</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-07">RN-07</a></td><td>Contract case corpus per channel</td><td><span class="muted">-</span></td><td><span class="pill todo">to do</span></td><td>4h</td><td class="mono">-</td></tr>
 <tr><td class="tid">RN-08</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-08">RN-08</a></td><td>Unit-layer bridges and recordings</td><td><span class="muted">-</span></td><td><span class="pill todo">to do</span></td><td>8h</td><td class="mono">-</td></tr>
 </tbody>
 </table></div>
@@ -291,6 +296,6 @@ footer { padding: 8px 20px 32px; }
 </details>
 </section>
 </main>
-<footer class="wrap muted small">Generated from the tracker and the merge requests, read Mon 30 Nov 16:34. Times are local.</footer>
+<footer class="wrap muted small">Generated from the tracker and the merge requests, read Mon 30 Nov 16:42. Times are local.</footer>
 </body>
 </html>
