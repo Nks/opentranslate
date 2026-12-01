@@ -653,6 +653,30 @@
       ]
     },
     {
+      "id": "F6",
+      "ticket": "RN-29",
+      "title": "UniFFI: write-block message, document join error",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "mr": null,
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "M7",
+      "ticket": "RN-30",
+      "title": "macOS: follow-ups from final reads",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "mr": null,
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
       "id": "S1",
       "ticket": "RN-27",
       "title": "Layer 3: Electron scenario runner and baseline",
