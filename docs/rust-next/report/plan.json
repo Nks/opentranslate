@@ -93,6 +93,7 @@
     "O8",
     "M4",
     "L2",
+    "M5",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -618,9 +619,9 @@
       "title": "macOS: quick translate, Settings stale-slice fix",
       "status": "progress",
       "branch": "feature/rust-next",
-      "mr": null,
+      "mr": "https://github.com/Nks/opentranslate/commit/326174fd1f16bc5e9a915a343224827aa8734b58",
       "criteria": [
-        0,
+        1,
         1
       ]
     },
