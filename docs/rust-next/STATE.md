@@ -79,7 +79,8 @@
 | C4 | qw-rn-secrets, qw-rn-secrets2 | rn/secrets, rn/secrets2 | core secrets vault (RN-12) | committed 7e487fc: applied cleanly onto 7607c74, my gates on the merged tree green (replay 790/501/587, core alone 0); Opus final MERGE (keyring error texts checked: no stored bytes). Next secrets round: presence check without reading, empty key removes (S21), corrupt secrets.json quarantine, serialized set; CONTRACT section 8 updated |
 | C5 | qw-rn-errmod, qw-rn-errmod2 | rn/errmod, rn/errmod2 | core error module (format/category/mapper/http) | committed 5537d27 (22:17, fast-forward): my four gates green (lib 184, replay 790/501/587, core alone 0); Opus final MERGE (one unreachable label difference in MAP). Ruling: toErrorCategory code/status tables go to RN-14 |
 | C6 | qw-rn-http | rn/http | core provider HTTP kernel (RN-14 part 1) | 15d3e88: report gates green (worker tried one python3 on the Mac, denied); my gates + stand-in review running |
-| C7 | qw-rn-setfix | rn/setfix | settings fixes (S21 + triage): read-only mode for unreadable/newer files with settings_write_block, unique quarantine names, platform shortcut validation, patch validation, ENOENT -> unreadable | running since 23:53 (brief 8.0 KB) |
+| C7 | qw-rn-setfix(2) | rn/setfix | settings fixes (S21 + triage) | committed 355e643 (00:19): stand-in review (2 real: deleted number test, null app) fixed in ee48e02; my gates on the merged tree green; Opus final MERGE (nits in MAP) |
+| C8 | qw-rn-secfix | rn/secfix | secrets fixes (S21 + triage + final read): empty key removes, presence without reading, corrupt secrets.json quarantined, serialized set/delete, providerId validated | running since 00:09 (brief 7.5 KB) |
 
 Worktrees: `.worktrees/rn-<slug>` (self-ignoring `.worktrees/.gitignore`), all at c37fa58. Briefs and outputs: session scratchpad, `prompt-rn-<slug>.txt`, `rn-<slug>.*`. Launched 16:18; stall watcher `status.py --until-attention qw-rn-` in the background.
 

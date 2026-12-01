@@ -119,6 +119,8 @@ Secrets vault, final read (2026-11-30, MERGE): follow-ups for the secrets fix ro
 
 Oracle provider slice, final read (2026-11-30, MERGE): follow-ups for the next oracle round: (1) the egress gate patches fetch, http.request and https.request only; also gate http.get/https.get, net.connect/tls.connect, http2.connect and direct undici use, so no other client can leave the process; (2) the fake verifies the RS256 assertion against the run's public key and logs `sig_ok`, and logs the request Host, so normalization cannot make a wrong signature or a wrong Google host compare equal; (3) attribution: an entry without `x-parity-call` fails the drain instead of going to the draining call, and entries buffered for a finished call fail at drain or reset; (4) document that `fetchImpl` drops the dispatcher (allowSelfSignedTls has no effect in the oracle; the fake is plain HTTP), that duplicate header names collapse, and that agent/timeout options are dropped on the rewritten node-fetch path.
 
+Settings fixes, final read (2026-12-01, MERGE): nits for a later pass: write_block.rs:48 picks the io error label by comparing Debug text to "Uncategorized"; store.rs:191 checks the quarantine name then renames (gap irrelevant with one process); a blocked store given a malformed patch answers the block error, not the shape error. Retry edge cases match the load path: a file deleted meanwhile gives defaults plus the patch; a file now corrupt is quarantined, then defaults plus the patch.
+
 Settings store candidates (worker report, 2026-11-30; to triage once the store merges):
 
 1. `electron/main/pick-file.ts:61` - `ENOENT` maps to `permission-denied`; a missing file is reported as a permission problem.

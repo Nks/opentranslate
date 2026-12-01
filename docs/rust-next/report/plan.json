@@ -58,6 +58,7 @@
     "C5",
     "C4",
     "O3b",
+    "C7",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -485,11 +486,12 @@
       "ticket": "RN-11",
       "title": "Settings fixes: read-only mode and triaged bugs",
       "status": "progress",
-      "branch": "rn/setfix",
+      "branch": "feature/rust-next",
       "criteria": [
-        0,
+        1,
         1
-      ]
+      ],
+      "mr": "https://github.com/Nks/opentranslate/commit/355e64352caf97391852ec730b6054bc04ec7c76"
     },
     {
       "id": "RN-06",
