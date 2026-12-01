@@ -689,6 +689,30 @@
       ]
     },
     {
+      "id": "M9",
+      "ticket": "RN-32",
+      "title": "macOS: polish pass (Apple HIG), screenshots",
+      "status": "todo",
+      "branch": "feature/rust-next",
+      "mr": null,
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "L5",
+      "ticket": "RN-33",
+      "title": "Linux: polish pass (GNOME HIG), screenshots",
+      "status": "todo",
+      "branch": "feature/rust-next",
+      "mr": null,
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
       "id": "S1",
       "ticket": "RN-27",
       "title": "Layer 3: Electron scenario runner and baseline",
