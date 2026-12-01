@@ -157,19 +157,18 @@ async fn serve_connection(
     queue: Arc<Mutex<VecDeque<Reply>>>,
     log: Arc<Mutex<Vec<LoggedRequest>>>,
 ) {
-    let Some(request) = read_request(&mut socket).await else {
-        return;
-    };
-    log.lock().unwrap().push(request);
-    let mut next = queue
-        .lock()
-        .unwrap()
-        .pop_front()
-        .unwrap_or_else(|| Reply::text(500, "unscripted request"));
-    if let Some(release) = next.gate.take() {
-        let _ = release.await;
+    while let Some(request) = read_request(&mut socket).await {
+        log.lock().unwrap().push(request);
+        let mut next = queue
+            .lock()
+            .unwrap()
+            .pop_front()
+            .unwrap_or_else(|| Reply::text(500, "unscripted request"));
+        if let Some(release) = next.gate.take() {
+            let _ = release.await;
+        }
+        next.write_all_to(&mut socket).await;
     }
-    next.write_all_to(&mut socket).await;
 }
 
 async fn read_request(socket: &mut TcpStream) -> Option<LoggedRequest> {
@@ -226,6 +225,5 @@ impl Reply {
         out.extend(self.body.iter().copied());
         let _ = socket.write_all(&out).await;
         let _ = socket.flush().await;
-        let _ = socket.shutdown().await;
     }
 }
