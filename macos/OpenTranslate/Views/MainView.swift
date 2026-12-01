@@ -2,12 +2,11 @@ import SwiftUI
 
 struct MainView: View {
     let viewModel: MainViewModel
-    @State private var bootstrapped = false
 
     var body: some View {
         VStack(spacing: 0) {
             TopBarView(viewModel: viewModel)
-            if viewModel.hasConfiguredProvider {
+            if viewModel.session.hasConfiguredProvider {
                 HStack(spacing: 0) {
                     TranslationInputView(viewModel: viewModel)
                         .padding()
@@ -39,12 +38,6 @@ struct MainView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .opentranslateSettingsChanged)) { _ in
             Task {
-                await viewModel.bootstrap()
-            }
-        }
-        .task {
-            if !bootstrapped {
-                bootstrapped = true
                 await viewModel.bootstrap()
             }
         }

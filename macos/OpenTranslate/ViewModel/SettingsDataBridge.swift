@@ -10,29 +10,34 @@ extension Notification.Name {
 @MainActor
 @Observable
 final class SettingsDataBridge {
-    private(set) var descriptors: [ProviderDescriptorDto] = []
     private(set) var app = SettingsSliceJSON.defaultAppSettings()
     private(set) var providerSlices: [String: [String: Any]] = [:]
     private(set) var secretPresence: [String: Bool] = [:]
     private(set) var vaultEphemeral: [String: Bool] = [:]
     private(set) var saveMessage: String?
     private(set) var readOnlyNote: String?
-    private(set) var toasts: [AppToast] = []
-    private(set) var surfacedFailures: [FormattedError] = []
     private(set) var loading = false
 
     let core: CoreObjectProtocol
     let picker: any CredentialsFilePicking
-    private(set) var toastID = 0
+    let session: ProviderSessionModel
     private var loaded = false
 
-    init(core: CoreObjectProtocol, picker: any CredentialsFilePicking) {
+    init(
+        core: CoreObjectProtocol,
+        picker: any CredentialsFilePicking,
+        session: ProviderSessionModel
+    ) {
         self.core = core
         self.picker = picker
+        self.session = session
     }
 
+    var descriptors: [ProviderDescriptorDto] { session.descriptors }
+    var toasts: [AppToast] { session.toasts }
+    var surfacedFailures: [FormattedError] { session.surfacedFailures }
     var isReadOnly: Bool { readOnlyNote != nil }
-    var activeProviderId: String? { app.activeProvider.providerId }
+    var activeProviderId: String? { session.activeProviderId }
 
     func loadIfNeeded() async {
         guard !loading, !loaded else {
@@ -43,14 +48,17 @@ final class SettingsDataBridge {
         defer {
             loading = false
         }
-        descriptors = core.providersList()
+        session.loadCatalog()
         do {
             let snapshot = try await core.settingsGet()
             app = snapshot.app
             providerSlices = SettingsSliceJSON.parseProviderSlices(from: snapshot.providers)
+            if !session.bootstrapped {
+                session.adoptSavedSessionState(from: snapshot)
+            }
             await probeSecretPresence()
         } catch {
-            recordFailure(formattedError(error))
+            session.recordFailure(formattedError(error))
         }
     }
 
@@ -90,13 +98,7 @@ final class SettingsDataBridge {
         guard activeProviderId == providerId else {
             return
         }
-        do {
-            _ = try await core.providerSwitch(
-                request: ProviderSwitchRequest(providerId: providerId)
-            )
-        } catch {
-            recordFailure(formattedError(error))
-        }
+        await session.switchProvider(providerId, surfaceFailureAsToast: true)
     }
 
     func setSecret(providerId: String, value: String) async {
@@ -109,27 +111,16 @@ final class SettingsDataBridge {
                 vaultEphemeral[providerId] = true
             }
         } catch {
-            recordFailure(formattedError(error))
+            session.recordFailure(formattedError(error))
         }
     }
 
     func recordFailure(_ failure: FormattedError) {
-        surfacedFailures.append(failure)
-        toastID += 1
-        let toast = AppToast(
-            id: toastID,
-            title: "Error",
-            description: failure.detail
-        )
-        toasts.append(toast)
-        Task { [weak self] in
-            try? await Task.sleep(nanoseconds: 5_000_000_000)
-            self?.dismissToast(toast.id)
-        }
+        session.recordFailure(failure)
     }
 
     func dismissToast(_ id: Int) {
-        toasts.removeAll { toast in toast.id == id }
+        session.dismissToast(id)
     }
 
     private func probeSecretPresence() async {
@@ -146,7 +137,8 @@ final class SettingsDataBridge {
     private func save(patch: SettingsPatch, postsChange: Bool) async {
         saveMessage = nil
         do {
-            _ = try await core.settingsUpdate(patch: patch)
+            let snapshot = try await core.settingsUpdate(patch: patch)
+            session.applyEnabledProviderIds(from: snapshot)
             readOnlyNote = nil
             saveMessage = "Saved"
             scheduleSaveMessageClear()

@@ -53,7 +53,9 @@ final class ProvidersSettingsViewModelTests: XCTestCase {
         let viewModel = ProvidersSettingsViewModel(bridge: bridge)
         await viewModel.changeEnum(providerId: "google", field: authMode, value: "api-key")
         XCTAssertEqual(core.switchCalls, ["google"])
-        let patch = core.settingsPatches.last
+        let patch = core.settingsPatches.first { candidate in
+            candidate.providers != nil
+        }
         let providers = patch?.providers.flatMap { text in
             SettingsSliceJSON.decodedObject(from: text)
         }
@@ -61,6 +63,9 @@ final class ProvidersSettingsViewModelTests: XCTestCase {
         XCTAssertEqual(slice?["authMode"] as? String, "api-key")
         XCTAssertEqual(slice?["enabled"] as? Bool, true)
         XCTAssertNil(patch?.app)
+        let selectionPatch = core.settingsPatches.last
+        XCTAssertNil(selectionPatch?.providers)
+        XCTAssertEqual(core.settingsPatches.count, 2)
     }
 
     func testInactiveProviderChangeDoesNotSwitch() async {

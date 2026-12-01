@@ -9,7 +9,7 @@ final class ToastNoticeTests: XCTestCase {
         core.switchResponses = [
             "libretranslate": makeSwitchResponse(languages: [makeLanguage(code: "en")]),
         ]
-        let viewModel = MainViewModel(core: core)
+        let (viewModel, _) = makeMainFlow(core: core)
         await viewModel.bootstrap()
         return (viewModel, core)
     }

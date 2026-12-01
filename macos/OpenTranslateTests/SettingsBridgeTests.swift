@@ -5,7 +5,11 @@ final class SettingsBridgeTests: XCTestCase {
     private func makeBridge(
         core: FakeCore = FakeCore()
     ) -> SettingsDataBridge {
-        SettingsDataBridge(core: core, picker: StubPicker(path: nil))
+        SettingsDataBridge(
+            core: core,
+            picker: StubPicker(path: nil),
+            session: ProviderSessionModel(core: core)
+        )
     }
 
     func testLoadFillsDescriptorsSlicesAndProbesSecrets() async {

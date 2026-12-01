@@ -3,7 +3,7 @@ import Foundation
 @MainActor
 extension MainViewModel {
     func executeTranslate() async {
-        guard activeProviderId != nil else {
+        guard session.activeProviderId != nil else {
             return
         }
         if LanguagePairRules.trimmedJavaScriptWhitespace(sourceText).isEmpty {
@@ -18,10 +18,10 @@ extension MainViewModel {
         defer { translationLoading = false }
 
         do {
-            let result = try await core.translate(input: TranslationInput(
+            let result = try await session.core.translate(input: TranslationInput(
                 text: sourceText,
-                source: sourceSelection,
-                targetLanguage: targetLanguage ?? "en",
+                source: session.sourceSelection,
+                targetLanguage: session.targetLanguage ?? "en",
                 format: nil,
                 timeoutMs: nil
             ))
@@ -35,7 +35,7 @@ extension MainViewModel {
                 await maybeAutoSwitchTarget(result.detectedSourceLanguage)
             }
         } catch {
-            let failure = formatted(error)
+            let failure = session.formatted(error)
             translationError = failure.short
             translationErrorDetail = failure.detail
         }
@@ -45,21 +45,21 @@ extension MainViewModel {
         guard let detected else {
             return
         }
-        guard case .auto = sourceSelection else {
+        guard case .auto = session.sourceSelection else {
             return
         }
-        guard let currentTarget = targetLanguage, detected == currentTarget else {
+        guard let currentTarget = session.targetLanguage, detected == currentTarget else {
             return
         }
         guard let candidate = LanguagePairRules.fallbackTarget(
-            history: targetHistory,
+            history: session.targetHistory,
             detectedSourceCode: detected,
             currentTarget: currentTarget
         ) else {
             return
         }
-        targetLanguage = candidate
-        await persistSelection()
+        session.targetLanguage = candidate
+        await session.persistSelection()
         scheduleTranslate()
     }
 
@@ -67,60 +67,31 @@ extension MainViewModel {
         let sourceLanguageCode: String
         if let detected {
             sourceLanguageCode = detected
-        } else if case .explicit(let code) = sourceSelection {
+        } else if case .explicit(let code) = session.sourceSelection {
             sourceLanguageCode = code
         } else {
             sourceLanguageCode = "auto"
         }
         do {
-            _ = try await core.historyAdd(request: HistoryAddRequest(
+            _ = try await session.core.historyAdd(request: HistoryAddRequest(
                 sourceText: sourceText,
                 translatedText: translated,
                 sourceLanguageCode: sourceLanguageCode,
-                targetLanguageCode: targetLanguage ?? "en",
-                provider: activeProviderId ?? "unknown"
+                targetLanguageCode: session.targetLanguage ?? "en",
+                provider: session.activeProviderId ?? "unknown"
             ))
         } catch {
-            recordFailure(formatted(error))
+            session.recordFailure(session.formatted(error))
         }
     }
 
-    func persistSelection() async {
-        let patch = SettingsAppPatch.activeProviderJSON(
-            providerId: activeProviderId,
-            source: sourceSelection,
-            target: targetLanguage
-        )
-        do {
-            _ = try await core.settingsUpdate(
-                patch: SettingsPatch(app: patch, providers: nil)
-            )
-        } catch {
-            recordFailure(formatted(error))
+    func loadHistoryEntry(_ entry: HistoryEntry) async {
+        sourceText = entry.sourceText
+        translatedText = entry.translatedText
+        if !entry.sourceLanguageCode.isEmpty {
+            session.setSourceSelection(.explicit(code: entry.sourceLanguageCode))
         }
-    }
-
-    func pushTargetHistory(_ code: String?) async {
-        guard let next = LanguagePairRules.pushedTargetHistory(
-            history: targetHistory,
-            picked: code
-        ) else {
-            return
-        }
-        targetHistory = next
-        do {
-            _ = try await core.settingsUpdate(
-                patch: SettingsPatch(
-                    app: SettingsAppPatch.targetHistoryJSON(next),
-                    providers: nil
-                )
-            )
-        } catch {
-            recordFailure(formatted(error))
-        }
-    }
-
-    func formatted(_ error: Error) -> FormattedError {
-        formattedError(error)
+        session.targetLanguage = entry.targetLanguageCode
+        await session.persistSelection()
     }
 }

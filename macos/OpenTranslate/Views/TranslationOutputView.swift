@@ -27,7 +27,7 @@ struct TranslationOutputView: View {
                 }
             }
             HStack {
-                if let provider = viewModel.activeProviderId {
+                if let provider = viewModel.session.activeProviderId {
                     Text(provider)
                         .font(.caption)
                         .foregroundStyle(.secondary)

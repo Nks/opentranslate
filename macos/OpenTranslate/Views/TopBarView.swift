@@ -3,13 +3,20 @@ import SwiftUI
 struct TopBarView: View {
     let viewModel: MainViewModel
 
+    @Environment(\.openWindow) private var openWindow
+    @Environment(\.openSettings) private var openSettings
+
     var body: some View {
         HStack(spacing: 16) {
-            providerPicker
+            ProviderPickerView(session: viewModel.session) { providerId in
+                Task {
+                    await viewModel.switchProvider(providerId)
+                }
+            }
             LanguageSelectorView(
                 label: "Source language",
-                languages: viewModel.sourceLanguages,
-                selectedCode: viewModel.selectedSourceCode,
+                languages: viewModel.session.sourceLanguages,
+                selectedCode: viewModel.session.selectedSourceCode,
                 autoDetectOption: true,
                 onSelect: { code in
                     Task {
@@ -20,8 +27,8 @@ struct TopBarView: View {
             swapButton
             LanguageSelectorView(
                 label: "Target language",
-                languages: viewModel.targetLanguages,
-                selectedCode: viewModel.targetLanguage,
+                languages: viewModel.session.targetLanguages,
+                selectedCode: viewModel.session.targetLanguage,
                 autoDetectOption: false,
                 onSelect: { code in
                     Task {
@@ -30,32 +37,19 @@ struct TopBarView: View {
                 }
             )
             Spacer()
+            HStack(spacing: 4) {
+                navButton(title: "History") {
+                    openWindow(id: "history")
+                }
+                navButton(title: "Documents") {
+                    openWindow(id: "documents")
+                }
+                navButton(title: "Settings") {
+                    openSettings()
+                }
+            }
         }
         .padding(12)
-    }
-
-    private var providerPicker: some View {
-        Menu {
-            ForEach(viewModel.activeDescriptors, id: \.id) { descriptor in
-                Button(descriptor.displayName) {
-                    Task {
-                        await viewModel.switchProvider(descriptor.id)
-                    }
-                }
-                .accessibilityIdentifier(descriptor.id)
-            }
-        } label: {
-            Text(viewModel.selectedProviderDisplayName ?? "Select provider")
-                .foregroundStyle(
-                    viewModel.selectedProviderDisplayName == nil
-                        ? Color.secondary
-                        : Color.primary
-                )
-        }
-        .menuStyle(.borderlessButton)
-        .fixedSize()
-        .accessibilityLabel("Translation provider")
-        .accessibilityIdentifier("Translation provider")
     }
 
     private var swapButton: some View {
@@ -67,8 +61,15 @@ struct TopBarView: View {
             Image(systemName: "arrow.left.arrow.right")
         }
         .buttonStyle(.borderless)
-        .disabled(viewModel.selectedSourceCode == nil)
+        .disabled(viewModel.session.selectedSourceCode == nil)
         .accessibilityLabel("Swap languages")
         .accessibilityIdentifier("Swap languages")
+    }
+
+    private func navButton(title: String, action: @escaping () -> Void) -> some View {
+        Button(title, action: action)
+            .buttonStyle(.borderless)
+            .accessibilityLabel(title)
+            .accessibilityIdentifier(title)
     }
 }

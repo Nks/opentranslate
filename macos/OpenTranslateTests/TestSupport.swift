@@ -144,8 +144,19 @@ func makeProvidersSetup(
     if let activeId {
         core.snapshotValue.app.activeProvider = makeSelection(providerId: activeId)
     }
-    let bridge = SettingsDataBridge(core: core, picker: StubPicker(path: pickerPath))
+    let session = ProviderSessionModel(core: core)
+    let bridge = SettingsDataBridge(
+        core: core,
+        picker: StubPicker(path: pickerPath),
+        session: session
+    )
     return (core, bridge)
+}
+
+@MainActor
+func makeMainFlow(core: FakeCore) -> (MainViewModel, ProviderSessionModel) {
+    let session = ProviderSessionModel(core: core)
+    return (MainViewModel(session: session), session)
 }
 
 func makeBlockError(unreadable: Bool) -> CoreError {

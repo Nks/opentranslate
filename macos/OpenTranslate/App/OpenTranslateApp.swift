@@ -3,12 +3,15 @@ import SwiftUI
 @main
 struct OpenTranslateApp: App {
     @State private var host: CoreHost?
+    @State private var session: ProviderSessionModel?
     @State private var viewModel: MainViewModel?
     @State private var settingsBridge: SettingsDataBridge?
+    @State private var historyViewModel: HistoryViewModel?
+    @State private var documentsViewModel: DocumentsViewModel?
     @State private var startupFailure: String?
 
     var body: some Scene {
-        WindowGroup {
+        Window("OpenTranslate Desktop", id: "main") {
             content
                 .task {
                     await start()
@@ -25,6 +28,26 @@ struct OpenTranslateApp: App {
             }
         }
         .defaultSize(width: 680, height: 520)
+
+        Window("History", id: "history") {
+            if let historyViewModel {
+                HistoryView(viewModel: historyViewModel)
+            } else {
+                ProgressView()
+                    .frame(width: 640, height: 480)
+            }
+        }
+        .defaultSize(width: 640, height: 480)
+
+        Window("Documents", id: "documents") {
+            if let documentsViewModel {
+                DocumentsView(viewModel: documentsViewModel)
+            } else {
+                ProgressView()
+                    .frame(width: 760, height: 600)
+            }
+        }
+        .defaultSize(width: 760, height: 600)
     }
 
     @ViewBuilder
@@ -50,11 +73,29 @@ struct OpenTranslateApp: App {
         do {
             let madeHost = try CoreHost.makeProduction()
             host = madeHost
-            viewModel = MainViewModel(core: madeHost.core)
+            let madeSession = ProviderSessionModel(core: madeHost.core)
+            session = madeSession
+            let madeMain = MainViewModel(session: madeSession)
+            documentsViewModel = DocumentsViewModel(
+                session: madeSession,
+                picker: SystemDocumentOpenPanel(),
+                revealer: SystemFolderRevealer()
+            )
             settingsBridge = SettingsDataBridge(
                 core: madeHost.core,
-                picker: SystemJSONFilePicker()
+                picker: SystemJSONFilePicker(),
+                session: madeSession
             )
+            historyViewModel = HistoryViewModel(
+                core: madeHost.core,
+                reopen: { [weak madeMain] entry in
+                    Task {
+                        await madeMain?.loadHistoryEntry(entry)
+                    }
+                }
+            )
+            await madeSession.bootstrap()
+            viewModel = madeMain
         } catch {
             startupFailure = formattedError(error).detail
         }

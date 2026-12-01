@@ -5,6 +5,7 @@ struct TextCopyButton: View {
     let text: String
     let accessibilityLabel: String
     var copiedAccessibilityLabel: String?
+    var copyTitle: String = "Copy"
 
     @State private var copied = false
 
@@ -17,7 +18,10 @@ struct TextCopyButton: View {
                 copied = false
             }
         } label: {
-            Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
+            Label(
+                copied ? "Copied" : copyTitle,
+                systemImage: copied ? "checkmark" : "doc.on.doc"
+            )
         }
         .buttonStyle(.borderless)
         .accessibilityLabel(copiedLabel)

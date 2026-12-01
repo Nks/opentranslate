@@ -1,0 +1,98 @@
+import SwiftUI
+
+struct DocumentsView: View {
+    let viewModel: DocumentsViewModel
+
+    var body: some View {
+        VStack(spacing: 0) {
+            DocumentsHeaderView(viewModel: viewModel)
+            if viewModel.session.hasConfiguredProvider {
+                workspace
+            } else {
+                EmptyProviderStateView()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            ProviderErrorBannerView(
+                text: viewModel.providerError,
+                onDismiss: {
+                    viewModel.dismissProviderError()
+                }
+            )
+        }
+        .frame(minWidth: 640, minHeight: 520)
+        .overlay(alignment: .topTrailing) {
+            ToastOverlayView(
+                toasts: viewModel.toasts,
+                onDismiss: { id in
+                    viewModel.dismissToast(id)
+                }
+            )
+        }
+        .dropDestination(for: URL.self) { urls, _ in
+            Task {
+                await viewModel.drop(items: urls.map { url in
+                    url.isFileURL ? .file(path: url.path) : .notAFile
+                })
+            }
+            return true
+        }
+        .onExitCommand {
+            viewModel.clearError()
+        }
+        .task {
+            await viewModel.onAppear()
+        }
+    }
+
+    private var workspace: some View {
+        VStack(spacing: 24) {
+            DocumentsCapabilityView(
+                checking: viewModel.checking,
+                supported: viewModel.supported,
+                message: viewModel.statusMessage,
+                formats: viewModel.formats
+            )
+            DocumentsDropZoneView(
+                disabled: !viewModel.supported || viewModel.translating,
+                fileName: viewModel.fileName,
+                onPick: {
+                    Task {
+                        await viewModel.pickDocument()
+                    }
+                }
+            )
+            DocumentsTranslateActionView(
+                canTranslate: viewModel.canTranslateDocument,
+                translating: viewModel.translating,
+                fileName: viewModel.fileName,
+                targetLabel: viewModel.targetLabel,
+                blockedReason: viewModel.blockedReason,
+                onTranslate: {
+                    Task {
+                        await viewModel.translateDocument()
+                    }
+                }
+            )
+            if let outputPath = viewModel.outputPath {
+                DocumentsResultView(
+                    outputPath: outputPath,
+                    onReveal: {
+                        Task {
+                            await viewModel.revealDocument()
+                        }
+                    }
+                )
+            }
+            if let error = viewModel.error {
+                DocumentsErrorPanelView(
+                    error: error,
+                    onDismiss: {
+                        viewModel.clearError()
+                    }
+                )
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .padding(24)
+    }
+}

@@ -22,10 +22,10 @@ final class BootstrapAndSwitchTests: XCTestCase {
                 active: makeSelection(providerId: "google")
             )
         )
-        let viewModel = MainViewModel(core: core)
+        let (viewModel, session) = makeMainFlow(core: core)
         await viewModel.bootstrap()
         XCTAssertEqual(core.switchCalls, ["google"])
-        XCTAssertEqual(viewModel.activeProviderId, "google")
+        XCTAssertEqual(session.activeProviderId, "google")
     }
 
     func testBootFallsBackToFirstEnabledDescriptor() async {
@@ -33,11 +33,10 @@ final class BootstrapAndSwitchTests: XCTestCase {
             descriptors: [makeDescriptor(id: "google"), makeDescriptor(id: "libretranslate")],
             snapshot: makeSnapshot(
                 enabled: ["google": false, "libretranslate": true],
-                active: makeSelection(providerId: "google")
+                active: makeSelection(providerId: "ghost")
             )
         )
-        core.snapshotValue.app.activeProvider = makeSelection(providerId: "ghost")
-        let viewModel = MainViewModel(core: core)
+        let (viewModel, _) = makeMainFlow(core: core)
         await viewModel.bootstrap()
         XCTAssertEqual(core.switchCalls, ["libretranslate"])
     }
@@ -47,11 +46,11 @@ final class BootstrapAndSwitchTests: XCTestCase {
             descriptors: [makeDescriptor(id: "google")],
             snapshot: makeSnapshot(enabled: ["google": false])
         )
-        let viewModel = MainViewModel(core: core)
+        let (viewModel, session) = makeMainFlow(core: core)
         await viewModel.bootstrap()
         XCTAssertEqual(core.switchCalls, [])
-        XCTAssertFalse(viewModel.hasConfiguredProvider)
-        XCTAssertFalse(viewModel.canTranslate)
+        XCTAssertFalse(session.hasConfiguredProvider)
+        XCTAssertFalse(session.canTranslate)
     }
 
     func testBootRestoresSavedSelectionAndReconcilesAgainstCatalog() async {
@@ -68,11 +67,11 @@ final class BootstrapAndSwitchTests: XCTestCase {
             ),
             responses: ["libretranslate": makeSwitchResponse(languages: languages)]
         )
-        let viewModel = MainViewModel(core: core)
+        let (viewModel, session) = makeMainFlow(core: core)
         await viewModel.bootstrap()
-        XCTAssertEqual(viewModel.selectedSourceCode, "fr")
-        XCTAssertEqual(viewModel.targetLanguage, "de")
-        XCTAssertTrue(viewModel.canTranslate)
+        XCTAssertEqual(session.selectedSourceCode, "fr")
+        XCTAssertEqual(session.targetLanguage, "de")
+        XCTAssertTrue(session.canTranslate)
     }
 
     func testBootSettingsFailureSurfacesErrorAndLeavesEmptyCatalog() async {
@@ -81,10 +80,10 @@ final class BootstrapAndSwitchTests: XCTestCase {
             snapshot: makeSnapshot(enabled: ["libretranslate": true])
         )
         core.settingsGetError = makeCoreError(message: "settings read failed")
-        let viewModel = MainViewModel(core: core)
+        let (viewModel, session) = makeMainFlow(core: core)
         await viewModel.bootstrap()
         XCTAssertEqual(core.switchCalls, [])
-        XCTAssertFalse(viewModel.hasConfiguredProvider)
+        XCTAssertFalse(session.hasConfiguredProvider)
         XCTAssertEqual(viewModel.surfacedFailures.count, 1)
     }
 
@@ -108,11 +107,11 @@ final class BootstrapAndSwitchTests: XCTestCase {
                 ),
             ]
         )
-        let viewModel = MainViewModel(core: core)
+        let (viewModel, session) = makeMainFlow(core: core)
         await viewModel.bootstrap()
         await viewModel.switchProvider("b")
-        XCTAssertEqual(viewModel.selectedSourceCode, "en")
-        XCTAssertEqual(viewModel.targetLanguage, "es")
+        XCTAssertEqual(session.selectedSourceCode, "en")
+        XCTAssertEqual(session.targetLanguage, "es")
     }
 
     func testSwitchFallsBackToCoreSelectionWhenExplicitSourceLost() async {
@@ -135,11 +134,11 @@ final class BootstrapAndSwitchTests: XCTestCase {
                 ),
             ]
         )
-        let viewModel = MainViewModel(core: core)
+        let (viewModel, session) = makeMainFlow(core: core)
         await viewModel.bootstrap()
         await viewModel.switchProvider("b")
-        XCTAssertEqual(viewModel.sourceSelection, .auto)
-        XCTAssertEqual(viewModel.targetLanguage, "en")
+        XCTAssertEqual(session.sourceSelection, .auto)
+        XCTAssertEqual(session.targetLanguage, "en")
     }
 
     func testSwitchPicksFirstSupportedTargetWhenNothingSurvives() async {
@@ -155,9 +154,9 @@ final class BootstrapAndSwitchTests: XCTestCase {
                 ),
             ]
         )
-        let viewModel = MainViewModel(core: core)
+        let (viewModel, session) = makeMainFlow(core: core)
         await viewModel.bootstrap()
-        XCTAssertEqual(viewModel.targetLanguage, "es")
+        XCTAssertEqual(session.targetLanguage, "es")
     }
 
     func testSwitchThrowClearsCapabilitiesLanguagesAndShowsShortError() async {
@@ -168,15 +167,15 @@ final class BootstrapAndSwitchTests: XCTestCase {
                 "a": makeSwitchResponse(languages: [makeLanguage(code: "en")]),
             ]
         )
-        let viewModel = MainViewModel(core: core)
+        let (viewModel, session) = makeMainFlow(core: core)
         await viewModel.bootstrap()
         core.switchErrors["a"] = makeCoreError(message: "libretranslate: http 429 \u{2014} Too Many Requests")
         await viewModel.switchProvider("a")
-        XCTAssertNil(viewModel.capabilities)
-        XCTAssertEqual(viewModel.languages, [])
-        XCTAssertFalse(viewModel.canTranslate)
+        XCTAssertNil(session.capabilities)
+        XCTAssertEqual(session.languages, [])
+        XCTAssertFalse(session.canTranslate)
         XCTAssertEqual(
-            viewModel.providerError,
+            session.providerError,
             "Provider rate-limited the request. Wait a moment and retry. Too Many Requests"
         )
     }
@@ -192,13 +191,13 @@ final class BootstrapAndSwitchTests: XCTestCase {
                 ),
             ]
         )
-        let viewModel = MainViewModel(core: core)
+        let (viewModel, session) = makeMainFlow(core: core)
         await viewModel.bootstrap()
-        XCTAssertEqual(viewModel.providerError, "could not reach the endpoint")
-        XCTAssertFalse(viewModel.canTranslate)
+        XCTAssertEqual(session.providerError, "could not reach the endpoint")
+        XCTAssertFalse(session.canTranslate)
         viewModel.dismissProviderError()
-        XCTAssertNil(viewModel.providerError)
-        XCTAssertFalse(viewModel.canTranslate)
+        XCTAssertNil(session.providerError)
+        XCTAssertFalse(session.canTranslate)
     }
 
     func testSwitchReschedulesOnlyWithNonBlankInput() async {
@@ -213,7 +212,7 @@ final class BootstrapAndSwitchTests: XCTestCase {
                 "b": makeSwitchResponse(languages: [makeLanguage(code: "en")]),
             ]
         )
-        let viewModel = MainViewModel(core: core)
+        let (viewModel, _) = makeMainFlow(core: core)
         await viewModel.bootstrap()
         await viewModel.switchProvider("b")
         XCTAssertEqual(core.translateCalls.count, 0)
@@ -235,7 +234,7 @@ final class BootstrapAndSwitchTests: XCTestCase {
                 ),
             ]
         )
-        let viewModel = MainViewModel(core: core)
+        let (viewModel, _) = makeMainFlow(core: core)
         await viewModel.bootstrap()
         let lastPatch = core.settingsPatches.last
         let decoded = lastPatch.flatMap { patch in

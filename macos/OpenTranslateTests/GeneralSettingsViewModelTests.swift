@@ -4,7 +4,11 @@ import XCTest
 final class GeneralSettingsViewModelTests: XCTestCase {
     private func makeSetup() -> (GeneralSettingsViewModel, FakeCore, SettingsDataBridge) {
         let core = FakeCore()
-        let bridge = SettingsDataBridge(core: core, picker: StubPicker(path: nil))
+        let bridge = SettingsDataBridge(
+            core: core,
+            picker: StubPicker(path: nil),
+            session: ProviderSessionModel(core: core)
+        )
         return (GeneralSettingsViewModel(bridge: bridge), core, bridge)
     }
 
@@ -26,9 +30,14 @@ final class GeneralSettingsViewModelTests: XCTestCase {
     }
 
     func testHistoryToggleSavesBoolean() async {
-        let (viewModel, core, _) = makeSetup()
+        let (viewModel, core, bridge) = makeSetup()
         await viewModel.changeHistoryEnabled(false)
         XCTAssertEqual(lastAppSlice(core)?["historyEnabled"] as? Bool, false)
+        XCTAssertFalse(bridge.app.historyEnabled)
+        XCTAssertEqual(viewModel.historyEnabled, false)
+        XCTAssertEqual(core.settingsPatches.count, 1)
+        XCTAssertNil(core.settingsPatches.last?.providers)
+        XCTAssertTrue(core.historyOps.toggleCalls.isEmpty)
     }
 
     func testRetentionUsesWireValues() async {

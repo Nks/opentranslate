@@ -3,6 +3,9 @@ import Foundation
 final class FakeCore: CoreObjectProtocol, @unchecked Sendable {
     private let lock = NSLock()
 
+    let historyOps = FakeHistoryOps()
+    let documentOps = FakeDocumentOps()
+
     var descriptorsValue: [ProviderDescriptorDto] {
         get { withLock { descriptorsStorage } }
         set { withLock { descriptorsStorage = newValue } }
@@ -237,49 +240,7 @@ final class FakeCore: CoreObjectProtocol, @unchecked Sendable {
         return SecretsTestResponse(present: present, lastUpdated: present ? "1" : nil)
     }
 
-    func historyList(request: HistoryListRequest) async throws -> [HistoryEntry] {
-        fatalError("unused by this lane")
-    }
-
-    func historySearch(request: HistorySearchRequest) async throws -> [HistoryEntry] {
-        fatalError("unused by this lane")
-    }
-
-    func historyDelete(request: HistoryDeleteRequest) async throws {
-        fatalError("unused by this lane")
-    }
-
-    func historyClear() async throws {
-        fatalError("unused by this lane")
-    }
-
-    func historyToggle(request: HistoryToggleRequest) async throws {
-        fatalError("unused by this lane")
-    }
-
     func languageList(request: LanguageListRequest) async throws -> [Language] {
-        fatalError("unused by this lane")
-    }
-
-    func documentStatus() async throws -> DocumentStatus {
-        fatalError("unused by this lane")
-    }
-
-    func documentSelect(filePath: String) async throws -> DocumentPickResponse {
-        fatalError("unused by this lane")
-    }
-
-    func documentDrop(filePath: String) async throws -> DocumentPickResponse {
-        fatalError("unused by this lane")
-    }
-
-    func documentTranslate(
-        request: DocumentTranslateRequest
-    ) async throws -> DocumentTranslateResponse {
-        fatalError("unused by this lane")
-    }
-
-    func documentRevealTarget() throws -> String {
         fatalError("unused by this lane")
     }
 }

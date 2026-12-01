@@ -7,7 +7,7 @@ final class TranslateFlowTests: XCTestCase {
         targetHistory: [String] = [],
         savedTarget: String? = nil,
         savedSource: SourceLanguageSelection = .auto
-    ) async -> (MainViewModel, FakeCore) {
+    ) async -> (MainViewModel, ProviderSessionModel, FakeCore) {
         let core = FakeCore()
         core.descriptorsValue = [makeDescriptor(id: "libretranslate")]
         core.snapshotValue = makeSnapshot(
@@ -22,13 +22,13 @@ final class TranslateFlowTests: XCTestCase {
         core.switchResponses = [
             "libretranslate": makeSwitchResponse(languages: languages),
         ]
-        let viewModel = MainViewModel(core: core)
+        let (viewModel, session) = makeMainFlow(core: core)
         await viewModel.bootstrap()
-        return (viewModel, core)
+        return (viewModel, session, core)
     }
 
     func testWhitespaceInputClearsOutputWithoutRequest() async {
-        let (viewModel, core) = await makeBootedCore()
+        let (viewModel, _, core) = await makeBootedCore()
         viewModel.onSourceInput("Hi")
         await waitForPendingWork()
         XCTAssertEqual(core.translateCalls.count, 1)
@@ -42,7 +42,7 @@ final class TranslateFlowTests: XCTestCase {
     }
 
     func testTranslateSendsUntrimmedTextAndEnglishTargetFallback() async {
-        let (viewModel, core) = await makeBootedCore()
+        let (viewModel, _, core) = await makeBootedCore()
         viewModel.onSourceInput("  hi \n")
         await waitForPendingWork()
         XCTAssertEqual(core.translateCalls.count, 1)
@@ -51,7 +51,7 @@ final class TranslateFlowTests: XCTestCase {
     }
 
     func testSupersededNullResultKeepsStaleOutput() async {
-        let (viewModel, core) = await makeBootedCore()
+        let (viewModel, _, core) = await makeBootedCore()
         viewModel.onSourceInput("a")
         await waitForPendingWork()
         XCTAssertEqual(viewModel.translatedText, "translation of a")
@@ -64,7 +64,7 @@ final class TranslateFlowTests: XCTestCase {
     }
 
     func testFailedTranslationKeepsPreviousOutputAndShowsFormattedError() async {
-        let (viewModel, core) = await makeBootedCore()
+        let (viewModel, _, core) = await makeBootedCore()
         viewModel.onSourceInput("a")
         await waitForPendingWork()
         XCTAssertEqual(viewModel.translatedText, "translation of a")
@@ -88,7 +88,7 @@ final class TranslateFlowTests: XCTestCase {
     }
 
     func testSuccessRecordsHistoryWithFallbackCodes() async {
-        let (viewModel, core) = await makeBootedCore()
+        let (viewModel, _, core) = await makeBootedCore()
         viewModel.onSourceInput("Hello")
         await waitForPendingWork()
         XCTAssertEqual(core.historyAdds.count, 1)
@@ -102,7 +102,7 @@ final class TranslateFlowTests: XCTestCase {
     }
 
     func testHistoryUsesDetectedLanguageAndExplicitCodeFallback() async {
-        let (viewModel, core) = await makeBootedCore(
+        let (viewModel, _, core) = await makeBootedCore(
             languages: [makeLanguage(code: "en"), makeLanguage(code: "fr")],
             savedSource: .explicit(code: "fr")
         )
@@ -123,7 +123,7 @@ final class TranslateFlowTests: XCTestCase {
     }
 
     func testHistoryAddFailureSurfacesAndKeepsTranslation() async {
-        let (viewModel, core) = await makeBootedCore()
+        let (viewModel, _, core) = await makeBootedCore()
         core.historyError = makeCoreError(message: "history store unavailable")
         viewModel.onSourceInput("Hello")
         await waitForPendingWork()
@@ -132,7 +132,7 @@ final class TranslateFlowTests: XCTestCase {
     }
 
     func testDetectedCollisionAutoSwitchesTargetFromHistory() async {
-        let (viewModel, core) = await makeBootedCore(
+        let (viewModel, session, core) = await makeBootedCore(
             languages: [makeLanguage(code: "en"), makeLanguage(code: "es")],
             targetHistory: ["es"],
             savedTarget: "en"
@@ -142,13 +142,13 @@ final class TranslateFlowTests: XCTestCase {
         }
         viewModel.onSourceInput("Text")
         await waitForPendingWork()
-        XCTAssertEqual(viewModel.targetLanguage, "es")
+        XCTAssertEqual(session.targetLanguage, "es")
         XCTAssertEqual(core.translateCalls.count, 2)
         XCTAssertEqual(core.translateCalls.last?.targetLanguage, "es")
     }
 
     func testDetectedCollisionWithoutCandidateKeepsTarget() async {
-        let (viewModel, core) = await makeBootedCore(
+        let (viewModel, session, core) = await makeBootedCore(
             targetHistory: ["en"],
             savedTarget: "en"
         )
@@ -157,12 +157,12 @@ final class TranslateFlowTests: XCTestCase {
         }
         viewModel.onSourceInput("Text")
         await waitForPendingWork()
-        XCTAssertEqual(viewModel.targetLanguage, "en")
+        XCTAssertEqual(session.targetLanguage, "en")
         XCTAssertEqual(core.translateCalls.count, 1)
     }
 
     func testDetectedCollisionSkippedForExplicitSource() async {
-        let (viewModel, core) = await makeBootedCore(
+        let (viewModel, session, core) = await makeBootedCore(
             languages: [makeLanguage(code: "en"), makeLanguage(code: "es")],
             targetHistory: ["es"],
             savedTarget: "en",
@@ -173,12 +173,12 @@ final class TranslateFlowTests: XCTestCase {
         }
         viewModel.onSourceInput("Text")
         await waitForPendingWork()
-        XCTAssertEqual(viewModel.targetLanguage, "en")
+        XCTAssertEqual(session.targetLanguage, "en")
         XCTAssertEqual(core.translateCalls.count, 1)
     }
 
     func testClearInputResetsStateAndCancelsCore() async {
-        let (viewModel, core) = await makeBootedCore()
+        let (viewModel, _, core) = await makeBootedCore()
         viewModel.onSourceInput("Hello")
         await waitForPendingWork()
         XCTAssertEqual(core.translateCalls.count, 1)
@@ -196,7 +196,7 @@ final class TranslateFlowTests: XCTestCase {
     }
 
     func testRetryRunsAnotherTranslation() async {
-        let (viewModel, core) = await makeBootedCore()
+        let (viewModel, _, core) = await makeBootedCore()
         core.translateResponder = { _ in .failure(makeCoreError(message: "libretranslate: down")) }
         viewModel.onSourceInput("Hello")
         await waitForPendingWork()
@@ -209,7 +209,7 @@ final class TranslateFlowTests: XCTestCase {
     }
 
     func testDebounceRunsOnceWithTrailingTextAndKeepsStaleOutput() async {
-        let (viewModel, core) = await makeBootedCore()
+        let (viewModel, _, core) = await makeBootedCore()
         viewModel.onSourceInput("H")
         await waitForPendingWork()
         XCTAssertEqual(viewModel.translatedText, "translation of H")
@@ -225,7 +225,7 @@ final class TranslateFlowTests: XCTestCase {
     }
 
     func testTranslateGuardChecksActiveProviderIdNotCapabilities() async {
-        let (viewModel, core) = await makeBootedCore()
+        let (viewModel, session, core) = await makeBootedCore()
         viewModel.clearInput()
         core.switchResponses = [:]
         core.switchErrors["libretranslate"] = makeCoreError(message: "nope")
@@ -233,6 +233,6 @@ final class TranslateFlowTests: XCTestCase {
         viewModel.onSourceInput("Hello")
         await waitForPendingWork()
         XCTAssertEqual(core.translateCalls.count, 1)
-        XCTAssertEqual(viewModel.activeProviderId, "libretranslate")
+        XCTAssertEqual(session.activeProviderId, "libretranslate")
     }
 }
