@@ -70,6 +70,7 @@
     "C14",
     "C13",
     "H1",
+    "H3",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -615,13 +616,14 @@
     {
       "id": "H3",
       "ticket": "RN-06",
-      "title": "Storage comparison green: known differences with expected Rust values",
+      "title": "Storage comparison green (53 cases, 0 unexplained differences)",
       "status": "progress",
-      "branch": "rn/known",
+      "branch": "feature/rust-next",
       "criteria": [
-        0,
+        1,
         1
-      ]
+      ],
+      "mr": "https://github.com/Nks/opentranslate/commit/21ec379c9837fcb3cd1d8021b066400e2bf2b37c"
     },
     {
       "id": "C13",
