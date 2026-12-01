@@ -94,6 +94,11 @@ final class MainViewModel {
         scheduleTranslate()
     }
 
+    func receiveQuickTranslateText(_ text: String) {
+        sourceText = text
+        scheduleTranslate()
+    }
+
     func scheduleTranslate() {
         cancelSchedule()
         let id = scheduleID

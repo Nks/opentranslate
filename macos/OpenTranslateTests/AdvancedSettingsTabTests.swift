@@ -29,10 +29,12 @@ final class AdvancedSettingsTabTests: XCTestCase {
         XCTAssertEqual(viewModel.timeoutValue, 30_000)
     }
 
-    func testTimeoutChangeSavesAdvancedSlice() async {
+    func testTimeoutChangeSavesOnlyTheAdvancedKey() async {
         let (core, bridge, viewModel) = await makeSetup()
         await viewModel.changeTimeout(value: 2500)
         XCTAssertEqual(core.settingsPatches.count, 1)
+        let patch = SettingsSliceJSON.decodedObject(from: core.settingsPatches[0].app ?? "")
+        XCTAssertEqual(Set((patch ?? [:]).keys), ["advanced"])
         XCTAssertEqual(advanced(of: core.settingsPatches[0])["requestTimeoutMs"] as? Double, 2500)
         XCTAssertEqual(bridge.app.advanced.requestTimeoutMs, 2500)
         XCTAssertEqual(bridge.saveMessage, "Saved")

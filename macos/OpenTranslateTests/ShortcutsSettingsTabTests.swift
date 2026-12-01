@@ -50,12 +50,14 @@ final class ShortcutsSettingsTabTests: XCTestCase {
         XCTAssertFalse(viewModel.quickTranslateEnabled)
     }
 
-    func testRecordedComboCommitsAndSavesWholeAppSlice() async {
+    func testRecordedComboSavesOnlyTheShortcutsKey() async {
         let (core, bridge, viewModel, monitor) = await makeSetup()
         viewModel.recorder.beginRecording()
         monitor.press(makeKeyEvent(key: "k", meta: true))
         await waitForPendingWork(nanoseconds: 120_000_000)
         XCTAssertEqual(core.settingsPatches.count, 1)
+        let patch = SettingsSliceJSON.decodedObject(from: core.settingsPatches[0].app ?? "")
+        XCTAssertEqual(Set((patch ?? [:]).keys), ["shortcuts"])
         let saved = shortcuts(of: core.settingsPatches[0])
         XCTAssertEqual(saved["quickTranslate"] as? String, "Meta+K+K")
         XCTAssertEqual(saved["quickTranslateEnabled"] as? Bool, true)

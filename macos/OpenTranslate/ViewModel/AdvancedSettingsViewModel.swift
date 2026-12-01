@@ -49,7 +49,7 @@ final class AdvancedSettingsViewModel {
         var updated = bridge.app
         updated.advanced.requestTimeoutMs = value ?? 0
         bridge.replaceApp(updated)
-        await bridge.saveAppSlice(postsChange: false)
+        await bridge.saveAppKeys([.advanced], postsChange: false)
     }
 
     func openResetDialog() {

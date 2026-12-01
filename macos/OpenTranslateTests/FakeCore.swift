@@ -5,6 +5,7 @@ final class FakeCore: CoreObjectProtocol, @unchecked Sendable {
 
     let historyOps = FakeHistoryOps()
     let documentOps = FakeDocumentOps()
+    let quickTranslate = QuickTranslateFakeRecorder()
 
     var descriptorsValue: [ProviderDescriptorDto] {
         get { withLock { descriptorsStorage } }

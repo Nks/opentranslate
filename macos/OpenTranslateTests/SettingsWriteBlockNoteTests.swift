@@ -61,7 +61,7 @@ final class SettingsWriteBlockNoteTests: XCTestCase {
         let refusingCore = FakeCore()
         refusingCore.settingsUpdateError = makeBlockError(unreadable: true)
         let saveBridge = makeBridge(core: refusingCore)
-        await saveBridge.saveAppSlice()
+        await saveBridge.saveAppKeys([.theme])
 
         XCTAssertEqual(openBridge.readOnlyNote, saveBridge.readOnlyNote)
     }
@@ -100,13 +100,13 @@ final class SettingsWriteBlockNoteTests: XCTestCase {
         core.settingsUpdateError = makeBlockError(unreadable: true)
         let bridge = makeBridge(core: core)
         bridge.syncReadOnlyNote()
-        await bridge.saveAppSlice()
+        await bridge.saveAppKeys([.theme])
         XCTAssertTrue(bridge.isReadOnly)
-        await bridge.saveAppSlice()
+        await bridge.saveAppKeys([.theme])
         XCTAssertEqual(core.settingsPatches.count, 2)
         core.settingsUpdateError = nil
         core.settingsWriteBlockValue = nil
-        await bridge.saveAppSlice()
+        await bridge.saveAppKeys([.theme])
         XCTAssertEqual(core.settingsPatches.count, 3)
         XCTAssertNil(bridge.readOnlyNote)
         XCTAssertEqual(bridge.saveMessage, "Saved")

@@ -11,6 +11,8 @@ final class SettingsEventRecorder {
 final class CoreEventsSink: CoreEvents, Sendable {
     private let recorder: SettingsEventRecorder
 
+    @MainActor var onShortcutReapply: (@MainActor (String, Bool) -> Void)?
+
     init(recorder: SettingsEventRecorder) {
         self.recorder = recorder
     }
@@ -19,6 +21,7 @@ final class CoreEventsSink: CoreEvents, Sendable {
         Task { @MainActor in
             self.recorder.shortcutAccelerator = accelerator
             self.recorder.shortcutEnabled = enabled
+            self.onShortcutReapply?(accelerator, enabled)
         }
     }
 

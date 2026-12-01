@@ -1,5 +1,14 @@
 import Foundation
 
+enum AppSettingKey: String {
+    case theme
+    case debounceMs
+    case historyEnabled
+    case historyRetentionMode
+    case shortcuts
+    case advanced
+}
+
 enum SettingsFieldValue: Equatable {
     case string(String)
     case number(Double)
@@ -68,50 +77,47 @@ enum SettingsSliceJSON {
         }
     }
 
-    static func closeBehaviorText(_ behavior: CloseBehavior) -> String {
-        switch behavior {
-        case .ask:
-            return "ask"
-        case .hide:
-            return "hide"
-        case .quit:
-            return "quit"
+    static func appPatchJSON(_ app: AppSettings, keys: [AppSettingKey]) -> String {
+        var patch: [String: Any] = [:]
+        for key in keys {
+            patch[key.rawValue] = patchValue(for: key, in: app)
+        }
+        return renderJSON(patch)
+    }
+
+    private static func patchValue(for key: AppSettingKey, in app: AppSettings) -> Any {
+        switch key {
+        case .theme:
+            return themeText(app.theme)
+        case .debounceMs:
+            return app.debounceMs
+        case .historyEnabled:
+            return app.historyEnabled
+        case .historyRetentionMode:
+            return retentionText(app.historyRetentionMode)
+        case .shortcuts:
+            return shortcutsObject(app.shortcuts)
+        case .advanced:
+            return advancedObject(app.advanced)
         }
     }
 
-    static func appSliceJSON(_ app: AppSettings) -> String {
-        var shortcuts: [String: Any] = [
-            "quickTranslate": app.shortcuts.quickTranslate,
-            "openMain": app.shortcuts.openMain,
-            "quickTranslateEnabled": app.shortcuts.quickTranslateEnabled,
+    private static func shortcutsObject(_ shortcuts: ShortcutsSettings) -> [String: Any] {
+        var object: [String: Any] = [
+            "quickTranslate": shortcuts.quickTranslate,
+            "openMain": shortcuts.openMain,
+            "quickTranslateEnabled": shortcuts.quickTranslateEnabled,
         ]
-        mergeUnknown(into: &shortcuts, from: app.shortcuts.unknown)
-        var advanced: [String: Any] = [
-            "requestTimeoutMs": app.advanced.requestTimeoutMs,
+        mergeUnknown(into: &object, from: shortcuts.unknown)
+        return object
+    }
+
+    private static func advancedObject(_ advanced: AdvancedSettings) -> [String: Any] {
+        var object: [String: Any] = [
+            "requestTimeoutMs": advanced.requestTimeoutMs,
         ]
-        mergeUnknown(into: &advanced, from: app.advanced.unknown)
-        var activeProvider: [String: Any] = [
-            "providerId": app.activeProvider.providerId ?? NSNull(),
-            "sourceSelection": sourceSelectionObject(app.activeProvider.sourceSelection),
-            "targetLanguage": app.activeProvider.targetLanguage ?? NSNull(),
-        ]
-        mergeUnknown(into: &activeProvider, from: app.activeProvider.unknown)
-        var slice: [String: Any] = [
-            "launchAtStartup": app.launchAtStartup,
-            "theme": themeText(app.theme),
-            "defaultTargetLanguage": app.defaultTargetLanguage ?? NSNull(),
-            "debounceMs": app.debounceMs,
-            "historyEnabled": app.historyEnabled,
-            "historyRetentionMode": retentionText(app.historyRetentionMode),
-            "showTray": app.showTray,
-            "closeBehavior": closeBehaviorText(app.closeBehavior),
-            "shortcuts": shortcuts,
-            "advanced": advanced,
-            "activeProvider": activeProvider,
-            "targetHistory": app.targetHistory,
-        ]
-        mergeUnknown(into: &slice, from: app.unknown)
-        return renderJSON(slice)
+        mergeUnknown(into: &object, from: advanced.unknown)
+        return object
     }
 
     static func providersPatchJSON(providerId: String, slice: [String: Any]) -> String {
@@ -182,15 +188,6 @@ enum SettingsSliceJSON {
             return ""
         }
         return text
-    }
-
-    private static func sourceSelectionObject(_ selection: SourceLanguageSelection) -> [String: Any] {
-        switch selection {
-        case .auto:
-            return ["mode": "auto"]
-        case .explicit(let code):
-            return ["mode": "explicit", "code": code]
-        }
     }
 
     private static func mergeUnknown(into slice: inout [String: Any], from unknown: String) {

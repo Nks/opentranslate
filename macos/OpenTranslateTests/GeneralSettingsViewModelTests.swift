@@ -18,13 +18,12 @@ final class GeneralSettingsViewModelTests: XCTestCase {
         }
     }
 
-    func testThemeChangeSavesWholeAppSlice() async {
+    func testThemeChangeSavesOnlyTheThemeKey() async {
         let (viewModel, core, _) = makeSetup()
         await viewModel.changeTheme(to: .dark)
         let slice = lastAppSlice(core)
         XCTAssertEqual(slice?["theme"] as? String, "dark")
-        XCTAssertEqual(slice?["debounceMs"] as? Double, 350)
-        XCTAssertNotNil(slice?["shortcuts"])
+        XCTAssertEqual(Set((slice ?? [:]).keys), ["theme"])
         XCTAssertNil(core.settingsPatches.last?.providers)
         XCTAssertEqual(viewModel.theme, .dark)
     }

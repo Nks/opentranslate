@@ -4,7 +4,7 @@ import Foundation
 final class CoreHost {
     let core: CoreObject
     let recorder: SettingsEventRecorder
-    private let events: CoreEventsSink
+    let events: CoreEventsSink
 
     init(core: CoreObject, events: CoreEventsSink, recorder: SettingsEventRecorder) {
         self.core = core

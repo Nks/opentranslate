@@ -67,7 +67,7 @@ final class SettingsBridgeTests: XCTestCase {
 
     func testSaveMessageShowsSavedThenClears() async {
         let bridge = makeBridge()
-        await bridge.saveAppSlice()
+        await bridge.saveAppKeys([.theme])
         XCTAssertEqual(bridge.saveMessage, "Saved")
         try? await Task.sleep(nanoseconds: 2_300_000_000)
         XCTAssertNil(bridge.saveMessage)
@@ -83,7 +83,7 @@ final class SettingsBridgeTests: XCTestCase {
             detail: "Expected type `integer`. Received type `float`."
         ))
         let bridge = makeBridge(core: core)
-        await bridge.saveAppSlice()
+        await bridge.saveAppKeys([.theme])
         XCTAssertEqual(
             bridge.saveMessage,
             "Error: Invalid settings update at app.debounceMs: "
@@ -97,7 +97,7 @@ final class SettingsBridgeTests: XCTestCase {
         let core = FakeCore()
         core.settingsUpdateError = makeBlockError(unreadable: true)
         let bridge = makeBridge(core: core)
-        await bridge.saveAppSlice()
+        await bridge.saveAppKeys([.theme])
         XCTAssertTrue(bridge.isReadOnly)
         XCTAssertEqual(
             bridge.readOnlyNote,
@@ -105,7 +105,7 @@ final class SettingsBridgeTests: XCTestCase {
                 + "/data/settings.json: PermissionDenied"
         )
         core.settingsUpdateError = nil
-        await bridge.saveAppSlice()
+        await bridge.saveAppKeys([.theme])
         XCTAssertNil(bridge.readOnlyNote)
         XCTAssertFalse(bridge.isReadOnly)
         XCTAssertEqual(bridge.saveMessage, "Saved")
@@ -116,7 +116,7 @@ final class SettingsBridgeTests: XCTestCase {
         let core = FakeCore()
         core.settingsUpdateError = makeBlockError(unreadable: false)
         let bridge = makeBridge(core: core)
-        await bridge.saveAppSlice()
+        await bridge.saveAppKeys([.theme])
         XCTAssertTrue(bridge.isReadOnly)
         XCTAssertTrue(
             bridge.readOnlyNote?
@@ -125,7 +125,7 @@ final class SettingsBridgeTests: XCTestCase {
                 ) ?? false
         )
         core.settingsUpdateError = nil
-        await bridge.saveAppSlice()
+        await bridge.saveAppKeys([.theme])
         XCTAssertNil(bridge.readOnlyNote)
         XCTAssertEqual(core.settingsPatches.count, 2)
     }
@@ -140,7 +140,7 @@ final class SettingsBridgeTests: XCTestCase {
         ) { _ in
             counter.bump()
         }
-        await bridge.saveAppSlice(postsChange: true)
+        await bridge.saveAppKeys([.theme], postsChange: true)
         XCTAssertEqual(counter.count, 1)
         NotificationCenter.default.removeObserver(token)
     }
@@ -155,34 +155,26 @@ final class SettingsBridgeTests: XCTestCase {
         ) { _ in
             counter.bump()
         }
-        await bridge.saveAppSlice()
+        await bridge.saveAppKeys([.theme])
         XCTAssertEqual(counter.count, 0)
         NotificationCenter.default.removeObserver(token)
     }
 
-    func testAppSliceCarriesEveryKnownKeyPlusUnknown() {
+    func testKeyedPatchCarriesOnlyAskedKeys() {
         var app = SettingsSliceJSON.defaultAppSettings()
+        app.theme = .dark
         app.activeProvider = makeSelection(providerId: "libre", target: "es")
         app.targetHistory = ["es", "fr"]
-        app.unknown = "{\"telemetryOptOut\":false}"
-        let json = SettingsSliceJSON.appSliceJSON(app)
-        let decoded = SettingsSliceJSON.decodedObject(from: json)
-        XCTAssertEqual(decoded?["theme"] as? String, "system")
-        XCTAssertEqual(decoded?["debounceMs"] as? Double, 350)
+        let decoded = SettingsSliceJSON.decodedObject(
+            from: SettingsSliceJSON.appPatchJSON(app, keys: [.theme, .historyEnabled])
+        )
+        XCTAssertEqual(Set((decoded ?? [:]).keys), ["theme", "historyEnabled"])
+        XCTAssertEqual(decoded?["theme"] as? String, "dark")
         XCTAssertEqual(decoded?["historyEnabled"] as? Bool, true)
-        XCTAssertEqual(decoded?["historyRetentionMode"] as? String, "forever")
-        XCTAssertEqual(decoded?["launchAtStartup"] as? Bool, false)
-        XCTAssertEqual(decoded?["showTray"] as? Bool, true)
-        XCTAssertEqual(decoded?["closeBehavior"] as? String, "ask")
-        XCTAssertTrue(decoded?["defaultTargetLanguage"] is NSNull)
-        XCTAssertEqual(decoded?["telemetryOptOut"] as? Bool, false)
-        let selection = decoded?["activeProvider"] as? [String: Any]
-        XCTAssertEqual(selection?["providerId"] as? String, "libre")
-        XCTAssertEqual(selection?["targetLanguage"] as? String, "es")
-        let shortcuts = decoded?["shortcuts"] as? [String: Any]
-        XCTAssertEqual(shortcuts?["quickTranslate"] as? String, "CommandOrControl+C+C")
+        XCTAssertNil(decoded?["activeProvider"])
+        XCTAssertNil(decoded?["targetHistory"])
+        XCTAssertNil(decoded?["shortcuts"])
     }
-
 }
 
 struct StubPicker: CredentialsFilePicking {

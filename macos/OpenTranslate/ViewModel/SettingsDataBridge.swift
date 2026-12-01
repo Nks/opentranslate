@@ -87,9 +87,9 @@ final class SettingsDataBridge {
         providerSlices[providerId] = slice
     }
 
-    func saveAppSlice(postsChange: Bool = false) async {
+    func saveAppKeys(_ keys: [AppSettingKey], postsChange: Bool = false) async {
         await save(patch: SettingsPatch(
-            app: SettingsSliceJSON.appSliceJSON(app),
+            app: SettingsSliceJSON.appPatchJSON(app, keys: keys),
             providers: nil
         ), postsChange: postsChange)
     }

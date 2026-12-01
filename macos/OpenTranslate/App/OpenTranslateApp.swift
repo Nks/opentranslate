@@ -5,6 +5,8 @@ struct OpenTranslateApp: App {
     @State private var host: CoreHost?
     @State private var session: ProviderSessionModel?
     @State private var viewModel: MainViewModel?
+    @State private var mainReopener = MainWindowReopener()
+    @State private var quickTranslateRuntime: QuickTranslateRuntime?
     @State private var settingsBridge: SettingsDataBridge?
     @State private var historyViewModel: HistoryViewModel?
     @State private var documentsViewModel: DocumentsViewModel?
@@ -13,6 +15,9 @@ struct OpenTranslateApp: App {
     var body: some Scene {
         Window("OpenTranslate Desktop", id: "main") {
             content
+                .background {
+                    MainWindowReopenRegistration(reopener: mainReopener)
+                }
                 .task {
                     await start()
                 }
@@ -76,6 +81,33 @@ struct OpenTranslateApp: App {
             let madeSession = ProviderSessionModel(core: madeHost.core)
             session = madeSession
             let madeMain = MainViewModel(session: madeSession)
+            let madeController = QuickTranslateController(
+                core: madeHost.core,
+                trust: SystemAccessibilityTrust(),
+                alerts: AppKitQuickTranslateAlerts(),
+                keys: AppKitChordKeyMonitor(),
+                platform: appGetPlatform()
+            )
+            let startupShortcuts = (try? await madeHost.core.settingsGet())?.app.shortcuts
+                ?? SettingsSliceJSON.defaultAppSettings().shortcuts
+            madeController.start(
+                accelerator: startupShortcuts.quickTranslate,
+                enabled: startupShortcuts.quickTranslateEnabled
+            )
+            quickTranslateRuntime = QuickTranslateRuntime(
+                core: madeHost.core,
+                clipboard: PasteboardQuickTranslateClipboard(pasteboard: SystemPasteboard()),
+                controller: madeController,
+                delivery: QuickTranslateDelivery(
+                    focus: AppKitMainWindowFocus(reopen: { [mainReopener] in
+                        mainReopener.reopen?()
+                    }),
+                    mainModel: madeMain
+                )
+            )
+            madeHost.events.onShortcutReapply = { [weak madeController] accelerator, enabled in
+                madeController?.applyFromSettings(accelerator: accelerator, enabled: enabled)
+            }
             documentsViewModel = DocumentsViewModel(
                 session: madeSession,
                 picker: SystemDocumentOpenPanel(),

@@ -50,14 +50,14 @@ final class ShortcutsSettingsViewModel {
         updated.shortcuts.quickTranslate = accelerator
         bridge.replaceApp(updated)
         recorder.accelerator = accelerator
-        await bridge.saveAppSlice(postsChange: false)
+        await bridge.saveAppKeys([.shortcuts], postsChange: false)
     }
 
     func changeEnabled(_ enabled: Bool) async {
         var updated = bridge.app
         updated.shortcuts.quickTranslateEnabled = enabled
         bridge.replaceApp(updated)
-        await bridge.saveAppSlice(postsChange: false)
+        await bridge.saveAppKeys([.shortcuts], postsChange: false)
     }
 
     func reportFailure(_ message: String) {
