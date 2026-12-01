@@ -88,6 +88,7 @@
     "L1",
     "M3",
     "P2",
+    "P1",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -505,9 +506,9 @@
       "title": "Harness parity follow-ups",
       "status": "progress",
       "branch": "feature/rust-next",
-      "mr": null,
+      "mr": "https://github.com/Nks/opentranslate/commit/5420891abf5d147e6bec9ad7a6d9ebf40b61bbdc",
       "criteria": [
-        0,
+        1,
         1
       ]
     },
