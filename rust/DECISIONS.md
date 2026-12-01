@@ -55,7 +55,7 @@ Status: accepted (2026-11-30, AGENTS.md "Security Rules")
 Decision: the core never hands a secret to a UI (no get-secret in the FFI, as there is no `secrets:get` channel); UIs never call providers; logs redact secrets and translation content by default; the clipboard is read only after an explicit quick-translate; every value crossing the FFI is validated in the core; file paths are screened in the core; no telemetry.
 
 ## ADR-011: Parity harness design
-Status: proposed (2026-11-30, coordinator default while the owner is offline; from research/parity-harness.md)
+Status: accepted (2026-11-30, owner S19; was proposed as a coordinator default)
 Context: ADR-003 needs one protocol both implementations speak, a fake provider both call, and deterministic runs. rust-anything's `--effects http` cannot see the provider traffic: the Node client builds its own undici Agent and ignores proxy variables (research/parity-harness.md, section d).
 Decision:
 - The oracle (`tests/parity/oracle/`) bundles the Electron main-process handler graph with esbuild, with `electron` stubbed, and speaks JSON lines on stdin/stdout. `rust-anything app record` records it as a CLI (one stdin transcript per case, trycmd files in `rust/app-cases/`); `app replay --build <rust/harness binary>` replays the Rust side.
@@ -68,7 +68,7 @@ Decision:
 - Google service-account mode stays in scope through the fake token endpoint.
 
 ## ADR-012: Shipped behavior is the contract
-Status: proposed (2026-11-30, coordinator default while the owner is offline; from the inventories)
+Status: superseded by ADR-016 (2026-11-30, owner S19)
 Context: the inventories found shipped behavior that differs from the spec. ADR-003 proves "behaves the same" against the shipped app; rust-anything ports bugs as they are and fixes them only after the gate passes.
 Decision: the port reproduces what ships, including:
 - Data directory `opentranslate-desktop` (package.json `name`): `~/Library/Application Support/opentranslate-desktop` on macOS, the folder the owner's installed app uses (checked 2026-11-30); `~/.config/opentranslate-desktop` on Linux.
@@ -81,7 +81,7 @@ JavaScript object-prototype lookups (a key such as `toString` or `__proto__` res
 Consequences: each spec-versus-shipped gap is listed under "After cutover" in MAP.md, to fix one change at a time once parity holds.
 
 ## ADR-013: Fake provider wiring for the contract replay
-Status: proposed (2026-11-30, coordinator default while the owner is offline)
+Status: accepted (2026-11-30, owner S19; was proposed as a coordinator default)
 Context: CONTRACT.md section 9 has an `endpoint_override` line with fixed ports and says each harness emits `http` lines, but not who records the provider requests. Two recorders (one in Node, one in Rust) would each normalize requests their own way.
 Decision:
 - One fake provider, `tests/parity/fake-provider/server.ts`: strict TypeScript that Node 24 runs directly (type stripping, erasable syntax only), no build step, grown from `tests/support/libre-emulator.ts`. It serves the LibreTranslate paths, the Google v2 paths and the Google token path, on 127.0.0.1 with port 0, and prints `{"port":N}` as its first stdout line. Routes use the scenario `fake_provider` shape (`match`, `status`, `headers`, `body`, plus optional `delay_ms`, `gzip`, `raw`). Control paths: `POST /__routes` replaces the script, `GET /__log?since=N` returns the ordered request log, each entry already normalized (method, path, query, the request headers that matter, form or JSON body, a structural multipart summary, whether auth was sent).
@@ -90,13 +90,19 @@ Consequences: request normalization lives in one place; the Rust harness needs `
 Harness rules (from the fake provider final review, 2026-11-30): spawn the fake with piped stdin held open for the run (it exits when stdin ends) and piped stdout (its `{"port":N}` line must not reach the transcript); pull `__log` with the settle wait so a request still in flight lands under the call that caused it; pin the clock before any Google service-account call, since the JWT assertion carries `iat`/`exp`; a route answers at most `times` requests when set, so retries and token refreshes are scriptable.
 
 ## ADR-014: Shape of the rust-anything unit crates
-Status: proposed (2026-11-30, coordinator default while the owner is offline; from the errors-rs final review)
+Status: accepted (2026-11-30, owner S19; was proposed as a coordinator default)
 Context: the first unit crate (`rust/errors-rs`) joined the cargo workspace. Its generated manifest enables serde_json features (`preserve_order`, `float_roundtrip`, `unbounded_depth`) that cargo then unifies into every workspace build, so the core would behave differently under `cargo test --workspace` than when built alone; it does not inherit the workspace lints (its generated bindings use `unsafe`); and ESLint lints its generated JavaScript (`pnpm lint` fails with 438 errors).
 Decision: unit crates `rust/<unit>-rs` stay outside the cargo workspace (`exclude` in `rust/Cargo.toml`, each with its own lockfile) and are built, diffed and gated only by rust-anything; the workspace gates cover `rust/app`, `rust/harness`, `rust/ffi` and `rust/linux`. ESLint ignores `rust/**`. Each `port.rs` meets the core's lints when the lift folds it into `rust/app`.
 Consequences: no feature or lint leakage between scaffolding and the shipped crates; the lift is where port code meets pedantic clippy.
 
 ## ADR-015: Fold unit ports into the core by hand
-Status: proposed (2026-11-30, coordinator default while the owner is offline; from research/unit-wiring.md)
+Status: accepted (2026-11-30, owner S19; was proposed as a coordinator default)
 Context: rust-anything's `app front-door`, `app wire` and `app lift` want their own `rust/app` crate (package named after package.json, Node shadows, kill switches) and refuse or overwrite our hand-built core (research/unit-wiring.md sections 1-5).
 Decision: no tool command runs against `rust/app`. Each gated unit is folded by hand: its `port.rs` (and shared helpers such as `utf16.rs` once) moves to `rust/app/src/ported/<unit>.rs` under the core's lints; its `cases.jsonl` is copied to `rust/app/tests/cases/<unit>.jsonl` and replayed by a Rust test; the core maps the ports' `Result<_, String>` to `CoreError` at its edge. The unit crate stays gated and outside the workspace until the core's replay test covers its cases, and is deleted at cutover.
 Consequences: a port exists twice between its review and its fold; each `port.rs` is frozen after its final review and folded once.
+
+## ADR-016: Fix bugs found during the port
+Status: accepted (2026-11-30, owner S19: "Fix bugs if any found. Even if the new app differ from the old one that's fine - you know what we are building.")
+Context: ADR-012 ported shipped behavior bugs included. The owner wants the bugs fixed instead.
+Decision: behavior that is clearly unintended (it contradicts the spec or PRD, loses or corrupts data, mislabels an error, ignores a setting, or leaves a control that does nothing) is fixed in the Rust core and the native apps, not reproduced. Every such fix is a recorded known difference in the parity proof: a `known-diffs` entry (unit layer) or a marked expected-difference case (contract and scenario layers) naming the bug and the fix, so the proof still shows everything else behaves the same. JavaScript quirks the native UIs cannot reach (prototype-chain lookups, untyped payloads) need not be reproduced where reproducing them costs code; where the code already reproduces them, it stays. Lone-surrogate text becomes U+FFFD (owner S18). The spec overlay still comes after cutover (owner S13).
+Consequences: the list "After cutover" in MAP.md becomes the bug list to fix during the port, item by item, each with its recorded difference; the quick-translate overlay stays after cutover.
