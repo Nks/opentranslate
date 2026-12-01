@@ -139,6 +139,8 @@ Compare runner, final read (2026-12-01): follow-up: a known-difference entry sho
 
 History absent/null fields, final read (2026-12-01, MERGE): follow-ups: rust/app/src/history/channels.rs:168 hard-codes the zod text "Invalid input: expected boolean, received undefined" instead of deriving it from settings/merge.rs:166 (DRY; confirm by replaying `history:toggle {}`); add a test for history:add with absent fields while history is disabled (TS returns null before binding).
 
+Google adapter, final read (2026-12-01, MERGE): follow-ups: providers/descriptor.rs:6-7 imports `Sleeper` from the concrete google module (move the seam to http or providers); google/mod.rs:1-4 module comment (no-comments rule); no test feeds a bearer-token sentinel through the translation client's errors; the vault read observer can only be checked once the translation service wires the real reader. Known difference: a truthy non-string `detectedSourceLanguage` is dropped (TS passes it through; Google sends strings).
+
 Settings store candidates (worker report, 2026-11-30; to triage once the store merges):
 
 1. `electron/main/pick-file.ts:61` - `ENOENT` maps to `permission-denied`; a missing file is reported as a permission problem.
