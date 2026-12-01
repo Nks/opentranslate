@@ -9,6 +9,7 @@ mod deps;
 mod model;
 mod picker;
 mod render;
+mod settings;
 mod status_bar;
 mod widgets;
 

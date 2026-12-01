@@ -203,18 +203,14 @@ fn build_empty_provider() -> EmptyProviderWidgets {
     body.add_css_class("dim-label");
     let open_settings = named_button(copy::OPEN_SETTINGS_LABEL, copy::OPEN_SETTINGS_ACCESSIBLE);
     open_settings.set_halign(Align::Center);
-    open_settings.set_sensitive(false);
-    let settings_reason = Label::new(Some(copy::OPEN_SETTINGS_UNAVAILABLE_REASON));
-    settings_reason.set_wrap(true);
-    settings_reason.set_justify(gtk::Justification::Center);
-    settings_reason.set_max_width_chars(48);
-    settings_reason.add_css_class("dim-label");
     container.append(&icon);
     container.append(&heading);
     container.append(&body);
     container.append(&open_settings);
-    container.append(&settings_reason);
-    EmptyProviderWidgets { container }
+    EmptyProviderWidgets {
+        container,
+        open_settings,
+    }
 }
 
 fn build_banner() -> BannerWidgets {

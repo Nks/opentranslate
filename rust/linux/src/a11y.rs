@@ -56,6 +56,68 @@ pub fn named_button(visible_label: &str, accessible_label: &str) -> gtk::Button 
     )
 }
 
+fn placeholder_body(placeholder: Option<&str>) -> String {
+    placeholder.map_or_else(String::new, |placeholder| {
+        format!(
+            "<property name=\"placeholder-text\">{}</property>",
+            escape_xml(placeholder)
+        )
+    })
+}
+
+pub fn named_entry(placeholder: Option<&str>, accessible_label: &str) -> gtk::Entry {
+    build_named(
+        "GtkEntry",
+        &placeholder_body(placeholder),
+        &label_accessibility(accessible_label),
+    )
+}
+
+pub fn named_readonly_entry(placeholder: Option<&str>, accessible_label: &str) -> gtk::Entry {
+    let body = format!(
+        "{}<property name=\"editable\">false</property>\
+         <property name=\"selectable\">true</property>",
+        placeholder_body(placeholder)
+    );
+    build_named("GtkEntry", &body, &label_accessibility(accessible_label))
+}
+
+pub fn named_secret_entry(placeholder: Option<&str>, accessible_label: &str) -> gtk::Entry {
+    let body = format!(
+        "{}<property name=\"visibility\">false</property>",
+        placeholder_body(placeholder)
+    );
+    build_named("GtkEntry", &body, &label_accessibility(accessible_label))
+}
+
+pub fn named_switch(accessible_label: &str) -> gtk::Switch {
+    build_named("GtkSwitch", "", &label_accessibility(accessible_label))
+}
+
+pub fn named_spin_button(accessible_label: &str) -> gtk::SpinButton {
+    build_named("GtkSpinButton", "", &label_accessibility(accessible_label))
+}
+
+fn title_body(title: &str) -> String {
+    format!("<property name=\"title\">{}</property>", escape_xml(title))
+}
+
+pub fn named_combo_row(title: &str, accessible_label: &str) -> libadwaita::ComboRow {
+    build_named(
+        "AdwComboRow",
+        &title_body(title),
+        &label_accessibility(accessible_label),
+    )
+}
+
+pub fn named_action_row(title: &str, accessible_label: &str) -> libadwaita::ActionRow {
+    build_named(
+        "AdwActionRow",
+        &title_body(title),
+        &label_accessibility(accessible_label),
+    )
+}
+
 pub fn named_button_with_expanded(
     visible_label: &str,
     accessible_label: &str,

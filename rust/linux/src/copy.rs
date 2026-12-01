@@ -24,7 +24,6 @@ pub const EMPTY_HEADING: &str = "Configure a provider to start translating";
 pub const EMPTY_BODY: &str = "OpenTranslate Desktop needs a configured translation provider before it can translate text. Open Settings to enable Google Cloud Translation or LibreTranslate.";
 pub const OPEN_SETTINGS_LABEL: &str = "Open Settings";
 pub const OPEN_SETTINGS_ACCESSIBLE: &str = "Open provider settings";
-pub const OPEN_SETTINGS_UNAVAILABLE_REASON: &str = "Settings are not available in this build yet";
 pub const DISMISS_LABEL: &str = "Dismiss";
 pub const DISMISS_ACCESSIBLE: &str = "Dismiss error";
 pub const SHOW_DETAILS_LABEL: &str = "Show details";
@@ -36,7 +35,6 @@ pub const RETRY_ACCESSIBLE: &str = "Retry translation";
 pub const READY_LABEL: &str = "Ready";
 pub const FULL_ERROR_DETAIL_LABEL: &str = "Full error detail";
 pub const COPY_ERROR_DETAIL_ACCESSIBLE: &str = "Copy error detail";
-pub const TOAST_TITLE: &str = "Error";
 
 #[must_use]
 pub fn characters_label(count: usize) -> String {

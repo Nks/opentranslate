@@ -1,0 +1,92 @@
+use super::{SettingsState, default_app_settings};
+use opentranslate_core::types::settings::{SettingsSnapshot, Theme};
+use serde_json::{Map, json};
+
+#[test]
+fn defaults_match_the_shipped_settings_schema() {
+    let app = default_app_settings();
+    assert_eq!(app.theme, Theme::System);
+    assert_eq!(app.debounce_ms.value(), 350.0);
+    assert!(app.history_enabled);
+    assert_eq!(
+        app.shortcuts.quick_translate,
+        "CommandOrControl+C+C".to_owned()
+    );
+}
+
+#[test]
+fn missing_or_null_slices_read_as_empty_objects_like_the_renderer() {
+    let mut state = SettingsState::initial();
+    state
+        .provider_slices
+        .insert("ghost".to_owned(), json!(null));
+    assert!(state.slice("ghost").is_empty());
+    assert!(state.slice("absent").is_empty());
+}
+
+#[test]
+fn stale_window_drops_typed_secrets_but_keeps_results() {
+    let mut state = SettingsState::initial();
+    state.set_typed_secret("google", "apiKey", "abc");
+    state
+        .test_results
+        .insert("google".to_owned(), "OK".to_owned());
+    state.set_stale();
+    assert!(state.typed_secrets.is_empty());
+    assert!(!state.loaded);
+    assert!(state.test_results.contains_key("google"));
+}
+
+#[test]
+fn snapshot_load_refreshes_app_slices_and_clears_typed_text() {
+    let mut state = SettingsState::initial();
+    state.set_typed_secret("google", "apiKey", "abc");
+    let snapshot = SettingsSnapshot {
+        app: default_app_settings(),
+        providers: Map::new(),
+    };
+    state.apply_snapshot(snapshot);
+    assert!(state.loaded);
+    assert!(state.typed_secrets.is_empty());
+}
+
+#[test]
+fn one_pick_may_be_in_flight_and_it_is_per_field() {
+    let mut state = SettingsState::initial();
+    state.start_pick("google", "credentialsJsonPath");
+    assert!(state.any_pick_in_flight());
+    assert!(state.is_picking("google", "credentialsJsonPath"));
+    assert!(!state.is_picking("google", "projectId"));
+    assert!(!state.is_picking("libretranslate", "credentialsJsonPath"));
+    assert_eq!(
+        state.picking_field.as_deref(),
+        Some("google.credentialsJsonPath")
+    );
+    state.end_pick();
+    assert!(!state.any_pick_in_flight());
+    assert!(!state.is_picking("google", "credentialsJsonPath"));
+}
+
+#[test]
+fn save_error_note_survives_until_cleared() {
+    let mut state = SettingsState::initial();
+    assert!(state.save_error.is_none());
+    state.note_save_error("Error: boom");
+    assert_eq!(state.save_error.as_deref(), Some("Error: boom"));
+    state.clear_save_error();
+    assert!(state.save_error.is_none());
+}
+
+#[test]
+fn starting_a_test_clears_the_previous_result() {
+    let mut state = SettingsState::initial();
+    state
+        .test_results
+        .insert("google".to_owned(), "old".to_owned());
+    state.start_test("google");
+    assert!(state.is_testing("google"));
+    assert!(!state.test_results.contains_key("google"));
+    state.finish_test("google", "new".to_owned());
+    assert!(!state.is_testing("google"));
+    assert_eq!(state.test_results["google"], "new".to_owned());
+}

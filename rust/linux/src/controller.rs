@@ -16,7 +16,7 @@ use crate::model::flow::{
     needs_translate_after_switch, prepare_translate_request, translate_input,
 };
 use crate::model::language_rows::AUTO_PAYLOAD;
-use crate::model::notice::failure_notice;
+use crate::model::notice::failure_toast;
 use crate::model::reconcile::{pick_first_supported_target, reconcile_source, reconcile_target};
 use crate::model::state::UiState;
 use crate::render::render_all;
@@ -59,10 +59,7 @@ impl TranslatorApp {
     }
 
     pub(crate) fn notify_failure(&self, description: &str) {
-        let notice = failure_notice(description.to_owned());
-        let toast = libadwaita::Toast::new(notice.title);
-        toast.set_property("description", notice.description.as_str());
-        self.widgets.toasts.add_toast(toast);
+        self.widgets.toasts.add_toast(failure_toast(description));
     }
 
     pub fn window_present(&self) {

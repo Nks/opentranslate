@@ -27,6 +27,7 @@ pub struct OutputWidgets {
 
 pub struct EmptyProviderWidgets {
     pub container: gtk::Box,
+    pub open_settings: gtk::Button,
 }
 
 pub struct BannerWidgets {

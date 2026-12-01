@@ -1,0 +1,178 @@
+use gtk::prelude::*;
+use libadwaita::prelude::*;
+
+use super::view::{
+    ControlSnapshot, FieldSnapshot, GeneralSnapshot, ProviderSnapshot, ProvidersSnapshot,
+    SecretSnapshot,
+};
+use super::widgets::{
+    FieldControls, FieldEntry, ProviderControls, SecretControls, SettingsWidgets,
+};
+
+pub fn render_all(
+    widgets: &SettingsWidgets,
+    general: &GeneralSnapshot,
+    providers: &ProvidersSnapshot,
+) {
+    widgets.general.page.set_sensitive(general.controls_enabled);
+    widgets
+        .providers_page
+        .set_sensitive(providers.controls_enabled);
+    render_note(
+        &widgets.general.read_only_label,
+        general.read_only_note.as_deref(),
+    );
+    render_note(
+        &widgets.general.save_error_label,
+        general.save_error.as_deref(),
+    );
+    render_note(
+        &widgets.providers_read_only,
+        providers.read_only_note.as_deref(),
+    );
+    render_note(
+        &widgets.providers_save_error,
+        providers.save_error.as_deref(),
+    );
+    render_general(widgets, general);
+    render_providers(widgets, providers);
+}
+
+fn render_general(widgets: &SettingsWidgets, snapshot: &GeneralSnapshot) {
+    widgets
+        .general
+        .theme_combo
+        .set_selected(snapshot.theme_index);
+    if snapshot.debounce.is_finite() {
+        widgets.general.debounce_spin.set_value(snapshot.debounce);
+    }
+    widgets
+        .general
+        .history_switch
+        .set_active(snapshot.history_enabled);
+    widgets
+        .general
+        .retention_combo
+        .set_selected(snapshot.retention_index);
+}
+
+fn render_providers(widgets: &SettingsWidgets, snapshot: &ProvidersSnapshot) {
+    widgets.providers_empty_group.set_visible(snapshot.empty);
+    for (controls, provider) in widgets.providers.iter().zip(snapshot.providers.iter()) {
+        render_provider(controls, provider);
+    }
+}
+
+fn render_provider(controls: &ProviderControls, snapshot: &ProviderSnapshot) {
+    controls.general_group.set_visible(snapshot.general_visible);
+    controls
+        .credentials_group
+        .set_visible(snapshot.credentials_visible);
+    controls
+        .advanced_group
+        .set_visible(snapshot.advanced_visible);
+    for (field, field_snapshot) in controls.fields.iter().zip(snapshot.fields.iter()) {
+        render_field(field, field_snapshot);
+    }
+    for (secret, secret_snapshot) in controls.secrets.iter().zip(snapshot.secrets.iter()) {
+        render_secret(secret, secret_snapshot);
+    }
+    controls.test_button.set_sensitive(!snapshot.testing);
+    controls.test_spinner.set_visible(snapshot.testing);
+    controls.test_spinner.set_spinning(snapshot.testing);
+    render_test_result(controls, snapshot);
+}
+
+fn render_field(field: &FieldEntry, snapshot: &FieldSnapshot) {
+    match &field.controls {
+        FieldControls::Switch { row, switch } => {
+            row.set_visible(snapshot.visible);
+            if let ControlSnapshot::Switch { active } = &snapshot.control {
+                switch.set_active(*active);
+            }
+        }
+        FieldControls::Combo { combo, .. } => {
+            combo.set_visible(snapshot.visible);
+            if let ControlSnapshot::Combo { selected } = &snapshot.control {
+                combo.set_selected(*selected);
+            }
+        }
+        FieldControls::Spin { row, spin } => {
+            row.set_visible(snapshot.visible);
+            if let ControlSnapshot::Spin { value } = &snapshot.control
+                && value.is_finite()
+            {
+                spin.set_value(*value);
+            }
+        }
+        FieldControls::Text { row, entry } => {
+            row.set_visible(snapshot.visible);
+            if let ControlSnapshot::Text { text } = &snapshot.control {
+                set_entry_text(entry, text);
+            }
+        }
+        FieldControls::FilePath {
+            row,
+            entry,
+            browse,
+            error_label,
+        } => {
+            row.set_visible(snapshot.visible);
+            if let ControlSnapshot::FilePath {
+                text,
+                browse_enabled,
+                error,
+            } = &snapshot.control
+            {
+                set_entry_text(entry, text);
+                browse.set_sensitive(*browse_enabled);
+                match error {
+                    Some(text) => {
+                        error_label.set_label(text);
+                        error_label.set_visible(true);
+                    }
+                    None => error_label.set_visible(false),
+                }
+            }
+        }
+    }
+}
+
+fn render_secret(controls: &SecretControls, snapshot: &SecretSnapshot) {
+    set_entry_text(&controls.entry, &snapshot.typed_text);
+    controls.stored.set_visible(snapshot.stored);
+    controls.vault_note.set_visible(snapshot.vault_note);
+}
+
+fn render_test_result(controls: &ProviderControls, snapshot: &ProviderSnapshot) {
+    match &snapshot.test_result {
+        Some(text) => {
+            controls.test_result.set_label(text);
+            controls.test_result.set_visible(true);
+            if snapshot.test_result_green {
+                controls.test_result.add_css_class("success");
+                controls.test_result.remove_css_class("error");
+            } else {
+                controls.test_result.add_css_class("error");
+                controls.test_result.remove_css_class("success");
+            }
+        }
+        None => controls.test_result.set_visible(false),
+    }
+}
+
+fn render_note(label: &gtk::Label, note: Option<&str>) {
+    match note {
+        Some(text) => {
+            label.set_label(text);
+            label.set_visible(true);
+        }
+        None => label.set_visible(false),
+    }
+}
+
+fn set_entry_text(entry: &gtk::Entry, text: &str) {
+    if entry.text().as_str() != text {
+        entry.set_text(text);
+    }
+}
