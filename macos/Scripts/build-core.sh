@@ -20,6 +20,14 @@ fi
 
 mkdir -p "$ARTIFACT_DIR"
 
+install_if_changed() {
+  if [[ -f "$2" ]] && cmp -s "$1" "$2"; then
+    rm -f "$1"
+  else
+    mv -f "$1" "$2"
+  fi
+}
+
 (
   cd "$RUST_DIR"
   if [[ "$MODE" == "test-vault" ]]; then
@@ -34,7 +42,7 @@ LIB_NAME="libopentranslate_ffi.a"
 BUILT_LIB="$RUST_DIR/target/$TARGET_TRIPLE/release/$LIB_NAME"
 DESTINED_LIB="$ARTIFACT_DIR/$LIB_NAME"
 cp "$BUILT_LIB" "$DESTINED_LIB.tmp"
-mv -f "$DESTINED_LIB.tmp" "$DESTINED_LIB"
+install_if_changed "$DESTINED_LIB.tmp" "$DESTINED_LIB"
 
 GEN_TMP="$GENERATED_DIR.tmp"
 rm -rf "$GEN_TMP"
@@ -48,7 +56,7 @@ mkdir -p "$GEN_TMP"
 
 mkdir -p "$GENERATED_DIR"
 for generated_file in "$GEN_TMP"/*; do
-  mv -f "$generated_file" "$GENERATED_DIR"/
+  install_if_changed "$generated_file" "$GENERATED_DIR/$(basename "$generated_file")"
 done
 rmdir "$GEN_TMP"
 

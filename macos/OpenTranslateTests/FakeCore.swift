@@ -55,6 +55,51 @@ final class FakeCore: CoreObjectProtocol, @unchecked Sendable {
         get { withLock { translateCancelCountStorage } }
         set { withLock { translateCancelCountStorage = newValue } }
     }
+    var settingsResetError: CoreError? {
+        get { withLock { settingsResetErrorStorage } }
+        set { withLock { settingsResetErrorStorage = newValue } }
+    }
+    var secretsSetError: CoreError? {
+        get { withLock { secretsSetErrorStorage } }
+        set { withLock { secretsSetErrorStorage = newValue } }
+    }
+    var secretsSetResponse: SecretsSetResponse {
+        get { withLock { secretsSetResponseStorage } }
+        set { withLock { secretsSetResponseStorage = newValue } }
+    }
+    var secretsSetCalls: [SecretsSetRequest] {
+        get { withLock { secretsSetCallsStorage } }
+        set { withLock { secretsSetCallsStorage = newValue } }
+    }
+    var secretsTestError: CoreError? {
+        get { withLock { secretsTestErrorStorage } }
+        set { withLock { secretsTestErrorStorage = newValue } }
+    }
+    var secretsTestCalls: [String] {
+        get { withLock { secretsTestCallsStorage } }
+        set { withLock { secretsTestCallsStorage = newValue } }
+    }
+    var secretPresenceOverrides: [String: Bool] {
+        get { withLock { secretPresenceOverridesStorage } }
+        set { withLock { secretPresenceOverridesStorage = newValue } }
+    }
+    var pickFileResponder:
+        ((String?, CredentialProfile?) -> Result<PickFileResponse, CoreError>)? {
+        get { withLock { pickFileResponderStorage } }
+        set { withLock { pickFileResponderStorage = newValue } }
+    }
+    var pickFileCalls: [String?] {
+        get { withLock { pickFileCallsStorage } }
+        set { withLock { pickFileCallsStorage = newValue } }
+    }
+    var pickFileProfiles: [CredentialProfile?] {
+        get { withLock { pickFileProfilesStorage } }
+        set { withLock { pickFileProfilesStorage = newValue } }
+    }
+    var settingsGetCalls: Int {
+        get { withLock { settingsGetCallsStorage } }
+        set { withLock { settingsGetCallsStorage = newValue } }
+    }
 
     private var descriptorsStorage: [ProviderDescriptorDto] = []
     private var snapshotStorage = makeSnapshot()
@@ -70,6 +115,18 @@ final class FakeCore: CoreObjectProtocol, @unchecked Sendable {
     private var historyAddsStorage: [HistoryAddRequest] = []
     private var settingsPatchesStorage: [SettingsPatch] = []
     private var translateCancelCountStorage = 0
+    private var settingsResetErrorStorage: CoreError?
+    private var secretsSetErrorStorage: CoreError?
+    private var secretsSetResponseStorage = SecretsSetResponse(stored: true, ephemeral: false)
+    private var secretsSetCallsStorage: [SecretsSetRequest] = []
+    private var secretsTestErrorStorage: CoreError?
+    private var secretsTestCallsStorage: [String] = []
+    private var secretPresenceOverridesStorage: [String: Bool] = [:]
+    private var pickFileResponderStorage:
+        ((String?, CredentialProfile?) -> Result<PickFileResponse, CoreError>)?
+    private var pickFileCallsStorage: [String?] = []
+    private var pickFileProfilesStorage: [CredentialProfile?] = []
+    private var settingsGetCallsStorage = 0
 
     private func withLock<T>(_ body: () -> T) -> T {
         lock.lock()
@@ -84,6 +141,7 @@ final class FakeCore: CoreObjectProtocol, @unchecked Sendable {
     }
 
     func settingsGet() async throws -> SettingsSnapshot {
+        withLock { settingsGetCallsStorage += 1 }
         if let settingsGetError {
             throw settingsGetError
         }
@@ -140,22 +198,43 @@ final class FakeCore: CoreObjectProtocol, @unchecked Sendable {
     }
 
     func settingsReset() async throws -> SettingsSnapshot {
-        fatalError("unused by this lane")
+        if let settingsResetError {
+            throw settingsResetError
+        }
+        return snapshotValue
     }
 
     func pickCredentialsFile(
         filePath: String?,
         validate: CredentialProfile?
     ) async throws -> PickFileResponse {
-        fatalError("unused by this lane")
+        withLock {
+            pickFileCallsStorage.append(filePath)
+            pickFileProfilesStorage.append(validate)
+        }
+        if let pickFileResponder {
+            return try pickFileResponder(filePath, validate).get()
+        }
+        return PickFileResponse(filePath: filePath, validation: nil)
     }
 
     func secretsSet(request: SecretsSetRequest) async throws -> SecretsSetResponse {
-        fatalError("unused by this lane")
+        withLock { secretsSetCallsStorage.append(request) }
+        if let secretsSetError {
+            throw secretsSetError
+        }
+        let present = !request.secret.isEmpty
+        withLock { secretPresenceOverridesStorage[request.providerId] = present }
+        return secretsSetResponse
     }
 
     func secretsTest(request: SecretsTestRequest) async throws -> SecretsTestResponse {
-        fatalError("unused by this lane")
+        withLock { secretsTestCallsStorage.append(request.providerId) }
+        if let secretsTestError {
+            throw secretsTestError
+        }
+        let present = secretPresenceOverrides[request.providerId] ?? false
+        return SecretsTestResponse(present: present, lastUpdated: present ? "1" : nil)
     }
 
     func historyList(request: HistoryListRequest) async throws -> [HistoryEntry] {

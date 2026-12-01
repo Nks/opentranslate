@@ -30,7 +30,17 @@ struct MainView: View {
         }
         .frame(minWidth: 800, minHeight: 560)
         .overlay(alignment: .topTrailing) {
-            toastNotices
+            ToastOverlayView(
+                toasts: viewModel.toasts,
+                onDismiss: { id in
+                    viewModel.dismissToast(id)
+                }
+            )
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .opentranslateSettingsChanged)) { _ in
+            Task {
+                await viewModel.bootstrap()
+            }
         }
         .task {
             if !bootstrapped {
@@ -38,35 +48,5 @@ struct MainView: View {
                 await viewModel.bootstrap()
             }
         }
-    }
-
-    private var toastNotices: some View {
-        VStack(alignment: .trailing, spacing: 8) {
-            ForEach(viewModel.toasts) { toast in
-                HStack(alignment: .top, spacing: 8) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(toast.title)
-                            .font(.callout.weight(.semibold))
-                            .foregroundStyle(.red)
-                        Text(toast.description)
-                            .font(.caption)
-                            .textSelection(.enabled)
-                    }
-                    Button {
-                        viewModel.dismissToast(toast.id)
-                    } label: {
-                        Image(systemName: "xmark")
-                    }
-                    .buttonStyle(.borderless)
-                    .accessibilityLabel("Close")
-                }
-                .padding(10)
-                .background(.regularMaterial)
-                .clipShape(RoundedRectangle(cornerRadius: 8))
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier("Error")
-            }
-        }
-        .padding(12)
     }
 }

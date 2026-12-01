@@ -1,0 +1,45 @@
+import Foundation
+import Observation
+
+@MainActor
+@Observable
+final class GeneralSettingsViewModel {
+    let bridge: SettingsDataBridge
+
+    init(bridge: SettingsDataBridge) {
+        self.bridge = bridge
+    }
+
+    var theme: Theme { bridge.app.theme }
+    var debounceValue: Double? { bridge.app.debounceMs }
+    var historyEnabled: Bool { bridge.app.historyEnabled }
+    var retentionMode: HistoryRetentionMode { bridge.app.historyRetentionMode }
+
+    func changeTheme(to theme: Theme) async {
+        var updated = bridge.app
+        updated.theme = theme
+        bridge.replaceApp(updated)
+        await bridge.saveAppSlice(postsChange: false)
+    }
+
+    func changeDebounce(value: Double?) async {
+        var updated = bridge.app
+        updated.debounceMs = value ?? 0
+        bridge.replaceApp(updated)
+        await bridge.saveAppSlice(postsChange: true)
+    }
+
+    func changeHistoryEnabled(_ enabled: Bool) async {
+        var updated = bridge.app
+        updated.historyEnabled = enabled
+        bridge.replaceApp(updated)
+        await bridge.saveAppSlice(postsChange: false)
+    }
+
+    func changeRetention(to mode: HistoryRetentionMode) async {
+        var updated = bridge.app
+        updated.historyRetentionMode = mode
+        bridge.replaceApp(updated)
+        await bridge.saveAppSlice(postsChange: false)
+    }
+}

@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct EmptyProviderStateView: View {
+    @Environment(\.openSettings) private var openSettings
+
     var body: some View {
         VStack(spacing: 16) {
             Image(systemName: "cloud.slash")
@@ -21,17 +23,12 @@ struct EmptyProviderStateView: View {
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
             Button {
+                openSettings()
             } label: {
                 Label("Open Settings", systemImage: "gearshape")
             }
-            .disabled(true)
             .accessibilityLabel("Open provider settings")
             .accessibilityIdentifier("Open provider settings")
-            Text("Settings are not available in this build yet.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .accessibilityIdentifier("Settings unavailable reason")
         }
         .frame(maxWidth: 360)
         .padding(32)

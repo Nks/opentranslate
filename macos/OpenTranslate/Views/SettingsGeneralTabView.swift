@@ -1,0 +1,147 @@
+import SwiftUI
+
+struct SettingsGeneralTabView: View {
+    let viewModel: GeneralSettingsViewModel
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                themeRow
+                debounceRow
+                Toggle(isOn: historyBinding) {
+                    Text("Translation history")
+                }
+                .accessibilityIdentifier("Translation history")
+                retentionRow
+            }
+            .padding(20)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var themeRow: some View {
+        SettingsFieldRow(
+            label: "Theme",
+            description: nil,
+            errorText: nil,
+            identifier: "Theme"
+        ) {
+            Picker(selection: themeBinding) {
+                Text("System").tag(Theme.system)
+                Text("Light").tag(Theme.light)
+                Text("Dark").tag(Theme.dark)
+            } label: {
+                EmptyView()
+            }
+            .labelsHidden()
+            .fixedSize()
+            .accessibilityLabel("Theme")
+            .accessibilityIdentifier("Theme")
+        }
+    }
+
+    private var debounceRow: some View {
+        SettingsFieldRow(
+            label: "Translation debounce (ms)",
+            description: nil,
+            errorText: nil,
+            identifier: "Debounce milliseconds"
+        ) {
+            HStack(spacing: 8) {
+                TextField(
+                    "Translation debounce (ms)",
+                    value: debounceOptionalBinding,
+                    format: .number
+                )
+                .labelsHidden()
+                .frame(width: 120)
+                .accessibilityLabel("Debounce milliseconds")
+                .accessibilityIdentifier("Debounce milliseconds")
+                Stepper(
+                    "Debounce milliseconds",
+                    value: debounceStepperBinding,
+                    step: 1
+                )
+                .labelsHidden()
+                .accessibilityLabel("Debounce milliseconds")
+                .accessibilityIdentifier("Debounce milliseconds stepper")
+            }
+        }
+    }
+
+    private var retentionRow: some View {
+        SettingsFieldRow(
+            label: "History retention",
+            description: nil,
+            errorText: nil,
+            identifier: "History retention mode"
+        ) {
+            Picker(selection: retentionBinding) {
+                Text("Keep forever").tag(HistoryRetentionMode.forever)
+                Text("Last 30 days").tag(HistoryRetentionMode.last30Days)
+                Text("Last 100 entries").tag(HistoryRetentionMode.last100Entries)
+            } label: {
+                EmptyView()
+            }
+            .labelsHidden()
+            .fixedSize()
+            .accessibilityLabel("History retention mode")
+            .accessibilityIdentifier("History retention mode")
+        }
+    }
+
+    private var themeBinding: Binding<Theme> {
+        Binding(
+            get: { viewModel.theme },
+            set: { newValue in
+                Task {
+                    await viewModel.changeTheme(to: newValue)
+                }
+            }
+        )
+    }
+
+    private var debounceOptionalBinding: Binding<Double?> {
+        Binding(
+            get: { viewModel.debounceValue },
+            set: { newValue in
+                Task {
+                    await viewModel.changeDebounce(value: newValue)
+                }
+            }
+        )
+    }
+
+    private var debounceStepperBinding: Binding<Double> {
+        Binding(
+            get: { viewModel.debounceValue ?? 0 },
+            set: { newValue in
+                Task {
+                    await viewModel.changeDebounce(value: newValue)
+                }
+            }
+        )
+    }
+
+    private var historyBinding: Binding<Bool> {
+        Binding(
+            get: { viewModel.historyEnabled },
+            set: { newValue in
+                Task {
+                    await viewModel.changeHistoryEnabled(newValue)
+                }
+            }
+        )
+    }
+
+    private var retentionBinding: Binding<HistoryRetentionMode> {
+        Binding(
+            get: { viewModel.retentionMode },
+            set: { newValue in
+                Task {
+                    await viewModel.changeRetention(to: newValue)
+                }
+            }
+        )
+    }
+}

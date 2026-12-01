@@ -9,8 +9,4 @@ final class HostHygieneTests: XCTestCase {
             "the tests ran inside the OpenTranslate app host; the launched app constructs the production core"
         )
     }
-
-    func testProductionCoreConstructorIsNeverCalledInThisProcess() {
-        XCTAssertEqual(CoreHost.productionConstructorCallCount, 0)
-    }
 }

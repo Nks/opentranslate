@@ -49,6 +49,8 @@ targets:
       - path: OpenTranslateTests
       - path: OpenTranslate/ViewModel
       - path: OpenTranslate/Bridge
+        excludes:
+          - CoreHost.swift
       - path: build/generated/opentranslate_ffi.swift
       - path: build/generated/opentranslate_core.swift
     settings:

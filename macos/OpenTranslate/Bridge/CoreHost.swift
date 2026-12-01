@@ -2,8 +2,6 @@ import Foundation
 
 @MainActor
 final class CoreHost {
-    static var productionConstructorCallCount = 0
-
     let core: CoreObject
     let recorder: SettingsEventRecorder
     private let events: CoreEventsSink
@@ -15,7 +13,6 @@ final class CoreHost {
     }
 
     static func makeProduction(dataDirectory: URL = productionDataDirectory) throws -> CoreHost {
-        productionConstructorCallCount += 1
         try FileManager.default.createDirectory(
             at: dataDirectory,
             withIntermediateDirectories: true

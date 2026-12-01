@@ -121,15 +121,6 @@ extension MainViewModel {
     }
 
     func formatted(_ error: Error) -> FormattedError {
-        if let coreError = error as? CoreError {
-            return formatError(error: coreError)
-        }
-        let text = String(describing: error)
-        return formatError(error: CoreError.Unknown(ErrorParts(
-            name: "Error",
-            message: text,
-            appText: "",
-            detail: text
-        )))
+        formattedError(error)
     }
 }
