@@ -1,7 +1,9 @@
 import { diffNormalizedLines } from '@tests/parity/compare/diff'
 import {
   entryMatches,
+  knownEntryKey,
   requestIdOfLine,
+  rustExpectedMatches,
 } from '@tests/parity/compare/known'
 import type { KnownDifference } from '@tests/parity/compare/known'
 import { normalizeTranscriptLine } from '@tests/parity/normalize'
@@ -75,20 +77,28 @@ function classifyPointers(
   requestId: number | null,
   pointers: string[],
   entries: KnownDifference[],
+  rustLine: unknown,
 ): PointerClassification {
-  const matchesPointer: (entry: KnownDifference, pointer: string) => boolean = (
-    entry: KnownDifference,
-    pointer: string,
-  ): boolean => entryMatches(entry, caseName, requestId, pointer)
-  const uncovered: string[] = pointers.filter(
-    (pointer: string): boolean => !entries.some(
-      (entry: KnownDifference): boolean => matchesPointer(entry, pointer),
-    ),
-  )
+  const acceptedKeys: Set<string> = new Set()
+  const uncovered: string[] = []
+
+  for (const pointer of pointers) {
+    const covering: KnownDifference[] = entries.filter(
+      (entry: KnownDifference): boolean => entryMatches(entry, caseName, requestId, pointer) &&
+        rustExpectedMatches(entry, rustLine),
+    )
+
+    if (covering.length === 0) {
+      uncovered.push(pointer)
+    }
+
+    for (const entry of covering) {
+      acceptedKeys.add(knownEntryKey(entry))
+    }
+  }
+
   const matched: KnownDifference[] = entries.filter(
-    (entry: KnownDifference): boolean => pointers.some(
-      (pointer: string): boolean => matchesPointer(entry, pointer),
-    ),
+    (entry: KnownDifference): boolean => acceptedKeys.has(knownEntryKey(entry)),
   )
 
   return {
@@ -141,6 +151,7 @@ function classifyDifferences(
       requestId,
       pointers,
       entries,
+      parseLine(rustLine),
     )
 
     knownHits.push(...result.matched)

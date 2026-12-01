@@ -7,6 +7,7 @@ import {
   knownEntryKey,
   parseKnownDifferences,
   requestIdOfLine,
+  rustExpectedMatches,
 } from '@tests/parity/compare/known'
 import type { KnownDifference } from '@tests/parity/compare/known'
 
@@ -14,8 +15,21 @@ const entry: KnownDifference = {
   caseName: 'storage/secrets-empty-secret-retest',
   requestId: 3,
   pointer: '/result/present',
+  rustExpected: 'false',
   reason: 'empty secret removes the stored key',
   source: 'S21',
+}
+
+function fileEntry(overrides: Record<string, unknown>): Record<string, unknown> {
+  return {
+    case: 'storage/a',
+    id: 1,
+    pointer: '/result/x',
+    rust_expected: 'true',
+    reason: 'r',
+    source: 'S1',
+    ...overrides,
+  }
 }
 
 describe('compare known differences', () => {
@@ -25,6 +39,7 @@ describe('compare known differences', () => {
         case: 'storage/settings-update-unknown-provider-id',
         id: 1,
         pointer: '',
+        rust_expected: '{"t":"result","id":1,"result":null}',
         reason: 'core rejects unknown provider ids at the boundary',
         source: 'ADR-016',
       },
@@ -32,6 +47,7 @@ describe('compare known differences', () => {
         case: 'storage/secrets-set-and-test-persisted',
         id: null,
         pointer: '/data/google/cipher',
+        rust_expected: '{"lastUpdated":"2023-11-14T22:13:20.000Z"}',
         reason: 'keys live in the OS keystore',
         source: 'ADR-005, S8',
       },
@@ -42,6 +58,7 @@ describe('compare known differences', () => {
         caseName: 'storage/settings-update-unknown-provider-id',
         requestId: 1,
         pointer: '',
+        rustExpected: '{"t":"result","id":1,"result":null}',
         reason: 'core rejects unknown provider ids at the boundary',
         source: 'ADR-016',
       },
@@ -49,6 +66,7 @@ describe('compare known differences', () => {
         caseName: 'storage/secrets-set-and-test-persisted',
         requestId: null,
         pointer: '/data/google/cipher',
+        rustExpected: '{"lastUpdated":"2023-11-14T22:13:20.000Z"}',
         reason: 'keys live in the OS keystore',
         source: 'ADR-005, S8',
       },
@@ -71,20 +89,28 @@ describe('compare known differences', () => {
         case: 'a/b',
         id: '3',
         pointer: '',
+        rust_expected: 'null',
         reason: 'r',
         source: 's',
       },
     ])).toThrow(/id/u)
+    expect((): KnownDifference[] => parseKnownDifferences([
+      fileEntry({
+        rust_expected: undefined,
+      }),
+    ])).toThrow(/rust_expected/u)
+  })
+
+  it('rejects a rust_expected that is not valid JSON', () => {
+    expect((): KnownDifference[] => parseKnownDifferences([
+      fileEntry({
+        rust_expected: '{ nope',
+      }),
+    ])).toThrow(/rust_expected.*valid JSON/u)
   })
 
   it('rejects duplicate entries with the same case, id and pointer', () => {
-    const entry: Record<string, unknown> = {
-      case: 'storage/a',
-      id: 1,
-      pointer: '/result/x',
-      reason: 'r',
-      source: 'S1',
-    }
+    const entry: Record<string, unknown> = fileEntry({})
 
     expect((): KnownDifference[] => parseKnownDifferences([entry, { ...entry }]))
       .toThrow(/duplicate entry storage\/a 1 \/result\/x/u)
@@ -119,6 +145,7 @@ describe('compare known differences', () => {
       caseName: 'storage/a',
       requestId: null,
       pointer: '',
+      rustExpected: 'null',
       reason: 'r',
       source: 'S1',
     })).toBe('storage/a null ')
@@ -149,5 +176,69 @@ describe('compare known differences', () => {
       id: null,
     })).toBeNull()
     expect(requestIdOfLine('not json')).toBeNull()
+  })
+
+  it('matches the expected Rust value at the entry pointer', () => {
+    const line: unknown = JSON.parse(JSON.stringify({
+      t: 'result',
+      id: 2,
+      result: {
+        stored: false,
+        ephemeral: false,
+      },
+    }))
+
+    expect(rustExpectedMatches({
+      ...entry,
+      pointer: '/result/stored',
+      rustExpected: 'false',
+    }, line)).toBe(true)
+    expect(rustExpectedMatches({
+      ...entry,
+      pointer: '/result/stored',
+      rustExpected: 'true',
+    }, line)).toBe(false)
+    expect(rustExpectedMatches({
+      ...entry,
+      pointer: '/result/missing',
+      rustExpected: 'false',
+    }, line)).toBe(false)
+    expect(rustExpectedMatches({
+      ...entry,
+      pointer: '/result',
+      rustExpected: '{"ephemeral":false,"stored":false}',
+    }, line)).toBe(true)
+  })
+
+  it('checks the whole Rust line when the entry pointer is empty', () => {
+    const line: Record<string, unknown> = {
+      t: 'result',
+      id: 6,
+      result: null,
+    }
+
+    expect(rustExpectedMatches({
+      ...entry,
+      pointer: '',
+      rustExpected: JSON.stringify(line),
+    }, line)).toBe(true)
+    expect(rustExpectedMatches({
+      ...entry,
+      pointer: '',
+      rustExpected: JSON.stringify({
+        ...line,
+        result: {
+          stored: true,
+        },
+      }),
+    }, line)).toBe(false)
+    expect(rustExpectedMatches({
+      ...entry,
+      pointer: '',
+      rustExpected: JSON.stringify({
+        t: 'result',
+        id: 6,
+      }),
+    }, line)).toBe(false)
   })
 })

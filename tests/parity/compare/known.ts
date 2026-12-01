@@ -3,14 +3,21 @@ import {
   isRecord,
   readNumber,
   readString,
+  thrownText,
 } from '@tests/parity/oracle/protocol'
 
 export interface KnownDifference {
   caseName: string
   requestId: number | null
   pointer: string
+  rustExpected: string
   reason: string
   source: string
+}
+
+interface PointerValue {
+  found: boolean
+  value: unknown
 }
 
 function requiredString(entry: unknown, key: string): string {
@@ -21,6 +28,23 @@ function requiredString(entry: unknown, key: string): string {
   }
 
   return value
+}
+
+function requiredJsonText(entry: unknown, key: string): string {
+  const text: string = requiredString(entry, key)
+
+  try {
+    JSON.parse(text)
+  } catch (err: unknown) {
+    throw new Error(
+      `known-differences: entry "${key}" must be valid JSON: ${thrownText(err)}`,
+      {
+        cause: err,
+      },
+    )
+  }
+
+  return text
 }
 
 function knownDifferenceOf(entry: unknown): KnownDifference {
@@ -39,6 +63,7 @@ function knownDifferenceOf(entry: unknown): KnownDifference {
     caseName: requiredString(entry, 'case'),
     requestId,
     pointer: requiredString(entry, 'pointer'),
+    rustExpected: requiredJsonText(entry, 'rust_expected'),
     reason: requiredString(entry, 'reason'),
     source: requiredString(entry, 'source'),
   }
@@ -85,4 +110,86 @@ export function entryMatches(
 
 export function requestIdOfLine(line: unknown): number | null {
   return readNumber(field(line, 'id'))
+}
+
+function unescapeToken(token: string): string {
+  return token.replace(/~1/gu, '/').replace(/~0/gu, '~')
+}
+
+function pointerTokens(pointer: string): string[] {
+  if (pointer === '') {
+    return []
+  }
+
+  return pointer.split('/').slice(1).map(unescapeToken)
+}
+
+function tokenChild(source: unknown, token: string): PointerValue {
+  if (isRecord(source) && Object.hasOwn(source, token)) {
+    return {
+      found: true,
+      value: source[token],
+    }
+  }
+
+  if (Array.isArray(source)) {
+    const index: number = Number(token)
+
+    if (Number.isInteger(index) && index >= 0 && index < source.length) {
+      return {
+        found: true,
+        value: source[index],
+      }
+    }
+  }
+
+  return {
+    found: false,
+    value: undefined,
+  }
+}
+
+function valueAtPointer(source: unknown, pointer: string): PointerValue {
+  let current: unknown = source
+
+  for (const token of pointerTokens(pointer)) {
+    const child: PointerValue = tokenChild(current, token)
+
+    if (!child.found) {
+      return child
+    }
+
+    current = child.value
+  }
+
+  return {
+    found: true,
+    value: current,
+  }
+}
+
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) {
+    return `[${value.map(canonicalJson).join(',')}]`
+  }
+
+  if (isRecord(value)) {
+    const parts: string[] = Object.keys(value).sort()
+      .map((key: string): string => `${JSON.stringify(key)}:${canonicalJson(value[key])}`)
+
+    return `{${parts.join(',')}}`
+  }
+
+  if (value === undefined) {
+    return 'null'
+  }
+
+  return JSON.stringify(value)
+}
+
+export function rustExpectedMatches(entry: KnownDifference, rustLine: unknown): boolean {
+  const expected: unknown = JSON.parse(entry.rustExpected)
+  const actual: PointerValue = valueAtPointer(rustLine, entry.pointer)
+
+  return actual.found && canonicalJson(actual.value) === canonicalJson(expected)
 }

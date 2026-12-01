@@ -216,6 +216,7 @@ describe('compare runner known differences', () => {
         case: 'storage/x',
         id: 1,
         pointer: '',
+        rust_expected: 'null',
         reason: 'r',
         source: 'S1',
       },
@@ -225,6 +226,7 @@ describe('compare runner known differences', () => {
         caseName: 'storage/x',
         requestId: 1,
         pointer: '',
+        rustExpected: 'null',
         reason: 'r',
         source: 'S1',
       },
@@ -236,6 +238,7 @@ describe('compare runner known differences', () => {
       caseName: 'storage/a',
       requestId: 1,
       pointer: '',
+      rustExpected: 'null',
       reason: 'r1',
       source: 'S1',
     }
@@ -243,6 +246,7 @@ describe('compare runner known differences', () => {
       caseName: 'storage/b',
       requestId: 2,
       pointer: '/result/x',
+      rustExpected: 'true',
       reason: 'r2',
       source: 'S2',
     }

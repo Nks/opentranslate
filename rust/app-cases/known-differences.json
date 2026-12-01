@@ -1,51 +1,186 @@
 [
   {
-    "case": "storage/settings-update-unknown-provider-id",
-    "id": 1,
-    "pointer": "",
-    "reason": "the shipped oracle drops a provider id the registry does not know from a settings patch and resolves; the core rejects the same patch with `Unknown provider: bogus` at the boundary",
-    "source": "ADR-016"
+    "case": "storage/oracle-errors-vault-after-boot",
+    "id": 4,
+    "pointer": "/data/google",
+    "rust_expected": "{\"lastUpdated\":\"2023-11-14T22:13:20.000Z\"}",
+    "reason": "keys live in the OS keystore, so the core's secrets.json carries metadata only; the oracle file carries the Electron safeStorage cipher field",
+    "source": "ADR-005, S8"
   },
   {
-    "case": "storage/secrets-unknown-provider-id",
-    "id": 1,
-    "pointer": "",
-    "reason": "the shipped oracle stores a secret for any provider id; the core rejects the set with `Unknown provider: bogus` at the boundary",
-    "source": "ADR-016"
+    "case": "storage/secrets-set-and-test-persisted",
+    "id": 6,
+    "pointer": "/data/google",
+    "rust_expected": "{\"lastUpdated\":\"2023-11-14T22:14:20.000Z\"}",
+    "reason": "keys live in the OS keystore, so the core's secrets.json carries metadata only; the oracle file carries the Electron safeStorage cipher field, which the core never decrypts",
+    "source": "ADR-005, S8"
   },
   {
-    "case": "storage/secrets-unknown-provider-id",
+    "case": "storage/secrets-empty-secret-retest",
     "id": 2,
-    "pointer": "/result/present",
-    "reason": "with the rejected set nothing was stored, so the core answers present false; the oracle answers true",
-    "source": "ADR-016"
-  },
-  {
-    "case": "storage/secrets-unknown-provider-id",
-    "id": 3,
-    "pointer": "/data/bogus",
-    "reason": "the core never writes the bogus entry into secrets.json; the oracle file carries it",
-    "source": "ADR-016"
+    "pointer": "/result/stored",
+    "rust_expected": "false",
+    "reason": "saving an empty API key removes the stored key, so the core answers stored false; the shipped vault stores the empty secret and answers stored true",
+    "source": "S21"
   },
   {
     "case": "storage/secrets-empty-secret-retest",
     "id": 3,
-    "pointer": "/result/present",
-    "reason": "owner decision: an empty secret removes the stored key, so presence reports false; the shipped vault stores the empty secret and reports present true",
+    "pointer": "/result",
+    "rust_expected": "{\"present\":false,\"lastUpdated\":null}",
+    "reason": "with the key removed nothing is stored, so the core answers present false with no timestamp; the shipped vault still reports the empty secret as present",
     "source": "S21"
   },
   {
     "case": "storage/secrets-empty-secret-retest",
     "id": 4,
-    "pointer": "/data/google",
+    "pointer": "/data",
+    "rust_expected": "{}",
     "reason": "removing the key deletes the secrets.json entry in the core; the shipped file keeps the entry with an empty cipher",
     "source": "S21"
   },
   {
-    "case": "storage/secrets-set-and-test-persisted",
+    "case": "storage/secrets-seed-corrupt-file",
+    "id": 2,
+    "pointer": "",
+    "rust_expected": "{\"t\":\"result\",\"id\":2,\"result\":{\"present\":false,\"lastUpdated\":null}}",
+    "reason": "a corrupt secrets.json is quarantined and rebuilt, so the core answers this call; today's app fails it with the JSON parse error",
+    "source": "MAP triage, ADR-016"
+  },
+  {
+    "case": "storage/secrets-seed-corrupt-file",
+    "id": 3,
+    "pointer": "",
+    "rust_expected": "{\"t\":\"result\",\"id\":3,\"result\":{\"stored\":true,\"ephemeral\":false}}",
+    "reason": "a corrupt secrets.json is quarantined and rebuilt, so the core answers this call; today's app fails it with the JSON parse error",
+    "source": "MAP triage, ADR-016"
+  },
+  {
+    "case": "storage/secrets-seed-corrupt-file",
+    "id": 5,
+    "pointer": "",
+    "rust_expected": "{\"t\":\"result\",\"id\":5,\"result\":{\"present\":true,\"lastUpdated\":\"2023-11-14T22:13:20.000Z\"}}",
+    "reason": "a corrupt secrets.json is quarantined and rebuilt, so the core answers this call; today's app fails it with the JSON parse error",
+    "source": "MAP triage, ADR-016"
+  },
+  {
+    "case": "storage/secrets-seed-corrupt-file",
     "id": 6,
-    "pointer": "/data/google/cipher",
-    "reason": "keys live in the OS keystore, so the core's secrets.json carries metadata only; the oracle file carries the Electron safeStorage cipher field, which the core never decrypts",
-    "source": "ADR-005, S8"
+    "pointer": "",
+    "rust_expected": "{\"t\":\"dump\",\"id\":6,\"what\":\"secrets\",\"data\":{\"google\":{\"lastUpdated\":\"2023-11-14T22:13:20.000Z\"}}}",
+    "reason": "a corrupt secrets.json is quarantined and rebuilt, so the core dumps the rebuilt file; today's app fails the dump with the JSON parse error",
+    "source": "MAP triage, ADR-016"
+  },
+  {
+    "case": "storage/secrets-set-proto-id",
+    "id": 1,
+    "pointer": "",
+    "rust_expected": "{\"t\":\"error\",\"id\":1,\"category\":\"unknown\",\"name\":\"Error\",\"message\":\"Unknown provider: __proto__\",\"app_text\":\"Unknown provider: __proto__\",\"detail\":null,\"rendered\":\"[unknown] Error: Unknown provider: __proto__\"}",
+    "reason": "the core rejects a provider id the registry does not know, such as __proto__, at the boundary; today's app stores against the polluted prototype object and answers success",
+    "source": "MAP triage, ADR-016"
+  },
+  {
+    "case": "storage/secrets-set-proto-id",
+    "id": 2,
+    "pointer": "",
+    "rust_expected": "{\"t\":\"error\",\"id\":2,\"category\":\"unknown\",\"name\":\"Error\",\"message\":\"Unknown provider: __proto__\",\"app_text\":\"Unknown provider: __proto__\",\"detail\":null,\"rendered\":\"[unknown] Error: Unknown provider: __proto__\"}",
+    "reason": "the rejected set stored nothing, so the core answers the get with the same rejection; today's app reads the prototype pollution back and answers present true",
+    "source": "MAP triage, ADR-016"
+  },
+  {
+    "case": "storage/secrets-set-proto-id",
+    "id": 4,
+    "pointer": "/data",
+    "rust_expected": "null",
+    "reason": "the rejection wrote no secrets file, so the core dumps null; today's app wrote a file and dumps the empty object",
+    "source": "MAP triage, ADR-016"
+  },
+  {
+    "case": "storage/secrets-unknown-provider-id",
+    "id": 1,
+    "pointer": "",
+    "rust_expected": "{\"t\":\"error\",\"id\":1,\"category\":\"unknown\",\"name\":\"Error\",\"message\":\"Unknown provider: bogus\",\"app_text\":\"Unknown provider: bogus\",\"detail\":null,\"rendered\":\"[unknown] Error: Unknown provider: bogus\"}",
+    "reason": "the core rejects a provider id the registry does not know, such as bogus, at the boundary; today's app stores a secret for any provider id",
+    "source": "MAP triage, ADR-016"
+  },
+  {
+    "case": "storage/secrets-unknown-provider-id",
+    "id": 2,
+    "pointer": "",
+    "rust_expected": "{\"t\":\"error\",\"id\":2,\"category\":\"unknown\",\"name\":\"Error\",\"message\":\"Unknown provider: bogus\",\"app_text\":\"Unknown provider: bogus\",\"detail\":null,\"rendered\":\"[unknown] Error: Unknown provider: bogus\"}",
+    "reason": "the rejected set stored nothing, so the core answers the get with the same rejection; today's app reports the bogus secret as present",
+    "source": "MAP triage, ADR-016"
+  },
+  {
+    "case": "storage/secrets-unknown-provider-id",
+    "id": 3,
+    "pointer": "/data",
+    "rust_expected": "null",
+    "reason": "the core never writes the bogus entry into secrets.json and no other secret was set, so the dump is null; the oracle file carries the bogus entry",
+    "source": "MAP triage, ADR-016"
+  },
+  {
+    "case": "storage/settings-seed-schema-version-2",
+    "id": 3,
+    "pointer": "",
+    "rust_expected": "{\"t\":\"error\",\"id\":3,\"category\":\"internal_app_error\",\"name\":\"AppError\",\"message\":\"Settings can't be saved: they were written by a newer version of OpenTranslate. schemaVersion 2\",\"app_text\":\"Settings can't be saved: they were written by a newer version of OpenTranslate.\",\"detail\":\"schemaVersion 2\",\"rendered\":\"[internal_app_error] AppError: Settings can't be saved: they were written by a newer version of OpenTranslate. schemaVersion 2\"}",
+    "reason": "a settings file from a newer version is read but never written, so the core refuses the update with an error; today's app saves the settings it understands",
+    "source": "S21"
+  },
+  {
+    "case": "storage/settings-seed-schema-version-2",
+    "id": 4,
+    "pointer": "/data",
+    "rust_expected": "{\"schemaVersion\":2,\"app\":{\"launchAtStartup\":false,\"theme\":\"dark\",\"defaultTargetLanguage\":null,\"debounceMs\":350,\"historyEnabled\":true,\"historyRetentionMode\":\"forever\",\"showTray\":true,\"closeBehavior\":\"ask\",\"shortcuts\":{\"quickTranslate\":\"CommandOrControl+C+C\",\"openMain\":\"CommandOrControl+Shift+T\",\"quickTranslateEnabled\":true},\"advanced\":{\"requestTimeoutMs\":15000},\"activeProvider\":{\"providerId\":null,\"sourceSelection\":{\"mode\":\"auto\"},\"targetLanguage\":null},\"targetHistory\":[\"es\"]},\"providers\":{}}",
+    "reason": "a settings file from a newer version is never rewritten, so the dump still shows schemaVersion 2 and an empty providers map; today's app rewrote the file down to schemaVersion 1",
+    "source": "S21"
+  },
+  {
+    "case": "storage/history-delete",
+    "id": 6,
+    "pointer": "",
+    "rust_expected": "{\"t\":\"result\",\"id\":6,\"result\":null}",
+    "reason": "a null payload on a channel whose handler destructures properties throws a TypeError in today's app; the core answers it as the empty request, a void success",
+    "source": "CONTRACT 9"
+  },
+  {
+    "case": "storage/history-list-null-payload",
+    "id": 2,
+    "pointer": "",
+    "rust_expected": "{\"t\":\"result\",\"id\":2,\"result\":[{\"id\":\"5f7f0d2a-0000-4000-8000-000000000001\",\"sourceText\":\"Hello world\",\"translatedText\":\"Hola mundo\",\"sourceLanguageCode\":\"en\",\"targetLanguageCode\":\"es\",\"provider\":\"libretranslate\",\"createdAt\":\"2023-11-14T22:13:20.000Z\"}]}",
+    "reason": "a null payload on a channel whose handler reads properties throws a TypeError in today's app; the core answers it as the empty request, the list with default paging",
+    "source": "CONTRACT 9"
+  },
+  {
+    "case": "storage/history-search-limits-and-null-payload",
+    "id": 6,
+    "pointer": "",
+    "rust_expected": "{\"t\":\"result\",\"id\":6,\"result\":[]}",
+    "reason": "a null payload on a channel whose handler reads properties throws a TypeError in today's app; the core answers it as the empty request, an empty search result",
+    "source": "CONTRACT 9"
+  },
+  {
+    "case": "storage/history-toggle-invalid-values",
+    "id": 3,
+    "pointer": "",
+    "rust_expected": "{\"t\":\"error\",\"id\":3,\"category\":\"unknown\",\"name\":\"Error\",\"message\":\"Invalid settings update at app.historyEnabled: Invalid input: expected boolean, received undefined\",\"app_text\":\"Invalid settings update at app.historyEnabled: \",\"detail\":\"Invalid input: expected boolean, received undefined\",\"rendered\":\"[unknown] Error: Invalid settings update at app.historyEnabled: Invalid input: expected boolean, received undefined\"}",
+    "reason": "a null payload on a channel whose handler destructures properties throws a TypeError in today's app; the core answers it as the empty request, a validation error on the missing field",
+    "source": "CONTRACT 9"
+  },
+  {
+    "case": "storage/settings-update-null-payload",
+    "id": 1,
+    "pointer": "",
+    "rust_expected": "{\"t\":\"result\",\"id\":1,\"result\":{\"app\":{\"launchAtStartup\":false,\"theme\":\"system\",\"defaultTargetLanguage\":null,\"debounceMs\":350,\"historyEnabled\":true,\"historyRetentionMode\":\"forever\",\"showTray\":true,\"closeBehavior\":\"ask\",\"shortcuts\":{\"quickTranslate\":\"CommandOrControl+C+C\",\"openMain\":\"CommandOrControl+Shift+T\",\"quickTranslateEnabled\":true},\"advanced\":{\"requestTimeoutMs\":15000},\"activeProvider\":{\"providerId\":null,\"sourceSelection\":{\"mode\":\"auto\"},\"targetLanguage\":null},\"targetHistory\":[]},\"providers\":{\"google\":{\"enabled\":false,\"authMode\":\"service-account\",\"projectId\":\"\",\"credentialsJsonPath\":\"\",\"apiKey\":null,\"edition\":\"basic\",\"location\":null,\"requestTimeoutMs\":15000},\"libretranslate\":{\"enabled\":false,\"endpoint\":\"https://libretranslate.com\",\"apiKey\":null,\"requestTimeoutMs\":15000,\"allowSelfSignedTls\":false}}}}",
+    "reason": "a null payload on a channel whose handler reads properties throws a TypeError in today's app; the core answers it as the empty request, the settings with an empty patch applied",
+    "source": "CONTRACT 9"
+  },
+  {
+    "case": "storage/settings-update-null-payload",
+    "id": 2,
+    "pointer": "/data",
+    "rust_expected": "{\"schemaVersion\":1,\"app\":{\"launchAtStartup\":false,\"theme\":\"system\",\"defaultTargetLanguage\":null,\"debounceMs\":350,\"historyEnabled\":true,\"historyRetentionMode\":\"forever\",\"showTray\":true,\"closeBehavior\":\"ask\",\"shortcuts\":{\"quickTranslate\":\"CommandOrControl+C+C\",\"openMain\":\"CommandOrControl+Shift+T\",\"quickTranslateEnabled\":true},\"advanced\":{\"requestTimeoutMs\":15000},\"activeProvider\":{\"providerId\":null,\"sourceSelection\":{\"mode\":\"auto\"},\"targetLanguage\":null},\"targetHistory\":[]},\"providers\":{\"google\":{\"enabled\":false,\"authMode\":\"service-account\",\"projectId\":\"\",\"credentialsJsonPath\":\"\",\"apiKey\":null,\"edition\":\"basic\",\"location\":null,\"requestTimeoutMs\":15000},\"libretranslate\":{\"enabled\":false,\"endpoint\":\"https://libretranslate.com\",\"apiKey\":null,\"requestTimeoutMs\":15000,\"allowSelfSignedTls\":false}}}",
+    "reason": "the core answered the empty request and wrote the settings file, so the dump carries it; today's app threw before writing anything and dumps null",
+    "source": "CONTRACT 9"
   }
 ]
