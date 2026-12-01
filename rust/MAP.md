@@ -149,6 +149,8 @@ Packaging note (2026-12-01): the core's cargo feature `parity-harness` (endpoint
 
 Translation channels, final read (2026-12-01, MERGE): core/providers.rs ~64 falls back to null where handlers.ts uses the descriptor's defaultSettings (unreachable: the settings merge fills every registered provider's slice).
 
+Flaky test (2026-12-01, my gate on b86126a): tests/unit/parity/oracle-bundle.test.ts "removes the boot userData directory on SIGTERM" failed once in the full `pnpm test` run (`SyntaxError: Unexpected end of JSON input` at tests/unit/parity/oracle-lines.ts:53 via oracle-bundle.test.ts:206: an empty stdout read), then passed 5 of 5 runs alone. Load-dependent: the test parses a line before the child wrote one. Fix later: wait for a complete line (or the data_dir side-channel line) before sending SIGTERM.
+
 Harness provider lines, final read (2026-12-01, MERGE, 2f28ed0): follow-ups: (1) Google service-account mode with no fake running: Rust blocks on the API host before the token request (rust/app/src/http/provider.rs:137 runs before the auth headers at :150), Node blocks on oauth2.googleapis.com first; no case covers it yet: add a case and align the block order. (2) `cargo build --workspace` unifies `parity-harness` into ffi: ship builds use `-p opentranslate-ffi` / `-p` per app (packaging note above).
 
 Oracle error split, final read (2026-12-01, MERGE): follow-up: tests/parity/oracle/protocol.ts `splitAppErrorDetail` (marker loop, about line 108) is not anchored: accept a marker only when its index equals `message.indexOf(': ')` (provider ids have no colon), so a caught text or a scripted provider body containing a marker cannot be split inside the detail. Only false failures, never a false pass; no current case triggers it.

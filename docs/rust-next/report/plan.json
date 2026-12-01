@@ -75,6 +75,7 @@
     "H4",
     "O5",
     "H5",
+    "O6",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -641,6 +642,18 @@
         1
       ],
       "mr": "https://github.com/Nks/opentranslate/commit/2f28ed0d43e769cbc8d486670c19f91321b30558"
+    },
+    {
+      "id": "O6",
+      "ticket": "RN-06",
+      "title": "Comparison rules: app-authored plain errors, switch error string",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "mr": "https://github.com/Nks/opentranslate/commit/b3753e02b4147f61b89dea2ee755532725e59d8a",
+      "criteria": [
+        1,
+        1
+      ]
     },
     {
       "id": "O5",
