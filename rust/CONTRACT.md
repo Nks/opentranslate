@@ -525,6 +525,13 @@ documents:
 {"t":"call","id":23,"channel":"document:reveal","args":null}
 ```
 
+Document lines (2026-12-01). Files a case needs live under `<data>/docs/`, written by a line before the calls that use them; call arguments and dialog paths reach them through the `<data>` token, so both sides see their own directory.
+- `{"t":"file","path":"docs/notes.txt","text":"Hello"}` writes a UTF-8 file; `"size":N` instead of `"text"` creates a sparse file of N zero bytes (truncate, no allocation); `"dir":true` creates a directory; `"symlink":"docs/target"` creates a symlink whose target is that data-relative path. `path` is data-relative, starts with `docs/`, and contains no `..` segment; parents are created. Answers nothing on success; any other shape or a failed write answers `{"t":"error",...}` with an `oracle: ` text (section 9 oracle-local texts).
+- `document:pick` on the Rust side is what the UIs do (section 3.5 UI notes): `document_status()`, then the next queued `dialog` line: a cancel answers `null`; a path calls `document_select(path)` and answers its result. Neither side compares the dialog's filters here: they are UI-owned and the scenario layer checks them.
+- `document:reveal`: the oracle's `shell.showItemInFolder` stub writes `{"t":"reveal","id":N,"path":"<the path it was given>"}` before the call's terminal line; the Rust harness calls `document_reveal_target()` and writes the same effect line with the returned path, then answers `null` as the handler does. An error writes no reveal line.
+- `{"t":"dump","id":N,"what":"documents"}` answers `{"t":"dump","id":N,"documents":[...]}`: every entry under `<data>/docs/` sorted by data-relative path, each `{"path":"docs/...","kind":"file","size":N,"sha256":"<hex>"}`, `{"kind":"dir"}` or `{"kind":"symlink","target":"docs/..."}` (no `size`/`sha256` for those), so a case can prove an output's bytes, that no `.partial` file is left, and that a symlink's victim is unchanged.
+- Upload bodies are logged by the fake provider per multipart field (name, filename, value or byte length and sha256), never by boundary bytes (tests/parity/fake-provider/log.ts).
+
 quick-translate:
 ```json
 {"t":"clock","ms":1000}
