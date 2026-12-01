@@ -45,6 +45,7 @@
     "S1a",
     "D1",
     "O7",
+    "F3",
     "W1",
     "E1",
     "O2",
@@ -722,9 +723,9 @@
       "title": "UniFFI surface: storage, providers, translation",
       "status": "progress",
       "branch": "feature/rust-next",
-      "mr": null,
+      "mr": "https://github.com/Nks/opentranslate/commit/1faa1b20f782c4c7492068af88560129adfafd00",
       "criteria": [
-        0,
+        1,
         1
       ]
     },
