@@ -471,6 +471,18 @@
       ]
     },
     {
+      "id": "M1",
+      "ticket": "RN-22",
+      "title": "macOS: project and main window",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "mr": null,
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
       "id": "O3a",
       "ticket": "RN-06",
       "title": "Oracle follow-ups (pinned inputs, lock)",
