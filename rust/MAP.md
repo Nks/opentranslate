@@ -29,7 +29,7 @@ States: `open`, `claimed by <session> <date>`, `done (<commit>)`.
 |---|---|---|
 | RN-06 | Node oracle harness + fake providers | open |
 | RN-07 | Contract case corpus per channel, recorded twice | open |
-| RN-08 | rust-anything bridges + recordings for pure units | open |
+| RN-08 | rust-anything bridges + recordings for pure units: errors (done, 349736f), shortcuts (done, 5212a4d), documents formats (running). Not bridgeable (JS-shaped or types outside the unit): shared/providers, shared/translation, shared/schemas, most electron/services: proven by the contract replay instead. shared/capability-gate.ts has no production caller (CONTRACT correction 7): not ported. Bridgeable but depending on other units: electron/services/http (3), electron/providers/libretranslate (2), electron/services/documents (2), electron/main (5) | in progress |
 
 ## Wave 2 - Rust core (`rust/app`)
 
