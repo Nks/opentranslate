@@ -137,6 +137,8 @@ Known differences (Google token client, 2026-12-01, coordinator ruling, ADR-016)
 
 Compare runner, final read (2026-12-01): follow-up: a known-difference entry should also state what the Rust side must answer (`rust_expected`: the line, or the value at the pointer); today a whole-line entry (pointer "") accepts any Rust answer on that line. Known-difference matching takes the request id from the oracle line only.
 
+History absent/null fields, final read (2026-12-01, MERGE): follow-ups: rust/app/src/history/channels.rs:168 hard-codes the zod text "Invalid input: expected boolean, received undefined" instead of deriving it from settings/merge.rs:166 (DRY; confirm by replaying `history:toggle {}`); add a test for history:add with absent fields while history is disabled (TS returns null before binding).
+
 Settings store candidates (worker report, 2026-11-30; to triage once the store merges):
 
 1. `electron/main/pick-file.ts:61` - `ENOENT` maps to `permission-denied`; a missing file is reported as a permission problem.

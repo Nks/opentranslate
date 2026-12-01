@@ -67,6 +67,7 @@
     "C10",
     "C12",
     "H2",
+    "C14",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -613,11 +614,12 @@
       "ticket": "RN-13",
       "title": "History: absent and null fields as today",
       "status": "progress",
-      "branch": "rn/histabsent",
+      "branch": "feature/rust-next",
       "criteria": [
-        0,
+        1,
         1
-      ]
+      ],
+      "mr": "https://github.com/Nks/opentranslate/commit/565a8d124b61ccf82ac1d067587c9789f4d8b9a9"
     },
     {
       "id": "RN-06",
