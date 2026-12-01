@@ -433,6 +433,30 @@
       "branch": "feature/rust-next"
     },
     {
+      "id": "F4",
+      "ticket": "RN-21",
+      "title": "UniFFI round 2: documents, quick-translate, threading",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "mr": null,
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "Q2",
+      "ticket": "RN-19",
+      "title": "Core: quick-translate orchestration",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "mr": null,
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
       "id": "O3a",
       "ticket": "RN-06",
       "title": "Oracle follow-ups (pinned inputs, lock)",
