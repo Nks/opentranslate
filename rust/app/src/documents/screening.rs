@@ -25,7 +25,6 @@ pub(crate) struct SourceDocument {
     pub(crate) path: String,
     pub(crate) file_name: String,
     pub(crate) extension: String,
-    pub(crate) size_bytes: u64,
 }
 
 #[derive(Debug)]
@@ -147,7 +146,7 @@ fn open_source(file_path: &str) -> Result<OpenedSource, CoreError> {
     assert_usable_source(&opened)?;
     Ok(OpenedSource {
         handle,
-        document: describe(real_path, opened.len()),
+        document: describe(real_path),
     })
 }
 
@@ -207,7 +206,7 @@ fn assert_usable_source(stats: &fs::Metadata) -> Result<(), CoreError> {
     Ok(())
 }
 
-fn describe(real_path: String, size_bytes: u64) -> SourceDocument {
+fn describe(real_path: String) -> SourceDocument {
     let file_name = node_basename(&real_path).to_owned();
     let extension = normalize_document_extension(node_extname(&real_path))
         .ok()
@@ -217,7 +216,6 @@ fn describe(real_path: String, size_bytes: u64) -> SourceDocument {
         path: real_path,
         file_name,
         extension,
-        size_bytes,
     }
 }
 

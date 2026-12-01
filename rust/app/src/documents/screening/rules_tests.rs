@@ -17,7 +17,6 @@ fn document_with(extension: &str) -> SourceDocument {
         path: "/docs/report.pdf".to_owned(),
         file_name: "report.pdf".to_owned(),
         extension: extension.to_owned(),
-        size_bytes: 10,
     }
 }
 

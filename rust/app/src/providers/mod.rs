@@ -19,7 +19,9 @@ mod test_support;
 
 use crate::error::CoreError;
 
-pub(crate) use contract::{ProviderTranslationInput, TranslationProvider};
+pub(crate) use contract::{
+    DocumentTranslationInput, ProviderTranslationInput, TranslationProvider,
+};
 pub(crate) use descriptor::{AdapterDeps, ProviderDescriptor, SecretReader};
 pub(crate) use google::Sleeper;
 pub(crate) use registry::ProviderRegistry;

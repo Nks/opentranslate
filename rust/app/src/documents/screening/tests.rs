@@ -49,7 +49,6 @@ fn inspect_resolves_regular_file_to_real_path_name_and_extension() {
     assert_eq!(document.path, file_path);
     assert_eq!(document.file_name, "Report.PDF");
     assert_eq!(document.extension, ".pdf");
-    assert_eq!(document.size_bytes, 9);
 }
 
 #[test]
@@ -130,8 +129,7 @@ fn inspect_rejects_above_the_limit_and_accepts_exactly_at_it() {
     assert_eq!(error.category(), ErrorCategory::UnsupportedDocumentType);
     assert!(message(&error).contains("50 MiB"));
 
-    let document = inspect_source_document(&limit, &formats()).expect("at limit");
-    assert_eq!(document.size_bytes, MAX_DOCUMENT_UPLOAD_BYTES);
+    inspect_source_document(&limit, &formats()).expect("at limit");
 }
 
 #[test]

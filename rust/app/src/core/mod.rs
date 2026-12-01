@@ -1,13 +1,16 @@
 //! The single `Core` entry point for the channels of CONTRACT section 3,
 //! built once from the injected dependencies of section 8: the storage
-//! channels plus the provider, language and translation channels, with the
-//! orchestrator sequencing, the per-provider language cache and the main-side
-//! selection living as this object's state.
+//! channels plus the provider, language, translation and document channels,
+//! with the orchestrator sequencing, the per-provider language cache, the
+//! main-side selection and the document selection and last output path
+//! living as this object's state.
 
 #![allow(clippy::module_name_repetitions)]
 
 mod catalog;
 mod deps;
+mod document_payload;
+mod documents;
 mod events;
 mod history;
 mod providers;
@@ -26,7 +29,7 @@ use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::atomic::AtomicU64;
 
-use crate::deps::{Clock, CoreEvents, Sleeper};
+use crate::deps::{Clock, CoreEvents, IdSource, Sleeper};
 use crate::error::CoreError;
 use crate::history::{HistoryService, SettingsStore as HistorySettings};
 use crate::providers::{ProviderRegistry, TranslationProvider};
@@ -40,8 +43,9 @@ use deps::{SharedClock, SharedDataDir};
 
 /// One object owning one settings store, one history service, one secrets
 /// service, the provider registry with its active adapter, the language
-/// cache, the main-side selection and the settings-side event sink; every
-/// channel is one method on it.
+/// cache, the main-side selection, the document allowlist selection and last
+/// output path, and the settings-side event sink; every channel is one
+/// method on it.
 pub struct Core {
     settings: Arc<SettingsStore>,
     history: HistoryService,
@@ -51,6 +55,7 @@ pub struct Core {
     registry: ProviderRegistry,
     vault_read: Arc<dyn SecretRead>,
     clock: Arc<dyn Clock>,
+    ids: Arc<dyn IdSource>,
     sleeper: Arc<dyn Sleeper>,
     api_base_url_override: Option<String>,
     token_url_override: Option<String>,
@@ -59,14 +64,17 @@ pub struct Core {
     current_controller: Mutex<Option<translation::Controller>>,
     language_cache: Mutex<HashMap<String, Vec<Language>>>,
     current_selection: Mutex<Selection>,
+    document_selection: Mutex<Option<documents::DocumentSelection>>,
+    document_last_output: Mutex<Option<String>>,
 }
 
 impl Core {
     /// Builds the services over the injected set: the settings store and the
     /// history service share the caller's clock and data directory, the
-    /// history service reads settings through the core's own store, and the
+    /// history service reads settings through the core's own store, the
     /// provider channels read secrets through the same vault the secrets
-    /// channels write.
+    /// channels write, and the document channels stamp their partial file
+    /// names from the injected id source.
     ///
     /// # Errors
     /// A provider registry that cannot hold the shipped descriptors; the
@@ -112,7 +120,12 @@ impl Core {
             platform,
         ));
         let settings_seam: Arc<dyn HistorySettings> = settings.clone();
-        let history = HistoryService::new(&data_root, settings_seam, Arc::clone(&clock), ids);
+        let history = HistoryService::new(
+            &data_root,
+            settings_seam,
+            Arc::clone(&clock),
+            Arc::clone(&ids),
+        );
         let vault = Arc::new(vault);
         Ok(Self {
             settings: Arc::clone(&settings),
@@ -123,6 +136,7 @@ impl Core {
             registry: crate::providers::builtin_provider_registry()?,
             vault_read: vault as Arc<dyn SecretRead>,
             clock,
+            ids,
             sleeper,
             api_base_url_override,
             token_url_override,
@@ -131,6 +145,8 @@ impl Core {
             current_controller: Mutex::new(None),
             language_cache: Mutex::new(HashMap::new()),
             current_selection: Mutex::new(initial_selection()),
+            document_selection: Mutex::new(None),
+            document_last_output: Mutex::new(None),
         })
     }
 }
