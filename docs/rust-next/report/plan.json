@@ -668,6 +668,30 @@
       ]
     },
     {
+      "id": "O7",
+      "ticket": "RN-07",
+      "title": "Oracle document lines and document corpus",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "mr": null,
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "F3",
+      "ticket": "RN-21",
+      "title": "UniFFI surface: storage, providers, translation",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "mr": null,
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
       "id": "H3",
       "ticket": "RN-06",
       "title": "Storage comparison green (53 cases, 0 unexplained differences)",
