@@ -87,6 +87,7 @@
     "M2",
     "L1",
     "M3",
+    "P2",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -516,9 +517,9 @@
       "title": "Oracle follow-ups: anchored split, deterministic test",
       "status": "progress",
       "branch": "feature/rust-next",
-      "mr": null,
+      "mr": "https://github.com/Nks/opentranslate/commit/202bfa9a0c6d674d61df2a331748c068ee216641",
       "criteria": [
-        0,
+        1,
         1
       ]
     },
