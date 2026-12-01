@@ -3,7 +3,7 @@
 ## Hand-back (2026-11-30 20:26, work paused on the worker backend)
 - Done in feature/rust-next (pushed, head 29cf00c, every gate green on a clean checkout): behavior inventory, verified research, core API contract, 125 UI scenarios, build image, cargo workspace, fake provider, Node oracle (storage channels + follow-ups), unit ports shared/errors (790 cases), shared/shortcuts (501), shared/documents (587), core data types and error model, core history store.
 - Paused, partial work kept in its worktree: settings store (.worktrees/rn-settings, 22 files, stopped at 73% context), fold of the unit ports into the core (.worktrees/rn-fold, round 2 edits), oracle provider slice (nothing written yet; brief ready).
-- Waits on someone outside: the worker model backend (gateway up, model answers `litellm 500 Connection error` since about 20:10). One timed check at 21:05 probes it; when it answers, relaunch the three runs above and the history store review, and re-arm the loops.
+- Waits on someone outside: the worker model backend (gateway up, model answers `litellm 500 Connection error` since about 20:10). One timed check at 21:05 (job 39fa9440, one-shot) probes it; when it answers, relaunch the three runs above and the history store review, and re-arm the loops.
 - Waits on the owner: Q9, Q12 to Q18 below; confirm the coordinator defaults ADR-011 to ADR-015.
 - Loops stopped 20:26.
 
@@ -86,8 +86,7 @@ Worktrees: `.worktrees/rn-<slug>` (self-ignoring `.worktrees/.gitignore`), all a
 - Image translator/dev:1 (3.3 GB): Rust 1.100.1, rustfmt 1.11.0, clippy 0.1.100, Node 24.22.3, pnpm 10.34.7, rust-anything 5.1.0, GTK 4.14.5, libadwaita 1.5.0. Container translator-tests, /home/nks/projects/translator mounted at /work.
 
 ## Loops
-- Memory re-read + test host probe: job 777f4557, at :13 and :43, armed 16:19, expires 2026-12-30.
-- Report refresh: job b2bc91ee, every 3 h at :27, armed 16:19.
+- Memory and report loops deleted 20:26 (idle on the worker backend). One-shot backend check: job 39fa9440 at 21:05.
 - MR loop: not armed - no per-task MRs (ADR-008).
 
 ## Interpretations (stated to the owner)
