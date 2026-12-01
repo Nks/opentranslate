@@ -83,6 +83,7 @@
     "H6",
     "Q2",
     "F4",
+    "M1",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -476,9 +477,9 @@
       "title": "macOS: project and main window",
       "status": "progress",
       "branch": "feature/rust-next",
-      "mr": null,
+      "mr": "https://github.com/Nks/opentranslate/commit/972315991dc4c2913c93e20fc1b45128894707aa",
       "criteria": [
-        0,
+        1,
         1
       ]
     },
