@@ -93,6 +93,20 @@ mod tests {
     }
 
     #[test]
+    fn parses_decimal_text_to_the_nearest_double() {
+        for text in [
+            "2.2250738585072011e-308",
+            "0.30000000000000004",
+            "1.7976931348623157e308",
+            "5e-324",
+        ] {
+            let parsed: JsNumber = serde_json::from_str(text).unwrap();
+            let expected: f64 = text.parse().unwrap();
+            assert_eq!(parsed.value().to_bits(), expected.to_bits(), "{text}");
+        }
+    }
+
+    #[test]
     fn integral_stays_an_integer_number_in_a_value() {
         #[derive(serde::Serialize, serde::Deserialize)]
         struct Holder {

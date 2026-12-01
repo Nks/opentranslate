@@ -1,5 +1,7 @@
 pub mod error;
 pub mod history;
+#[doc(hidden)]
+pub mod ported;
 pub mod types;
 
 pub use error::{CoreError, ErrorParts};
