@@ -82,6 +82,7 @@
     "Q1",
     "H6",
     "Q2",
+    "F4",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -439,9 +440,9 @@
       "title": "UniFFI round 2: documents, quick-translate, threading",
       "status": "progress",
       "branch": "feature/rust-next",
-      "mr": null,
+      "mr": "https://github.com/Nks/opentranslate/commit/7be60b34d27b62e5aeea526b8580928dc306b426",
       "criteria": [
-        0,
+        1,
         1
       ]
     },
@@ -454,6 +455,18 @@
       "mr": "https://github.com/Nks/opentranslate/commit/6ab0cf171bb6ad0092c050d26387b4d4002d5204",
       "criteria": [
         1,
+        1
+      ]
+    },
+    {
+      "id": "L1",
+      "ticket": "RN-26",
+      "title": "Linux: main window",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "mr": null,
+      "criteria": [
+        0,
         1
       ]
     },
