@@ -525,6 +525,18 @@
       ]
     },
     {
+      "id": "O8",
+      "ticket": "RN-07",
+      "title": "Oracle quick-translate lines and corpus",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "mr": null,
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
       "id": "M1",
       "ticket": "RN-22",
       "title": "macOS: project and main window",
