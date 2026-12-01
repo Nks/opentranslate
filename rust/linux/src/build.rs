@@ -62,16 +62,28 @@ fn build_header() -> (HeaderWidgets, libadwaita::HeaderBar) {
     let source = Picker::searchable(copy::SOURCE_LABEL, copy::SEARCH_PLACEHOLDER);
     let swap = named_icon_button(ICON_SWAP, copy::SWAP_LABEL);
     let target = Picker::searchable(copy::TARGET_LABEL, copy::SEARCH_PLACEHOLDER);
+    let history = named_button(copy::NAV_HISTORY_LABEL, copy::NAV_HISTORY_ACCESSIBLE);
+    let documents = named_button(copy::NAV_DOCUMENTS_LABEL, copy::NAV_DOCUMENTS_ACCESSIBLE);
+    let settings = named_button(copy::NAV_SETTINGS_LABEL, copy::NAV_SETTINGS_ACCESSIBLE);
+    for button in [&history, &documents, &settings] {
+        button.add_css_class("flat");
+    }
     bar.pack_start(&provider.button);
     bar.pack_start(&source.button);
     bar.pack_start(&swap);
     bar.pack_start(&target.button);
+    bar.pack_end(&settings);
+    bar.pack_end(&documents);
+    bar.pack_end(&history);
     (
         HeaderWidgets {
             provider,
             source,
             swap,
             target,
+            history,
+            documents,
+            settings,
         },
         bar,
     )
@@ -213,7 +225,7 @@ fn build_empty_provider() -> EmptyProviderWidgets {
     }
 }
 
-fn build_banner() -> BannerWidgets {
+pub(crate) fn build_banner() -> BannerWidgets {
     let container = Box::new(gtk::Orientation::Horizontal, 8);
     container.set_margin_start(16);
     container.set_margin_end(16);

@@ -8,6 +8,8 @@ use opentranslate_core::{Core, CoreEvents, NoopCoreEvents};
 use crate::bridge::AsyncBridge;
 use crate::controller::TranslatorApp;
 use crate::deps;
+use crate::documents::{DocumentsWindow, GioFolderRevealer};
+use crate::history::{CoreHistoryPort, HistoryWindow};
 use crate::settings::SettingsWindow;
 
 const APPLICATION_ID: &str = "com.opentranslate.desktop";
@@ -17,6 +19,8 @@ struct Session {
     bridge: Rc<AsyncBridge>,
     window: RefCell<Option<Rc<TranslatorApp>>>,
     settings: RefCell<Option<Rc<SettingsWindow>>>,
+    history: RefCell<Option<Rc<HistoryWindow>>>,
+    documents: RefCell<Option<Rc<DocumentsWindow>>>,
 }
 
 pub fn run() -> glib::ExitCode {
@@ -41,6 +45,8 @@ pub fn run() -> glib::ExitCode {
         bridge,
         window: RefCell::new(None),
         settings: RefCell::new(None),
+        history: RefCell::new(None),
+        documents: RefCell::new(None),
     });
     let application =
         libadwaita::Application::new(Some(APPLICATION_ID), gtk::gio::ApplicationFlags::empty());
@@ -72,10 +78,107 @@ fn on_activate(session: &Rc<Session>, app: &libadwaita::Application) {
                 settings.show();
             });
     }
+    wire_nav_buttons(session, &translator, app);
     translator.boot();
     translator.window_present();
     translator.focus_input();
     *session.window.borrow_mut() = Some(translator);
+}
+
+fn wire_nav_buttons(
+    session: &Rc<Session>,
+    translator: &Rc<TranslatorApp>,
+    app: &libadwaita::Application,
+) {
+    {
+        let session_for_click = Rc::clone(session);
+        let translator_for_click = Rc::clone(translator);
+        translator
+            .widgets
+            .header
+            .settings
+            .connect_clicked(move |_| {
+                let settings = settings_window(&session_for_click, &translator_for_click);
+                settings.show();
+            });
+    }
+    {
+        let session_for_click = Rc::clone(session);
+        let translator_for_click = Rc::clone(translator);
+        let app_for_click = app.clone();
+        translator.widgets.header.history.connect_clicked(move |_| {
+            let history = history_window(&session_for_click, &translator_for_click, &app_for_click);
+            history.show_window();
+        });
+    }
+    {
+        let session_for_click = Rc::clone(session);
+        let translator_for_click = Rc::clone(translator);
+        let app_for_click = app.clone();
+        translator
+            .widgets
+            .header
+            .documents
+            .connect_clicked(move |_| {
+                let documents =
+                    documents_window(&session_for_click, &translator_for_click, &app_for_click);
+                documents.show_window();
+            });
+    }
+}
+
+fn history_window(
+    session: &Rc<Session>,
+    translator: &Rc<TranslatorApp>,
+    app: &libadwaita::Application,
+) -> Rc<HistoryWindow> {
+    let existing = session.history.borrow().clone();
+    if let Some(existing) = existing {
+        return existing;
+    }
+    let port: Rc<dyn crate::history::HistoryPort> = Rc::new(CoreHistoryPort::new(
+        Arc::clone(&session.core),
+        Rc::clone(&session.bridge),
+    ));
+    let reopen_target = Rc::clone(translator);
+    let created = HistoryWindow::new(
+        app,
+        port,
+        Rc::new(move |entry| {
+            reopen_target.apply_reopen(&entry);
+            reopen_target.window_present();
+        }),
+    );
+    created.wire_signals();
+    *session.history.borrow_mut() = Some(Rc::clone(&created));
+    created
+}
+
+fn documents_window(
+    session: &Rc<Session>,
+    translator: &Rc<TranslatorApp>,
+    app: &libadwaita::Application,
+) -> Rc<DocumentsWindow> {
+    let existing = session.documents.borrow().clone();
+    if let Some(existing) = existing {
+        return existing;
+    }
+    let open_settings_session = Rc::clone(session);
+    let open_settings_translator = Rc::clone(translator);
+    let created = DocumentsWindow::new(
+        Arc::clone(&session.core),
+        Rc::clone(&session.bridge),
+        app,
+        Rc::clone(translator),
+        Rc::new(GioFolderRevealer),
+        Rc::new(move || {
+            let settings = settings_window(&open_settings_session, &open_settings_translator);
+            settings.show();
+        }),
+    );
+    created.wire_signals();
+    *session.documents.borrow_mut() = Some(Rc::clone(&created));
+    created
 }
 
 fn settings_window(session: &Rc<Session>, translator: &Rc<TranslatorApp>) -> Rc<SettingsWindow> {

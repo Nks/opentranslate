@@ -147,6 +147,29 @@ pub fn named_label(accessible_label: &str) -> gtk::Label {
     build_named("GtkLabel", "", &label_accessibility(accessible_label))
 }
 
+fn role_body(role: &str) -> String {
+    format!(
+        "<property name=\"accessible-role\">{}</property>",
+        escape_xml(role)
+    )
+}
+
+pub fn named_box(accessible_label: &str) -> gtk::Box {
+    build_named("GtkBox", "", &label_accessibility(accessible_label))
+}
+
+pub fn named_status_box(accessible_label: &str) -> gtk::Box {
+    build_named(
+        "GtkBox",
+        &role_body("status"),
+        &label_accessibility(accessible_label),
+    )
+}
+
+pub fn role_only_box(role: &str) -> gtk::Box {
+    build_named("GtkBox", &role_body(role), "")
+}
+
 #[cfg(test)]
 mod tests {
     use super::escape_xml;

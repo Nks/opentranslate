@@ -4,20 +4,17 @@ use std::sync::Arc;
 
 use glib::timeout_add_local_once;
 use gtk::prelude::*;
-use opentranslate_core::types::providers::ProviderSwitchRequest;
-use opentranslate_core::types::settings::SettingsSnapshot;
-use opentranslate_core::{Core, CoreError, Thrown, format_error_message};
-use serde_json::json;
+use opentranslate_core::Core;
+use opentranslate_core::types::history::HistoryEntry;
+use opentranslate_core::types::js_template_string;
+use opentranslate_core::types::translation::SourceLanguageSelection;
+use serde_json::Value;
 
 use crate::bridge::AsyncBridge;
 use crate::build::build_window;
-use crate::model::boot::{bootstrap_choice, enabled_provider_ids, hydrate_selection};
-use crate::model::flow::{
-    needs_translate_after_switch, prepare_translate_request, translate_input,
-};
+use crate::model::flow::{prepare_translate_request, translate_input};
 use crate::model::language_rows::AUTO_PAYLOAD;
 use crate::model::notice::failure_toast;
-use crate::model::reconcile::{pick_first_supported_target, reconcile_source, reconcile_target};
 use crate::model::state::UiState;
 use crate::render::render_all;
 use crate::widgets::TranslatorWidgets;
@@ -29,6 +26,7 @@ pub struct TranslatorApp {
     pub(crate) state: RefCell<UiState>,
     debounce_id: RefCell<Option<glib::SourceId>>,
     syncing: Cell<bool>,
+    session_listeners: RefCell<Vec<Rc<dyn Fn()>>>,
 }
 
 impl TranslatorApp {
@@ -45,6 +43,7 @@ impl TranslatorApp {
             state: RefCell::new(UiState::initial()),
             debounce_id: RefCell::new(None),
             syncing: Cell::new(false),
+            session_listeners: RefCell::new(Vec::new()),
         });
         this.wire_signals();
         this.render();
@@ -56,6 +55,21 @@ impl TranslatorApp {
         self.syncing.set(true);
         render_all(&self.widgets, &snapshot);
         self.syncing.set(false);
+        self.notify_session();
+    }
+
+    pub(crate) fn subscribe_session<F>(&self, listener: F)
+    where
+        F: Fn() + 'static,
+    {
+        self.session_listeners.borrow_mut().push(Rc::new(listener));
+    }
+
+    fn notify_session(&self) {
+        let listeners = self.session_listeners.borrow().clone();
+        for listener in listeners {
+            listener();
+        }
     }
 
     pub(crate) fn notify_failure(&self, description: &str) {
@@ -118,10 +132,10 @@ impl TranslatorApp {
             .copied
             .connect_clicked(move |_| app.do_copy_output());
         let app = Rc::clone(self);
-        self.widgets.banner.dismiss.connect_clicked(move |_| {
-            app.state.borrow_mut().banner_error = None;
-            app.render();
-        });
+        self.widgets
+            .banner
+            .dismiss
+            .connect_clicked(move |_| app.dismiss_banner());
         let app = Rc::clone(self);
         self.widgets
             .status
@@ -153,36 +167,6 @@ impl TranslatorApp {
             .submit(async move { core.settings_get() }, move |outcome| {
                 app.on_settings_loaded(outcome);
             });
-    }
-
-    fn on_settings_loaded(self: &Rc<Self>, outcome: Result<SettingsSnapshot, CoreError>) {
-        let snapshot = match outcome {
-            Err(error) => {
-                self.notify_failure(&format_error_message(Thrown::Core(&error)).detail);
-                return;
-            }
-            Ok(snapshot) => snapshot,
-        };
-        let choice = {
-            let mut state = self.state.borrow_mut();
-            state.enabled_provider_ids =
-                enabled_provider_ids(&state.descriptors, &snapshot.providers);
-            let hydrated = hydrate_selection(&state.descriptors, &snapshot.app.active_provider);
-            state.active_provider_id = hydrated.active_provider_id;
-            state.pair.source = hydrated.source;
-            state.pair.target = hydrated.target;
-            state.target_history = snapshot.app.target_history;
-            state.debounce_ms = snapshot.app.debounce_ms.value();
-            bootstrap_choice(
-                &state.descriptors,
-                &state.enabled_provider_ids.clone(),
-                state.active_provider_id.as_ref(),
-            )
-        };
-        self.render();
-        if let Some(provider_id) = choice {
-            self.switch_provider(provider_id);
-        }
     }
 
     fn on_source_text(self: &Rc<Self>, text: String) {
@@ -232,59 +216,28 @@ impl TranslatorApp {
         );
     }
 
-    pub fn switch_provider(self: &Rc<Self>, provider_id: String) {
-        self.cancel_debounce();
+    pub(crate) fn dismiss_banner(self: &Rc<Self>) {
+        self.state.borrow_mut().banner_error = None;
+        self.render();
+    }
+
+    pub(crate) fn apply_reopen(self: &Rc<Self>, entry: &HistoryEntry) {
         {
             let mut state = self.state.borrow_mut();
-            state.provider_loading = true;
-            state.banner_error = None;
+            state.source_text = js_template_string(Some(&entry.source_text));
+            state.translated_text = js_template_string(Some(&entry.translated_text));
+            if !matches!(entry.source_language_code, Value::Null) {
+                let code = js_template_string(Some(&entry.source_language_code));
+                if !code.is_empty() {
+                    state.pair.source = SourceLanguageSelection::Explicit { code };
+                }
+            }
+            state.pair.target = match &entry.target_language_code {
+                Value::Null => None,
+                value => Some(js_template_string(Some(value))),
+            };
         }
-        let previous = self.state.borrow().pair.clone();
         self.render();
-        let request = ProviderSwitchRequest {
-            provider_id: Some(json!(provider_id.clone())),
-        };
-        let core = Arc::clone(&self.core);
-        let app = Rc::clone(self);
-        self.bridge.submit(
-            async move { core.provider_switch(&request).await },
-            move |outcome| {
-                let mut state = app.state.borrow_mut();
-                state.provider_loading = false;
-                match outcome {
-                    Ok(result) => {
-                        let source = reconcile_source(
-                            &previous.source,
-                            &result.selection.source,
-                            &result.languages,
-                        );
-                        let reconciled = reconcile_target(
-                            previous.target.as_ref(),
-                            result.selection.target.as_ref(),
-                            &result.languages,
-                        );
-                        let target = pick_first_supported_target(reconciled, &result.languages);
-                        state.active_provider_id = Some(provider_id);
-                        state.languages = result.languages;
-                        state.capabilities = Some(result.capabilities);
-                        state.pair.source = source;
-                        state.pair.target = target;
-                        state.banner_error = result.error;
-                    }
-                    Err(error) => {
-                        state.capabilities = None;
-                        state.languages = Vec::new();
-                        state.banner_error = Some(format_error_message(Thrown::Core(&error)).short);
-                    }
-                }
-                let schedule = needs_translate_after_switch(&state);
-                drop(state);
-                app.persist_selection();
-                if schedule {
-                    app.schedule_translate();
-                }
-                app.render();
-            },
-        );
+        self.persist_selection();
     }
 }

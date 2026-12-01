@@ -6,6 +6,7 @@ use crate::model::controls::{self, CopyButton, DetailsToggle};
 use crate::model::flow::character_count;
 use crate::model::language_rows::{AUTO_PAYLOAD, PickRow, language_rows};
 use crate::model::state::UiState;
+use crate::picker::Picker;
 use crate::widgets::TranslatorWidgets;
 
 #[must_use]
@@ -34,6 +35,26 @@ pub fn render_all(w: &TranslatorWidgets, state: &UiState) {
 }
 
 fn render_header(w: &TranslatorWidgets, state: &UiState) {
+    render_picker_header(
+        &PickerHeader {
+            provider: &w.header.provider,
+            source: &w.header.source,
+            target: &w.header.target,
+        },
+        state,
+    );
+    w.header
+        .swap
+        .set_sensitive(state.source_selection_code().is_some());
+}
+
+pub(crate) struct PickerHeader<'a> {
+    pub provider: &'a Picker,
+    pub source: &'a Picker,
+    pub target: &'a Picker,
+}
+
+pub(crate) fn render_picker_header(header: &PickerHeader<'_>, state: &UiState) {
     let provider_rows: Vec<PickRow> = state
         .provider_options()
         .into_iter()
@@ -42,11 +63,11 @@ fn render_header(w: &TranslatorWidgets, state: &UiState) {
             payload: id,
         })
         .collect();
-    w.header.provider.set_rows(provider_rows);
-    w.header
+    header.provider.set_rows(provider_rows);
+    header
         .provider
         .set_selected_payload(state.active_provider_id.clone());
-    w.header.provider.set_text(
+    header.provider.set_text(
         state
             .provider_display_name()
             .unwrap_or(copy::PROVIDER_PLACEHOLDER),
@@ -54,13 +75,13 @@ fn render_header(w: &TranslatorWidgets, state: &UiState) {
 
     let source_languages = state.source_languages();
     let source_empty = source_languages.is_empty();
-    w.header
+    header
         .source
         .set_rows(language_rows(&source_languages, true));
-    w.header
+    header
         .source
         .set_selected_payload(Some(source_selected_payload(state)));
-    w.header.source.set_text(if source_empty {
+    header.source.set_text(if source_empty {
         copy::NO_LANGUAGES_PLACEHOLDER
     } else {
         state
@@ -68,20 +89,20 @@ fn render_header(w: &TranslatorWidgets, state: &UiState) {
             .and_then(|code| state.language_name(code))
             .unwrap_or(copy::AUTO_DETECT_LABEL)
     });
-    w.header.source.set_enabled(
+    header.source.set_enabled(
         !source_empty,
         source_empty.then_some(copy::NO_LANGUAGES_REASON),
     );
 
     let target_languages = state.target_languages();
     let target_empty = target_languages.is_empty();
-    w.header
+    header
         .target
         .set_rows(language_rows(&target_languages, false));
-    w.header
+    header
         .target
         .set_selected_payload(state.pair.target.clone());
-    w.header.target.set_text(if target_empty {
+    header.target.set_text(if target_empty {
         copy::NO_LANGUAGES_PLACEHOLDER
     } else {
         state
@@ -91,17 +112,13 @@ fn render_header(w: &TranslatorWidgets, state: &UiState) {
             .and_then(|code| state.language_name(code))
             .unwrap_or(copy::TARGET_PLACEHOLDER)
     });
-    w.header.target.set_enabled(
+    header.target.set_enabled(
         !target_empty,
         target_empty.then_some(copy::NO_LANGUAGES_REASON),
     );
-
-    w.header
-        .swap
-        .set_sensitive(state.source_selection_code().is_some());
 }
 
-fn show_button_pair(hidden: &Button, shown: &Button, shown_visible: bool) {
+pub(crate) fn show_button_pair(hidden: &Button, shown: &Button, shown_visible: bool) {
     let move_focus = hidden.has_focus();
     hidden.set_visible(false);
     shown.set_visible(shown_visible);

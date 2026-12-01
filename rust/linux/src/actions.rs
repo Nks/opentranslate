@@ -21,16 +21,34 @@ const COPIED_DURATION: Duration = Duration::from_millis(2000);
 
 impl TranslatorApp {
     pub fn change_source(self: &Rc<Self>, picked: Option<&str>) {
+        self.change_source_with(picked, true);
+    }
+
+    pub(crate) fn change_source_persist_only(self: &Rc<Self>, picked: Option<&str>) {
+        self.change_source_with(picked, false);
+    }
+
+    fn change_source_with(self: &Rc<Self>, picked: Option<&str>, schedule: bool) {
         {
             let mut state = self.state.borrow_mut();
             state.pair = apply_source_change(&state.pair, picked);
         }
         self.render();
         self.persist_selection();
-        self.schedule_translate();
+        if schedule {
+            self.schedule_translate();
+        }
     }
 
     pub fn change_target(self: &Rc<Self>, picked: Option<&str>) {
+        self.change_target_with(picked, true);
+    }
+
+    pub(crate) fn change_target_persist_only(self: &Rc<Self>, picked: Option<&str>) {
+        self.change_target_with(picked, false);
+    }
+
+    fn change_target_with(self: &Rc<Self>, picked: Option<&str>, schedule: bool) {
         let history = {
             let mut state = self.state.borrow_mut();
             state.pair = apply_target_change(&state.pair, picked);
@@ -51,7 +69,9 @@ impl TranslatorApp {
                     app.notify_failure(&format_error_message(Thrown::Core(&error)).detail);
                 }
                 app.persist_selection();
-                app.schedule_translate();
+                if schedule {
+                    app.schedule_translate();
+                }
             },
         );
     }
@@ -175,7 +195,7 @@ fn current_selection_value(state: &UiState) -> serde_json::Value {
     serde_json::to_value(selection).unwrap_or_else(|_| json!({}))
 }
 
-fn copy_to_clipboard(text: &str) {
+pub(crate) fn copy_to_clipboard(text: &str) {
     let Some(display) = gtk::gdk::Display::default() else {
         return;
     };

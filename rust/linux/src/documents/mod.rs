@@ -1,0 +1,19 @@
+mod build;
+mod controller;
+mod copy;
+mod flow;
+mod port;
+mod render;
+mod reveal;
+mod sections;
+mod state;
+mod widgets;
+mod wiring;
+
+#[cfg(test)]
+mod smoke;
+#[cfg(test)]
+mod test_support;
+
+pub use controller::DocumentsWindow;
+pub use reveal::GioFolderRevealer;

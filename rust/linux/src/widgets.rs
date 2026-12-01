@@ -7,6 +7,9 @@ pub struct HeaderWidgets {
     pub source: Picker,
     pub swap: Button,
     pub target: Picker,
+    pub history: Button,
+    pub documents: Button,
+    pub settings: Button,
 }
 
 pub struct InputWidgets {
