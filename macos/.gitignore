@@ -1,0 +1,4 @@
+build/
+OpenTranslate.xcodeproj/
+.swiftpm/
+xcuserdata/

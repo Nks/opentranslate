@@ -48,7 +48,7 @@ impl SecretBackend for KeyringBackend {
     /// still reads the entry.
     #[cfg(target_os = "macos")]
     fn contains(&self, provider_id: &str) -> Result<bool, CoreError> {
-        self.fetch(provider_id).map(Option::is_some)
+        self.fetch(provider_id).map(|secret| secret.is_some())
     }
 
     fn remove(&self, provider_id: &str) -> Result<(), CoreError> {

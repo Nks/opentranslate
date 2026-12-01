@@ -1,0 +1,77 @@
+name: OpenTranslate
+options:
+  bundleIdPrefix: com.opentranslate
+  deploymentTarget:
+    macOS: "15.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MACOSX_DEPLOYMENT_TARGET: "15.0"
+    ARCHS: arm64
+    ONLY_ACTIVE_ARCH: YES
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGN_STYLE: Manual
+    ENABLE_HARDENED_RUNTIME: NO
+    HEADER_SEARCH_PATHS:
+      - $(SRCROOT)/build/generated
+targets:
+  OpenTranslate:
+    type: application
+    platform: macOS
+    sources:
+      - path: OpenTranslate
+      - path: build/generated/opentranslate_ffi.swift
+      - path: build/generated/opentranslate_core.swift
+    preBuildScripts:
+      - name: Build Rust core
+        basedOnDependencyAnalysis: false
+        script: bash "$SRCROOT/Scripts/build-core.sh"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.opentranslate.desktop
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: OpenTranslate/Info.plist
+        SWIFT_OBJC_BRIDGING_HEADER: OpenTranslate/Bridge/GeneratedCHeaders.h
+        OTHER_LDFLAGS:
+          - $(inherited)
+          - -L$(SRCROOT)/build/core/production
+          - -lopentranslate_ffi
+          - -framework
+          - Security
+          - -framework
+          - SystemConfiguration
+          - -lresolv
+  OpenTranslateTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: OpenTranslateTests
+      - path: OpenTranslate/ViewModel
+      - path: OpenTranslate/Bridge
+      - path: build/generated/opentranslate_ffi.swift
+      - path: build/generated/opentranslate_core.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.opentranslate.desktop.tests
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_OBJC_BRIDGING_HEADER: OpenTranslate/Bridge/GeneratedCHeaders.h
+        OTHER_LDFLAGS:
+          - $(inherited)
+          - -L$(SRCROOT)/build/core/production
+          - -lopentranslate_ffi
+          - -framework
+          - Security
+          - -framework
+          - SystemConfiguration
+          - -lresolv
+schemes:
+  OpenTranslate:
+    build:
+      targets:
+        OpenTranslate: all
+    test:
+      targets:
+        - OpenTranslateTests
+      environmentVariables:
+        OPENTRANSLATE_DATA_DIR: $(SRCROOT)/build/test-data

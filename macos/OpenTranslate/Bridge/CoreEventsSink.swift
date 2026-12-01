@@ -1,0 +1,36 @@
+import Foundation
+
+@MainActor
+final class SettingsEventRecorder {
+    var shortcutAccelerator: String?
+    var shortcutEnabled: Bool?
+    var showTray: Bool?
+    var closeBehavior: String?
+}
+
+final class CoreEventsSink: CoreEvents, Sendable {
+    private let recorder: SettingsEventRecorder
+
+    init(recorder: SettingsEventRecorder) {
+        self.recorder = recorder
+    }
+
+    func applyShortcuts(accelerator: String, enabled: Bool) {
+        Task { @MainActor in
+            self.recorder.shortcutAccelerator = accelerator
+            self.recorder.shortcutEnabled = enabled
+        }
+    }
+
+    func applyTray(showTray: Bool) {
+        Task { @MainActor in
+            self.recorder.showTray = showTray
+        }
+    }
+
+    func applyCloseBehavior(behavior: String) {
+        Task { @MainActor in
+            self.recorder.closeBehavior = behavior
+        }
+    }
+}
