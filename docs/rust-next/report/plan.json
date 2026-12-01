@@ -90,6 +90,7 @@
     "P2",
     "P1",
     "F5",
+    "O8",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -531,9 +532,9 @@
       "title": "Oracle quick-translate lines and corpus",
       "status": "progress",
       "branch": "feature/rust-next",
-      "mr": null,
+      "mr": "https://github.com/Nks/opentranslate/commit/8304f170a4ed49095cfc50296528105afe78e01c",
       "criteria": [
-        0,
+        1,
         1
       ]
     },
