@@ -1,8 +1,8 @@
+use crate::quick_translate::DEFAULT_QUICK_TRANSLATE_ACCELERATOR;
 use serde_json::{Map, Value};
 
 pub(crate) const SETTINGS_FILE_NAME: &str = "settings.json";
 pub(crate) const CURRENT_SCHEMA_VERSION: u64 = 1;
-const DEFAULT_QUICK_TRANSLATE_ACCELERATOR: &str = "CommandOrControl+C+C";
 
 pub(crate) fn schema_version_value() -> Value {
     Value::from(CURRENT_SCHEMA_VERSION)

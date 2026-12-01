@@ -8,6 +8,7 @@ mod http;
 #[doc(hidden)]
 pub mod ported;
 mod providers;
+mod quick_translate;
 pub mod secrets;
 pub mod settings;
 pub mod types;
@@ -19,8 +20,13 @@ pub use error::{
     format_error_message, is_known_category, map_http_status_to_category, to_error_category,
 };
 pub use history::{Clock, HistoryService, IdSource, SettingsStore};
+pub use quick_translate::{
+    format_shortcut_for_display, parse_quick_translate_shortcut, validate_quick_translate_shortcut,
+};
 pub use secrets::{SecretReadObserver, SecretStore, SecretsService, SecretsVault};
-pub use types::{documents, js_json, js_number, languages, quick_translate, translation};
+pub use types::{
+    documents, js_json, js_number, languages, quick_translate as quick_translate_types, translation,
+};
 
 #[cfg(feature = "ffi")]
 uniffi::setup_scaffolding!();
