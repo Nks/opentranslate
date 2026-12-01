@@ -13,15 +13,16 @@ pub mod secrets;
 pub mod settings;
 pub mod types;
 
-pub use core::{Core, CoreDeps};
-pub use deps::{CoreEvents, NoopCoreEvents};
+pub use core::{CloseDecision, Core, CoreDeps};
+pub use deps::{Clipboard, CoreEvents, NoopCoreEvents, QuickTranslateEvents};
 pub use error::{
     CoreError, ErrorCategory, ErrorParts, FormattedError, Thrown, format_error_category,
     format_error_message, is_known_category, map_http_status_to_category, to_error_category,
 };
 pub use history::{Clock, HistoryService, IdSource, SettingsStore};
 pub use quick_translate::{
-    format_shortcut_for_display, parse_quick_translate_shortcut, validate_quick_translate_shortcut,
+    KeyEvent, format_shortcut_for_display, parse_quick_translate_shortcut,
+    validate_quick_translate_shortcut,
 };
 pub use secrets::{SecretReadObserver, SecretStore, SecretsService, SecretsVault};
 pub use types::{

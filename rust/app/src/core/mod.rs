@@ -1,9 +1,10 @@
-//! The single `Core` entry point for the channels of CONTRACT section 3,
-//! built once from the injected dependencies of section 8: the storage
-//! channels plus the provider, language, translation and document channels,
-//! with the orchestrator sequencing, the per-provider language cache, the
-//! main-side selection and the document selection and last output path
-//! living as this object's state.
+//! The single `Core` entry point for the channels of CONTRACT section 3 and
+//! the quick-translate and close inputs of section 7, built once from the
+//! injected dependencies of section 8: the storage channels plus the
+//! provider, language, translation and document channels, with the
+//! orchestrator sequencing, the per-provider language cache, the main-side
+//! selection, the document selection and last output path, and the
+//! quick-translate shortcut state living as this object's state.
 
 #![allow(clippy::module_name_repetitions)]
 
@@ -14,9 +15,14 @@ mod documents;
 mod events;
 mod history;
 mod providers;
+mod quick_translate;
 mod secrets;
 mod settings;
 mod translation;
+mod window_close;
+
+use quick_translate::ShortcutState;
+pub use window_close::CloseDecision;
 
 #[cfg(feature = "parity-harness")]
 pub use crate::http::parity::{ParityContext, with_parity_call};
@@ -29,12 +35,12 @@ use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::atomic::AtomicU64;
 
-use crate::deps::{Clock, CoreEvents, IdSource, Sleeper};
+use crate::deps::{Clipboard, Clock, CoreEvents, IdSource, QuickTranslateEvents, Sleeper};
 use crate::error::CoreError;
 use crate::history::{HistoryService, SettingsStore as HistorySettings};
 use crate::providers::{ProviderRegistry, TranslationProvider};
 use crate::secrets::{SecretRead, SecretStore, SecretsService};
-use crate::settings::SettingsStore;
+use crate::settings::{SettingsPlatform, SettingsStore};
 use crate::types::languages::Language;
 use crate::types::providers::Selection;
 use crate::types::translation::SourceLanguageSelection;
@@ -44,7 +50,8 @@ use deps::{SharedClock, SharedDataDir};
 /// One object owning one settings store, one history service, one secrets
 /// service, the provider registry with its active adapter, the language
 /// cache, the main-side selection, the document allowlist selection and last
-/// output path, and the settings-side event sink; every channel is one
+/// output path, the quick-translate shortcut state with its clipboard and
+/// event sinks, and the settings-side event sink; every channel is one
 /// method on it.
 pub struct Core {
     settings: Arc<SettingsStore>,
@@ -57,6 +64,10 @@ pub struct Core {
     clock: Arc<dyn Clock>,
     ids: Arc<dyn IdSource>,
     sleeper: Arc<dyn Sleeper>,
+    platform: SettingsPlatform,
+    clipboard: Mutex<Option<Arc<dyn Clipboard>>>,
+    quick_translate_events: Mutex<Option<Arc<dyn QuickTranslateEvents>>>,
+    shortcut_state: Mutex<ShortcutState>,
     api_base_url_override: Option<String>,
     token_url_override: Option<String>,
     active_adapter: Mutex<Option<Arc<dyn TranslationProvider>>>,
@@ -138,6 +149,10 @@ impl Core {
             clock,
             ids,
             sleeper,
+            platform,
+            clipboard: Mutex::new(None),
+            quick_translate_events: Mutex::new(None),
+            shortcut_state: Mutex::new(ShortcutState::default()),
             api_base_url_override,
             token_url_override,
             active_adapter: Mutex::new(None),

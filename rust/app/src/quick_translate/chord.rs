@@ -3,12 +3,12 @@ use crate::types::quick_translate::ParsedShortcut;
 
 /// A normalized keydown forwarded by the UI (CONTRACT section 7).
 #[allow(clippy::struct_excessive_bools)]
-pub(crate) struct KeyEvent {
-    pub(crate) key: String,
-    pub(crate) meta: bool,
-    pub(crate) ctrl: bool,
-    pub(crate) alt: bool,
-    pub(crate) shift: bool,
+pub struct KeyEvent {
+    pub key: String,
+    pub meta: bool,
+    pub ctrl: bool,
+    pub alt: bool,
+    pub shift: bool,
 }
 
 /// Port of `chord-detector.ts` plus the `key-observer.ts` keydown filter: it
@@ -64,10 +64,6 @@ impl ChordDetector {
         }
         self.last_tap_ms = now_ms;
         false
-    }
-
-    pub(crate) fn reset(&mut self) {
-        self.last_tap_ms = 0;
     }
 
     fn primary_modifier_held(&self, event: &KeyEvent) -> bool {
@@ -130,14 +126,6 @@ mod tests {
         let mut detector = ctrl_chord(300);
         assert!(!detector.on_key_down(&ctrl_tap(), 1000));
         assert!(!detector.on_key_down(&ctrl_tap(), 1400));
-    }
-
-    #[test]
-    fn reset_clears_the_pending_state() {
-        let mut detector = ctrl_chord(500);
-        assert!(!detector.on_key_down(&ctrl_tap(), 1000));
-        detector.reset();
-        assert!(!detector.on_key_down(&ctrl_tap(), 1100));
     }
 
     #[test]

@@ -63,6 +63,21 @@ impl DataDir for PathDataDir {
     }
 }
 
+/// The quick-translate text half of the core-to-UI callbacks (CONTRACT
+/// section 7). `on_quick_translate_text` sits on this trait instead of
+/// `CoreEvents` because `UniFFI` 0.33 rejects a default method body on an
+/// exported callback trait, and making the method required there would
+/// force new code into every existing `CoreEvents` implementer; a UI
+/// implements it on its events object and registers that object once
+/// through `Core::set_quick_translate_events`, exactly as it registers the
+/// clipboard through `Core::set_clipboard`.
+pub trait QuickTranslateEvents: Send + Sync {
+    /// Deliver the trimmed clipboard text a quick-translate read produced;
+    /// the core emits it only from `chord_key_down` or `quick_translate_now`
+    /// (CONTRACT section 7, ADR-010).
+    fn on_quick_translate_text(&self, text: String);
+}
+
 /// The core-to-UI callback interface (CONTRACT section 7); the settings-side
 /// events fire after a successful `settings:update` or `settings:reset`
 /// exactly as CONTRACT section 3 note 1 requires.
@@ -83,6 +98,14 @@ pub trait CoreEvents: Send + Sync {
     fn apply_close_behavior(&self, behavior: String);
 }
 
+/// The clipboard seam the quick-translate flow reads through (CONTRACT
+/// section 7); the core calls `read_text` only after an explicit chord or
+/// `quick_translate_now` (ADR-010). An implementation whose OS read fails
+/// returns the empty string, which the core treats as an empty clipboard.
+pub trait Clipboard: Send + Sync {
+    fn read_text(&self) -> String;
+}
+
 /// `CoreEvents` discarding every event, for callers without a UI attached.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct NoopCoreEvents;
@@ -93,4 +116,8 @@ impl CoreEvents for NoopCoreEvents {
     fn apply_tray(&self, _show_tray: bool) {}
 
     fn apply_close_behavior(&self, _behavior: String) {}
+}
+
+impl QuickTranslateEvents for NoopCoreEvents {
+    fn on_quick_translate_text(&self, _text: String) {}
 }
