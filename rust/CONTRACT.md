@@ -415,6 +415,13 @@ impl Core {
 #[derive(uniffi::Enum)] pub enum ChordCapability { NativePassive, PortalSingle, None }
 ```
 
+Quick-translate in the core (2026-12-01), settling the sketch above:
+- `Core::set_clipboard(Arc<dyn Clipboard>)` registers the clipboard once at start (no `CoreDeps` field, so the harness and the apps add it without changing their deps); without one, a chord reads nothing and emits nothing.
+- `set_shortcut(accelerator, enabled)` checks the accelerator with the registrar's constraints and, on success, becomes the accelerator `chord_key_down` matches; on failure it returns the registrar's reason and the previous accelerator stays active (quick-translate-controller.ts:169-180). Disabled means `chord_key_down` ignores every key. The OS key hook, the Accessibility gate and the failure dialogs stay in the apps.
+- `chord_key_down(KeyEvent)` stamps the injected clock, runs the chord detector, and on a chord waits 100 ms through the injected `Sleeper`, reads the clipboard, trims, skips empty, else emits `on_quick_translate_text`. A newer chord's read supersedes nothing: each chord reads once, as the TypeScript's timers do. `quick_translate_now()` (tray entry) reads at once, no delay.
+- Window close: `window_close_decision(is_quitting, tray_active) -> CloseDecision { Allow, Hide, Ask }` applies main-window-close.ts:29-58 to the current settings' `closeBehavior`; `Ask` is the UI's cue to show the dialog. `window_close_response` is UI-only: the UI persists `closeBehavior` through `settings_update` when remember is set, then hides or quits itself, so the core has no such method and no `on_window_close_request` event.
+- `chord_capability()` reports what the platform's key path can do (rust/research/desktop-integration.md); if that file does not settle it, the core leaves it out and the apps decide.
+
 Quick-translate types (parse/format are pure fns, chord/window/clipboard orchestration on `Core`):
 
 ```rust
