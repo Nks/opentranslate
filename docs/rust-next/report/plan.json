@@ -89,6 +89,7 @@
     "M3",
     "P2",
     "P1",
+    "F5",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -494,9 +495,9 @@
       "title": "UniFFI round 3: quick-translate, write block; core I/O off the executor",
       "status": "progress",
       "branch": "feature/rust-next",
-      "mr": null,
+      "mr": "https://github.com/Nks/opentranslate/commit/aad85ea85dfee1310decac3a335dc991d0811142",
       "criteria": [
-        0,
+        1,
         1
       ]
     },
