@@ -8,7 +8,6 @@ use opentranslate_core::core::{Core, CoreDeps};
 use opentranslate_core::deps::{DataDir, PathDataDir, TokioSleeper};
 use opentranslate_core::error::CoreError;
 use opentranslate_core::settings::SettingsPlatform;
-use opentranslate_core::types::js_json::to_js_json;
 use opentranslate_core::{Clock, IdSource, NoopCoreEvents, SecretsVault};
 use serde_json::Value;
 
@@ -19,11 +18,10 @@ use crate::effects::SharedEffects;
 use crate::fake::{FakeOrigin, FakeProvider};
 use crate::lines::{
     INVALID_LINE_MESSAGE, NOT_WIRED_MESSAGE, VAULT_AFTER_BOOT_MESSAGE, dump_line, error_line,
-    field, normalized_id, plain_error, read_boolean, read_number, read_string,
+    expand_data_token, field, normalized_id, plain_error, read_boolean, read_number, read_string,
 };
+use crate::quick_translate::QtRuntime;
 use crate::seams::{PinnedClock, PinnedIds, Violations};
-
-const DATA_DIR_TOKEN: &str = "<data>";
 
 pub struct Session {
     data_root: PathBuf,
@@ -35,6 +33,9 @@ pub struct Session {
     pub(crate) ids: Arc<PinnedIds>,
     pub(crate) violations: Arc<Violations>,
     pub(crate) effects: SharedEffects,
+    pub(crate) qt: QtRuntime,
+    pub(crate) case_platform: SettingsPlatform,
+    pub(crate) lines_seen: usize,
     vault_encryption_available: bool,
     pub(crate) origin_state: Arc<FakeOrigin>,
     pub(crate) fake: FakeProvider,
@@ -56,6 +57,7 @@ impl Session {
         let data_root = temp_dir.path().to_path_buf();
         let violations = Arc::new(Violations::default());
         let origin_state = Arc::new(FakeOrigin::default());
+        let effects = SharedEffects::default();
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()?;
@@ -70,7 +72,10 @@ impl Session {
             clock: Arc::new(PinnedClock::new(Arc::clone(&violations))),
             ids: Arc::new(PinnedIds::new(Arc::clone(&violations))),
             violations,
-            effects: SharedEffects::default(),
+            effects: effects.clone(),
+            qt: QtRuntime::new(&effects),
+            case_platform: SettingsPlatform::Linux,
+            lines_seen: 0,
             vault_encryption_available: true,
             fake: FakeProvider::new(Arc::clone(&origin_state))?,
             origin_state,
@@ -132,7 +137,9 @@ impl Session {
         id: Option<&Value>,
         type_name: &str,
     ) -> Option<String> {
+        self.lines_seen += 1;
         match type_name {
+            "platform" => self.handle_platform_line(request, id),
             "clock" => self.handle_clock(id, field(request, "ms")),
             "uuid" => self.handle_uuid(id, field(request, "value")),
             "dialog" => self.handle_dialog(id, field(request, "path"), field(request, "cancel")),
@@ -166,6 +173,9 @@ impl Session {
             }
             "start" => self.handle_start(request, id),
             "wait" => Some(self.handle_wait(request, id).await),
+            "shortcut" | "clipboard" | "key" | "tray_quick_translate" | "settle" => {
+                self.handle_quick_translate(request, id, type_name).await
+            }
             _ => Some(plain_error(id, NOT_WIRED_MESSAGE)),
         }
     }
@@ -272,22 +282,13 @@ impl Session {
             ids,
             data_dir,
             vault,
-            platform: SettingsPlatform::Linux,
+            platform: self.case_platform,
             events: Arc::new(NoopCoreEvents),
             sleeper: Arc::new(TokioSleeper),
         };
-        self.core = Some(Arc::new(Core::new(deps)?));
+        let core = Arc::new(Core::new(deps)?);
+        self.qt.install(&core);
+        self.core = Some(core);
         Ok(())
     }
-}
-
-fn expand_data_token(line: &str, data_root: &Path) -> String {
-    if !line.contains(DATA_DIR_TOKEN) {
-        return line.to_owned();
-    }
-    let quoted = to_js_json(&Value::String(data_root.to_string_lossy().into_owned()));
-    let escaped = quoted
-        .get(1..quoted.len().saturating_sub(1))
-        .unwrap_or(quoted.as_str());
-    line.replace(DATA_DIR_TOKEN, escaped)
 }

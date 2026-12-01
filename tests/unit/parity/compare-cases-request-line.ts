@@ -22,6 +22,7 @@ const protocolLineTypes: Set<string> = new Set([
   'fake',
   'start',
   'wait',
+  'platform',
   'shortcut',
   'clipboard',
   'tray_quick_translate',

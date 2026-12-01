@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use opentranslate_core::error::{CoreError, ErrorParts};
 use opentranslate_core::types::js_json::to_js_json;
 use opentranslate_core::types::js_template_string;
@@ -138,6 +140,34 @@ pub(crate) fn documents_dump_line(id: Option<&Value>, documents: &[Value]) -> St
     let mut line = base_line("dump", id);
     line.insert("documents".to_owned(), Value::Array(documents.to_vec()));
     render_line(line)
+}
+
+pub(crate) fn event_line(name: &str, text: &str) -> String {
+    let mut line = Map::new();
+    line.insert("t".to_owned(), Value::String("event".to_owned()));
+    line.insert("name".to_owned(), Value::String(name.to_owned()));
+    line.insert("text".to_owned(), Value::String(text.to_owned()));
+    render_line(line)
+}
+
+pub(crate) fn settled_line(events: u64) -> String {
+    let mut line = Map::new();
+    line.insert("t".to_owned(), Value::String("settled".to_owned()));
+    line.insert("events".to_owned(), Value::from(events));
+    render_line(line)
+}
+
+const DATA_DIR_TOKEN: &str = "<data>";
+
+pub(crate) fn expand_data_token(line: &str, data_root: &Path) -> String {
+    if !line.contains(DATA_DIR_TOKEN) {
+        return line.to_owned();
+    }
+    let quoted = to_js_json(&Value::String(data_root.to_string_lossy().into_owned()));
+    let escaped = quoted
+        .get(1..quoted.len().saturating_sub(1))
+        .unwrap_or(quoted.as_str());
+    line.replace(DATA_DIR_TOKEN, escaped)
 }
 
 pub(crate) fn app_message_failure(message: &str) -> CoreError {

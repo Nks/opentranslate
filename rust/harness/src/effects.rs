@@ -6,7 +6,7 @@ use opentranslate_core::SecretReadObserver;
 use serde_json::Value;
 
 use crate::call_context::current_call;
-use crate::lines::{reveal_line, vault_read_line};
+use crate::lines::{event_line, reveal_line, vault_read_line};
 
 #[derive(Default)]
 struct EffectSink {
@@ -21,6 +21,10 @@ impl EffectSink {
 
     fn record_reveal(&mut self, revealed: &str) {
         self.record(|id| reveal_line(id, revealed));
+    }
+
+    fn record_event(&mut self, name: &str, text: &str) {
+        self.record(|_call_id| event_line(name, text));
     }
 
     fn record(&mut self, build: impl Fn(Option<&Value>) -> String) {
@@ -53,6 +57,10 @@ impl SharedEffects {
 
     pub(crate) fn record_reveal(&self, revealed: &str) {
         self.lock().record_reveal(revealed);
+    }
+
+    pub(crate) fn record_event(&self, name: &str, text: &str) {
+        self.lock().record_event(name, text);
     }
 
     pub(crate) fn take_call_lines(&self, call: Option<u64>) -> Vec<String> {

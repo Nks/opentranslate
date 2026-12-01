@@ -1,3 +1,4 @@
+{"t":"platform","platform":"darwin"}
 {"t":"clock","ms":1000}
 {"t":"shortcut","id":1,"accelerator":"Cmd+C+C","enabled":false,"platform":"darwin"}
 {"t":"clipboard","text":"Bonjour le monde"}

@@ -1,3 +1,4 @@
+{"t":"platform","platform":"darwin"}
 {"t":"clock","ms":1000}
 {"t":"shortcut","id":1,"accelerator":"CommandOrControl+C+C","enabled":true,"platform":"darwin"}
 {"t":"clipboard","text":"Hola"}
@@ -7,7 +8,7 @@
 {"t":"settle"}
 {"t":"clock","ms":2000}
 {"t":"shortcut","id":4,"accelerator":"CommandOrControl+C+C","enabled":false,"platform":"darwin"}
-{"t":"shortcut","id":5,"accelerator":"CommandOrControl+C+C","enabled":true,"platform":"linux"}
+{"t":"shortcut","id":5,"accelerator":"CommandOrControl+C+C","enabled":true,"platform":"darwin"}
 {"t":"key","id":6,"key":"C","meta":false,"ctrl":true,"alt":false,"shift":false}
 {"t":"clock","ms":2200}
 {"t":"key","id":7,"key":"C","meta":false,"ctrl":true,"alt":false,"shift":false}

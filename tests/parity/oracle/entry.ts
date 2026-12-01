@@ -33,6 +33,11 @@ import {
   handleQuickTranslateLine,
   resetQuickTranslate,
 } from './quick-translate'
+import { dataTokenExpanded } from './data-token'
+import {
+  handlePlatformLine,
+  noteCaseLine,
+} from './case-platform'
 import {
   field,
   INVALID_REQUEST_LINE_MESSAGE,
@@ -47,8 +52,6 @@ import {
 } from './protocol'
 import { resolve } from 'node:path'
 import { createInterface } from 'node:readline'
-
-const DATA_DIR_TOKEN: string = '<data>'
 
 export function resetOracle(): void {
   removeUserDataDirectory()
@@ -66,6 +69,12 @@ async function dispatch(request: unknown, id: number | null): Promise<string | n
 
   if (type === null) {
     return plainError(id, INVALID_REQUEST_LINE_MESSAGE)
+  }
+
+  const isFirstCaseLine: boolean = noteCaseLine()
+
+  if (type === 'platform') {
+    return handlePlatformLine(request, id, isFirstCaseLine)
   }
 
   if (type === 'clock') {
@@ -211,14 +220,6 @@ async function dispatch(request: unknown, id: number | null): Promise<string | n
   }
 
   return plainError(id, NOT_WIRED_MESSAGE)
-}
-
-function escapedDataDirectory(): string {
-  return JSON.stringify(userDataDirectory()).slice(1, -1)
-}
-
-function dataTokenExpanded(line: string): string {
-  return line.split(DATA_DIR_TOKEN).join(escapedDataDirectory())
 }
 
 export async function handleLine(line: string): Promise<string | null> {

@@ -10,6 +10,10 @@ import {
   resolveUiohookKeycode,
 } from '@shared/shortcuts/quick-translate'
 import {
+  pinPlatform,
+  resetCasePlatform,
+} from './case-platform'
+import {
   deliverKeyEvent,
   resetUiohookStub,
   UiohookKey,
@@ -35,8 +39,6 @@ const SUPPORTED_PLATFORMS: string[] = ['darwin', 'win32', 'linux']
 const UNMAPPED_KEYCODE: number = -1
 
 const DRAIN_ROUNDS: number = 3
-
-const ORIGINAL_PLATFORM: string = process.platform
 
 interface QuickTranslateRuntime {
   controller: QuickTranslateController | null
@@ -117,14 +119,6 @@ function controller(): QuickTranslateController {
   runtime.controller = built
 
   return built
-}
-
-function pinPlatform(platform: string): void {
-  Object.defineProperty(process, 'platform', {
-    value: platform,
-    configurable: true,
-    writable: true,
-  })
 }
 
 function handleShortcutLine(request: unknown, id: number | null): string | null {
@@ -287,12 +281,5 @@ export function resetQuickTranslate(): void {
   runtime.pendingReads = []
 
   resetUiohookStub()
-
-  if (process.platform !== ORIGINAL_PLATFORM) {
-    Object.defineProperty(process, 'platform', {
-      value: ORIGINAL_PLATFORM,
-      configurable: true,
-      writable: true,
-    })
-  }
+  resetCasePlatform()
 }

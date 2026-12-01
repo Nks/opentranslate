@@ -61,7 +61,7 @@ fn line_without_type_answers_invalid() {
 fn unknown_line_types_answer_not_wired() {
     let mut session = Session::new().unwrap();
     let cases: [(&str, &str); 3] = [
-        (r#"{"t":"key","id":9,"key":"C"}"#, "9"),
+        (r#"{"t":"chord_capability","id":9}"#, "9"),
         (
             r#"{"t":"close_response","id":10,"choice":"hide","remember":true}"#,
             "10",

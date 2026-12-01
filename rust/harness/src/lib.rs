@@ -22,6 +22,7 @@ mod dumps;
 mod effects;
 mod fake;
 mod lines;
+mod quick_translate;
 mod seams;
 mod seed;
 mod service_account;
