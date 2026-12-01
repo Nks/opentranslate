@@ -121,6 +121,10 @@ Oracle provider slice, final read (2026-11-30, MERGE): follow-ups for the next o
 
 Settings fixes, final read (2026-12-01, MERGE): nits for a later pass: write_block.rs:48 picks the io error label by comparing Debug text to "Uncategorized"; store.rs:191 checks the quarantine name then renames (gap irrelevant with one process); a blocked store given a malformed patch answers the block error, not the shape error. Retry edge cases match the load path: a file deleted meanwhile gives defaults plus the patch; a file now corrupt is quarantined, then defaults plus the patch.
 
+Secrets fixes (2026-12-01): providerId validation at the boundary waits for the provider registry port (the core's only provider list, settings::slices, is private); add it there with app_text `Unknown provider: <id>`. macOS: keyring 4.2.0's apple store has no attribute-only lookup (apple-native-keyring-store-1.0.3 keychain.rs), so presence still reads the item; a Keychain prompt appears when the app's code signature differs from the one that created the item (ad-hoc signed builds change it on every build): decide in the macOS packaging task (stable signing identity, or security-framework attribute query).
+
+HTTP kernel, final reads (2026-12-01): first read HOLD (reqwest Error Display appends the full URL, reqwest-0.13.5/src/error.rs:301, so a Google ?key= reached error details at 5 sites); fixed with without_url() everywhere, second read MERGE. The interrupted-body and interrupted-download key-leak tests likely pass even without without_url() (reqwest builds body errors without a URL); they stay as guards; connect and timeout tests do fail without the fix.
+
 Settings store candidates (worker report, 2026-11-30; to triage once the store merges):
 
 1. `electron/main/pick-file.ts:61` - `ENOENT` maps to `permission-denied`; a missing file is reported as a permission problem.

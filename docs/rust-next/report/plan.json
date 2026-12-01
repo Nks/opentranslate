@@ -59,6 +59,7 @@
     "C4",
     "O3b",
     "C7",
+    "C6",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -473,13 +474,14 @@
     {
       "id": "C6",
       "ticket": "RN-14",
-      "title": "Core provider HTTP kernel (in review)",
+      "title": "Core provider HTTP kernel",
       "status": "progress",
-      "branch": "rn/http",
+      "branch": "feature/rust-next",
       "criteria": [
-        0,
+        1,
         1
-      ]
+      ],
+      "mr": "https://github.com/Nks/opentranslate/commit/52c2a1c89149699ae30eb9c3a8088ce2846e1b66"
     },
     {
       "id": "C7",
