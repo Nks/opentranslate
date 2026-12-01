@@ -5,7 +5,10 @@ pub mod ported;
 pub mod settings;
 pub mod types;
 
-pub use error::{CoreError, ErrorParts};
+pub use error::{
+    CoreError, ErrorCategory, ErrorParts, FormattedError, Thrown, format_error_category,
+    format_error_message, is_known_category, map_http_status_to_category, to_error_category,
+};
 pub use history::{Clock, HistoryService, IdSource, SettingsStore};
 pub use types::{
     documents, js_json, js_number, languages, providers, quick_translate, secrets, translation,

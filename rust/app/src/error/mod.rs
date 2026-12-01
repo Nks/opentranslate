@@ -1,5 +1,20 @@
+//! Core-owned ports of the shared error helpers (`shared/errors/format.ts`,
+//! `shared/errors/mapper.ts`, `shared/errors/http-mapper.ts`), per `CONTRACT.md` 6.3.
+
+mod category;
+mod format;
+mod http;
+mod mapper;
+mod thrown;
+
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
+
+pub use category::{ErrorCategory, format_error_category, is_known_category};
+pub use format::{FormattedError, format_error_message};
+pub use http::{map_http_status_to_category, truncate_provider_detail};
+pub use mapper::to_error_category;
+pub use thrown::Thrown;
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -77,19 +92,26 @@ impl CoreError {
     }
 
     #[must_use]
+    pub fn category(&self) -> ErrorCategory {
+        match self {
+            Self::NetworkUnavailable(_) => ErrorCategory::NetworkUnavailable,
+            Self::EndpointUnreachable(_) => ErrorCategory::EndpointUnreachable,
+            Self::TlsError(_) => ErrorCategory::TlsError,
+            Self::AuthenticationFailure(_) => ErrorCategory::AuthenticationFailure,
+            Self::UnsupportedLanguage(_) => ErrorCategory::UnsupportedLanguage,
+            Self::UnsupportedDocumentType(_) => ErrorCategory::UnsupportedDocumentType,
+            Self::QuotaExceeded(_) => ErrorCategory::QuotaExceeded,
+            Self::RateLimited(_) => ErrorCategory::RateLimited,
+            Self::InvalidProviderResponse(_) => ErrorCategory::InvalidProviderResponse,
+            Self::InternalAppError(_) | Self::Unknown(_) => ErrorCategory::InternalAppError,
+        }
+    }
+
+    #[must_use]
     pub fn category_id(&self) -> &'static str {
         match self {
-            Self::NetworkUnavailable(_) => "network_unavailable",
-            Self::EndpointUnreachable(_) => "endpoint_unreachable",
-            Self::TlsError(_) => "tls_error",
-            Self::AuthenticationFailure(_) => "authentication_failure",
-            Self::UnsupportedLanguage(_) => "unsupported_language",
-            Self::UnsupportedDocumentType(_) => "unsupported_document_type",
-            Self::QuotaExceeded(_) => "quota_exceeded",
-            Self::RateLimited(_) => "rate_limited",
-            Self::InvalidProviderResponse(_) => "invalid_provider_response",
-            Self::InternalAppError(_) => "internal_app_error",
             Self::Unknown(_) => "unknown",
+            _ => self.category().as_id(),
         }
     }
 

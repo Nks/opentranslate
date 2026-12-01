@@ -129,7 +129,7 @@ fn hint_after_dash(chars: &[char], dash: usize) -> Option<String> {
     Some(js_trim(&captured).to_string())
 }
 
-fn space_run(chars: &[char], at: usize) -> usize {
+pub(crate) fn space_run(chars: &[char], at: usize) -> usize {
     let mut pos = at;
     while matches!(chars.get(pos), Some(space) if is_js_space(*space)) {
         pos += 1;
@@ -137,7 +137,7 @@ fn space_run(chars: &[char], at: usize) -> usize {
     pos - at
 }
 
-fn is_js_space(character: char) -> bool {
+pub(crate) fn is_js_space(character: char) -> bool {
     matches!(
         character,
         '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'
