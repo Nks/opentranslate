@@ -37,6 +37,7 @@
 - Owner decisions today: copy the shipped quick-translate path, macOS 15, Ubuntu 22.04+ (GTK 4.6, libadwaita 1.1) with AppImage + deb, xcodegen, fix bugs during the port (ADR-016).
 - Running: settings store, fold of the unit ports into the core, oracle provider slice, history review.
 - Next: hand-ported error module, secrets, providers and translation in the core; the first contract replay.
+- 2026-12-01 04:03: milestone: the storage channels (settings, secrets, history) are proven against today's app through the contract replay: 53 cases, 371 lines, every difference listed with its source and the exact Rust answer (21ec379).
 
 ## Workers (wave 0, launched 2026-11-30)
 
