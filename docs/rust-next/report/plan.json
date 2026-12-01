@@ -574,6 +574,18 @@
       ]
     },
     {
+      "id": "M4",
+      "ticket": "RN-23",
+      "title": "macOS: Shortcuts, Advanced, About tabs",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "mr": null,
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
       "id": "O3a",
       "ticket": "RN-06",
       "title": "Oracle follow-ups (pinned inputs, lock)",
