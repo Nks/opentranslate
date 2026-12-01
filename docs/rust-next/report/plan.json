@@ -66,6 +66,7 @@
     "C11",
     "C10",
     "C12",
+    "H2",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -572,6 +573,51 @@
         1
       ],
       "mr": "https://github.com/Nks/opentranslate/commit/6e1b748856be086b11024fb5ca51abfd6a2a6203"
+    },
+    {
+      "id": "H2",
+      "ticket": "RN-06",
+      "title": "Contract replay: compare runner and storage corpus",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "mr": "https://github.com/Nks/opentranslate/commit/131af2f514e1de6b84596fec820d2df92802d418",
+      "criteria": [
+        1,
+        1
+      ]
+    },
+    {
+      "id": "H1",
+      "ticket": "RN-06",
+      "title": "Rust harness: storage channels",
+      "status": "progress",
+      "branch": "rn/harness",
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "C13",
+      "ticket": "RN-15",
+      "title": "Google Cloud Translation adapter (in review)",
+      "status": "progress",
+      "branch": "rn/gadapter",
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "C14",
+      "ticket": "RN-13",
+      "title": "History: absent and null fields as today",
+      "status": "progress",
+      "branch": "rn/histabsent",
+      "criteria": [
+        0,
+        1
+      ]
     },
     {
       "id": "RN-06",

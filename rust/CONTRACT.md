@@ -475,7 +475,10 @@ Request lines:
 {"t":"fake","routes":[...],"jwt_public_key":"-----BEGIN PUBLIC KEY-----..."}
 {"t":"start","id":4,"channel":"translation:translate","args":{...}}
 {"t":"wait","id":4}
+{"t":"seed","name":"settings.json","text":"{\"schemaVersion\":2}"}
 ```
+
+`seed` writes `settings.json` or `secrets.json` verbatim into the data directory before boot (after boot: `oracle: seed after boot`; another name: `oracle: invalid request line`); it answers nothing. Side channel on stderr, never in the transcript: each harness writes `{"t":"data_dir","path":"..."}` at start and `{"t":"fake_origin","origin":"http://127.0.0.1:<port>"}` when its fake starts; the comparison runner builds each side's normalization context from them.
 
 `fake` starts the shared fake provider on its first use (ADR-013) and replaces its routes on later ones; the LibreTranslate endpoint and the Google hosts then point at it, so cases need no `endpoint_override` (that line is not wired in the oracle; it stays for hand-written tests). `start` begins a call and answers nothing; `wait` writes that call's buffered effect lines and its terminal line; `call` is `start` plus `wait`, byte for byte. A bad `start`/`wait` (missing, duplicate or unknown id) answers `oracle: invalid request line`. Oracle-local error texts: `oracle: fake provider script not found`, `oracle: fake provider did not report a port`, `oracle: fake routes rejected`, `oracle: fake provider log is unreadable`, `oracle: outbound request blocked: <host>`.
 

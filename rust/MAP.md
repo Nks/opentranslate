@@ -135,6 +135,8 @@ Oracle hardening, final read (2026-12-01): follow-ups for a later oracle round (
 
 Known differences (Google token client, 2026-12-01, coordinator ruling, ADR-016): a truthy non-string `access_token` (`123`, `true`, `{}`) is used by JavaScript as the bearer token (`Bearer 123`, `Bearer [object Object]`); the core answers the auth error `google: failed to obtain access token — Could not refresh access token.` instead. Google always sends a string. With `expires_in` present and no access_token, gtoken's cache fails the next call without a request; the core requests again. Token requests use no proxy (today gaxios honors HTTPS_PROXY for the token POST only). No x-goog-api-client / User-Agent on the token POST.
 
+Compare runner, final read (2026-12-01): follow-up: a known-difference entry should also state what the Rust side must answer (`rust_expected`: the line, or the value at the pointer); today a whole-line entry (pointer "") accepts any Rust answer on that line. Known-difference matching takes the request id from the oracle line only.
+
 Settings store candidates (worker report, 2026-11-30; to triage once the store merges):
 
 1. `electron/main/pick-file.ts:61` - `ENOENT` maps to `permission-denied`; a missing file is reported as a permission problem.
