@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use opentranslate_core::core::{Core, CoreDeps};
-use opentranslate_core::deps::{DataDir, PathDataDir};
+use opentranslate_core::deps::{DataDir, PathDataDir, TokioSleeper};
 use opentranslate_core::error::CoreError;
 use opentranslate_core::settings::SettingsPlatform;
 use opentranslate_core::{Clock, IdSource, NoopCoreEvents, SecretsVault};
@@ -35,7 +35,6 @@ pub struct Session {
     violations: Arc<Violations>,
     effects: SharedEffects,
     vault_encryption_available: bool,
-    pub(crate) booted: bool,
     started: HashMap<u64, StartedCall>,
 }
 
@@ -61,7 +60,6 @@ impl Session {
             violations,
             effects: SharedEffects::default(),
             vault_encryption_available: true,
-            booted: false,
             started: HashMap::new(),
         })
     }
@@ -152,7 +150,7 @@ impl Session {
         id: Option<&Value>,
         value: Option<&Value>,
     ) -> Option<String> {
-        if self.booted {
+        if self.core.is_some() {
             return Some(plain_error(id, VAULT_AFTER_BOOT_MESSAGE));
         }
         let Some(value) = read_boolean(value) else {
@@ -219,7 +217,9 @@ impl Session {
         if !is_oracle_wired(channel_name) {
             return plain_error(id, NOT_WIRED_MESSAGE);
         }
-        self.boot();
+        if let Err(error) = self.boot() {
+            return error_line(id, &error);
+        }
         let Some(channel) = harness_channel(channel_name) else {
             return plain_error(id, NOT_WIRED_MESSAGE);
         };
@@ -254,11 +254,10 @@ impl Session {
             .is_ok_and(|snapshot| snapshot.app.history_enabled)
     }
 
-    fn boot(&mut self) {
-        if self.booted {
-            return;
+    fn boot(&mut self) -> Result<(), CoreError> {
+        if self.core.is_some() {
+            return Ok(());
         }
-        self.booted = true;
         let clock: Arc<dyn Clock> = self.clock.clone();
         let ids: Arc<dyn IdSource> = self.ids.clone();
         let data_dir: Arc<dyn DataDir> = Arc::new(PathDataDir::new(&self.data_root));
@@ -282,8 +281,12 @@ impl Session {
             vault,
             platform: SettingsPlatform::Linux,
             events: Arc::new(NoopCoreEvents),
+            sleeper: Arc::new(TokioSleeper),
+            api_base_url_override: None,
+            token_url_override: None,
         };
-        self.core = Some(Core::new(deps));
+        self.core = Some(Core::new(deps)?);
+        Ok(())
     }
 
     pub(crate) fn core(&self) -> Result<&Core, CoreError> {

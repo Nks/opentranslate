@@ -17,7 +17,7 @@ impl Session {
         name: Option<&Value>,
         text: Option<&Value>,
     ) -> Option<String> {
-        if self.booted {
+        if self.core.is_some() {
             return Some(plain_error(id, SEED_AFTER_BOOT_MESSAGE));
         }
         let Some(name) = read_string(name) else {
