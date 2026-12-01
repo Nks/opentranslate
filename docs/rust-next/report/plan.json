@@ -65,6 +65,7 @@
     "O4",
     "C11",
     "C10",
+    "C12",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -565,11 +566,12 @@
       "ticket": "RN-10",
       "title": "Core entry point for the storage channels",
       "status": "progress",
-      "branch": "rn/corefacade",
+      "branch": "feature/rust-next",
       "criteria": [
-        0,
+        1,
         1
-      ]
+      ],
+      "mr": "https://github.com/Nks/opentranslate/commit/6e1b748856be086b11024fb5ca51abfd6a2a6203"
     },
     {
       "id": "RN-06",
