@@ -178,6 +178,16 @@ final class LanguagePairRulesTests: XCTestCase {
         XCTAssertEqual(items.map { item in item.value }, ["__auto__", "de", "fr"])
     }
 
+    func testSelectorItemsSearchTrimsNewlinesLikeJavaScriptTrim() {
+        let items = LanguagePairRules.selectorItems(
+            languages: [makeLanguage(code: "fr", name: "French")],
+            autoDetectOption: true,
+            query: "\n French\n",
+            selectedCode: nil
+        )
+        XCTAssertEqual(items.map { item in item.value }, ["__auto__", "fr"])
+    }
+
     func testSelectorItemsSearchMatchesCodeWithoutAutoForTarget() {
         let languages = [
             makeLanguage(code: "fr", name: "French"),

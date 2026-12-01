@@ -42,6 +42,9 @@ struct DocumentsView: View {
         .task {
             await viewModel.onAppear()
         }
+        .onDisappear {
+            viewModel.onDisappear()
+        }
     }
 
     private var workspace: some View {

@@ -1,99 +1,5 @@
 import XCTest
 
-final class StubDocumentPanel: DocumentPicking, @unchecked Sendable {
-    private let lock = NSLock()
-
-    var path: String? {
-        get { withLock { pathStorage } }
-        set { withLock { pathStorage = newValue } }
-    }
-    var formatsSeen: [[String]] {
-        get { withLock { formatsSeenStorage } }
-        set { withLock { formatsSeenStorage = newValue } }
-    }
-
-    private var pathStorage: String?
-    private var formatsSeenStorage: [[String]] = []
-
-    init(path: String?) {
-        pathStorage = path
-    }
-
-    private func withLock<Result>(_ body: () throws -> Result) rethrows -> Result {
-        lock.lock()
-        defer {
-            lock.unlock()
-        }
-        return try body()
-    }
-
-    @MainActor
-    func pickDocumentPath(formats: [String]) -> String? {
-        formatsSeen.append(formats)
-        return path
-    }
-}
-
-final class StubRevealer: DocumentRevealing, @unchecked Sendable {
-    private let lock = NSLock()
-
-    var revealedPaths: [String] {
-        get { withLock { revealedPathsStorage } }
-        set { withLock { revealedPathsStorage = newValue } }
-    }
-
-    private var revealedPathsStorage: [String] = []
-
-    private func withLock<Result>(_ body: () throws -> Result) rethrows -> Result {
-        lock.lock()
-        defer {
-            lock.unlock()
-        }
-        return try body()
-    }
-
-    @MainActor
-    func reveal(path: String) {
-        revealedPaths.append(path)
-    }
-}
-
-@MainActor
-func makeDocumentSetup(
-    providers: [String] = ["libretranslate"],
-    savedSource: SourceLanguageSelection = .auto,
-    savedTarget: String? = nil,
-    languages: [Language] = [makeLanguage(code: "en"), makeLanguage(code: "es")],
-    status: DocumentStatus = makeDocumentStatus(),
-    panelPath: String? = nil
-) async -> (DocumentsViewModel, FakeCore, StubDocumentPanel, StubRevealer) {
-    let core = FakeCore()
-    core.descriptorsValue = providers.map { id in makeDescriptor(id: id) }
-    var enabled: [String: Bool] = [:]
-    for id in providers {
-        enabled[id] = true
-    }
-    core.snapshotValue = makeSnapshot(
-        enabled: enabled,
-        active: makeSelection(
-            providerId: providers.first,
-            source: savedSource,
-            target: savedTarget
-        )
-    )
-    for id in providers {
-        core.switchResponses[id] = makeSwitchResponse(languages: languages)
-    }
-    core.documentOps.statusValue = status
-    let session = ProviderSessionModel(core: core)
-    let panel = StubDocumentPanel(path: panelPath)
-    let revealer = StubRevealer()
-    let viewModel = DocumentsViewModel(session: session, picker: panel, revealer: revealer)
-    await session.bootstrap()
-    await viewModel.onAppear()
-    return (viewModel, core, panel, revealer)
-}
-
 @MainActor
 final class DocumentsViewModelTests: XCTestCase {
     func testWindowReappearReprobesSupportWithoutRebootstrapping() async {
@@ -173,6 +79,110 @@ final class DocumentsViewModelTests: XCTestCase {
         XCTAssertNil(viewModel.error)
         XCTAssertEqual(core.documentOps.statusCalls, statusCallsBefore + 1)
         XCTAssertEqual(viewModel.statusMessage, "Document translation available")
+    }
+
+    func testOwnFailedProviderSwitchStillClearsSelectionAndRechecks() async {
+        let (viewModel, core, _, _) = await makeDocumentSetup(
+            providers: ["a", "b"],
+            status: makeDocumentStatus(formats: [".pdf"]),
+            panelPath: "/tmp/report.pdf"
+        )
+        await viewModel.pickDocument()
+        XCTAssertEqual(viewModel.fileName, "report.pdf")
+        core.switchErrors["b"] = makeCoreError(message: "provider b unreachable")
+        let statusCallsBefore = core.documentOps.statusCalls
+
+        await viewModel.switchProvider("b")
+        XCTAssertNotNil(viewModel.providerError)
+        XCTAssertNil(viewModel.filePath)
+        XCTAssertNil(viewModel.outputPath)
+        XCTAssertNil(viewModel.error)
+        XCTAssertEqual(core.documentOps.statusCalls, statusCallsBefore + 1)
+    }
+
+    func testTwoConsecutiveExternalSwitchesEachRecheckOnce() async {
+        let (viewModel, core, _, _) = await makeDocumentSetup(providers: ["a", "b", "c"])
+        let statusCallsBefore = core.documentOps.statusCalls
+
+        await viewModel.session.switchProvider("b")
+        await waitForPendingWork()
+        XCTAssertEqual(core.documentOps.statusCalls, statusCallsBefore + 1)
+
+        await viewModel.session.switchProvider("c")
+        await waitForPendingWork()
+        XCTAssertEqual(core.documentOps.statusCalls, statusCallsBefore + 2)
+    }
+
+    func testDisappearThenAppearRechecksOnceOnNextSwitch() async {
+        let (viewModel, core, _, _) = await makeDocumentSetup(providers: ["a", "b"])
+        let statusCallsBefore = core.documentOps.statusCalls
+
+        viewModel.onDisappear()
+        await viewModel.onAppear()
+        await viewModel.session.switchProvider("b")
+        await waitForPendingWork()
+
+        XCTAssertEqual(core.documentOps.statusCalls, statusCallsBefore + 2)
+    }
+
+    func testDisappearDuringOwnSwitchDoesNotReshowTheObserver() async {
+        let (viewModel, core, _, _) = await makeDocumentSetup(providers: ["a", "b"])
+        core.switchDelayNanoseconds = 300_000_000
+        let ownSwitch = Task {
+            await viewModel.switchProvider("b")
+        }
+        await waitForPendingWork(nanoseconds: 100_000_000)
+        viewModel.onDisappear()
+        await ownSwitch.value
+
+        let statusCallsBefore = core.documentOps.statusCalls
+        await viewModel.session.switchProvider("a")
+        await waitForPendingWork()
+        XCTAssertEqual(core.documentOps.statusCalls, statusCallsBefore)
+    }
+
+    func testWindowDisappearStopsProviderObservation() async {
+        let (viewModel, core, _, _) = await makeDocumentSetup(providers: ["a", "b"])
+        let statusCallsBefore = core.documentOps.statusCalls
+        viewModel.onDisappear()
+
+        await viewModel.session.switchProvider("b")
+        await waitForPendingWork()
+        XCTAssertEqual(core.documentOps.statusCalls, statusCallsBefore)
+        XCTAssertNotNil(viewModel.status)
+
+        await viewModel.onAppear()
+        await viewModel.session.switchProvider("a")
+        await waitForPendingWork()
+        XCTAssertEqual(core.documentOps.statusCalls, statusCallsBefore + 2)
+    }
+
+    func testProviderChangeWhileWindowIsOpenResetsSelectionAndRechecksSupport() async {
+        let (viewModel, core, _, _) = await makeDocumentSetup(
+            providers: ["a", "b"],
+            status: makeDocumentStatus(formats: [".pdf"]),
+            panelPath: "/tmp/report.pdf"
+        )
+        await viewModel.pickDocument()
+        XCTAssertEqual(viewModel.fileName, "report.pdf")
+        let statusCallsBefore = core.documentOps.statusCalls
+
+        await viewModel.session.switchProvider("b")
+        await waitForPendingWork()
+
+        XCTAssertNil(viewModel.filePath)
+        XCTAssertNil(viewModel.outputPath)
+        XCTAssertNil(viewModel.error)
+        XCTAssertEqual(core.documentOps.statusCalls, statusCallsBefore + 1)
+    }
+
+    func testActiveProviderObserverRechecksOnlyOncePerWindow() async {
+        let (viewModel, core, _, _) = await makeDocumentSetup(providers: ["a", "b"])
+        await viewModel.onAppear()
+        let statusCallsBefore = core.documentOps.statusCalls
+        await viewModel.session.switchProvider("b")
+        await waitForPendingWork()
+        XCTAssertEqual(core.documentOps.statusCalls, statusCallsBefore + 1)
     }
 
     func testPickAsksPanelWithStatusFormatsAndRegistersSelection() async {

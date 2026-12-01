@@ -18,16 +18,26 @@ struct SettingsAdvancedTabView: View {
             }
         }
         .formStyle(.grouped)
-        .alert(
-            AdvancedSettingsViewModel.resetDialogTitle,
-            isPresented: resetDialogBinding
-        ) {
-            cancelButton
-            confirmButton
-        } message: {
-            Text(AdvancedSettingsViewModel.resetDialogBody)
-                .accessibilityIdentifier(AdvancedSettingsViewModel.resetDialogBodyIdentifier)
+        .sheet(isPresented: resetDialogBinding) {
+            resetDialog
         }
+    }
+
+    private var resetDialog: some View {
+        VStack(spacing: 16) {
+            Text(AdvancedSettingsViewModel.resetDialogTitle)
+                .font(.headline)
+            Text(AdvancedSettingsViewModel.resetDialogBody)
+                .multilineTextAlignment(.center)
+                .accessibilityIdentifier(AdvancedSettingsViewModel.resetDialogBodyIdentifier)
+            HStack(spacing: 12) {
+                cancelButton
+                confirmButton
+            }
+        }
+        .padding(24)
+        .frame(width: 420)
+        .interactiveDismissDisabled(viewModel.resetting)
     }
 
     private var timeoutControl: some View {
@@ -71,6 +81,7 @@ struct SettingsAdvancedTabView: View {
             Text(AdvancedSettingsViewModel.resetCancelLabel)
         }
         .disabled(viewModel.resetting)
+        .keyboardShortcut(.cancelAction)
         .accessibilityLabel(AdvancedSettingsViewModel.resetCancelLabel)
         .accessibilityIdentifier(AdvancedSettingsViewModel.resetCancelIdentifier)
     }

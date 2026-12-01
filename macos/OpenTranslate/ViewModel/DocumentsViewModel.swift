@@ -22,6 +22,9 @@ final class DocumentsViewModel {
     let picker: any DocumentPicking
     let revealer: any DocumentRevealing
 
+    @ObservationIgnored private var windowShown = false
+    @ObservationIgnored private var observationGeneration = 0
+
     init(
         session: ProviderSessionModel,
         picker: any DocumentPicking,
@@ -86,13 +89,44 @@ final class DocumentsViewModel {
     }
 
     func onAppear() async {
+        armActiveProviderObservation()
         await checkSupport()
     }
 
+    func onDisappear() {
+        windowShown = false
+        observationGeneration += 1
+    }
+
     func switchProvider(_ providerId: String) async {
+        observationGeneration += 1
+        let generation = observationGeneration
         await session.switchProvider(providerId)
         resetDocumentState()
         await checkSupport()
+        if windowShown, observationGeneration == generation {
+            armActiveProviderObservation()
+        }
+    }
+
+    private func armActiveProviderObservation() {
+        windowShown = true
+        observationGeneration += 1
+        let generation = observationGeneration
+        withObservationTracking {
+            _ = session.activeProviderId
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                guard let self,
+                      self.windowShown,
+                      self.observationGeneration == generation else {
+                    return
+                }
+                self.resetDocumentState()
+                self.armActiveProviderObservation()
+                await self.checkSupport()
+            }
+        }
     }
 
     func dismissProviderError() {

@@ -84,6 +84,26 @@ final class AdvancedSettingsTabTests: XCTestCase {
         XCTAssertEqual(notice?.isError, true)
     }
 
+    func testFailedResetKeepsDialogOpenAndRetryingRunsAgain() async {
+        let (core, bridge, viewModel) = await makeSetup()
+        core.settingsResetError = makeCoreError(message: "settings reset rejected by the core")
+        viewModel.openResetDialog()
+        await viewModel.confirmReset()
+        XCTAssertTrue(viewModel.resetDialogOpen)
+        XCTAssertFalse(viewModel.resetting)
+        viewModel.openResetDialog()
+        XCTAssertTrue(viewModel.resetDialogOpen)
+        await viewModel.confirmReset()
+        XCTAssertEqual(core.settingsResetCalls, 2)
+        XCTAssertTrue(viewModel.resetDialogOpen)
+        viewModel.cancelReset()
+        XCTAssertFalse(viewModel.resetDialogOpen)
+        let failures = bridge.toasts.filter { notice in notice.title == "Reset failed" }
+        XCTAssertEqual(failures.count, 2)
+        XCTAssertEqual(failures.first?.description, "settings reset rejected by the core")
+        XCTAssertEqual(failures.first?.isError, true)
+    }
+
     func testDialogCannotBeDismissedWhileResetIsInFlight() async {
         let (core, _, viewModel) = await makeSetup()
         core.settingsResetDelayNanoseconds = 250_000_000

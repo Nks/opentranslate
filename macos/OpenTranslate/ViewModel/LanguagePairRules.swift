@@ -121,7 +121,7 @@ enum LanguagePairRules {
         } else {
             allItems = languageItems
         }
-        let trimmedQuery = query.trimmingCharacters(in: .whitespaces).lowercased()
+        let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         if trimmedQuery.isEmpty {
             return allItems
         }

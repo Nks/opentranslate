@@ -28,7 +28,7 @@ extension MainViewModel {
             if let result {
                 translatedText = result.translatedText
                 detectedSourceLanguage = result.detectedSourceLanguage
-                await recordHistoryEntry(
+                recordHistoryEntry(
                     translated: result.translatedText,
                     detected: result.detectedSourceLanguage
                 )
@@ -63,7 +63,7 @@ extension MainViewModel {
         scheduleTranslate()
     }
 
-    func recordHistoryEntry(translated: String, detected: String?) async {
+    func recordHistoryEntry(translated: String, detected: String?) {
         let sourceLanguageCode: String
         if let detected {
             sourceLanguageCode = detected
@@ -72,16 +72,19 @@ extension MainViewModel {
         } else {
             sourceLanguageCode = "auto"
         }
-        do {
-            _ = try await session.core.historyAdd(request: HistoryAddRequest(
-                sourceText: sourceText,
-                translatedText: translated,
-                sourceLanguageCode: sourceLanguageCode,
-                targetLanguageCode: session.targetLanguage ?? "en",
-                provider: session.activeProviderId ?? "unknown"
-            ))
-        } catch {
-            session.recordFailure(session.formatted(error))
+        let request = HistoryAddRequest(
+            sourceText: sourceText,
+            translatedText: translated,
+            sourceLanguageCode: sourceLanguageCode,
+            targetLanguageCode: session.targetLanguage ?? "en",
+            provider: session.activeProviderId ?? "unknown"
+        )
+        Task {
+            do {
+                _ = try await session.core.historyAdd(request: request)
+            } catch {
+                session.recordFailure(session.formatted(error))
+            }
         }
     }
 

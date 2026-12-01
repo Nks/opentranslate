@@ -121,6 +121,14 @@ final class FakeCore: CoreObjectProtocol, @unchecked Sendable {
         get { withLock { settingsResetDelayStorage } }
         set { withLock { settingsResetDelayStorage = newValue } }
     }
+    var historyAddResponder: ((HistoryAddRequest) async -> Result<HistoryEntry?, CoreError>)? {
+        get { withLock { historyAddResponderStorage } }
+        set { withLock { historyAddResponderStorage = newValue } }
+    }
+    var switchDelayNanoseconds: UInt64 {
+        get { withLock { switchDelayStorage } }
+        set { withLock { switchDelayStorage = newValue } }
+    }
 
     private var descriptorsStorage: [ProviderDescriptorDto] = []
     private var snapshotStorage = makeSnapshot()
@@ -153,6 +161,9 @@ final class FakeCore: CoreObjectProtocol, @unchecked Sendable {
     private var settingsWriteBlockStorage: SettingsWriteBlock?
     private var settingsResetCallsStorage = 0
     private var settingsResetDelayStorage: UInt64 = 0
+    private var historyAddResponderStorage:
+        ((HistoryAddRequest) async -> Result<HistoryEntry?, CoreError>)?
+    private var switchDelayStorage: UInt64 = 0
 
     private func withLock<T>(_ body: () -> T) -> T {
         lock.lock()
@@ -191,6 +202,10 @@ final class FakeCore: CoreObjectProtocol, @unchecked Sendable {
 
     func providerSwitch(request: ProviderSwitchRequest) async throws -> ProviderSwitchResponse {
         withLock { switchCallsStorage.append(request.providerId) }
+        let delay = switchDelayNanoseconds
+        if delay > 0 {
+            try? await Task.sleep(nanoseconds: delay)
+        }
         if let error = switchErrors[request.providerId] {
             throw error
         }
@@ -212,6 +227,9 @@ final class FakeCore: CoreObjectProtocol, @unchecked Sendable {
 
     func historyAdd(request: HistoryAddRequest) async throws -> HistoryEntry? {
         withLock { historyAddsStorage.append(request) }
+        if let historyAddResponder {
+            return try await historyAddResponder(request).get()
+        }
         if let historyError {
             throw historyError
         }

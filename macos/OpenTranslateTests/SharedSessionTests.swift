@@ -38,18 +38,21 @@ final class SharedSessionTests: XCTestCase {
         XCTAssertEqual(core.switchCalls, ["a", "b"])
     }
 
-    func testProviderSwitchFromMainWindowShowsInDocumentsState() async {
+    func testProviderSwitchFromMainWindowRechecksDocumentsSupport() async {
         let (main, documents, session, core) = await makeSharedFixture()
         await documents.onAppear()
         let statusCallsBefore = core.documentOps.statusCalls
 
         await main.switchProvider("b")
+        await waitForPendingWork()
         XCTAssertEqual(session.activeProviderId, "b")
         XCTAssertEqual(session.targetLanguages.map { language in language.code }, ["es"])
         XCTAssertEqual(core.switchCalls, ["a", "b"])
+        XCTAssertEqual(core.documentOps.statusCalls, statusCallsBefore + 1)
 
         await documents.switchProvider("a")
-        XCTAssertEqual(core.documentOps.statusCalls, statusCallsBefore + 1)
+        await waitForPendingWork()
+        XCTAssertEqual(core.documentOps.statusCalls, statusCallsBefore + 2)
         XCTAssertEqual(session.activeProviderId, "a")
     }
 

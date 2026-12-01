@@ -146,8 +146,10 @@ final class PendingSettingsSavesTests: XCTestCase {
 
     func testRefusedSaveSurvivesALaterSaveThatSucceededFirst() async {
         let core = FakeCore()
+        let (themeArrivedStream, themeArrived) = AsyncStream<Void>.makeStream()
         core.settingsUpdateResponder = { patch in
             if (patch.app ?? "").contains("\"theme\"") {
+                themeArrived.yield(())
                 try? await Task.sleep(nanoseconds: 150_000_000)
                 throw makeBlockError(unreadable: true)
             }
@@ -155,8 +157,11 @@ final class PendingSettingsSavesTests: XCTestCase {
         }
         let bridge = makeBridge(core: core)
         async let savedTheme: Void = bridge.saveAppKeys([.theme])
-        async let savedDebounce: Void = bridge.saveAppKeys([.debounceMs])
-        await (savedTheme, savedDebounce)
+        for await _ in themeArrivedStream {
+            break
+        }
+        await bridge.saveAppKeys([.debounceMs])
+        await savedTheme
 
         core.settingsUpdateResponder = nil
         await bridge.saveAppKeys([.historyEnabled])

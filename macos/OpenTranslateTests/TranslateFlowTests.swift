@@ -1,5 +1,30 @@
 import XCTest
 
+final class ParkedAdds: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuations:
+        [CheckedContinuation<Result<HistoryEntry?, CoreError>, Never>] = []
+
+    func park() async -> Result<HistoryEntry?, CoreError> {
+        await withCheckedContinuation {
+            (continuation: CheckedContinuation<Result<HistoryEntry?, CoreError>, Never>) in
+            lock.lock()
+            continuations.append(continuation)
+            lock.unlock()
+        }
+    }
+
+    func releaseAll() {
+        lock.lock()
+        let pending = continuations
+        continuations = []
+        lock.unlock()
+        for continuation in pending {
+            continuation.resume(returning: .success(nil))
+        }
+    }
+}
+
 @MainActor
 final class TranslateFlowTests: XCTestCase {
     private func makeBootedCore(
@@ -145,6 +170,30 @@ final class TranslateFlowTests: XCTestCase {
         XCTAssertEqual(session.targetLanguage, "es")
         XCTAssertEqual(core.translateCalls.count, 2)
         XCTAssertEqual(core.translateCalls.last?.targetLanguage, "es")
+    }
+
+    func testHistoryAddFiresWithoutAwaitAndRecordsPreSwitchTarget() async {
+        let (viewModel, session, core) = await makeBootedCore(
+            languages: [makeLanguage(code: "en"), makeLanguage(code: "es")],
+            targetHistory: ["es"],
+            savedTarget: "en"
+        )
+        let parked = ParkedAdds()
+        core.translateResponder = { _ in
+            .success(makeOutput(translatedText: "Traducao", detected: "en"))
+        }
+        core.historyAddResponder = { _ in
+            await parked.park()
+        }
+        viewModel.sourceText = "Text"
+        await viewModel.executeTranslate()
+        XCTAssertEqual(session.targetLanguage, "es")
+        await waitForPendingWork()
+        XCTAssertEqual(core.historyAdds.first?.targetLanguageCode, "en")
+        XCTAssertEqual(core.historyAdds.count, 2)
+        XCTAssertEqual(core.translateCalls.last?.targetLanguage, "es")
+        parked.releaseAll()
+        await waitForPendingWork(nanoseconds: 100_000_000)
     }
 
     func testDetectedCollisionWithoutCandidateKeepsTarget() async {
