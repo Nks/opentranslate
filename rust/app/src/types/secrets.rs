@@ -18,6 +18,7 @@ pub struct SecretsSetRequest {
     pub secret: Option<Value>,
 }
 
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct SecretsSetResponse {
@@ -36,6 +37,7 @@ pub struct SecretsTestRequest {
     pub provider_id: Option<Value>,
 }
 
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct SecretsTestResponse {

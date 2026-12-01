@@ -16,6 +16,7 @@ pub use http::{map_http_status_to_category, truncate_provider_detail};
 pub use mapper::to_error_category;
 pub use thrown::Thrown;
 
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct ErrorParts {
@@ -47,6 +48,7 @@ impl ErrorParts {
     }
 }
 
+#[cfg_attr(feature = "ffi", derive(uniffi::Error))]
 #[derive(Error, Debug, Clone, PartialEq, Eq)]
 pub enum CoreError {
     #[error("{name}: {message}", name = .0.name, message = .0.message)]

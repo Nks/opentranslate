@@ -2,6 +2,7 @@ use super::{ErrorCategory, Thrown};
 use crate::ported::errors::{extract_provider_hint, space_run, strip_ipc_wrapper};
 use serde::{Deserialize, Serialize};
 
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct FormattedError {

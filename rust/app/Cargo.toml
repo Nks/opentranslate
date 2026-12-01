@@ -6,8 +6,10 @@ rust-version.workspace = true
 
 [features]
 parity-harness = []
+ffi = ["dep:uniffi"]
 
 [dependencies]
+uniffi = { version = "0.33", optional = true, default-features = false, features = ["macro-scaffolding"] }
 jsonwebtoken = { version = "12.0.0", features = ["aws_lc_rs"] }
 keyring = { version = "4.2.0", default-features = false, features = ["v1"] }
 libc = "0.2.191"

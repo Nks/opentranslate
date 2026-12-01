@@ -57,6 +57,7 @@ pub struct LanguageDetectionResult {
     pub confidence: Option<JsNumber>,
 }
 
+#[cfg_attr(feature = "ffi", derive(uniffi::Enum))]
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(tag = "mode", rename_all = "lowercase")]
 pub enum SourceLanguageSelection {

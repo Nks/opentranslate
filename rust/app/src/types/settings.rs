@@ -86,6 +86,7 @@ pub struct SettingsPatch {
     pub providers: Option<Value>,
 }
 
+#[cfg_attr(feature = "ffi", derive(uniffi::Enum))]
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Theme {
     #[serde(rename = "system")]
@@ -96,6 +97,7 @@ pub enum Theme {
     Dark,
 }
 
+#[cfg_attr(feature = "ffi", derive(uniffi::Enum))]
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HistoryRetentionMode {
     #[serde(rename = "forever")]
@@ -106,6 +108,7 @@ pub enum HistoryRetentionMode {
     Last100Entries,
 }
 
+#[cfg_attr(feature = "ffi", derive(uniffi::Enum))]
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CloseBehavior {
     #[serde(rename = "ask")]
@@ -116,12 +119,14 @@ pub enum CloseBehavior {
     Quit,
 }
 
+#[cfg_attr(feature = "ffi", derive(uniffi::Enum))]
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CredentialProfile {
     #[serde(rename = "google-service-account")]
     GoogleServiceAccount,
 }
 
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct PickFileResponse {
@@ -130,6 +135,7 @@ pub struct PickFileResponse {
     pub validation: Option<PickFileValidation>,
 }
 
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct PickFileValidation {

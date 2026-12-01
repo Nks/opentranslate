@@ -71,6 +71,7 @@ impl DataDir for PathDataDir {
 /// callback must not call `settings_update` or `settings_reset` on the same
 /// thread, because that would deadlock against the lock the core already
 /// holds; hand the work off to another thread or queue instead.
+#[cfg_attr(feature = "ffi", uniffi::export(rust, foreign))]
 pub trait CoreEvents: Send + Sync {
     /// Re-register the quick-translate shortcut from the written settings.
     fn apply_shortcuts(&self, accelerator: String, enabled: bool);

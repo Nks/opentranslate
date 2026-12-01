@@ -15,6 +15,7 @@ pub struct ProviderSwitchRequest {
     pub provider_id: Option<Value>,
 }
 
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct ProviderSwitchResponse {
@@ -24,6 +25,7 @@ pub struct ProviderSwitchResponse {
     pub error: Option<String>,
 }
 
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct Selection {
@@ -31,6 +33,7 @@ pub struct Selection {
     pub target: Option<String>,
 }
 
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
@@ -72,6 +75,7 @@ pub struct ProviderSettingsField {
     pub validate: Option<crate::types::settings::CredentialProfile>,
 }
 
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct ProviderSecretField {
@@ -84,6 +88,7 @@ pub struct ProviderSecretField {
     pub required: bool,
 }
 
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct ProviderFieldEnumOption {
@@ -98,6 +103,7 @@ pub struct ProviderFieldDependency {
     pub equals: Value,
 }
 
+#[cfg_attr(feature = "ffi", derive(uniffi::Enum))]
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ProviderFieldGroup {
     #[serde(rename = "general")]
@@ -106,6 +112,7 @@ pub enum ProviderFieldGroup {
     Advanced,
 }
 
+#[cfg_attr(feature = "ffi", derive(uniffi::Enum))]
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ProviderFieldType {
     #[serde(rename = "string")]

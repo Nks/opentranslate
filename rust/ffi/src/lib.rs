@@ -1,16 +1,82 @@
 uniffi::setup_scaffolding!();
 
+mod convert;
+mod deps;
+mod object;
+pub mod records;
+
+pub use object::CoreObject;
+
+use opentranslate_core::error::{Thrown, format_error_category, format_error_message};
+use opentranslate_core::{CoreError, FormattedError};
+
 #[uniffi::export]
-fn version() -> String {
+#[must_use]
+pub fn app_get_version() -> String {
     opentranslate_core::version().to_string()
+}
+
+#[uniffi::export]
+#[must_use]
+pub fn app_get_platform() -> String {
+    deps::current_platform().as_str().to_owned()
+}
+
+#[uniffi::export]
+#[must_use]
+#[allow(clippy::needless_pass_by_value)]
+pub fn format_error(error: CoreError) -> FormattedError {
+    format_error_message(Thrown::Core(&error))
+}
+
+#[uniffi::export]
+#[must_use]
+#[allow(clippy::needless_pass_by_value)]
+pub fn error_category_label(category_id: String) -> String {
+    format_error_category(&category_id).to_owned()
 }
 
 #[cfg(test)]
 mod tests {
-    use super::version;
+    use super::{app_get_platform, app_get_version, error_category_label, format_error};
+    use opentranslate_core::{CoreError, ErrorParts};
 
     #[test]
-    fn ffi_version_matches_core_version() {
-        assert_eq!(version(), opentranslate_core::version());
+    fn app_get_version_matches_core_version() {
+        assert_eq!(app_get_version(), opentranslate_core::version());
+    }
+
+    #[test]
+    fn app_get_platform_gives_the_node_spelling_of_the_build_target() {
+        let expected = if cfg!(target_os = "macos") {
+            "darwin"
+        } else {
+            "linux"
+        };
+        assert_eq!(app_get_platform(), expected);
+    }
+
+    #[test]
+    fn format_error_renders_the_category_of_a_core_error() {
+        let error = CoreError::RateLimited(ErrorParts::app(
+            "AppError",
+            "libretranslate: http 429 \u{2014} Too Many Requests",
+        ));
+        let formatted = format_error(error);
+        assert_eq!(formatted.category, "rate_limited");
+        assert!(
+            formatted
+                .short
+                .contains("Provider rate-limited the request. Wait a moment and retry.")
+        );
+    }
+
+    #[test]
+    fn category_label_lookup_covers_known_and_unknown_ids() {
+        assert_eq!(
+            error_category_label("rate_limited".to_owned()),
+            "Rate limited"
+        );
+        assert_eq!(error_category_label("nope".to_owned()), "Unknown error");
     }
 }

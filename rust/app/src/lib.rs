@@ -22,6 +22,9 @@ pub use history::{Clock, HistoryService, IdSource, SettingsStore};
 pub use secrets::{SecretReadObserver, SecretStore, SecretsService, SecretsVault};
 pub use types::{documents, js_json, js_number, languages, quick_translate, translation};
 
+#[cfg(feature = "ffi")]
+uniffi::setup_scaffolding!();
+
 #[must_use]
 pub fn version() -> &'static str {
     env!("CARGO_PKG_VERSION")
