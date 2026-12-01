@@ -1,0 +1,5 @@
+{"t":"clock","ms":1700000000000}
+{"t":"call","id":1,"channel":"settings:update","args":{"app":{"theme":null}}}
+{"t":"call","id":2,"channel":"settings:update","args":{"app":{"defaultTargetLanguage":" "}}}
+{"t":"call","id":3,"channel":"settings:get","args":null}
+{"t":"dump","id":4,"what":"settings"}

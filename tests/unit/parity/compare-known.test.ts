@@ -4,6 +4,7 @@ import {
 import {
   coversPointer,
   entryMatches,
+  knownEntryKey,
   parseKnownDifferences,
   requestIdOfLine,
 } from '@tests/parity/compare/known'
@@ -74,6 +75,53 @@ describe('compare known differences', () => {
         source: 's',
       },
     ])).toThrow(/id/u)
+  })
+
+  it('rejects duplicate entries with the same case, id and pointer', () => {
+    const entry: Record<string, unknown> = {
+      case: 'storage/a',
+      id: 1,
+      pointer: '/result/x',
+      reason: 'r',
+      source: 'S1',
+    }
+
+    expect((): KnownDifference[] => parseKnownDifferences([entry, { ...entry }]))
+      .toThrow(/duplicate entry storage\/a 1 \/result\/x/u)
+    expect(parseKnownDifferences([
+      entry,
+      {
+        ...entry,
+        pointer: '/result/y',
+      },
+      {
+        ...entry,
+        id: 2,
+      },
+      {
+        ...entry,
+        case: 'storage/b',
+      },
+      {
+        ...entry,
+        id: null,
+      },
+      {
+        ...entry,
+        pointer: '',
+      },
+    ])).toHaveLength(6)
+  })
+
+  it('keys an entry by case, id and pointer', () => {
+    expect(knownEntryKey(entry)).toBe('storage/secrets-empty-secret-retest 3 /result/present')
+    expect(knownEntryKey({
+      caseName: 'storage/a',
+      requestId: null,
+      pointer: '',
+      reason: 'r',
+      source: 'S1',
+    })).toBe('storage/a null ')
   })
 
   it('covers a pointer at, below, or nowhere near the entry pointer', () => {

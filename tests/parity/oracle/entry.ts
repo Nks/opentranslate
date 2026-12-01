@@ -1,6 +1,6 @@
 import {
   pushDialogResult, removeUserDataDirectory, resetElectronStub,
-  setVaultEncryptionAvailable,
+  setVaultEncryptionAvailable, userDataDirectory,
 } from './electron-stub'
 import {
   pinClock, requirePinnedClock,
@@ -12,6 +12,10 @@ import { handleDump } from './dumps'
 import {
   isOracleBooted, pointLibretranslateAt, resetBootState,
 } from './bootstrap'
+import {
+  isSeedableName, seedDataFile,
+} from './seed'
+import { announceDataDir } from './side-channel'
 import {
   installNetworkRewrite,
 } from './network-rewrite'
@@ -29,6 +33,7 @@ import {
   readBoolean,
   readNumber,
   readString,
+  SEED_AFTER_BOOT_MESSAGE,
   VAULT_AFTER_BOOT_MESSAGE,
 } from './protocol'
 import { resolve } from 'node:path'
@@ -110,6 +115,23 @@ async function dispatch(request: unknown, id: number | null): Promise<string | n
     }
 
     setVaultEncryptionAvailable(value)
+
+    return null
+  }
+
+  if (type === 'seed') {
+    if (isOracleBooted()) {
+      return plainError(id, SEED_AFTER_BOOT_MESSAGE)
+    }
+
+    const name: string | null = readString(field(request, 'name'))
+    const text: string | null = readString(field(request, 'text'))
+
+    if (name === null || text === null || !isSeedableName(name)) {
+      return plainError(id, INVALID_LINE_MESSAGE)
+    }
+
+    await seedDataFile(name, text)
 
     return null
   }
@@ -204,6 +226,7 @@ async function runStdinLines(): Promise<void> {
 export function startStdinLoop(): void {
   installNetworkRewrite()
   requirePinnedClock()
+  announceDataDir(userDataDirectory())
 
   process.on('SIGTERM', (): void => {
     cleanUpOnExit()

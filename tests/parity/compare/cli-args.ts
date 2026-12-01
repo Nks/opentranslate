@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defaultTimeoutMs } from '@tests/parity/compare/runner'
+import { readString } from '@tests/parity/oracle/protocol'
 
 export interface CliOptions {
   casesDir: string
@@ -21,8 +22,8 @@ export const exitCodes = {
 const repoRoot: string = fileURLToPath(new URL('../../..', import.meta.url))
 const knownFileName: string = 'known-differences.json'
 
-const usageText: string = 'usage: tsx tests/parity/compare.ts --rust <command>' +
-  ' [--oracle <command>] [--cases <dir>] [--known <file>] [--timeout <ms>]'
+const usageText: string = 'usage: tsx tests/parity/compare.ts --rust <command or JSON array>' +
+  ' [--oracle <command or JSON array>] [--cases <dir>] [--known <file>] [--timeout <ms>]'
 
 function readOptionValue(argv: string[], index: number): string | null {
   const value: string | undefined = argv[index + 1]
@@ -34,6 +35,34 @@ function readOptionValue(argv: string[], index: number): string | null {
   return value
 }
 
+function commandArrayOf(raw: string, flag: string): string[] | string {
+  let parsed: unknown
+
+  try {
+    parsed = JSON.parse(raw)
+  } catch (_err: unknown) {
+    return `${flag} needs a command`
+  }
+
+  if (!Array.isArray(parsed) || parsed.length === 0) {
+    return `${flag} needs a command`
+  }
+
+  const parts: string[] = []
+
+  for (let index: number = 0; index < parsed.length; index += 1) {
+    const part: string | null = readString(parsed[index])
+
+    if (part === null || part === '') {
+      return `${flag} needs a command`
+    }
+
+    parts.push(part)
+  }
+
+  return parts
+}
+
 function commandValue(argv: string[], index: number, flag: string): string[] | string {
   const raw: string | null = readOptionValue(argv, index)
 
@@ -41,7 +70,13 @@ function commandValue(argv: string[], index: number, flag: string): string[] | s
     return `${flag} needs a command`
   }
 
-  return raw.trim().split(/\s+/u)
+  const trimmed: string = raw.trim()
+
+  if (trimmed.startsWith('[')) {
+    return commandArrayOf(trimmed, flag)
+  }
+
+  return trimmed.split(/\s+/u)
 }
 
 function positiveNumber(raw: string | null, flag: string): number | string {

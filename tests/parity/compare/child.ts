@@ -6,6 +6,15 @@ export interface ChildRunOptions {
   env?: Record<string, string>
 }
 
+export interface ChildResult {
+  stdout: string
+  stderr: string
+  problem: string | null
+}
+
+export const sigkillGraceMs: number = 3000
+const stderrProblemLimit: number = 2000
+
 function childEnv(overrides: Record<string, string> | undefined): NodeJS.ProcessEnv {
   if (overrides === undefined) {
     return process.env
@@ -17,16 +26,24 @@ function childEnv(overrides: Record<string, string> | undefined): NodeJS.Process
   }
 }
 
+function stderrSuffix(stderr: string): string {
+  if (stderr === '') {
+    return ''
+  }
+
+  return `: ${stderr.slice(0, stderrProblemLimit)}`
+}
+
 export function runTranscript(
   command: string[],
   transcript: string,
   options: ChildRunOptions,
-): Promise<string> {
+): Promise<ChildResult> {
   const program: string = command[0] ?? ''
   const args: string[] = command.slice(1)
 
-  return new Promise<string>(
-    (resolveRun: (stdout: string) => void, rejectRun: (err: Error) => void): void => {
+  return new Promise<ChildResult>(
+    (resolveRun: (result: ChildResult) => void): void => {
       const child: ChildProcessWithoutNullStreams = spawn(program, args, {
         env: childEnv(options.env),
       })
@@ -34,6 +51,8 @@ export function runTranscript(
       const chunks: Buffer[] = []
       const problems: Buffer[] = []
       let timedOut: boolean = false
+      let killTimer: NodeJS.Timeout | null = null
+      let stdinProblem: string | null = null
 
       child.stdout.on('data', (chunk: Buffer): void => {
         chunks.push(chunk)
@@ -45,53 +64,56 @@ export function runTranscript(
       const watchdog: NodeJS.Timeout = setTimeout((): void => {
         timedOut = true
         child.kill('SIGTERM')
+        killTimer = setTimeout((): void => {
+          child.kill('SIGKILL')
+        }, sigkillGraceMs)
       }, options.timeoutMs)
 
-      function settle(): void {
+      function finish(problem: string | null, killChild: boolean): void {
+        if (settled) {
+          return
+        }
+
         settled = true
         clearTimeout(watchdog)
-        child.kill('SIGTERM')
+
+        if (killTimer !== null) {
+          clearTimeout(killTimer)
+        }
+
+        if (killChild) {
+          child.kill('SIGTERM')
+        }
+
+        resolveRun({
+          stdout: Buffer.concat(chunks).toString('utf8'),
+          stderr: Buffer.concat(problems).toString('utf8'),
+          problem,
+        })
       }
 
       child.on('error', (err: Error): void => {
-        if (settled) {
-          return
-        }
-
-        settle()
-        rejectRun(err)
+        finish(`${program} failed to start: ${err.message}`, true)
       })
       child.on('close', (code: number | null): void => {
-        if (settled) {
-          return
-        }
-
-        settle()
-
         if (timedOut) {
-          rejectRun(new Error(`${program} timed out after ${String(options.timeoutMs)}ms`))
+          finish(`${program} timed out after ${String(options.timeoutMs)}ms`, false)
 
           return
         }
+
+        const stderr: string = Buffer.concat(problems).toString('utf8')
 
         if (code !== 0) {
-          const stderr: string = Buffer.concat(problems).toString('utf8')
-
-          rejectRun(new Error(`${program} exited ${String(code)}: ${stderr}`))
+          finish(`${program} exited ${String(code)}${stderrSuffix(stderr)}`, false)
 
           return
         }
 
-        resolveRun(Buffer.concat(chunks).toString('utf8'))
+        finish(stdinProblem, false)
       })
-
       child.stdin.on('error', (err: Error): void => {
-        if (settled) {
-          return
-        }
-
-        settle()
-        rejectRun(err)
+        stdinProblem = `${program} stdin failed: ${err.message}`
       })
 
       child.stdin.write(transcript)

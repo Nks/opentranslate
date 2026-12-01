@@ -1,7 +1,10 @@
 import {
   describe, expect, it,
 } from 'vitest'
-import { readFile } from 'node:fs/promises'
+import {
+  mkdtemp, readFile, rm, symlink, writeFile,
+} from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import {
   dirname, join,
 } from 'node:path'
@@ -25,6 +28,7 @@ const protocolLineTypes: Set<string> = new Set([
   'endpoint_override',
   'dialog',
   'vault_encrypt_available',
+  'seed',
   'call',
   'dump',
   'key',
@@ -32,6 +36,11 @@ const protocolLineTypes: Set<string> = new Set([
   'fake',
   'start',
   'wait',
+])
+
+const seedableFileNames: Set<string> = new Set([
+  'settings.json',
+  'secrets.json',
 ])
 
 const wiredChannels: Set<string> = new Set([
@@ -92,6 +101,22 @@ function assertCallShape(caseName: string, index: number, request: Record<string
   ).toBe(true)
 }
 
+function assertSeedShape(caseName: string, index: number, request: Record<string, unknown>): void {
+  const name: unknown = request['name']
+
+  expect(
+    typeof name === 'string' && seedableFileNames.has(name),
+    `${caseName} line ${String(index + 1)}: seed name ${String(name)}`,
+  ).toBe(true)
+
+  const text: unknown = request['text']
+
+  expect(
+    typeof text === 'string',
+    `${caseName} line ${String(index + 1)}: seed text must be a string`,
+  ).toBe(true)
+}
+
 function assertRequestLine(caseName: string, index: number, parsed: unknown): void {
   if (!isRecord(parsed)) {
     throw new Error(`${caseName} line ${String(index + 1)}: not a JSON object`)
@@ -107,15 +132,19 @@ function assertRequestLine(caseName: string, index: number, parsed: unknown): vo
   if (type === 'call' || type === 'start') {
     assertCallShape(caseName, index, parsed)
   }
+
+  if (type === 'seed') {
+    assertSeedShape(caseName, index, parsed)
+  }
 }
 
 describe('app cases corpus', () => {
-  it('holds between twenty and forty storage cases with unique sorted names', async () => {
+  it('holds between twenty and sixty storage cases with unique sorted names', async () => {
     const caseFiles: CaseFile[] = await discoverCaseFiles(casesRoot)
     const names: string[] = caseFiles.map((entry: CaseFile): string => entry.name)
 
     expect(caseFiles.length).toBeGreaterThanOrEqual(20)
-    expect(caseFiles.length).toBeLessThanOrEqual(40)
+    expect(caseFiles.length).toBeLessThanOrEqual(60)
     expect(names).toEqual([...names].sort())
     expect(new Set(names).size).toBe(names.length)
     expect(names.every((name: string): boolean => name.startsWith('storage/'))).toBe(true)
@@ -167,12 +196,42 @@ describe('app cases corpus', () => {
       const ids: (number | null)[] = caseLines(text)
         .map(parseLine)
         .filter(isRecord)
+        .filter((request: Record<string, unknown>): boolean => request['t'] !== 'wait')
         .map((request: Record<string, unknown>): number | null => (
           typeof request['id'] === 'number' ? request['id'] : null
         ))
         .filter((id: number | null): id is number => id !== null)
 
       expect(new Set(ids).size, caseFile.name).toBe(ids.length)
+    }
+  })
+
+  it('follows symlinked case files', async () => {
+    const root: string = await mkdtemp(join(tmpdir(), 'translator-rn-cases-discover-'))
+
+    try {
+      const target: string = join(root, 'real.jsonl')
+
+      await writeFile(target, '{"t":"clock","ms":1}\n', 'utf8')
+      await symlink(target, join(root, 'storage-linked.jsonl'))
+      await writeFile(join(root, 'plain.txt'), 'ignored\n', 'utf8')
+
+      const found: CaseFile[] = await discoverCaseFiles(root)
+      const names: string[] = found.map((entry: CaseFile): string => entry.name)
+
+      expect(names).toEqual([
+        'real',
+        'storage-linked',
+      ])
+
+      const linkedText: string = await readFile(found[1]?.path ?? '', 'utf8')
+
+      expect(linkedText).toBe('{"t":"clock","ms":1}\n')
+    } finally {
+      await rm(root, {
+        recursive: true,
+        force: true,
+      })
     }
   })
 

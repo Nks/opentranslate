@@ -2,7 +2,12 @@ import { exitCodes } from '@tests/parity/compare/cli-args'
 import type { CliOptions } from '@tests/parity/compare/cli-args'
 import { parseCliArgs } from '@tests/parity/compare/cli-args'
 import type { CompareFailure } from '@tests/parity/compare/evaluate'
-import { runCompare } from '@tests/parity/compare/runner'
+import { knownEntryKey } from '@tests/parity/compare/known'
+import type { KnownDifference } from '@tests/parity/compare/known'
+import {
+  runCompare,
+  unusedKnownDifferences,
+} from '@tests/parity/compare/runner'
 import type { CompareRun } from '@tests/parity/compare/runner'
 
 function writeLine(text: string): void {
@@ -22,6 +27,11 @@ function writeFailure(failure: CompareFailure): void {
   }
 }
 
+function writeUnusedKnown(entry: KnownDifference): void {
+  writeLine(`unused known difference: case ${entry.caseName} id ${String(entry.requestId)}` +
+    ` pointer ${entry.pointer} source ${entry.source} reason ${entry.reason}`)
+}
+
 async function main(): Promise<number> {
   const options: CliOptions | string = parseCliArgs(process.argv.slice(2))
 
@@ -39,7 +49,7 @@ async function main(): Promise<number> {
     timeoutMs: options.timeoutMs,
   })
 
-  if (run.reports.length === 0) {
+  if (run.reports.length === 0 && run.failedCases.length === 0) {
     process.stderr.write(`compare: no case files under ${options.casesDir}\n`)
 
     return exitCodes.usage
@@ -54,7 +64,7 @@ async function main(): Promise<number> {
     failures.push(...report.failures)
 
     for (const hit of report.knownHits) {
-      usedKnownKeys.add(`${hit.caseName} ${String(hit.requestId)} ${hit.pointer}`)
+      usedKnownKeys.add(knownEntryKey(hit))
     }
 
     if (report.failures.length === 0 && report.knownHits.length > 0) {
@@ -67,11 +77,26 @@ async function main(): Promise<number> {
     writeFailure(failure)
   }
 
-  writeLine(`summary: cases=${String(run.reports.length)} lines=${String(totalLines)}` +
-    ` known_differences_used=${String(usedKnownKeys.size)}/${String(run.knownListed)}` +
-    ` failures=${String(failures.length)}`)
+  for (const failedCase of run.failedCases) {
+    writeLine(`case ${failedCase.name}: FAILED (${failedCase.reason})`)
+  }
 
-  return failures.length === 0 ? exitCodes.clean : exitCodes.differences
+  const unused: KnownDifference[] = unusedKnownDifferences(run.knownEntries, run.reports)
+
+  for (const entry of unused) {
+    writeUnusedKnown(entry)
+  }
+
+  writeLine(`summary: cases=${String(run.reports.length + run.failedCases.length)}` +
+    ` lines=${String(totalLines)}` +
+    ` known_differences_used=${String(usedKnownKeys.size)}/${String(run.knownEntries.length)}` +
+    ` failures=${String(failures.length)}` +
+    ` case_failures=${String(run.failedCases.length)}` +
+    ` unused_known_differences=${String(unused.length)}`)
+
+  const problemCount: number = failures.length + run.failedCases.length + unused.length
+
+  return problemCount === 0 ? exitCodes.clean : exitCodes.differences
 }
 
 void main().then(

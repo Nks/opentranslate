@@ -175,11 +175,27 @@ describe('oracle fake provider start bounds', (): void => {
   }, 30_000)
 
   it('starts the real fake cleanly after the failed attempts', async (): Promise<void> => {
+    const written: string[] = []
+    const spy = vi.spyOn(process.stderr, 'write').mockImplementation(
+      (...args: unknown[]): boolean => {
+        written.push(String(args[0]))
+
+        return true
+      },
+    )
+
     try {
       const origin: string = await applyFakeRoutes([])
 
       expect(origin.startsWith('http://127.0.0.1:')).toBe(true)
+      expect(written).toContain(
+        `${JSON.stringify({
+          t: 'fake_origin',
+          origin,
+        })}\n`,
+      )
     } finally {
+      spy.mockRestore()
       stopFake()
     }
   }, 30_000)

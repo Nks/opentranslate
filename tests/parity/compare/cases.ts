@@ -19,7 +19,7 @@ async function walk(directory: string, prefix: string, found: CaseFile[]): Promi
 
     if (entry.isDirectory()) {
       await walk(absolute, `${prefix}${entry.name}/`, found)
-    } else if (entry.isFile() && entry.name.endsWith(caseExtension)) {
+    } else if ((entry.isFile() || entry.isSymbolicLink()) && entry.name.endsWith(caseExtension)) {
       found.push({
         name: `${prefix}${entry.name.slice(0, -caseExtension.length)}`,
         path: absolute,

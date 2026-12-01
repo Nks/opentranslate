@@ -49,7 +49,24 @@ export function parseKnownDifferences(source: unknown): KnownDifference[] {
     throw new Error('known-differences: the file must hold a JSON array')
   }
 
-  return source.map(knownDifferenceOf)
+  const entries: KnownDifference[] = source.map(knownDifferenceOf)
+  const seen: Set<string> = new Set()
+
+  for (const entry of entries) {
+    const key: string = knownEntryKey(entry)
+
+    if (seen.has(key)) {
+      throw new Error(`known-differences: duplicate entry ${key}`)
+    }
+
+    seen.add(key)
+  }
+
+  return entries
+}
+
+export function knownEntryKey(entry: KnownDifference): string {
+  return `${entry.caseName} ${String(entry.requestId)} ${entry.pointer}`
 }
 
 export function coversPointer(pointer: string, entryPointer: string): boolean {

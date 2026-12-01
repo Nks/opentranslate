@@ -1,0 +1,5 @@
+{"t":"clock","ms":1700000000000}
+{"t":"seed","id":1,"name":"settings.json","text":"{\"schemaVersion\":2,\"app\":{\"launchAtStartup\":false,\"theme\":\"dark\",\"defaultTargetLanguage\":null,\"debounceMs\":350,\"historyEnabled\":true,\"historyRetentionMode\":\"forever\",\"showTray\":true,\"closeBehavior\":\"ask\",\"shortcuts\":{\"quickTranslate\":\"CommandOrControl+C+C\",\"openMain\":\"CommandOrControl+Shift+T\",\"quickTranslateEnabled\":true},\"advanced\":{\"requestTimeoutMs\":15000},\"activeProvider\":{\"providerId\":null,\"sourceSelection\":{\"mode\":\"auto\"},\"targetLanguage\":null},\"targetHistory\":[\"es\"]},\"providers\":{}}"}
+{"t":"call","id":2,"channel":"settings:get","args":null}
+{"t":"call","id":3,"channel":"settings:update","args":{"app":{"debounceMs":400}}}
+{"t":"dump","id":4,"what":"settings"}

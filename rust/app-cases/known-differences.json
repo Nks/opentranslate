@@ -47,19 +47,5 @@
     "pointer": "/data/google/cipher",
     "reason": "keys live in the OS keystore, so the core's secrets.json carries metadata only; the oracle file carries the Electron safeStorage cipher field, which the core never decrypts",
     "source": "ADR-005, S8"
-  },
-  {
-    "case": "storage/settings-update-empty-patch",
-    "id": 1,
-    "pointer": "/result/app/debounceMs",
-    "reason": "read-only settings mode: a settings file the core cannot read or that carries a newer schema version is read but never overwritten, and a save answers `Settings can't be saved: ...` keeping the file's own values; the oracle falls back to defaults and rewrites the file. Placeholder coordinates, fixed at the pointer-filling pass",
-    "source": "S21"
-  },
-  {
-    "case": "storage/settings-update-invalid-number-fields",
-    "id": 6,
-    "pointer": "/result/app/historyRetentionMode",
-    "reason": "the rust history store port (RN-13) applies the 30-day retention before the settings port (RN-11) lands, so the core may keep the previous retention mode while the file holds this value. Placeholder, re-checked at the pointer-filling pass",
-    "source": "open item: RN-11"
   }
 ]

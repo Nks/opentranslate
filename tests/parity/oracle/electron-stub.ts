@@ -60,7 +60,7 @@ function tempParentDirectory(): string {
   return configured === undefined || configured === '' ? tmpdir() : configured
 }
 
-function userDataDirectory(): string {
+export function userDataDirectory(): string {
   if (userDataDir === '') {
     userDataDir = mkdtempSync(join(tempParentDirectory(), 'translator-rn-oracle-userdata-'))
   }

@@ -11,7 +11,6 @@ import type {
 } from '@tests/parity/compare/evaluate'
 import { parseKnownDifferences } from '@tests/parity/compare/known'
 import type { KnownDifference } from '@tests/parity/compare/known'
-import { transcriptContextFor } from '@tests/parity/compare/runner'
 import type { TranscriptContext } from '@tests/parity/normalize'
 
 const emptyContext: TranscriptContext = {
@@ -138,13 +137,6 @@ describe('compare evaluation', () => {
     )
 
     expect(report.failures).toEqual([])
-  })
-
-  it('detects the fake origin for a run context and falls back to empty', () => {
-    expect(transcriptContextFor('{"endpoint":"http://127.0.0.1:4321"}').fakeOrigin)
-      .toBe('http://127.0.0.1:4321')
-    expect(transcriptContextFor('{"endpoint":"https://libretranslate.com"}').fakeOrigin).toBe('')
-    expect(transcriptContextFor('{"endpoint":"http://127.0.0.1:4321"}').dataDir).toBe('')
   })
 
   it('consumes a matching known difference and reports no failure', () => {

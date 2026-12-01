@@ -31,6 +31,7 @@ import {
   noteCallDrained,
   takeBufferedEntries,
 } from './attribution'
+import { announceFakeOrigin } from './side-channel'
 
 const fakeServerFromBundle: string = '../../fake-provider/server.ts'
 const fakeServerFromSource: string = '../fake-provider/server.ts'
@@ -188,6 +189,7 @@ async function startFake(): Promise<void> {
   logCursor = 0
   clearAttribution()
   setFakeOrigin(fakeBaseUrl)
+  announceFakeOrigin(fakeBaseUrl)
 }
 
 function routesBodyOf(routes: unknown, jwtPublicKey: unknown): string {

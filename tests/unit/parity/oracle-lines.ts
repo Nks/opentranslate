@@ -46,6 +46,7 @@ export interface BundleRunOptions {
 export interface BundleRun {
   output: Promise<string>
   endInput: () => void
+  stderrText: () => string
 }
 
 export function parseLine(text: string): JsonLine {
@@ -187,6 +188,7 @@ export function buildBundle(): void {
 export function startBundleRun(transcript: string, options: BundleRunOptions = {}): BundleRun {
   const timeoutMs: number = options.timeoutMs ?? runTimeoutMs
   let endInput: () => void = (): void => undefined
+  let readStderr: () => string = (): string => ''
   const releaseLock: LockRelease = acquireDirectoryLock(buildLockDir)
   let lockHeld: boolean = true
 
@@ -211,6 +213,8 @@ export function startBundleRun(transcript: string, options: BundleRunOptions = {
       const chunks: Buffer[] = []
       const problem: Buffer[] = []
       let timedOut: boolean = false
+
+      readStderr = (): string => Buffer.concat(problem).toString('utf8')
 
       child.stdout.on('data', (chunk: Buffer): void => {
         chunks.push(chunk)
@@ -274,6 +278,7 @@ export function startBundleRun(transcript: string, options: BundleRunOptions = {
     endInput: (): void => {
       endInput()
     },
+    stderrText: (): string => readStderr(),
   }
 }
 

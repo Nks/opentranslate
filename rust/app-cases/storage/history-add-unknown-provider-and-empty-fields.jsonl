@@ -1,0 +1,12 @@
+{"t":"clock","ms":1700000000000}
+{"t":"uuid","value":"5f7f0d2a-0000-4000-8000-000000000001"}
+{"t":"call","id":1,"channel":"history:add","args":{"sourceText":"Row with an unknown provider","translatedText":"Fila de proveedor falso","sourceLanguageCode":"en","targetLanguageCode":"es","provider":"ghost-provider"}}
+{"t":"clock","ms":1700000060000}
+{"t":"uuid","value":"5f7f0d2a-0000-4000-8000-000000000002"}
+{"t":"call","id":2,"channel":"history:add","args":{"sourceText":"","translatedText":"Fuente vacia","sourceLanguageCode":"en","targetLanguageCode":"es","provider":"google"}}
+{"t":"clock","ms":1700000120000}
+{"t":"uuid","value":"5f7f0d2a-0000-4000-8000-000000000003"}
+{"t":"call","id":3,"channel":"history:add","args":{"sourceText":" ","translatedText":" ","sourceLanguageCode":"en","targetLanguageCode":"es","provider":""}}
+{"t":"call","id":4,"channel":"history:list","args":{}}
+{"t":"call","id":5,"channel":"history:search","args":{"query":" "}}
+{"t":"dump","id":6,"what":"history"}
