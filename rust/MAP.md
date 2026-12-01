@@ -103,6 +103,22 @@ Error module review (2026-11-30): `toErrorCategory` checks of `code` (NETWORK_CO
 
 Error module, final read (2026-11-30, MERGE): `format_error_category` answers "Unknown error" for any unrecognized string, where TypeScript reaches that label only for the typed "unknown" input (unreachable from native UIs: they pass the core's own categories). `Thrown::Core` formats the safe-handler rendered line, per CONTRACT section 6.2.
 
+Triage of the port bug candidates (2026-11-30, coordinator under S19 "Fix bugs if any found"; each fix lands as its own change and is a recorded difference in the proof):
+
+- Fix: pick-file maps ENOENT to `unreadable`, not `permission-denied` (settings 1).
+- Fix: shortcut validation checks the running platform, not always `linux` (settings 4).
+- Fix: quarantine names never collide (unique suffix when the same millisecond repeats) (settings 7).
+- Fix: `settings:update` patches are validated at the boundary before merging (settings 8).
+- Fix: a corrupt secrets.json (metadata only; keys live in the OS keystore) is quarantined like settings.json and rebuilt, instead of failing forever (secrets 1).
+- Fix: `secrets:set` is serialized (one writer at a time) so concurrent sets cannot lose a provider (secrets 2).
+- Fix: one HTTP status table for every error path (the `mapHttpStatusToCategory` superset), so 404 and 5xx map the same whether they arrive as a status or a thrown object (errors 1).
+- Not a bug, keep: 404 maps to `endpoint_unreachable` (a wrong base URL is the usual cause) (errors 2); shared default objects (settings 3, JavaScript only); non-string secrets (secrets 6, the FFI type is String).
+- Owner decisions (S21, 2026-11-30): unreadable settings file -> read-only until fixed, never overwritten (settings 2); newer-version file -> read, never written, with a message (settings 5, 6); no keychain -> inline note under the API key field (secrets 3, UI); empty secret -> removes the stored key (secrets 4, 5).
+
+Secrets vault, final read (2026-11-30, MERGE): follow-ups for the secrets fix round: `test()` (vault.rs:103) reads the plaintext to check presence and the observer is not told; check presence without reading the value (on macOS a read can raise a Keychain prompt). keyring 4.2.0 error texts checked (keyring-core 1.1.0 src/error.rs:80-100): BadEncoding prints no bytes. Known differences outside the harness comparison: integer-like keys in secrets.json keep insertion order; delete on a non-object file writes nothing.
+
+Oracle provider slice, final read (2026-11-30, MERGE): follow-ups for the next oracle round: (1) the egress gate patches fetch, http.request and https.request only; also gate http.get/https.get, net.connect/tls.connect, http2.connect and direct undici use, so no other client can leave the process; (2) the fake verifies the RS256 assertion against the run's public key and logs `sig_ok`, and logs the request Host, so normalization cannot make a wrong signature or a wrong Google host compare equal; (3) attribution: an entry without `x-parity-call` fails the drain instead of going to the draining call, and entries buffered for a finished call fail at drain or reset; (4) document that `fetchImpl` drops the dispatcher (allowSelfSignedTls has no effect in the oracle; the fake is plain HTTP), that duplicate header names collapse, and that agent/timeout options are dropped on the rewritten node-fetch path.
+
 Settings store candidates (worker report, 2026-11-30; to triage once the store merges):
 
 1. `electron/main/pick-file.ts:61` - `ENOENT` maps to `permission-denied`; a missing file is reported as a permission problem.

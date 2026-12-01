@@ -56,6 +56,8 @@
     "F2",
     "C2",
     "C5",
+    "C4",
+    "O3b",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -434,24 +436,26 @@
     {
       "id": "O3b",
       "ticket": "RN-06",
-      "title": "Oracle provider and translation channels (fix round)",
+      "title": "Oracle provider and translation channels",
       "status": "progress",
-      "branch": "rn/oracle3b",
+      "branch": "feature/rust-next",
       "criteria": [
-        0,
+        1,
         1
-      ]
+      ],
+      "mr": "https://github.com/Nks/opentranslate/commit/c552865eaeaa3ae690333566ee9c2e794e02251f"
     },
     {
       "id": "C4",
       "ticket": "RN-12",
-      "title": "Core secrets vault (in review)",
+      "title": "Core secrets vault",
       "status": "progress",
-      "branch": "rn/secrets",
+      "branch": "feature/rust-next",
       "criteria": [
-        0,
+        1,
         1
-      ]
+      ],
+      "mr": "https://github.com/Nks/opentranslate/commit/7e487fc68f8e2546b43cccf5e4b077ae8d962b83"
     },
     {
       "id": "C5",
@@ -464,6 +468,28 @@
         1
       ],
       "mr": "https://github.com/Nks/opentranslate/commit/5537d27d3324f988ee789318aa1979d47070aaaa"
+    },
+    {
+      "id": "C6",
+      "ticket": "RN-14",
+      "title": "Core provider HTTP kernel (in review)",
+      "status": "progress",
+      "branch": "rn/http",
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "C7",
+      "ticket": "RN-11",
+      "title": "Settings fixes: read-only mode and triaged bugs",
+      "status": "progress",
+      "branch": "rn/setfix",
+      "criteria": [
+        0,
+        1
+      ]
     },
     {
       "id": "RN-06",

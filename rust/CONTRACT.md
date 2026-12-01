@@ -434,9 +434,11 @@ pub trait SecretStore: Send + Sync {
     fn is_available(&self) -> bool;                        // checked once at construction; ephemeral mode thereafter
     async fn set(&self, provider_id: &str, secret: &str); // encrypt (OS) or store in-memory when unavailable
     async fn test(&self, provider_id: &str) -> Result<(bool, Option<String>), CoreError>; // (present, lastUpdated); a foreign Electron safeStorage cipher loads as ABSENT (ADR-005, not decrypted)
-    async fn get_main_only(&self, provider_id: &str) -> Option<String>; // NOT reachable over FFI/settings; core->adapter only
-    async fn delete(&self, provider_id: &str);            // on the interface; no production caller today (correction BC: vault.delete unused)
+    async fn delete(&self, provider_id: &str);            // called when an empty key is saved (S21)
 }
+// The plaintext read is NOT on the public trait: a crate-private `SecretRead::read_secret` serves the core's provider adapters only (ADR-010).
+// Outside the crate a vault exists only as the opaque `SecretsVault` (keyring, in_memory, ephemeral constructors) with a
+// `SecretReadObserver` callback that receives the provider id of each plaintext read, never the value; vault_read lines come from it.
 pub trait DataDir: Send + Sync { fn resolve(&self, name: &str) -> PathBuf; } // root for the files the "Data directory" note below names; harness points it at a temp dir
 pub trait Fs: Send + Sync { /* optional seam; production uses std::fs under DataDir */ }
 pub trait HttpTransport: Send + Sync { /* provider HTTP kernel; harness injects an EndpointOverride */ }
@@ -469,20 +471,25 @@ Request lines:
 {"t":"dump","id":2,"what":"settings|secrets|history"}
 {"t":"key","id":3,"key":"C","meta":true,"ctrl":false,"alt":false,"shift":false}
 {"t":"close_response","choice":"hide","remember":true}
+{"t":"fake","routes":[...]}
+{"t":"start","id":4,"channel":"translation:translate","args":{...}}
+{"t":"wait","id":4}
 ```
+
+`fake` starts the shared fake provider on its first use (ADR-013) and replaces its routes on later ones; the LibreTranslate endpoint and the Google hosts then point at it, so cases need no `endpoint_override` (that line is not wired in the oracle; it stays for hand-written tests). `start` begins a call and answers nothing; `wait` writes that call's buffered effect lines and its terminal line; `call` is `start` plus `wait`, byte for byte. A bad `start`/`wait` (missing, duplicate or unknown id) answers `oracle: invalid request line`. Oracle-local error texts: `oracle: fake provider script not found`, `oracle: fake provider did not report a port`, `oracle: fake routes rejected`, `oracle: fake provider log is unreadable`, `oracle: outbound request blocked: <host>`.
 
 Response / effect lines:
 
 ```json
 {"t":"result","id":1,"result":<json>}
 {"t":"error","id":1,"category":"...","name":"...","message":"...","app_text":"...","detail":null,"rendered":"[category] Name: message"}
-{"t":"http","id":1,"method":"POST","path":"/translate","query":{},"body_form":["q=...","target=...","format=text"],"auth":false}
+{"t":"http","id":1,"method":"POST","path":"/translate","query":{},"headers":{"content-type":"..."},"body_form":["q=...","target=...","format=text"],"auth":false}
 {"t":"vault_read","id":1,"provider_id":"libretranslate","field":"apiKey"}
 {"t":"dump","id":2,"what":"settings","data":<parsed json>}
 {"t":"event","name":"quick_translate_text","text":"Hola"}
 ```
 
-Conventions: every `call` payload is a JSON object or `null` as the UIs send it; a bare number, string or array as a whole payload is outside the contract (today's handlers read properties off it, the core rejects it at deserialization; ADR-016, unreachable from the native UIs). The history dump lists rows `ORDER BY created_at DESC, rowid DESC` (a pinned clock makes timestamps tie; both harnesses use this order); a call that needs a time or an id with none pinned answers the error line `oracle: no pinned clock` / `oracle: no pinned uuid` (the Rust harness answers the same text); a `vault_encrypt_available` line after the first call answers `oracle: vault_encrypt_available after boot`. Result/error/dump lines echo the request `id`; `http`/`vault_read`/`event` lines carry the `id` of the call that caused them and stream before that call's terminal line, so the fake-server request log and the vault read count are comparable. Object key order is ignored in the result comparison; array order is kept. JS `undefined` and `null` both serialize to JSON `null` on the harness line, so void channels (`translation:cancel`, `history:clear`, `history:toggle`) and `history:delete` (actually `null`) all compare as `null` and stay parity. The provider base URL and Google token URL overrides are honored only because this is the harness; no UI path can send that line. A service-account token POST is an ordinary provider request to the fake's token endpoint, recorded on the same `http` effect lines (ADR-011, `DECISIONS.md:62,68`). The `error` line's `app_text`/`detail` split follows 6.1-6.2 and ADR-011: `app_text` exact, `detail` by presence and category only.
+Conventions: every `call` payload is a JSON object or `null` as the UIs send it; a bare number, string or array as a whole payload is outside the contract (today's handlers read properties off it, the core rejects it at deserialization; ADR-016, unreachable from the native UIs). The history dump lists rows `ORDER BY created_at DESC, rowid DESC` (a pinned clock makes timestamps tie; both harnesses use this order); a call that needs a time or an id with none pinned answers the error line `oracle: no pinned clock` / `oracle: no pinned uuid` (the Rust harness answers the same text); a `vault_encrypt_available` line after boot (the first `call`, `start` or `fake` line) answers `oracle: vault_encrypt_available after boot`. Egress: the harness process reaches only the fake provider; any other request fails at once with `oracle: outbound request blocked: <host>`, and proxy variables are cleared at start. Attribution: each request the core or the oracle sends to the fake carries `x-parity-call: <id>` from the call that caused it (an AsyncLocalStorage context in the oracle, the HTTP seam in the Rust harness); the fake records it and leaves it out of the logged `headers`, and the `http` line takes that id, so overlapping calls attribute by mechanism, not timing. The `http` line carries the fake's log entry as is (`headers` with content-type and authorization; `body_json`, `body_text`, `body_form` or `multipart` by body kind). Normalization before comparison, one shared function for both sides (`tests/parity/normalize.ts`): the fake's origin becomes `<fake>`, the run's data directory prefix becomes `<data>`, and the signature segment of a JWT `assertion=` becomes `<signature>` (header and payload stay; the runtime test key is generated per run and never committed). Result/error/dump lines echo the request `id`; `http`/`vault_read`/`event` lines carry the `id` of the call that caused them and stream before that call's terminal line, so the fake-server request log and the vault read count are comparable. Object key order is ignored in the result comparison; array order is kept. JS `undefined` and `null` both serialize to JSON `null` on the harness line, so void channels (`translation:cancel`, `history:clear`, `history:toggle`) and `history:delete` (actually `null`) all compare as `null` and stay parity. The provider base URL and Google token URL overrides are honored only because this is the harness; no UI path can send that line. A service-account token POST is an ordinary provider request to the fake's token endpoint, recorded on the same `http` effect lines (ADR-011, `DECISIONS.md:62,68`). The `error` line's `app_text`/`detail` split follows 6.1-6.2 and ADR-011: `app_text` exact, `detail` by presence and category only.
 
 Examples, one per channel group:
 
