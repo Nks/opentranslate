@@ -1,5 +1,5 @@
 {
-  "read_at": "2026-12-01T03:50:44-05:00",
+  "read_at": "2026-12-01T03:57:10-05:00",
   "sprints": [
     {
       "name": "Wave 0 - inventory and research",
@@ -98,7 +98,7 @@
       "sprint": "Wave 2 - core"
     },
     "RN-16": {
-      "status": "To Do",
+      "status": "In Progress",
       "estimate_h": 6,
       "sprint": "Wave 2 - core"
     },

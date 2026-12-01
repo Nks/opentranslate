@@ -91,6 +91,7 @@
 | H2 | qw-rn-cases(2) | rn/cases | compare runner + storage corpus | committed 89b69fb + 131af2f (03:07, fast-forward): my gates green (146 files, 1289 tests; oracle self-compare 53 cases, 0 failures); Opus final MERGE. Follow-up: known differences carry the expected Rust value (whole-line entries otherwise accept anything) |
 | C14 | qw-rn-histabsent | rn/histabsent | core history absent/null fields | committed 565a8d1 (03:19): measured against the oracle per channel and field; my gates on the merged tree green; Opus final MERGE (2 follow-ups in MAP) |
 | C15 | qw-rn-translation(2) | rn/translation | translation channels on Core | first run stopped correctly (SecretRead not reachable from core/); relaunched 03:36 with the one pub(crate) re-export allowed |
+| H3 | qw-rn-known | rn/known | rust_expected on known differences + one entry per remaining storage difference: storage comparison exits 0 | running since 03:51 |
 
 Worktrees: `.worktrees/rn-<slug>` (self-ignoring `.worktrees/.gitignore`), all at c37fa58. Briefs and outputs: session scratchpad, `prompt-rn-<slug>.txt`, `rn-<slug>.*`. Launched 16:18; stall watcher `status.py --until-attention qw-rn-` in the background.
 

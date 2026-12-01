@@ -602,6 +602,28 @@
       "mr": "https://github.com/Nks/opentranslate/commit/cf70012f2005d3a55d40fd92de86b614066411e9"
     },
     {
+      "id": "C15",
+      "ticket": "RN-16",
+      "title": "Translation channels on Core (in progress)",
+      "status": "progress",
+      "branch": "rn/translation",
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "H3",
+      "ticket": "RN-06",
+      "title": "Storage comparison green: known differences with expected Rust values",
+      "status": "progress",
+      "branch": "rn/known",
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
       "id": "C13",
       "ticket": "RN-15",
       "title": "Google Cloud Translation adapter",
