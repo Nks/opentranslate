@@ -1,10 +1,12 @@
 pub mod error;
+pub mod history;
 pub mod types;
 
 pub use error::{CoreError, ErrorParts};
+pub use history::{Clock, HistoryService, IdSource, SettingsStore};
 pub use types::{
-    documents, history, js_json, js_number, languages, providers, quick_translate, secrets,
-    settings, translation,
+    documents, js_json, js_number, languages, providers, quick_translate, secrets, settings,
+    translation,
 };
 
 #[must_use]

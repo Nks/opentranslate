@@ -76,6 +76,17 @@ pub struct HistoryToggleRequest {
     pub enabled: Option<Value>,
 }
 
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct HistoryDeleteRequest {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::deserialize_present_value",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub id: Option<Value>,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct HistorySearchRequest {
@@ -96,8 +107,8 @@ pub struct HistorySearchRequest {
 #[cfg(test)]
 mod tests {
     use super::{
-        HistoryAddRequest, HistoryEntry, HistoryListRequest, HistorySearchRequest,
-        HistoryToggleRequest,
+        HistoryAddRequest, HistoryDeleteRequest, HistoryEntry, HistoryListRequest,
+        HistorySearchRequest, HistoryToggleRequest,
     };
     use crate::types::js_template_string;
     use crate::types::test_support::assert_round_trips;
@@ -239,6 +250,20 @@ mod tests {
         assert_eq!(pattern_of(r#"{"query":null}"#), "%null%");
         assert_eq!(pattern_of(r#"{"query":"world"}"#), "%world%");
         assert_eq!(pattern_of(r#"{"limit":2}"#), "%undefined%");
+    }
+
+    #[test]
+    fn history_delete_request_id_is_loose_ipc_storage_644() {
+        assert_round_trips::<HistoryDeleteRequest>(
+            r#"{"id":"5f7f0d2a-0000-4000-8000-00000000000a"}"#,
+        );
+        for loose in [r#"{"id":42}"#, r#"{"id":null}"#, "{}", r#"{"id":{"a":1}}"#] {
+            assert_round_trips::<HistoryDeleteRequest>(loose);
+        }
+        let absent: HistoryDeleteRequest = serde_json::from_str("{}").unwrap();
+        assert_eq!(absent.id, None);
+        let nulled: HistoryDeleteRequest = serde_json::from_str(r#"{"id":null}"#).unwrap();
+        assert_eq!(nulled.id, Some(Value::Null));
     }
 
     #[test]
