@@ -9,6 +9,7 @@ use crate::providers::contract::{
 };
 use crate::providers::descriptor::{AdapterDeps, SecretReader};
 use crate::providers::libretranslate::provider_descriptor;
+use crate::providers::test_support::{FixedClock, NoopSleeper};
 use crate::types::translation::SourceLanguageSelection;
 
 pub(crate) fn libre_settings(base_url: &str) -> Value {
@@ -39,6 +40,10 @@ pub(crate) fn build_adapter(
     let adapter = (provider_descriptor().create_adapter)(AdapterDeps {
         settings,
         get_secret,
+        clock: Arc::new(FixedClock),
+        sleeper: Arc::new(NoopSleeper),
+        token_url_override: None,
+        api_base_url_override: None,
     })
     .unwrap();
     (adapter, reads)

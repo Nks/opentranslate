@@ -3,6 +3,8 @@ use std::sync::Arc;
 use serde_json::Value;
 
 use crate::error::CoreError;
+use crate::history::Clock;
+use crate::providers::google::Sleeper;
 use crate::types::providers::{ProviderDescriptorDto, ProviderSecretField, ProviderSettingsField};
 
 use super::contract::TranslationProvider;
@@ -12,6 +14,10 @@ pub(crate) type SecretReader = Arc<dyn Fn(&str) -> Result<Option<String>, CoreEr
 pub(crate) struct AdapterDeps {
     pub(crate) settings: Value,
     pub(crate) get_secret: SecretReader,
+    pub(crate) clock: Arc<dyn Clock>,
+    pub(crate) sleeper: Arc<dyn Sleeper>,
+    pub(crate) token_url_override: Option<String>,
+    pub(crate) api_base_url_override: Option<String>,
 }
 
 pub(crate) type CreateAdapter = fn(AdapterDeps) -> Result<Arc<dyn TranslationProvider>, CoreError>;
@@ -43,6 +49,7 @@ mod tests {
     use super::{AdapterDeps, CreateAdapter, ProviderDescriptor, SecretReader};
     use crate::error::{CoreError, ErrorParts};
     use crate::providers::contract::TranslationProvider;
+    use crate::providers::test_support::{FixedClock, NoopSleeper};
     use serde_json::Value;
     use std::sync::Arc;
 
@@ -91,6 +98,10 @@ mod tests {
         match (test_descriptor("x").create_adapter)(AdapterDeps {
             settings: Value::Null,
             get_secret: reader,
+            clock: Arc::new(FixedClock),
+            sleeper: Arc::new(NoopSleeper),
+            token_url_override: None,
+            api_base_url_override: None,
         }) {
             Ok(_) => panic!("test factory must refuse"),
             Err(error) => assert_eq!(error.parts().message, "no adapter in test"),

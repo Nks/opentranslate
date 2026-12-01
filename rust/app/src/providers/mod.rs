@@ -14,14 +14,20 @@ mod libretranslate;
 mod normalize_language;
 mod registry;
 
+#[cfg(test)]
+mod test_support;
+
 use crate::error::CoreError;
 use crate::providers::descriptor::ProviderDescriptor;
 use crate::providers::registry::ProviderRegistry;
 
-/// The shipped order is the `providers:list` order (CONTRACT.md 3.4); the Google port
-/// inserts its line before `LibreTranslate`'s.
+/// The shipped order is the `providers:list` order (CONTRACT.md 3.4), matching
+/// `electron/providers/index.ts`: `google` then `libretranslate`.
 fn shipped_descriptors() -> Vec<ProviderDescriptor> {
-    vec![libretranslate::provider_descriptor()]
+    vec![
+        google::provider_descriptor(),
+        libretranslate::provider_descriptor(),
+    ]
 }
 
 pub(crate) fn builtin_provider_registry() -> Result<ProviderRegistry, CoreError> {
@@ -45,9 +51,10 @@ mod tests {
     use super::{builtin_provider_registry, known_provider_ids};
 
     #[test]
-    fn builtin_registry_ships_libretranslate() {
+    fn builtin_registry_ships_google_then_libretranslate() {
         let registry = builtin_provider_registry().unwrap();
-        assert_eq!(registry.ids(), ["libretranslate"]);
+        assert_eq!(registry.ids(), ["google", "libretranslate"]);
+        assert!(registry.has("google"));
         assert!(registry.has("libretranslate"));
     }
 

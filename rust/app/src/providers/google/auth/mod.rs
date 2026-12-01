@@ -23,7 +23,7 @@ use crate::http::{ProviderErrorMapper, ProviderHttp, ProviderHttpConfig, detail_
 
 use self::assertion::sign_assertion;
 use self::service_account::ServiceAccount;
-use self::sleeper::Sleeper;
+pub(crate) use self::sleeper::Sleeper;
 use self::token_request::{TokenErrorMapper, fetch_token, parse_token_body};
 
 pub(crate) const PROVIDER_ID: &str = "google";

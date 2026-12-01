@@ -103,6 +103,7 @@ fn secret_fields() -> Vec<ProviderSecretField> {
 mod tests {
     use super::provider_descriptor;
     use crate::providers::descriptor::{AdapterDeps, SecretReader};
+    use crate::providers::test_support::{FixedClock, NoopSleeper};
     use serde_json::{Value, json};
     use std::sync::Arc;
 
@@ -143,6 +144,10 @@ mod tests {
                 "allowSelfSignedTls": false,
             }),
             get_secret: anonymous_secret(),
+            clock: Arc::new(FixedClock),
+            sleeper: Arc::new(NoopSleeper),
+            token_url_override: None,
+            api_base_url_override: None,
         })
         .unwrap();
         assert_eq!(adapter.id(), "libretranslate");
@@ -153,6 +158,10 @@ mod tests {
         match (provider_descriptor().create_adapter)(AdapterDeps {
             settings: json!({}),
             get_secret: anonymous_secret(),
+            clock: Arc::new(FixedClock),
+            sleeper: Arc::new(NoopSleeper),
+            token_url_override: None,
+            api_base_url_override: None,
         }) {
             Ok(_) => panic!("adapter built from an empty slice"),
             Err(error) => assert_eq!(error.category_id(), "internal_app_error"),
