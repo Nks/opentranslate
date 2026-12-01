@@ -84,7 +84,7 @@
 | C9 | qw-rn-libre(2,3) | rn/libre | provider contract + registry + LibreTranslate adapter (RN-14 part 2) | committed 2612114 (01:26): my gates on the merged tree green (lib 373, replay 790/501/587); second Opus read HOLD on objects with a `length` key as targets: overruled as a known difference (no server sends it; MAP). CONTRACT 6.4 lists the core-authored texts. Google adapter (RN-15) next |
 | O4 | qw-rn-oracle4 | rn/oracle4 | oracle hardening | committed db5210d (01:31): my gates green (136 files, 1219 passed; parity suite x3). Opus final HOLD on docs only: CONTRACT section 9 and ADR-013 amended (jwt_public_key, x-parity-host, host, sig_ok, unattributed error), README sentence corrected; remaining egress holes and lenient base64url in MAP |
 | C10 | qw-rn-gauth3 | rn/gauth2 | Google service-account token client (RN-15 part 1): jsonwebtoken RS256, token POST through the kernel (no proxy: deliberate difference), retries with injectable sleep, cache with 300000 ms margin, injectable token URL | running since 01:28 in .worktrees/rn-gauth2 |
-| C11 | qw-rn-secid | rn/secid | secrets: providerId validated against known_provider_ids, `Unknown provider: <id>` | running since 01:27 |
+| C11 | qw-rn-secid | rn/secid | secrets: providerId validated | committed e5b6523 (01:38): my gates on the merged tree green; Opus final MERGE |
 
 Worktrees: `.worktrees/rn-<slug>` (self-ignoring `.worktrees/.gitignore`), all at c37fa58. Briefs and outputs: session scratchpad, `prompt-rn-<slug>.txt`, `rn-<slug>.*`. Launched 16:18; stall watcher `status.py --until-attention qw-rn-` in the background.
 

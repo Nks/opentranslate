@@ -63,6 +63,7 @@
     "C8",
     "C9",
     "O4",
+    "C11",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -533,6 +534,29 @@
         1
       ],
       "mr": "https://github.com/Nks/opentranslate/commit/2612114d1b92c1cadc18d3c96241857b38bd88db"
+    },
+    {
+      "id": "C10",
+      "ticket": "RN-15",
+      "title": "Google service-account token client",
+      "status": "progress",
+      "branch": "rn/gauth2",
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "C11",
+      "ticket": "RN-12",
+      "title": "Secrets: provider id validated",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "mr": "https://github.com/Nks/opentranslate/commit/e5b652326447e42242d88b347c2120869f4551ec",
+      "criteria": [
+        1,
+        1
+      ]
     },
     {
       "id": "RN-06",
