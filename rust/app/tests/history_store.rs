@@ -30,21 +30,24 @@ fn add_returns_the_entry_and_list_reads_it_back() {
 }
 
 #[test]
-fn add_missing_field_throws_type_error_and_null_hits_not_null_constraint() {
+fn add_absent_or_null_field_binds_null_and_hits_not_null_constraint() {
     let h = harness(true, "forever");
-    for field in [
-        "sourceText",
-        "translatedText",
-        "sourceLanguageCode",
-        "targetLanguageCode",
-        "provider",
-    ] {
+    let columns: [(&str, &str); 5] = [
+        ("sourceText", "history.source_text"),
+        ("translatedText", "history.translated_text"),
+        ("sourceLanguageCode", "history.source_lang"),
+        ("targetLanguageCode", "history.target_lang"),
+        ("provider", "history.provider"),
+    ];
+    for (field, column) in columns {
+        let expected = format!("[unknown] SqliteError: NOT NULL constraint failed: {column}");
         let mut absent = base_add();
         absent.as_object_mut().unwrap().remove(field);
-        let missing = h.service.history_add(&request(absent));
+        let missing = h.service.history_add(&request(absent)).unwrap_err();
+        assert_eq!(missing.rendered(), expected, "absent {field}");
         assert_eq!(
-            name_of(missing.as_ref().err().unwrap()),
-            ("unknown", "TypeError"),
+            name_of(&missing),
+            ("unknown", "SqliteError"),
             "absent {field}"
         );
         let mut nulled = base_add();
@@ -52,9 +55,10 @@ fn add_missing_field_throws_type_error_and_null_hits_not_null_constraint() {
             .as_object_mut()
             .unwrap()
             .insert(field.to_owned(), Value::Null);
-        let explicit_null = h.service.history_add(&request(nulled));
+        let explicit_null = h.service.history_add(&request(nulled)).unwrap_err();
+        assert_eq!(explicit_null.rendered(), expected, "null {field}");
         assert_eq!(
-            name_of(explicit_null.as_ref().err().unwrap()),
+            name_of(&explicit_null),
             ("unknown", "SqliteError"),
             "null {field}"
         );
@@ -191,6 +195,7 @@ fn delete_removes_the_row_and_loose_ids_are_no_ops() {
         json!({"id": "nope"}),
         json!({"id": null}),
         json!({"id": 42}),
+        json!({}),
     ] {
         assert_eq!(
             h.service.history_delete(&request(loose.clone())),
@@ -198,8 +203,6 @@ fn delete_removes_the_row_and_loose_ids_are_no_ops() {
             "case {loose}"
         );
     }
-    let missing = h.service.history_delete(&request(json!({}))).unwrap_err();
-    assert_eq!(name_of(&missing), ("unknown", "TypeError"));
     let bad_type = h
         .service
         .history_delete(&request(json!({"id": true})))

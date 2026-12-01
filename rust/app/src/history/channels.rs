@@ -95,7 +95,8 @@ impl HistoryService {
         self.ready()?.search(input)
     }
 
-    /// `history:delete`: removes the row; an unknown or explicitly-null id is a silent no-op.
+    /// `history:delete`: removes the row; an absent, unknown, or explicitly-null
+    /// id binds NULL and is a silent no-op.
     ///
     /// # Errors
     /// Unknown-category errors for store init failure, binding and SQLite failures.
@@ -114,10 +115,14 @@ impl HistoryService {
     /// `history:toggle`: writes `historyEnabled` through the settings store only.
     ///
     /// # Errors
-    /// The store-init failure and whatever the settings save reports for non-boolean input.
+    /// The store-init failure, and the settings reject for absent or non-boolean
+    /// input: the settings store's own `app.historyEnabled` issue text.
     pub fn history_toggle(&self, input: &HistoryToggleRequest) -> Result<(), CoreError> {
         self.ready()?;
-        self.settings.save(&toggle_patch(input.enabled.as_ref()))
+        let Some(enabled) = input.enabled.as_ref() else {
+            return Err(history_enabled_undefined());
+        };
+        self.settings.save(&toggle_patch(enabled))
     }
 
     fn ready(&self) -> Result<&HistoryStore, CoreError> {
@@ -150,21 +155,29 @@ fn unavailable(cause: &str) -> CoreError {
     CoreError::Unknown(ErrorParts::with_detail("Error", &message, &app_text, cause))
 }
 
-fn toggle_patch(enabled: Option<&Value>) -> SettingsPatch {
+fn toggle_patch(enabled: &Value) -> SettingsPatch {
     let mut app = Map::new();
-    app.insert(
-        "historyEnabled".to_owned(),
-        enabled.cloned().unwrap_or(Value::Null),
-    );
+    app.insert("historyEnabled".to_owned(), enabled.clone());
     SettingsPatch {
         app: Some(Value::Object(app)),
         providers: None,
     }
 }
 
+fn history_enabled_undefined() -> CoreError {
+    let tail = "Invalid input: expected boolean, received undefined";
+    let app_text = "Invalid settings update at app.historyEnabled: ";
+    CoreError::Unknown(ErrorParts::with_detail(
+        "Error",
+        &format!("{app_text}{tail}"),
+        app_text,
+        tail,
+    ))
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{HistoryService, toggle_patch, unavailable};
+    use super::{HistoryService, history_enabled_undefined, toggle_patch, unavailable};
     use serde_json::{Value, json};
 
     #[test]
@@ -193,12 +206,32 @@ mod tests {
 
     #[test]
     fn toggle_patch_wraps_the_loose_value_like_handlers_ts() {
-        let on = toggle_patch(Some(&json!(true)));
+        let on = toggle_patch(&json!(true));
         assert_eq!(on.app, Some(json!({ "historyEnabled": true })));
         assert_eq!(on.providers, None);
-        let loose = toggle_patch(Some(&json!("yes")));
+        let loose = toggle_patch(&json!("yes"));
         assert_eq!(loose.app, Some(json!({ "historyEnabled": "yes" })));
-        let absent = toggle_patch(None);
-        assert_eq!(absent.app, Some(json!({ "historyEnabled": Value::Null })));
+        let nulled = toggle_patch(&Value::Null);
+        assert_eq!(nulled.app, Some(json!({ "historyEnabled": Value::Null })));
+    }
+
+    #[test]
+    fn absent_toggle_reports_the_settings_undefined_issue() {
+        let error = history_enabled_undefined();
+        assert_eq!(error.category_id(), "unknown");
+        assert_eq!(error.error_name(), "Error");
+        assert_eq!(
+            error.rendered(),
+            "[unknown] Error: Invalid settings update at app.historyEnabled: \
+             Invalid input: expected boolean, received undefined"
+        );
+        assert_eq!(
+            error.parts().app_text,
+            "Invalid settings update at app.historyEnabled: "
+        );
+        assert_eq!(
+            error.parts().detail.as_deref(),
+            Some("Invalid input: expected boolean, received undefined")
+        );
     }
 }

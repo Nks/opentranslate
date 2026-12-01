@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use opentranslate_core::HistoryService;
 use opentranslate_core::types::settings::SettingsPatch;
-use serde_json::{Value, json};
+use serde_json::json;
 use support::{
     FakeSettings, FixedClock, START_MS, SeqIds, TempDir, add_text, base_add, harness, ids_of,
     request,
@@ -116,14 +116,18 @@ fn toggle_forwards_the_raw_value_and_propagates_settings_rejection() {
     let absent = h.service.history_toggle(&request(json!({}))).unwrap_err();
     assert_eq!(absent.category_id(), "unknown");
     assert_eq!(absent.error_name(), "Error");
-    assert!(
-        absent
-            .rendered()
-            .starts_with("[unknown] Error: Invalid settings update at app.historyEnabled: ")
+    assert_eq!(
+        absent.rendered(),
+        "[unknown] Error: Invalid settings update at app.historyEnabled: \
+         Invalid input: expected boolean, received undefined"
     );
     let patches = h.settings.patches.lock().unwrap().clone();
     assert_eq!(patches[1], json!({ "historyEnabled": "yes" }));
-    assert_eq!(patches[2], json!({ "historyEnabled": Value::Null }));
+    assert_eq!(
+        patches.len(),
+        2,
+        "an absent enabled must not reach the settings store"
+    );
 }
 
 #[test]
