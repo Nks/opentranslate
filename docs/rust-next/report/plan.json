@@ -617,7 +617,7 @@
       "id": "M5",
       "ticket": "RN-24",
       "title": "macOS: quick translate, Settings stale-slice fix",
-      "status": "done",
+      "status": "progress",
       "branch": "feature/rust-next",
       "mr": "https://github.com/Nks/opentranslate/commit/326174fd1f16bc5e9a915a343224827aa8734b58",
       "criteria": [
