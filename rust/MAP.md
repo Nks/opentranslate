@@ -149,6 +149,8 @@ Packaging note (2026-12-01): the core's cargo feature `parity-harness` (endpoint
 
 Translation channels, final read (2026-12-01, MERGE): core/providers.rs ~64 falls back to null where handlers.ts uses the descriptor's defaultSettings (unreachable: the settings merge fills every registered provider's slice).
 
+Oracle error split, final read (2026-12-01, MERGE): follow-up: tests/parity/oracle/protocol.ts `splitAppErrorDetail` (marker loop, about line 108) is not anchored: accept a marker only when its index equals `message.indexOf(': ')` (provider ids have no colon), so a caught text or a scripted provider body containing a marker cannot be split inside the detail. Only false failures, never a false pass; no current case triggers it.
+
 Settings store candidates (worker report, 2026-11-30; to triage once the store merges):
 
 1. `electron/main/pick-file.ts:61` - `ENOENT` maps to `permission-denied`; a missing file is reported as a permission problem.

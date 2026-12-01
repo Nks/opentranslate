@@ -73,6 +73,7 @@
     "H3",
     "C15",
     "H4",
+    "O5",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -636,6 +637,18 @@
       "branch": "rn/hprov",
       "criteria": [
         0,
+        1
+      ]
+    },
+    {
+      "id": "O5",
+      "ticket": "RN-06",
+      "title": "Oracle error split per the contract",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "mr": "https://github.com/Nks/opentranslate/commit/be4cb346a951b1bfbda62073dceb6f0a77d232e7",
+      "criteria": [
+        1,
         1
       ]
     },
