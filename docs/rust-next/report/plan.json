@@ -497,6 +497,18 @@
       ]
     },
     {
+      "id": "M3",
+      "ticket": "RN-23",
+      "title": "macOS: History and Documents windows",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "mr": null,
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
       "id": "O3a",
       "ticket": "RN-06",
       "title": "Oracle follow-ups (pinned inputs, lock)",
