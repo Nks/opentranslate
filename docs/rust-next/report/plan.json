@@ -339,6 +339,18 @@
       ]
     },
     {
+      "id": "H6",
+      "ticket": "RN-20",
+      "title": "Harness: document channels and lines",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "mr": null,
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
       "id": "W1",
       "ticket": "RN-05",
       "title": "Cargo workspace skeleton",
