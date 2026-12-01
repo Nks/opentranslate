@@ -1,0 +1,7 @@
+{"t":"clock","ms":1700000000000}
+{"t":"uuid","value":"5f7f0d2a-0000-4000-8000-000000000001"}
+{"t":"call","id":1,"channel":"history:add","args":{"sourceText":"The null pointer","translatedText":"Puntero nulo","sourceLanguageCode":"en","targetLanguageCode":"es","provider":"libretranslate"}}
+{"t":"clock","ms":1700000060000}
+{"t":"uuid","value":"5f7f0d2a-0000-4000-8000-000000000002"}
+{"t":"call","id":2,"channel":"history:add","args":{"sourceText":"A plain sentence","translatedText":"Frase simple","sourceLanguageCode":"en","targetLanguageCode":"es","provider":"libretranslate"}}
+{"t":"call","id":3,"channel":"history:search","args":{"query":null}}

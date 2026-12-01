@@ -1,0 +1,9 @@
+{"t":"clock","ms":1700000000000}
+{"t":"uuid","value":"5f7f0d2a-0000-4000-8000-000000000001"}
+{"t":"call","id":1,"channel":"history:add","args":{"sourceText":"Tied first","translatedText":"Empatado primero","sourceLanguageCode":"en","targetLanguageCode":"es","provider":"libretranslate"}}
+{"t":"uuid","value":"5f7f0d2a-0000-4000-8000-000000000002"}
+{"t":"call","id":2,"channel":"history:add","args":{"sourceText":"Tied second","translatedText":"Empatado segundo","sourceLanguageCode":"en","targetLanguageCode":"es","provider":"libretranslate"}}
+{"t":"uuid","value":"5f7f0d2a-0000-4000-8000-000000000003"}
+{"t":"call","id":3,"channel":"history:add","args":{"sourceText":"Tied third","translatedText":"Empatado tercero","sourceLanguageCode":"en","targetLanguageCode":"es","provider":"libretranslate"}}
+{"t":"call","id":4,"channel":"history:list","args":{}}
+{"t":"dump","id":5,"what":"history"}

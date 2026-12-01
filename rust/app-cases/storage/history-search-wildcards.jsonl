@@ -1,0 +1,17 @@
+{"t":"clock","ms":1700000000000}
+{"t":"uuid","value":"5f7f0d2a-0000-4000-8000-000000000001"}
+{"t":"call","id":1,"channel":"history:add","args":{"sourceText":"Hello world","translatedText":"Hola mundo","sourceLanguageCode":"en","targetLanguageCode":"es","provider":"libretranslate"}}
+{"t":"clock","ms":1700000060000}
+{"t":"uuid","value":"5f7f0d2a-0000-4000-8000-000000000002"}
+{"t":"call","id":2,"channel":"history:add","args":{"sourceText":"50% off sale","translatedText":"Descuento","sourceLanguageCode":"en","targetLanguageCode":"es","provider":"libretranslate"}}
+{"t":"clock","ms":1700000120000}
+{"t":"uuid","value":"5f7f0d2a-0000-4000-8000-000000000003"}
+{"t":"call","id":3,"channel":"history:add","args":{"sourceText":"The answer is 42","translatedText":"La respuesta","sourceLanguageCode":"en","targetLanguageCode":"es","provider":"libretranslate"}}
+{"t":"call","id":4,"channel":"history:search","args":{"query":"hello"}}
+{"t":"call","id":5,"channel":"history:search","args":{"query":"WORLD"}}
+{"t":"call","id":6,"channel":"history:search","args":{"query":"off"}}
+{"t":"call","id":7,"channel":"history:search","args":{"query":"_off"}}
+{"t":"call","id":8,"channel":"history:search","args":{"query":"%"}}
+{"t":"call","id":9,"channel":"history:search","args":{"query":""}}
+{"t":"call","id":10,"channel":"history:search","args":{"query":42}}
+{"t":"call","id":11,"channel":"history:search","args":{"query":"MUNDO"}}

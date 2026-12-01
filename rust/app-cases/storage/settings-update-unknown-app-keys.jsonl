@@ -1,0 +1,6 @@
+{"t":"call","id":1,"channel":"settings:update","args":{"app":{"zzExtra":1,"theme":"dark"}}}
+{"t":"call","id":2,"channel":"settings:get","args":null}
+{"t":"dump","id":3,"what":"settings"}
+{"t":"call","id":4,"channel":"settings:update","args":{"app":{"showTray":false}}}
+{"t":"call","id":5,"channel":"settings:get","args":null}
+{"t":"dump","id":6,"what":"settings"}
