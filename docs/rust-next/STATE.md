@@ -73,7 +73,7 @@
 | E3 | qw-rn-langpair | rn/langpair | layer-1 port of shared/translation/ | stopped 18:35, nothing written: rust-anything cannot bridge it (`bridgeable: 0`, types outside the unit). Moved to a hand port in RN-16 |
 | E4 | qw-rn-docformats | rn/docformats | layer-1 port of shared/documents/ (rust/docformats-rs) | committed: 587/587 exact, gate passed (my rerun at c2ae6fd), stand-in no blockers, Opus final MERGE |
 | C2 | qw-rn-settings(2) | rn/settings | core settings store (RN-11) | round 1 stopped at 73% context on the outage (22 files kept); round 2 qw-rn-settings2 since 21:01: finish, list bug candidates (ADR-016) |
-| C3 | qw-rn-history(2) | rn/history, rn/history2 | core history store (RN-13) | merged ad83344; post-merge stand-in review: absent field must throw TypeError like better-sqlite3 (major), Connection not Sync (minor), non-object payloads (contract deviation recorded e6e2c63), contract 3.3 (fixed 29cf00c). Fix round qw-rn-history2 since 21:22 |
+| C3 | qw-rn-history(2) | rn/history, rn/history2 | core history store (RN-13) | done: ad83344 + fix round (absent field TypeError, Mutex), gates green at 464b3c9, Opus final MERGE |
 | W2 | qw-rn-wire | rn/wire | spike: joining unit crates to rust/app | done: tool commands do not fit; manual fold (ADR-015, 725fcb1) |
 | F2 | qw-rn-fold(2,3) | rn/fold | fold three unit ports into rust/app/src/ported (ADR-015) | round 3 done: scratch b0411bd, gates and replay 790/501/587 per report; my gate rerun and stand-in review running |
 
