@@ -33,11 +33,11 @@
 - Q8: End state? Owner: "Delete at cutover (Recommended)".
 
 ## Report
-- In the branch: research, contract, 125 UI scenarios, build image, cargo workspace, fake provider, storage oracle, unit ports (errors, shortcuts, document formats), core types, core history store; every gate green on the head.
-- Owner decisions today: copy the shipped quick-translate path, macOS 15, Ubuntu 22.04+ (GTK 4.6, libadwaita 1.1) with AppImage + deb, xcodegen, fix bugs during the port (ADR-016).
-- Running: settings store, fold of the unit ports into the core, oracle provider slice, history review.
-- Next: hand-ported error module, secrets, providers and translation in the core; the first contract replay.
+- In the branch: research, contract, 125 UI scenarios, build image, cargo workspace, fake provider, Node oracle (storage, providers, translation; egress gated, signature and host checked), unit ports folded into the core (errors 790, shortcuts 501, document formats 587 cases), core types, settings store (with owner-decided read-only modes), secrets vault (OS keystore, crate-private read), history store, error module, HTTP kernel, provider registry with LibreTranslate and Google adapters and the Google token client, Core entry point for the storage channels, Rust harness, comparison runner with 53 storage cases.
+- Owner decisions: copy the shipped quick-translate path, macOS 15, Ubuntu 22.04+ (GTK 4.6, libadwaita 1.1) with AppImage + deb, xcodegen, fix bugs during the port (ADR-016), and S21 (unreadable or newer settings read-only, no-keychain note, empty key removes).
 - 2026-12-01 04:03: milestone: the storage channels (settings, secrets, history) are proven against today's app through the contract replay: 53 cases, 371 lines, every difference listed with its source and the exact Rust answer (21ec379).
+- Running: translation channels on Core (providers list/switch, languages, translate/cancel/detect).
+- Next: provider and translation cases in the replay; documents and quick-translate in the core; UniFFI surface; macOS and Linux apps; scenario runners; packaging; CI; cutover.
 
 ## Workers (wave 0, launched 2026-11-30)
 
