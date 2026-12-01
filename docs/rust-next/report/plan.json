@@ -91,6 +91,7 @@
     "P1",
     "F5",
     "O8",
+    "M4",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -592,9 +593,9 @@
       "title": "macOS: Shortcuts, Advanced, About tabs",
       "status": "progress",
       "branch": "feature/rust-next",
-      "mr": null,
+      "mr": "https://github.com/Nks/opentranslate/commit/d94cc94f5d934d57e42009bfbcb7abd3931ca559",
       "criteria": [
-        0,
+        1,
         1
       ]
     },
