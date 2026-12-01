@@ -327,6 +327,18 @@
       ]
     },
     {
+      "id": "Q1",
+      "ticket": "RN-19",
+      "title": "Core: quick-translate pure pieces",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "mr": null,
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
       "id": "W1",
       "ticket": "RN-05",
       "title": "Cargo workspace skeleton",

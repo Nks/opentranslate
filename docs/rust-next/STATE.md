@@ -101,6 +101,7 @@
 | O7 | qw-rn-odocs | rn/odocs, rn/merge-odocs | oracle document lines and the document corpus | worker gates green (158 files, 1375 tests; oracle self 139 cases, 1128 lines, 0 failures; 41 document cases; left out: 100 MiB stream, gzip bomb, mid-inspect provider swap). Committed 2094a9d, onto 2c81031 as 85d3c9e: my gates green (158 files, 1375 tests; oracle self 139 cases, 0 failures; Rust replay of storage and translation 98 cases, 0 failures; documents wait for the harness); Opus final MERGE; merged 85d3c9e (07:11, fast-forward) |
 | F3 | qw-rn-ffi | rn/ffi | first UniFFI surface (storage, providers, translation, pure fns; derives behind core feature ffi) | running since 06:35 |
 | D2 | qw-rn-docsvc | rn/docsvc | core document service (status, select, translate, reveal; payload checks; drop safety) | running since 07:07 |
+| Q1 | qw-rn-qtpure | rn/qtpure | pure quick-translate pieces (shortcut grammar, checks, display, registration constraints, chord detector) | running since 07:12 |
 
 Worktrees: `.worktrees/rn-<slug>` (self-ignoring `.worktrees/.gitignore`), all at c37fa58. Briefs and outputs: session scratchpad, `prompt-rn-<slug>.txt`, `rn-<slug>.*`. Launched 16:18; stall watcher `status.py --until-attention qw-rn-` in the background.
 
