@@ -55,6 +55,7 @@
     "C3",
     "F2",
     "C2",
+    "C5",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -455,13 +456,14 @@
     {
       "id": "C5",
       "ticket": "RN-10",
-      "title": "Core error formatting and mapping (in review)",
+      "title": "Core error formatting and mapping",
       "status": "progress",
-      "branch": "rn/errmod",
+      "branch": "feature/rust-next",
       "criteria": [
-        0,
+        1,
         1
-      ]
+      ],
+      "mr": "https://github.com/Nks/opentranslate/commit/5537d27d3324f988ee789318aa1979d47070aaaa"
     },
     {
       "id": "RN-06",

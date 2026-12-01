@@ -99,6 +99,10 @@ Settings store, review notes (2026-11-30): checked against zod 4.6.7 source, the
 
 Settings store, final read (2026-11-30, MERGE): two more known differences from hand-crafted files only: `to_js_json` reorders integer-like keys first only at the top level of `app` (nested objects keep text order; fix in the writer for every object); `1e400` in settings.json is quarantined by Rust (serde_json "number out of range") where JS parses Infinity. Follow-up for core wiring: one `Clock` seam for history, settings and secrets (two identical traits today, history/deps.rs and settings/deps.rs).
 
+Error module review (2026-11-30): `toErrorCategory` checks of `code` (NETWORK_CODES, CONNECTION_CODES, TLS_CODES) and `status` (401/403, 429, 402, 400) at shared/errors/mapper.ts:65-99 are not in the core error module: they map transport errors, so RN-14 (http client) ports them over reqwest/io error kinds with tests from tests/unit/shared/error-mapper.test.ts.
+
+Error module, final read (2026-11-30, MERGE): `format_error_category` answers "Unknown error" for any unrecognized string, where TypeScript reaches that label only for the typed "unknown" input (unreachable from native UIs: they pass the core's own categories). `Thrown::Core` formats the safe-handler rendered line, per CONTRACT section 6.2.
+
 Settings store candidates (worker report, 2026-11-30; to triage once the store merges):
 
 1. `electron/main/pick-file.ts:61` - `ENOENT` maps to `permission-denied`; a missing file is reported as a permission problem.
