@@ -1,18 +1,25 @@
 #![allow(clippy::module_name_repetitions)]
 
+use std::collections::VecDeque;
+use std::sync::{Arc, Mutex};
+
+use opentranslate_core::core::Core;
 use opentranslate_core::error::CoreError;
 use opentranslate_core::types::history::{
     HistoryAddRequest, HistoryDeleteRequest, HistoryListRequest, HistorySearchRequest,
     HistoryToggleRequest,
 };
+use opentranslate_core::types::providers::{LanguageListRequest, ProviderSwitchRequest};
 use opentranslate_core::types::secrets::{SecretsSetRequest, SecretsTestRequest};
-use opentranslate_core::types::settings::{CredentialProfile, SettingsPatch};
-use serde::de::DeserializeOwned;
-use serde_json::{Map, Value};
+use opentranslate_core::types::settings::SettingsPatch;
+use opentranslate_core::types::translation::TranslationInput;
+use serde_json::Value;
 
-use crate::lines::{NO_PINNED_CLOCK_MESSAGE, NO_PINNED_UUID_MESSAGE, serde_failure};
+use crate::lines::{
+    NO_PINNED_CLOCK_MESSAGE, NO_PINNED_UUID_MESSAGE, detect_text, json_of, parse_request,
+    validated_profile,
+};
 use crate::seams::{PinnedClock, PinnedIds};
-use crate::session::Session;
 
 pub(crate) const ORACLE_WIRED_CHANNELS: [&str; 20] = [
     "app:get-version",
@@ -37,8 +44,6 @@ pub(crate) const ORACLE_WIRED_CHANNELS: [&str; 20] = [
     "history:toggle",
 ];
 
-const VALIDATED_CREDENTIAL_PROFILE: &str = "google-service-account";
-
 #[derive(Clone, Copy)]
 pub(crate) enum Channel {
     SettingsGet,
@@ -53,7 +58,15 @@ pub(crate) enum Channel {
     HistoryDelete,
     HistoryClear,
     HistoryToggle,
+    ProvidersList,
+    ProviderSwitch,
+    LanguageList,
+    Translate,
+    TranslateCancel,
+    Detect,
 }
+
+pub(crate) type DialogQueue = Arc<Mutex<VecDeque<Option<String>>>>;
 
 impl Channel {
     pub(crate) fn missing_pinned_seam(
@@ -104,86 +117,110 @@ pub(crate) fn harness_channel(name: Option<&str>) -> Option<Channel> {
         "history:delete" => Some(Channel::HistoryDelete),
         "history:clear" => Some(Channel::HistoryClear),
         "history:toggle" => Some(Channel::HistoryToggle),
+        "providers:list" => Some(Channel::ProvidersList),
+        "provider:switch" => Some(Channel::ProviderSwitch),
+        "language:list" => Some(Channel::LanguageList),
+        "translation:translate" => Some(Channel::Translate),
+        "translation:cancel" => Some(Channel::TranslateCancel),
+        "translation:detect" => Some(Channel::Detect),
         _ => None,
     }
 }
 
-impl Session {
-    pub(crate) fn run_channel(
-        &mut self,
-        channel: Channel,
-        args: Option<&Value>,
-    ) -> Result<Value, CoreError> {
-        match channel {
-            Channel::SettingsGet => json_of(self.core()?.settings_get()?),
-            Channel::SettingsUpdate => {
-                let patch: SettingsPatch = parse_request(args)?;
-                json_of(self.core()?.settings_update(&patch)?)
-            }
-            Channel::SettingsReset => json_of(self.core()?.settings_reset()?),
-            Channel::SettingsPickFile => {
-                let validate = validated_profile(args);
-                let picked = self.dialog_queue.pop_front().flatten();
-                json_of(self.core()?.pick_credentials_file(picked, validate)?)
-            }
-            Channel::SecretsSet => {
-                let request: SecretsSetRequest = parse_request(args)?;
-                json_of(self.core()?.secrets_set(&request)?)
-            }
-            Channel::SecretsTest => {
-                let request: SecretsTestRequest = parse_request(args)?;
-                json_of(self.core()?.secrets_test(&request)?)
-            }
-            Channel::HistoryAdd => {
-                let request: HistoryAddRequest = parse_request(args)?;
-                json_of(self.core()?.history_add(&request)?)
-            }
-            Channel::HistoryList => {
-                let request: HistoryListRequest = parse_request(args)?;
-                json_of(self.core()?.history_list(&request)?)
-            }
-            Channel::HistorySearch => {
-                let request: HistorySearchRequest = parse_request(args)?;
-                json_of(self.core()?.history_search(&request)?)
-            }
-            Channel::HistoryDelete => {
-                let request: HistoryDeleteRequest = parse_request(args)?;
-                self.core()?.history_delete(&request)?;
-                Ok(Value::Null)
-            }
-            Channel::HistoryClear => {
-                self.core()?.history_clear()?;
-                Ok(Value::Null)
-            }
-            Channel::HistoryToggle => {
-                let request: HistoryToggleRequest = parse_request(args)?;
-                self.core()?.history_toggle(&request)?;
-                Ok(Value::Null)
-            }
+pub(crate) fn seam_refusal(
+    core: &Core,
+    channel: Channel,
+    ids: &PinnedIds,
+    clock: &PinnedClock,
+) -> Option<&'static str> {
+    if matches!(channel, Channel::HistoryAdd) && !history_enabled(core) {
+        return None;
+    }
+    channel.missing_pinned_seam(ids, clock)
+}
+
+fn history_enabled(core: &Core) -> bool {
+    core.settings_get()
+        .is_ok_and(|snapshot| snapshot.app.history_enabled)
+}
+
+pub(crate) async fn run_channel(
+    core: &Core,
+    dialog_queue: &DialogQueue,
+    channel: Channel,
+    args: Option<Value>,
+) -> Result<Value, CoreError> {
+    match channel {
+        Channel::SettingsGet => json_of(core.settings_get()?),
+        Channel::SettingsUpdate => {
+            let patch: SettingsPatch = parse_request(args.as_ref())?;
+            json_of(core.settings_update(&patch)?)
         }
+        Channel::SettingsReset => json_of(core.settings_reset()?),
+        Channel::SettingsPickFile => {
+            let validate = validated_profile(args.as_ref());
+            let picked = pop_dialog(dialog_queue);
+            json_of(core.pick_credentials_file(picked, validate)?)
+        }
+        Channel::SecretsSet => {
+            let request: SecretsSetRequest = parse_request(args.as_ref())?;
+            json_of(core.secrets_set(&request)?)
+        }
+        Channel::SecretsTest => {
+            let request: SecretsTestRequest = parse_request(args.as_ref())?;
+            json_of(core.secrets_test(&request)?)
+        }
+        Channel::HistoryAdd => {
+            let request: HistoryAddRequest = parse_request(args.as_ref())?;
+            json_of(core.history_add(&request)?)
+        }
+        Channel::HistoryList => {
+            let request: HistoryListRequest = parse_request(args.as_ref())?;
+            json_of(core.history_list(&request)?)
+        }
+        Channel::HistorySearch => {
+            let request: HistorySearchRequest = parse_request(args.as_ref())?;
+            json_of(core.history_search(&request)?)
+        }
+        Channel::HistoryDelete => {
+            let request: HistoryDeleteRequest = parse_request(args.as_ref())?;
+            core.history_delete(&request)?;
+            Ok(Value::Null)
+        }
+        Channel::HistoryClear => {
+            core.history_clear()?;
+            Ok(Value::Null)
+        }
+        Channel::HistoryToggle => {
+            let request: HistoryToggleRequest = parse_request(args.as_ref())?;
+            core.history_toggle(&request)?;
+            Ok(Value::Null)
+        }
+        Channel::ProvidersList => json_of(core.providers_list()),
+        Channel::ProviderSwitch => {
+            let request: ProviderSwitchRequest = parse_request(args.as_ref())?;
+            json_of(core.provider_switch(&request).await?)
+        }
+        Channel::LanguageList => {
+            let request: LanguageListRequest = parse_request(args.as_ref())?;
+            json_of(core.language_list(&request).await?)
+        }
+        Channel::Translate => {
+            let input: TranslationInput = parse_request(args.as_ref())?;
+            json_of(core.translate(&input).await?)
+        }
+        Channel::TranslateCancel => {
+            core.translate_cancel();
+            Ok(Value::Null)
+        }
+        Channel::Detect => json_of(core.detect(detect_text(args.as_ref())).await?),
     }
 }
 
-fn validated_profile(args: Option<&Value>) -> Option<CredentialProfile> {
-    match args.and_then(|value| crate::lines::field(value, "validate")) {
-        Some(Value::String(profile)) if profile == VALIDATED_CREDENTIAL_PROFILE => {
-            Some(CredentialProfile::GoogleServiceAccount)
-        }
-        _ => None,
-    }
-}
-
-fn parse_request<T>(args: Option<&Value>) -> Result<T, CoreError>
-where
-    T: DeserializeOwned,
-{
-    let payload = match args {
-        Some(value) if !value.is_null() => value.clone(),
-        _ => Value::Object(Map::new()),
-    };
-    serde_json::from_value(payload).map_err(|error| serde_failure(&error))
-}
-
-fn json_of<T: serde::Serialize>(value: T) -> Result<Value, CoreError> {
-    serde_json::to_value(value).map_err(|error| serde_failure(&error))
+fn pop_dialog(dialog_queue: &DialogQueue) -> Option<String> {
+    dialog_queue
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .pop_front()
+        .flatten()
 }

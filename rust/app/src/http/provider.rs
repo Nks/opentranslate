@@ -134,6 +134,11 @@ impl ProviderHttp {
 
     async fn request(&self, request: ExecuteRequest<'_>) -> Result<Response, CoreError> {
         let url = format!("{}{}", self.base_url, request.path);
+        #[cfg(feature = "parity-harness")]
+        let target_url = super::parity::route_url(&url)
+            .map_err(|detail| self.network_wrap(ErrorCategory::EndpointUnreachable, &detail))?;
+        #[cfg(not(feature = "parity-harness"))]
+        let target_url = url;
         let mut headers = HeaderMap::new();
         self.insert_header(
             &mut headers,
@@ -149,8 +154,8 @@ impl ProviderHttp {
             }
         }
         let mut builder = match request.method {
-            HttpMethod::Get => self.client.get(&url),
-            HttpMethod::Post => self.client.post(&url),
+            HttpMethod::Get => self.client.get(target_url.as_str()),
+            HttpMethod::Post => self.client.post(target_url.as_str()),
         };
         if let Some(body) = request.body {
             match body {
@@ -166,6 +171,10 @@ impl ProviderHttp {
             }
         }
         let effective_timeout = request.timeout.unwrap_or(self.timeout);
+        #[cfg(feature = "parity-harness")]
+        for (name, value) in super::parity::headers_for(&url) {
+            self.insert_header(&mut headers, &name, &value)?;
+        }
         self.send(builder.headers(headers), effective_timeout).await
     }
 
@@ -195,7 +204,7 @@ impl ProviderHttp {
         self.network_wrap(send_error_category(&err), &err.to_string())
     }
 
-    fn network_wrap(&self, category: ErrorCategory, detail: &str) -> CoreError {
+    pub(super) fn network_wrap(&self, category: ErrorCategory, detail: &str) -> CoreError {
         let app_text = format!("{}: network error {MESSAGE_SEPARATOR} ", self.provider_id);
         detail_message_error(category, &app_text, detail)
     }

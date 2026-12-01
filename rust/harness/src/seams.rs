@@ -1,34 +1,33 @@
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use opentranslate_core::history::iso_utc;
 use opentranslate_core::{Clock, IdSource};
 
+use crate::call_context::current_call_key;
 use crate::lines::{NO_PINNED_CLOCK_MESSAGE, NO_PINNED_UUID_MESSAGE};
 
 #[derive(Default)]
 pub(crate) struct Violations {
-    first: Mutex<Option<&'static str>>,
+    first: Mutex<HashMap<Option<u64>, &'static str>>,
 }
 
 impl Violations {
-    fn lock(&self) -> MutexGuard<'_, Option<&'static str>> {
+    fn lock(&self) -> MutexGuard<'_, HashMap<Option<u64>, &'static str>> {
         self.first.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     pub(crate) fn note(&self, message: &'static str) {
         let mut guard = self.lock();
-        if guard.is_none() {
-            *guard = Some(message);
-        }
+        guard.entry(current_call_key()).or_insert(message);
     }
 
-    pub(crate) fn take(&self) -> Option<&'static str> {
-        (*self.lock()).take()
+    pub(crate) fn begin(&self, call: Option<u64>) {
+        self.lock().remove(&call);
     }
 
-    pub(crate) fn clear(&self) {
-        *self.lock() = None;
+    pub(crate) fn take(&self, call: Option<u64>) -> Option<&'static str> {
+        self.lock().remove(&call)
     }
 }
 

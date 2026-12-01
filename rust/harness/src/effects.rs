@@ -1,22 +1,26 @@
+use std::collections::HashMap;
 use std::mem;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use opentranslate_core::SecretReadObserver;
-use serde_json::Value;
 
+use crate::call_context::current_call;
 use crate::lines::vault_read_line;
 
 #[derive(Default)]
 struct EffectSink {
-    current_id: Option<Value>,
-    lines: Vec<String>,
+    by_call: HashMap<u64, Vec<String>>,
     loose: Vec<String>,
 }
 
 impl EffectSink {
     fn record_read(&mut self, provider_id: &str) {
-        match &self.current_id {
-            Some(id) => self.lines.push(vault_read_line(Some(id), provider_id)),
+        match current_call().filter(|call| !call.id.is_null()) {
+            Some(call) => self
+                .by_call
+                .entry(call.key)
+                .or_default()
+                .push(vault_read_line(Some(&call.id), provider_id)),
             None => self.loose.push(vault_read_line(None, provider_id)),
         }
     }
@@ -39,16 +43,11 @@ impl SharedEffects {
         self.lock().record_read(provider_id);
     }
 
-    pub(crate) fn begin_call(&self, id: Option<&Value>) {
-        let mut sink = self.lock();
-        sink.current_id = id.cloned();
-        sink.lines.clear();
-    }
-
-    pub(crate) fn take_call_lines(&self) -> Vec<String> {
-        let mut sink = self.lock();
-        sink.current_id = None;
-        mem::take(&mut sink.lines)
+    pub(crate) fn take_call_lines(&self, call: Option<u64>) -> Vec<String> {
+        match call {
+            Some(call) => self.lock().by_call.remove(&call).unwrap_or_default(),
+            None => Vec::new(),
+        }
     }
 
     pub(crate) fn take_loose_lines(&self) -> Vec<String> {
@@ -63,20 +62,33 @@ impl SharedEffects {
 #[cfg(test)]
 mod tests {
     use super::SharedEffects;
-    use serde_json::json;
+    use crate::call_context::{CallRef, with_call};
+    use serde_json::{Value, json};
+    use tokio::runtime::Runtime;
 
     const READ_LINE_WITH_ID: &str =
         r#"{"t":"vault_read","id":7,"provider_id":"libretranslate","field":"apiKey"}"#;
     const READ_LINE_WITHOUT_ID: &str =
         r#"{"t":"vault_read","id":null,"provider_id":"google","field":"apiKey"}"#;
 
+    fn call_ref() -> CallRef {
+        CallRef {
+            key: 7.0f64.to_bits(),
+            id: json!(7),
+            id_text: "7".to_owned(),
+        }
+    }
+
     #[test]
     fn reads_inside_a_call_buffer_under_the_call_id() {
+        let runtime = Runtime::new().expect("runtime");
         let effects = SharedEffects::default();
-        effects.begin_call(Some(&json!(7)));
-        effects.record_read("libretranslate");
+        let observer = effects.observer();
+        runtime.block_on(with_call(Some(call_ref()), async move {
+            observer("libretranslate");
+        }));
         assert_eq!(
-            effects.take_call_lines(),
+            effects.take_call_lines(Some(7.0f64.to_bits())),
             vec![READ_LINE_WITH_ID.to_owned()]
         );
     }
@@ -92,23 +104,48 @@ mod tests {
     }
 
     #[test]
-    fn begin_call_drops_the_previous_call_lines() {
+    fn a_null_id_call_buffers_to_loose_lines() {
+        let runtime = Runtime::new().expect("runtime");
         let effects = SharedEffects::default();
-        effects.begin_call(Some(&json!(7)));
-        effects.record_read("libretranslate");
-        effects.begin_call(Some(&json!(8)));
-        assert_eq!(effects.take_call_lines(), Vec::<String>::new());
+        let null_ref = CallRef {
+            key: 0,
+            id: Value::Null,
+            id_text: String::new(),
+        };
+        let observer = effects.observer();
+        runtime.block_on(with_call(Some(null_ref), async move {
+            observer("google");
+        }));
+        assert_eq!(
+            effects.take_loose_lines(),
+            vec![READ_LINE_WITHOUT_ID.to_owned()]
+        );
     }
 
     #[test]
-    fn observer_closure_records_into_the_shared_sink() {
+    fn concurrent_calls_keep_their_buffers_apart() {
+        let runtime = Runtime::new().expect("runtime");
         let effects = SharedEffects::default();
         let observer = effects.observer();
-        effects.begin_call(Some(&json!(7)));
-        observer("libretranslate");
-        assert_eq!(
-            effects.take_call_lines(),
-            vec![READ_LINE_WITH_ID.to_owned()]
-        );
+        let seven = call_ref();
+        let eight = CallRef {
+            key: 8.0f64.to_bits(),
+            id: json!(8),
+            id_text: "8".to_owned(),
+        };
+        runtime.block_on(async {
+            tokio::join!(
+                with_call(Some(seven), async {
+                    observer("libretranslate");
+                }),
+                with_call(Some(eight), async {
+                    observer("google");
+                }),
+            );
+        });
+        let first = effects.take_call_lines(Some(7.0f64.to_bits()));
+        let second = effects.take_call_lines(Some(8.0f64.to_bits()));
+        assert!(first.iter().all(|line| line.contains("\"id\":7")));
+        assert!(second.iter().all(|line| line.contains("\"id\":8")));
     }
 }

@@ -60,7 +60,7 @@ fn line_without_type_answers_invalid() {
 #[test]
 fn unknown_line_types_answer_not_wired() {
     let mut session = Session::new().unwrap();
-    let cases: [(&str, &str); 4] = [
+    let cases: [(&str, &str); 3] = [
         (r#"{"t":"key","id":9,"key":"C"}"#, "9"),
         (
             r#"{"t":"close_response","id":10,"choice":"hide","remember":true}"#,
@@ -70,11 +70,30 @@ fn unknown_line_types_answer_not_wired() {
             r#"{"t":"endpoint_override","id":11,"google":"http://127.0.0.1:1"}"#,
             "11",
         ),
-        (r#"{"t":"fake","id":12,"routes":[]}"#, "12"),
     ];
     for (line, id) in cases {
         assert_eq!(ask(&mut session, line), Some(not_wired(id)));
     }
+}
+
+#[test]
+fn fake_line_without_a_routes_array_is_rejected_before_any_spawn() {
+    let mut session = Session::new().unwrap();
+    let response = ask(&mut session, r#"{"t":"fake","id":12,"routes":5}"#).unwrap();
+    assert!(
+        response.contains(r#""message":"oracle: fake routes rejected""#)
+            && response.contains(r#""app_text":""#)
+            && response.contains("\"detail\":\""),
+        "response was: {response}"
+    );
+    assert_eq!(
+        ask(
+            &mut session,
+            r#"{"t":"vault_encrypt_available","value":false}"#
+        ),
+        None,
+        "a rejected fake line must not boot"
+    );
 }
 
 #[test]

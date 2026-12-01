@@ -25,7 +25,21 @@ impl ProviderHttp {
                 ),
             ));
         }
-        let builder = self.client.get(url).header(reqwest::header::ACCEPT, "*/*");
+        #[cfg(feature = "parity-harness")]
+        let target_url = super::parity::route_url(url)
+            .map_err(|detail| self.network_wrap(ErrorCategory::EndpointUnreachable, &detail))?;
+        #[cfg(not(feature = "parity-harness"))]
+        let target_url = url.to_owned();
+        let builder = self
+            .client
+            .get(target_url.as_str())
+            .header(reqwest::header::ACCEPT, "*/*");
+        #[cfg(feature = "parity-harness")]
+        let builder = super::parity::headers_for(url)
+            .into_iter()
+            .fold(builder, |builder, (name, value)| {
+                builder.header(name, value)
+            });
         let effective_timeout = timeout.unwrap_or(self.timeout);
         let response = self.send(builder, effective_timeout).await?;
         if !response.status().is_success() {

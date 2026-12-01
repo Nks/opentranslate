@@ -2,7 +2,7 @@ use std::fs;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
-const HARNESS_PREFIX: &str = "translator-rn-harness-";
+const HARNESS_PREFIX: &str = "translator-rn-merge-hprov-harness-";
 
 fn leftovers(root: &Path) -> Vec<String> {
     let mut names: Vec<String> = fs::read_dir(root)

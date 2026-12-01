@@ -15,6 +15,8 @@ mod secrets;
 mod settings;
 mod translation;
 
+#[cfg(feature = "parity-harness")]
+pub use crate::http::parity::{ParityContext, with_parity_call};
 pub use deps::CoreDeps;
 #[cfg(feature = "parity-harness")]
 pub use deps::CoreEndpoints;

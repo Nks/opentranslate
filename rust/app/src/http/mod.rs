@@ -8,6 +8,8 @@
 
 mod body;
 mod download;
+#[cfg(feature = "parity-harness")]
+pub(crate) mod parity;
 mod provider;
 mod transport;
 
@@ -25,6 +27,8 @@ mod tests;
 mod tests_bounds;
 #[cfg(test)]
 mod tests_download;
+#[cfg(all(test, feature = "parity-harness"))]
+mod tests_download_parity;
 #[cfg(test)]
 mod tests_error_mapping;
 #[cfg(test)]

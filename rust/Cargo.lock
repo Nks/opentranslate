@@ -1851,11 +1851,15 @@ dependencies = [
 name = "opentranslate-harness"
 version = "0.1.1"
 dependencies = [
+ "aws-lc-rs",
+ "base64",
  "opentranslate-core",
+ "reqwest",
  "rusqlite",
  "serde",
  "serde_json",
  "tempfile",
+ "tokio",
 ]
 
 [[package]]

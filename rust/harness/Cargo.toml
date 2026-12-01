@@ -6,10 +6,14 @@ rust-version.workspace = true
 
 [dependencies]
 opentranslate-core = { path = "../app", features = ["parity-harness"] }
+aws-lc-rs = "1.19.0"
+base64 = "0.23.1"
 rusqlite = { version = "0.43.0", default-features = false, features = ["bundled"] }
+reqwest = { version = "0.13.5", default-features = false, features = ["json"] }
 serde = "1.0.229"
 serde_json = { version = "1.0.154", features = ["float_roundtrip", "preserve_order", "raw_value", "unbounded_depth"] }
 tempfile = "3.27.0"
+tokio = { version = "1.54.1", features = ["macros", "net", "rt", "rt-multi-thread", "time"] }
 
 [lints]
 workspace = true

@@ -1,5 +1,8 @@
 use opentranslate_core::error::{CoreError, ErrorParts};
 use opentranslate_core::types::js_json::to_js_json;
+use opentranslate_core::types::js_template_string;
+use opentranslate_core::types::settings::CredentialProfile;
+use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
 pub(crate) const NOT_WIRED_MESSAGE: &str = "oracle: not wired yet";
@@ -8,7 +11,13 @@ pub(crate) const NO_PINNED_UUID_MESSAGE: &str = "oracle: no pinned uuid";
 pub(crate) const VAULT_AFTER_BOOT_MESSAGE: &str = "oracle: vault_encrypt_available after boot";
 pub(crate) const SEED_AFTER_BOOT_MESSAGE: &str = "oracle: seed after boot";
 pub(crate) const INVALID_LINE_MESSAGE: &str = "oracle: invalid request line";
+pub(crate) const FAKE_SERVER_MISSING_MESSAGE: &str = "oracle: fake provider script not found";
+pub(crate) const FAKE_PORT_MESSAGE: &str = "oracle: fake provider did not report a port";
+pub(crate) const FAKE_ROUTES_MESSAGE: &str = "oracle: fake routes rejected";
+pub(crate) const FAKE_LOG_MESSAGE: &str = "oracle: fake provider log is unreadable";
+pub(crate) const UNATTRIBUTED_HTTP_MESSAGE: &str = "oracle: unattributed http entry";
 const VAULT_READ_FIELD: &str = "apiKey";
+const PARITY_CALL_FIELD: &str = "call";
 
 pub(crate) fn field<'a>(source: &'a Value, key: &str) -> Option<&'a Value> {
     match source {
@@ -117,6 +126,57 @@ pub(crate) fn vault_read_line(id: Option<&Value>, provider_id: &str) -> String {
         Value::String(VAULT_READ_FIELD.to_owned()),
     );
     render_line(line)
+}
+
+pub(crate) fn http_effect_line(fallback_id: Option<&Value>, entry: &Value) -> Option<String> {
+    let entry = entry.as_object()?;
+    let call = entry
+        .get(PARITY_CALL_FIELD)
+        .and_then(|value| read_number(Some(value)))
+        .map(|_| entry[PARITY_CALL_FIELD].clone());
+    let mut line = base_line("http", call.as_ref().or(fallback_id));
+    for (name, value) in entry {
+        if name != PARITY_CALL_FIELD {
+            line.insert(name.clone(), value.clone());
+        }
+    }
+    Some(render_line(line))
+}
+
+pub(crate) fn unattributed_http_text(entry: &Value) -> String {
+    let method = read_string(field(entry, "method")).unwrap_or("");
+    let path = read_string(field(entry, "path")).unwrap_or("");
+    format!("{UNATTRIBUTED_HTTP_MESSAGE}: {method} {path}")
+}
+
+pub(crate) fn detect_text(args: Option<&Value>) -> String {
+    js_template_string(args.and_then(|value| field(value, "text")))
+}
+
+pub(crate) fn parse_request<T>(args: Option<&Value>) -> Result<T, CoreError>
+where
+    T: DeserializeOwned,
+{
+    let payload = match args {
+        Some(value) if !value.is_null() => value.clone(),
+        _ => Value::Object(Map::new()),
+    };
+    serde_json::from_value(payload).map_err(|error| serde_failure(&error))
+}
+
+pub(crate) fn json_of<T: serde::Serialize>(value: T) -> Result<Value, CoreError> {
+    serde_json::to_value(value).map_err(|error| serde_failure(&error))
+}
+
+const VALIDATED_CREDENTIAL_PROFILE: &str = "google-service-account";
+
+pub(crate) fn validated_profile(args: Option<&Value>) -> Option<CredentialProfile> {
+    match args.and_then(|value| field(value, "validate")) {
+        Some(Value::String(profile)) if profile == VALIDATED_CREDENTIAL_PROFILE => {
+            Some(CredentialProfile::GoogleServiceAccount)
+        }
+        _ => None,
+    }
 }
 
 pub(crate) fn join_lines(lines: &[String]) -> String {
