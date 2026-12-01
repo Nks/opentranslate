@@ -5,6 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+keyring = { version = "4.2.0", default-features = false, features = ["v1"] }
 ryu-js = "1.0.4"
 rusqlite = { version = "0.43.0", default-features = false, features = ["bundled"] }
 serde = { version = "1.0.229", features = ["derive"] }

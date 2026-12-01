@@ -201,6 +201,27 @@ mod tests {
     }
 
     #[test]
+    fn indented_primitives_match_compact() {
+        for text in ["1.0", "600.5", "1e+21", "true", "null", "\"a\\nb\""] {
+            let value = parsed(text);
+            assert_eq!(
+                to_js_json_indented(&value, 2),
+                to_js_json(&value),
+                "case: {text}"
+            );
+        }
+    }
+
+    #[test]
+    fn indented_keeps_first_insertion_key_order() {
+        let value = parsed(r#"{"z":{"cipher":"x","lastUpdated":"t"},"a":[]}"#);
+        assert_eq!(
+            to_js_json_indented(&value, 2),
+            "{\n  \"z\": {\n    \"cipher\": \"x\",\n    \"lastUpdated\": \"t\"\n  },\n  \"a\": []\n}"
+        );
+    }
+
+    #[test]
     fn whole_document_matches_stringify_compact() {
         let doc = json!({
             "id": "5f7f0d2a",

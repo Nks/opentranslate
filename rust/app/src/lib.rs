@@ -2,6 +2,7 @@ pub mod error;
 pub mod history;
 #[doc(hidden)]
 pub mod ported;
+pub mod secrets;
 pub mod settings;
 pub mod types;
 
@@ -10,8 +11,9 @@ pub use error::{
     format_error_message, is_known_category, map_http_status_to_category, to_error_category,
 };
 pub use history::{Clock, HistoryService, IdSource, SettingsStore};
+pub use secrets::{SecretReadObserver, SecretStore, SecretsService, SecretsVault};
 pub use types::{
-    documents, js_json, js_number, languages, providers, quick_translate, secrets, translation,
+    documents, js_json, js_number, languages, providers, quick_translate, translation,
 };
 
 #[must_use]
