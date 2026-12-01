@@ -5,5 +5,6 @@ mod channels;
 mod deps;
 mod store;
 
+pub use crate::deps::{Clock, IdSource};
 pub use channels::HistoryService;
-pub use deps::{Clock, IdSource, SettingsStore, iso_utc};
+pub use deps::{SettingsStore, iso_utc};

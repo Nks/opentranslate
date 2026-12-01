@@ -1,0 +1,76 @@
+use std::path::{Path, PathBuf};
+
+/// Wall-clock seam; the harness pins it so `createdAt`, `lastUpdated` and
+/// quarantine stamps stay reproducible across every service (CONTRACT
+/// section 8).
+pub trait Clock: Send + Sync {
+    fn now_ms(&self) -> i64;
+    fn now_iso(&self) -> String;
+}
+
+/// Id seam; the harness pins it so history row ids are reproducible.
+pub trait IdSource: Send + Sync {
+    fn uuid_v4(&self) -> String;
+}
+
+/// Root directory for the files the core reads and writes (CONTRACT
+/// section 8); the harness points it at a temp dir.
+pub trait DataDir: Send + Sync {
+    fn root(&self) -> PathBuf;
+    fn resolve(&self, name: &str) -> PathBuf;
+}
+
+/// `DataDir` rooted at one directory.
+pub struct PathDataDir {
+    root: PathBuf,
+}
+
+impl PathDataDir {
+    #[must_use]
+    pub fn new(root: &Path) -> Self {
+        Self {
+            root: root.to_path_buf(),
+        }
+    }
+}
+
+impl DataDir for PathDataDir {
+    fn root(&self) -> PathBuf {
+        self.root.clone()
+    }
+
+    fn resolve(&self, name: &str) -> PathBuf {
+        self.root.join(name)
+    }
+}
+
+/// The core-to-UI callback interface (CONTRACT section 7); the settings-side
+/// events fire after a successful `settings:update` or `settings:reset`
+/// exactly as CONTRACT section 3 note 1 requires.
+///
+/// The core calls these methods while it holds its settings-write lock. A
+/// callback must not call `settings_update` or `settings_reset` on the same
+/// thread, because that would deadlock against the lock the core already
+/// holds; hand the work off to another thread or queue instead.
+pub trait CoreEvents: Send + Sync {
+    /// Re-register the quick-translate shortcut from the written settings.
+    fn apply_shortcuts(&self, accelerator: String, enabled: bool);
+
+    /// Re-apply the tray visibility from the written settings.
+    fn apply_tray(&self, show_tray: bool);
+
+    /// Re-apply the close behavior from the written settings.
+    fn apply_close_behavior(&self, behavior: String);
+}
+
+/// `CoreEvents` discarding every event, for callers without a UI attached.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct NoopCoreEvents;
+
+impl CoreEvents for NoopCoreEvents {
+    fn apply_shortcuts(&self, _accelerator: String, _enabled: bool) {}
+
+    fn apply_tray(&self, _show_tray: bool) {}
+
+    fn apply_close_behavior(&self, _behavior: String) {}
+}

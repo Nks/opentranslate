@@ -1,17 +1,6 @@
 use crate::error::CoreError;
 use crate::types::settings::{SettingsPatch, SettingsSnapshot};
 
-/// Wall-clock seam; the harness pins it so `createdAt` and retention cutoffs are reproducible.
-pub trait Clock: Send + Sync {
-    fn now_ms(&self) -> i64;
-    fn now_iso(&self) -> String;
-}
-
-/// Id seam; the harness pins it so history row ids are reproducible.
-pub trait IdSource: Send + Sync {
-    fn uuid_v4(&self) -> String;
-}
-
 /// The settings seam the history handlers need; the settings store is ported separately.
 pub trait SettingsStore: Send + Sync {
     /// Reads the current snapshot; failures surface as the core's unknown-category errors.

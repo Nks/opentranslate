@@ -5,7 +5,6 @@
 
 mod accelerator;
 mod defaults;
-mod deps;
 mod fields;
 mod merge;
 mod migrate;
@@ -19,8 +18,8 @@ mod url;
 mod write_block;
 mod zod;
 
+pub use crate::deps::{Clock, DataDir, PathDataDir};
 pub use accelerator::SettingsPlatform;
-pub use deps::{Clock, DataDir, PathDataDir};
 pub use pick_file::pick_credentials_file;
 pub use store::SettingsStore;
 pub use write_block::{SettingsWriteBlock, SettingsWriteReason};

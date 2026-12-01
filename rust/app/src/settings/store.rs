@@ -5,10 +5,10 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde_json::{Map, Value};
 
+use crate::deps::{Clock, DataDir};
 use crate::error::{CoreError, ErrorParts};
 use crate::settings::accelerator::SettingsPlatform;
 use crate::settings::defaults::{SETTINGS_FILE_NAME, default_settings_file, schema_version_value};
-use crate::settings::deps::{Clock, DataDir};
 use crate::settings::merge::{app_update_error, fs_error, merge_settings_file};
 use crate::settings::migrate::migrate;
 use crate::settings::patch_gate::check_patch_shape;
@@ -23,7 +23,6 @@ use crate::types::settings::{SettingsPatch, SettingsSnapshot};
 
 const WRITE_INDENT: usize = 2;
 const QUARANTINE_SEPARATOR_REPLACEMENTS: [char; 2] = [':', '.'];
-const ROOT_ENTRY: &str = "";
 const CORRUPTED_BASE: &str = ".corrupted-";
 
 struct StoreState {
@@ -206,7 +205,7 @@ impl SettingsStore {
     }
 
     fn write_settings_file(&self, file: &Value) -> Result<(), CoreError> {
-        let dir = self.data_dir.resolve(ROOT_ENTRY);
+        let dir = self.data_dir.root();
         fs::create_dir_all(&dir).map_err(|err| fs_error(&err))?;
         let target = self.data_dir.resolve(SETTINGS_FILE_NAME);
         let mut tmp = target.as_os_str().to_os_string();

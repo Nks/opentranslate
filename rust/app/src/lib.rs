@@ -1,3 +1,5 @@
+pub mod core;
+pub mod deps;
 pub mod error;
 pub mod history;
 mod http;
@@ -8,6 +10,8 @@ pub mod secrets;
 pub mod settings;
 pub mod types;
 
+pub use core::{Core, CoreDeps};
+pub use deps::{CoreEvents, NoopCoreEvents};
 pub use error::{
     CoreError, ErrorCategory, ErrorParts, FormattedError, Thrown, format_error_category,
     format_error_message, is_known_category, map_http_status_to_category, to_error_category,

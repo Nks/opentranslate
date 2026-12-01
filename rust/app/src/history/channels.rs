@@ -3,8 +3,9 @@ use std::sync::Arc;
 
 use serde_json::{Map, Value};
 
+use crate::deps::{Clock, IdSource};
 use crate::error::{CoreError, ErrorParts};
-use crate::history::deps::{Clock, IdSource, RETENTION_30_DAYS_MS, SettingsStore, iso_utc};
+use crate::history::deps::{RETENTION_30_DAYS_MS, SettingsStore, iso_utc};
 use crate::history::store::HistoryStore;
 use crate::types::history::{
     HistoryAddRequest, HistoryDeleteRequest, HistoryEntry, HistoryListRequest,
