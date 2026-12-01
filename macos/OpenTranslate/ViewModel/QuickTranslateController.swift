@@ -136,11 +136,11 @@ final class QuickTranslateController {
             alerts.present(accessibilityAlert())
             return false
         }
+        hasRegistrar = true
         if let blocker = registrationBlocker(for: accelerator) {
             alerts.present(unavailableAlert(reason: blocker))
             return false
         }
-        hasRegistrar = true
         do {
             try core.setShortcut(accelerator: accelerator, enabled: true)
         } catch {

@@ -5,6 +5,11 @@ struct ShortcutAttempt: Equatable {
     let enabled: Bool
 }
 
+struct WindowCloseQuery: Equatable {
+    let isQuitting: Bool
+    let trayActive: Bool
+}
+
 final class QuickTranslateFakeRecorder: @unchecked Sendable {
     private let lock = NSLock()
 
@@ -31,6 +36,13 @@ final class QuickTranslateFakeRecorder: @unchecked Sendable {
     var registeredEvents: (any QuickTranslateEvents)? {
         withLock { registeredEventsStorage }
     }
+    var closeDecisionValue: CloseDecision {
+        get { withLock { closeDecisionStorage } }
+        set { withLock { closeDecisionStorage = newValue } }
+    }
+    var windowCloseQueries: [WindowCloseQuery] {
+        withLock { windowCloseQueriesStorage }
+    }
 
     private var setShortcutErrorStorage: CoreError?
     private var chordKeyErrorStorage: CoreError?
@@ -39,6 +51,8 @@ final class QuickTranslateFakeRecorder: @unchecked Sendable {
     private var quickTranslateNowCallsStorage = 0
     private var registeredClipboardStorage: (any Clipboard)?
     private var registeredEventsStorage: (any QuickTranslateEvents)?
+    private var closeDecisionStorage: CloseDecision = .allow
+    private var windowCloseQueriesStorage: [WindowCloseQuery] = []
 
     private func withLock<T>(_ body: () -> T) -> T {
         lock.lock()
@@ -85,6 +99,18 @@ final class QuickTranslateFakeRecorder: @unchecked Sendable {
             registeredEventsStorage = events
         }
     }
+
+    func recordWindowCloseDecision(isQuitting: Bool, trayActive: Bool) -> CloseDecision {
+        withLock {
+            windowCloseQueriesStorage.append(
+                WindowCloseQuery(isQuitting: isQuitting, trayActive: trayActive)
+            )
+            if isQuitting || !trayActive {
+                return .allow
+            }
+            return closeDecisionStorage
+        }
+    }
 }
 
 extension FakeCore {
@@ -98,6 +124,17 @@ extension FakeCore {
 
     func quickTranslateNow() {
         quickTranslate.recordQuickTranslateNow()
+        guard let clipboard = quickTranslate.registeredClipboard,
+              let events = quickTranslate.registeredEvents
+        else {
+            return
+        }
+        let text = clipboard.readText().trimmingCharacters(
+            in: .whitespacesAndNewlines
+        )
+        if !text.isEmpty {
+            events.onQuickTranslateText(text: text)
+        }
     }
 
     func setClipboard(clipboard: any Clipboard) {
@@ -109,6 +146,6 @@ extension FakeCore {
     }
 
     func windowCloseDecision(isQuitting: Bool, trayActive: Bool) -> CloseDecision {
-        fatalError("windowCloseDecision is unused by this lane")
+        quickTranslate.recordWindowCloseDecision(isQuitting: isQuitting, trayActive: trayActive)
     }
 }

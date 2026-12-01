@@ -7,9 +7,14 @@ extension Notification.Name {
     )
 }
 
+struct SettingsSaveItems: Equatable {
+    var appKeys: [AppSettingKey] = []
+    var providerIds: Set<String> = []
+}
+
 @MainActor
 @Observable
-final class SettingsDataBridge {
+final class SettingsDataBridge: CloseBehaviorPersisting {
     private(set) var app = SettingsSliceJSON.defaultAppSettings()
     private(set) var providerSlices: [String: [String: Any]] = [:]
     private(set) var secretPresence: [String: Bool] = [:]
@@ -22,6 +27,8 @@ final class SettingsDataBridge {
     let picker: any CredentialsFilePicking
     let session: ProviderSessionModel
     private var loaded = false
+    private var pendingAppKeys: [AppSettingKey] = []
+    private var pendingProviderIds: Set<String> = []
 
     init(
         core: CoreObjectProtocol,
@@ -53,6 +60,7 @@ final class SettingsDataBridge {
             let snapshot = try await core.settingsGet()
             app = snapshot.app
             providerSlices = SettingsSliceJSON.parseProviderSlices(from: snapshot.providers)
+            clearPendingSaves()
             if !session.bootstrapped {
                 session.adoptSavedSessionState(from: snapshot)
             }
@@ -88,23 +96,38 @@ final class SettingsDataBridge {
     }
 
     func saveAppKeys(_ keys: [AppSettingKey], postsChange: Bool = false) async {
+        let sentKeys = mergedAppKeys(keys)
+        let sentProviderIds = pendingProviderIds
         await save(patch: SettingsPatch(
-            app: SettingsSliceJSON.appPatchJSON(app, keys: keys),
-            providers: nil
-        ), postsChange: postsChange)
+            app: SettingsSliceJSON.appPatchJSON(app, keys: sentKeys),
+            providers: providersPatchJSON(for: sentProviderIds)
+        ), postsChange: postsChange, sent: SettingsSaveItems(
+            appKeys: sentKeys,
+            providerIds: sentProviderIds
+        ))
     }
 
     func saveProviderSlice(providerId: String, postsChange: Bool = false) async {
-        guard let slice = providerSlices[providerId] else {
+        guard providerSlices[providerId] != nil else {
             return
         }
+        let sentProviderIds = pendingProviderIds.union([providerId])
         await save(patch: SettingsPatch(
-            app: nil,
-            providers: SettingsSliceJSON.providersPatchJSON(
-                providerId: providerId,
-                slice: slice
-            )
-        ), postsChange: postsChange)
+            app: pendingAppKeys.isEmpty
+                ? nil
+                : SettingsSliceJSON.appPatchJSON(app, keys: pendingAppKeys),
+            providers: providersPatchJSON(for: sentProviderIds)
+        ), postsChange: postsChange, sent: SettingsSaveItems(
+            appKeys: pendingAppKeys,
+            providerIds: sentProviderIds
+        ))
+    }
+
+    func persistCloseBehavior(_ behavior: CloseBehavior) async {
+        var updated = app
+        updated.closeBehavior = behavior
+        replaceApp(updated)
+        await saveAppKeys([.closeBehavior], postsChange: false)
     }
 
     func reapplyActiveProviderIfNeeded(providerId: String) async {
@@ -147,10 +170,55 @@ final class SettingsDataBridge {
         }
     }
 
-    private func save(patch: SettingsPatch, postsChange: Bool) async {
+    private func mergedAppKeys(_ keys: [AppSettingKey]) -> [AppSettingKey] {
+        var merged: [AppSettingKey] = []
+        for key in keys + pendingAppKeys where !merged.contains(key) {
+            merged.append(key)
+        }
+        return merged
+    }
+
+    private func providersPatchJSON(for providerIds: Set<String>) -> String? {
+        var slices: [String: [String: Any]] = [:]
+        for providerId in providerIds {
+            if let slice = providerSlices[providerId] {
+                slices[providerId] = slice
+            }
+        }
+        guard !slices.isEmpty else {
+            return nil
+        }
+        return SettingsSliceJSON.providersPatchJSON(for: slices)
+    }
+
+    private func clearPendingSaves() {
+        pendingAppKeys = []
+        pendingProviderIds = []
+    }
+
+    private func settlePendingSaves(sent: SettingsSaveItems) {
+        pendingAppKeys.removeAll { sentKey in
+            sent.appKeys.contains(sentKey)
+        }
+        pendingProviderIds.subtract(sent.providerIds)
+    }
+
+    private func retainPendingSaves(sent: SettingsSaveItems) {
+        for key in sent.appKeys where !pendingAppKeys.contains(key) {
+            pendingAppKeys.append(key)
+        }
+        pendingProviderIds.formUnion(sent.providerIds)
+    }
+
+    private func save(
+        patch: SettingsPatch,
+        postsChange: Bool,
+        sent: SettingsSaveItems
+    ) async {
         saveMessage = nil
         do {
             let snapshot = try await core.settingsUpdate(patch: patch)
+            settlePendingSaves(sent: sent)
             session.applyEnabledProviderIds(from: snapshot)
             readOnlyNote = nil
             saveMessage = "Saved"
@@ -162,6 +230,7 @@ final class SettingsDataBridge {
             let parts = errorParts(of: error)
             if SettingsWriteNote.isWriteBlock(parts.appText) {
                 readOnlyNote = parts.message
+                retainPendingSaves(sent: sent)
             }
             saveMessage = "Error: \(parts.message)"
         }

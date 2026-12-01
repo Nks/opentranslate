@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct OpenTranslateApp: App {
+    @NSApplicationDelegateAdaptor private var appDelegate: OpenTranslateAppDelegate
     @State private var host: CoreHost?
     @State private var session: ProviderSessionModel?
     @State private var viewModel: MainViewModel?
@@ -10,6 +11,9 @@ struct OpenTranslateApp: App {
     @State private var settingsBridge: SettingsDataBridge?
     @State private var historyViewModel: HistoryViewModel?
     @State private var documentsViewModel: DocumentsViewModel?
+    @State private var trayVisibility = TrayVisibility()
+    @State private var closeGate = MainWindowCloseGate()
+    @State private var menuController: MenuBarController?
     @State private var startupFailure: String?
 
     var body: some Scene {
@@ -17,6 +21,7 @@ struct OpenTranslateApp: App {
             content
                 .background {
                     MainWindowReopenRegistration(reopener: mainReopener)
+                    MainWindowCloseRegistration(gate: closeGate)
                 }
                 .task {
                     await start()
@@ -53,6 +58,14 @@ struct OpenTranslateApp: App {
             }
         }
         .defaultSize(width: 760, height: 600)
+
+        MenuBarExtra(
+            "OpenTranslate Desktop",
+            systemImage: "character.bubble",
+            isInserted: trayInsertion
+        ) {
+            TrayMenuContent(controller: menuController)
+        }
     }
 
     @ViewBuilder
@@ -71,6 +84,13 @@ struct OpenTranslateApp: App {
         }
     }
 
+    private var trayInsertion: Binding<Bool> {
+        Binding(
+            get: { trayVisibility.visible },
+            set: { trayVisibility.visible = $0 }
+        )
+    }
+
     private func start() async {
         guard viewModel == nil, startupFailure == nil else {
             return
@@ -81,6 +101,10 @@ struct OpenTranslateApp: App {
             let madeSession = ProviderSessionModel(core: madeHost.core)
             session = madeSession
             let madeMain = MainViewModel(session: madeSession)
+            let startupSnapshot = try? await madeHost.core.settingsGet()
+            trayVisibility.visible = startupSnapshot?.app.showTray ?? true
+            let startupShortcuts = startupSnapshot?.app.shortcuts
+                ?? SettingsSliceJSON.defaultAppSettings().shortcuts
             let madeController = QuickTranslateController(
                 core: madeHost.core,
                 trust: SystemAccessibilityTrust(),
@@ -88,36 +112,39 @@ struct OpenTranslateApp: App {
                 keys: AppKitChordKeyMonitor(),
                 platform: appGetPlatform()
             )
-            let startupShortcuts = (try? await madeHost.core.settingsGet())?.app.shortcuts
-                ?? SettingsSliceJSON.defaultAppSettings().shortcuts
             madeController.start(
                 accelerator: startupShortcuts.quickTranslate,
                 enabled: startupShortcuts.quickTranslateEnabled
             )
+            let madeFocus = AppKitMainWindowFocus(reopen: { [mainReopener] in
+                mainReopener.reopen?()
+            })
             quickTranslateRuntime = QuickTranslateRuntime(
                 core: madeHost.core,
                 clipboard: PasteboardQuickTranslateClipboard(pasteboard: SystemPasteboard()),
                 controller: madeController,
                 delivery: QuickTranslateDelivery(
-                    focus: AppKitMainWindowFocus(reopen: { [mainReopener] in
-                        mainReopener.reopen?()
-                    }),
+                    focus: madeFocus,
                     mainModel: madeMain
                 )
             )
             madeHost.events.onShortcutReapply = { [weak madeController] accelerator, enabled in
                 madeController?.applyFromSettings(accelerator: accelerator, enabled: enabled)
             }
+            madeHost.events.onTrayVisibilityChange = { [weak trayVisibility] visible in
+                trayVisibility?.visible = visible
+            }
             documentsViewModel = DocumentsViewModel(
                 session: madeSession,
                 picker: SystemDocumentOpenPanel(),
                 revealer: SystemFolderRevealer()
             )
-            settingsBridge = SettingsDataBridge(
+            let madeBridge = SettingsDataBridge(
                 core: madeHost.core,
                 picker: SystemJSONFilePicker(),
                 session: madeSession
             )
+            settingsBridge = madeBridge
             historyViewModel = HistoryViewModel(
                 core: madeHost.core,
                 reopen: { [weak madeMain] entry in
@@ -126,6 +153,23 @@ struct OpenTranslateApp: App {
                     }
                 }
             )
+            let madeTerminator = AppKitTerminator()
+            closeGate.coordinator = MainWindowCloseCoordinator(
+                core: madeHost.core,
+                trayVisibility: trayVisibility,
+                hider: AppKitMainWindowHide(),
+                alerts: AppKitCloseChoiceAlerts(),
+                persister: madeBridge,
+                terminator: madeTerminator
+            )
+            menuController = MenuBarController(
+                focus: madeFocus,
+                core: madeHost.core,
+                gate: closeGate,
+                terminator: madeTerminator
+            )
+            appDelegate.closeGate = closeGate
+            appDelegate.mainFocus = madeFocus
             await madeSession.bootstrap()
             viewModel = madeMain
         } catch {

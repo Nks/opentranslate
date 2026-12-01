@@ -35,6 +35,11 @@ final class FakeCore: CoreObjectProtocol, @unchecked Sendable {
         get { withLock { translateResponderStorage } }
         set { withLock { translateResponderStorage = newValue } }
     }
+    var settingsUpdateResponder:
+        ((SettingsPatch) async throws -> SettingsSnapshot)? {
+        get { withLock { settingsUpdateResponderStorage } }
+        set { withLock { settingsUpdateResponderStorage = newValue } }
+    }
     var historyError: CoreError? {
         get { withLock { historyErrorStorage } }
         set { withLock { historyErrorStorage = newValue } }
@@ -125,6 +130,8 @@ final class FakeCore: CoreObjectProtocol, @unchecked Sendable {
     private var switchErrorsStorage: [String: CoreError] = [:]
     private var translateResponderStorage:
         ((TranslationInput) async -> Result<TranslationOutput?, CoreError>)?
+    private var settingsUpdateResponderStorage:
+        ((SettingsPatch) async throws -> SettingsSnapshot)?
     private var historyErrorStorage: CoreError?
     private var switchCallsStorage: [String] = []
     private var translateCallsStorage: [TranslationInput] = []
@@ -173,6 +180,9 @@ final class FakeCore: CoreObjectProtocol, @unchecked Sendable {
 
     func settingsUpdate(patch: SettingsPatch) async throws -> SettingsSnapshot {
         withLock { settingsPatchesStorage.append(patch) }
+        if let settingsUpdateResponder {
+            return try await settingsUpdateResponder(patch)
+        }
         if let settingsUpdateError {
             throw settingsUpdateError
         }

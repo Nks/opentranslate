@@ -5,6 +5,7 @@ enum AppSettingKey: String {
     case debounceMs
     case historyEnabled
     case historyRetentionMode
+    case closeBehavior
     case shortcuts
     case advanced
 }
@@ -77,6 +78,17 @@ enum SettingsSliceJSON {
         }
     }
 
+    static func closeBehaviorText(_ behavior: CloseBehavior) -> String {
+        switch behavior {
+        case .ask:
+            return "ask"
+        case .hide:
+            return "hide"
+        case .quit:
+            return "quit"
+        }
+    }
+
     static func appPatchJSON(_ app: AppSettings, keys: [AppSettingKey]) -> String {
         var patch: [String: Any] = [:]
         for key in keys {
@@ -95,6 +107,8 @@ enum SettingsSliceJSON {
             return app.historyEnabled
         case .historyRetentionMode:
             return retentionText(app.historyRetentionMode)
+        case .closeBehavior:
+            return closeBehaviorText(app.closeBehavior)
         case .shortcuts:
             return shortcutsObject(app.shortcuts)
         case .advanced:
@@ -121,7 +135,11 @@ enum SettingsSliceJSON {
     }
 
     static func providersPatchJSON(providerId: String, slice: [String: Any]) -> String {
-        renderJSON([providerId: slice])
+        providersPatchJSON(for: [providerId: slice])
+    }
+
+    static func providersPatchJSON(for slices: [String: [String: Any]]) -> String {
+        renderJSON(slices.mapValues { slice in slice as Any })
     }
 
     static func parseProviderSlices(from providersJSON: String) -> [String: [String: Any]] {
