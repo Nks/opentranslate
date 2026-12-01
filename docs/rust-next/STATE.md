@@ -81,7 +81,8 @@
 | C6 | qw-rn-http(2,3) | rn/http, rn/http2 | core provider HTTP kernel (RN-14 part 1) | committed c66f4a7 + 52c2a1c (00:40, fast-forward): my gates green (key-leak tests included); second Opus final read MERGE after the URL-in-error fix. LibreTranslate adapter (RN-14 part 2) next |
 | C7 | qw-rn-setfix(2) | rn/setfix | settings fixes (S21 + triage) | committed 355e643 (00:19): stand-in review (2 real: deleted number test, null app) fixed in ee48e02; my gates on the merged tree green; Opus final MERGE (nits in MAP) |
 | C8 | qw-rn-secfix(2,3) | rn/secfix | secrets fixes | committed 880b2fc (00:44): my gates on the merged tree green (Linux container, Ubuntu 24.04.5). Opus final HOLD premised on gates running on macOS; they run on Linux, so the Secret Service branch is the compiled one; the macOS branch compiles first in Wave 3 (MAP) |
-| C9 | qw-rn-libre | rn/libre | provider contract + registry + LibreTranslate adapter (RN-14 part 2); registry exposes known_provider_ids for boundary checks; open for the Google adapter | running since 00:40 (brief ~8.5 KB) |
+| C9 | qw-rn-libre(2,3) | rn/libre | provider contract + registry + LibreTranslate adapter (RN-14 part 2) | committed 2612114 (01:26): my gates on the merged tree green (lib 373, replay 790/501/587); second Opus read HOLD on objects with a `length` key as targets: overruled as a known difference (no server sends it; MAP). CONTRACT 6.4 lists the core-authored texts. Google adapter (RN-15) next |
+| O4 | qw-rn-oracle4 | rn/oracle4 | oracle hardening: all egress entry points gated, fake verifies RS256 (sig_ok) and logs host, unattributed entries fail, oracle network notes | running since 01:02 |
 
 Worktrees: `.worktrees/rn-<slug>` (self-ignoring `.worktrees/.gitignore`), all at c37fa58. Briefs and outputs: session scratchpad, `prompt-rn-<slug>.txt`, `rn-<slug>.*`. Launched 16:18; stall watcher `status.py --until-attention qw-rn-` in the background.
 

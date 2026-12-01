@@ -61,6 +61,7 @@
     "C7",
     "C6",
     "C8",
+    "C9",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -513,11 +514,12 @@
       "ticket": "RN-14",
       "title": "Provider contract, registry, LibreTranslate adapter",
       "status": "progress",
-      "branch": "rn/libre",
+      "branch": "feature/rust-next",
       "criteria": [
-        0,
+        1,
         1
-      ]
+      ],
+      "mr": "https://github.com/Nks/opentranslate/commit/2612114d1b92c1cadc18d3c96241857b38bd88db"
     },
     {
       "id": "RN-06",
