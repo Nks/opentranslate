@@ -548,6 +548,13 @@ Document lines (2026-12-01). Files a case needs live under `<data>/docs/`, writt
 - `{"t":"dump","id":N,"what":"documents"}` answers `{"t":"dump","id":N,"documents":[...]}`: every entry under `<data>/docs/` sorted by data-relative path, each `{"path":"docs/...","kind":"file","size":N,"sha256":"<hex>"}`, `{"kind":"dir"}` or `{"kind":"symlink","target":"docs/..."}` (no `size`/`sha256` for those), so a case can prove an output's bytes, that no `.partial` file is left, and that a symlink's victim is unchanged.
 - Upload bodies are logged by the fake provider per multipart field (name, filename, value or byte length and sha256), never by boundary bytes (tests/parity/fake-provider/log.ts).
 
+Quick-translate lines (2026-12-01). The oracle builds today's quick-translate controller (electron/main/quick-translate-controller.ts) headless with a key observer stub in place of uiohook (createObserver), a clipboard stub (readClipboardText) and a main-window stub whose send of `quick-translate:text` writes the event line; the Rust harness drives the core's `set_shortcut`, `chord_key_down`, `quick_translate_now`, `set_clipboard` and `set_quick_translate_events`.
+- `{"t":"shortcut","accelerator":"CommandOrControl+C+C","enabled":true,"platform":"darwin"}` applies a shortcut as a successful settings write does (the controller's applyFromSettings; the core's `set_shortcut`); it answers nothing on success and an error line with the registrar's reason on failure.
+- `{"t":"clipboard","text":"Hola"}` sets what the next clipboard read returns (default empty); `{"t":"clipboard","fail":true}` makes the next read fail.
+- `{"t":"key","key":"C","meta":true,"ctrl":false,"alt":false,"shift":false}` delivers one keydown at the current `clock` time; `{"t":"tray_quick_translate"}` runs the tray entry (`quick_translate_now`).
+- `{"t":"settle"}` waits until every pending delayed clipboard read has finished (the oracle's 100 ms timers, the core's spawned reads; both sides use the real 100 ms wait), then answers `{"t":"settled","events":N}`. Every `quick_translate_text` delivered before it has written its line `{"t":"event","name":"quick_translate_text","text":"..."}` in delivery order. A case puts `settle` after its keys; the comparison is on the event lines and the settle counts.
+- No line reads the real clipboard or registers a real key hook on either side.
+
 quick-translate:
 ```json
 {"t":"clock","ms":1000}
