@@ -46,6 +46,7 @@
     "D1",
     "O7",
     "F3",
+    "D2",
     "W1",
     "E1",
     "O2",
@@ -321,9 +322,9 @@
       "title": "Core: document service",
       "status": "progress",
       "branch": "feature/rust-next",
-      "mr": null,
+      "mr": "https://github.com/Nks/opentranslate/commit/b4f18b8c726fd598ee51b7e5af44362e05c72f3f",
       "criteria": [
-        0,
+        1,
         1
       ]
     },
