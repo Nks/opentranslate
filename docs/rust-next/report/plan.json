@@ -47,6 +47,12 @@
   "W1",
   "E1",
   "O2",
+  "O1",
+  "E2",
+  "T1",
+  "O3a",
+  "E4",
+  "C3",
   {
    "title": "Feature branch into develop",
    "mr": null
@@ -313,11 +319,12 @@
    "ticket": "RN-06",
    "title": "Oracle: storage channels",
    "status": "progress",
-   "branch": "rn/oracle",
    "criteria": [
-    0,
+    1,
     1
-   ]
+   ],
+   "mr": "https://github.com/Nks/opentranslate/commit/69bfe1a4eb5445cccec2d83d40911825b64feec6",
+   "branch": "feature/rust-next"
   },
   {
    "id": "E1",
@@ -336,11 +343,12 @@
    "ticket": "RN-08",
    "title": "Unit port: shared/shortcuts (2 of 5 exports)",
    "status": "progress",
-   "branch": "rn/shortcuts",
    "criteria": [
-    0,
+    1,
     1
-   ]
+   ],
+   "mr": "https://github.com/Nks/opentranslate/commit/5212a4d3a56f1a8c1df998995a6498b125f6684c",
+   "branch": "feature/rust-next"
   },
   {
    "id": "E3",
@@ -353,7 +361,77 @@
    "ticket": "RN-10",
    "title": "Core data types and error model",
    "status": "progress",
-   "branch": "rn/types",
+   "criteria": [
+    1,
+    1
+   ],
+   "mr": "https://github.com/Nks/opentranslate/commit/57928b0c9743824e5cb5596b5d9da0ee7db8f73f",
+   "branch": "feature/rust-next"
+  },
+  {
+   "id": "O3a",
+   "ticket": "RN-06",
+   "title": "Oracle follow-ups (pinned inputs, lock)",
+   "status": "progress",
+   "branch": "feature/rust-next",
+   "mr": "https://github.com/Nks/opentranslate/commit/4fd567b408609474b3ea549c812e2dafcdf675f0",
+   "criteria": [
+    1,
+    1
+   ]
+  },
+  {
+   "id": "E4",
+   "ticket": "RN-08",
+   "title": "Unit port: shared/documents (587/587)",
+   "status": "progress",
+   "branch": "feature/rust-next",
+   "mr": "https://github.com/Nks/opentranslate/commit/d1da7e8ed1bcdf58b9635faa9c9d6c94526b085e",
+   "criteria": [
+    1,
+    1
+   ]
+  },
+  {
+   "id": "C3",
+   "ticket": "RN-13",
+   "title": "Core history store",
+   "status": "progress",
+   "branch": "feature/rust-next",
+   "mr": "https://github.com/Nks/opentranslate/commit/ad833445a022f5566fbb6e0b349533d5fae24212",
+   "criteria": [
+    1,
+    1
+   ]
+  },
+  {
+   "id": "C2",
+   "ticket": "RN-11",
+   "title": "Core settings store (paused: backend)",
+   "status": "blocked",
+   "branch": "rn/settings",
+   "criteria": [
+    0,
+    1
+   ]
+  },
+  {
+   "id": "F2",
+   "ticket": "RN-10",
+   "title": "Fold unit ports into the core (paused: backend)",
+   "status": "blocked",
+   "branch": "rn/fold",
+   "criteria": [
+    0,
+    1
+   ]
+  },
+  {
+   "id": "O3b",
+   "ticket": "RN-06",
+   "title": "Oracle provider and translation channels (paused: backend)",
+   "status": "blocked",
+   "branch": "rn/oracle3b",
    "criteria": [
     0,
     1
@@ -393,12 +471,6 @@
    "id": "RN-12",
    "ticket": "RN-12",
    "title": "Core: secrets vault",
-   "status": "todo"
-  },
-  {
-   "id": "RN-13",
-   "ticket": "RN-13",
-   "title": "Core: history store",
    "status": "todo"
   },
   {
