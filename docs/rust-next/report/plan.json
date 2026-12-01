@@ -677,6 +677,18 @@
       ]
     },
     {
+      "id": "M8",
+      "ticket": "RN-31",
+      "title": "macOS: Accessibility alert at most once (owner S25)",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "mr": null,
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
       "id": "S1",
       "ticket": "RN-27",
       "title": "Layer 3: Electron scenario runner and baseline",
