@@ -86,6 +86,7 @@
     "M1",
     "M2",
     "L1",
+    "M3",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -527,9 +528,9 @@
       "title": "macOS: History and Documents windows",
       "status": "progress",
       "branch": "feature/rust-next",
-      "mr": null,
+      "mr": "https://github.com/Nks/opentranslate/commit/34ca031f642ef0886279b63ae982011957e8463e",
       "criteria": [
-        0,
+        1,
         1
       ]
     },
