@@ -1,5 +1,8 @@
 import type { ServerResponse } from 'node:http'
 import { gzipSync } from 'node:zlib'
+import {
+  isParseableJwtPublicKey,
+} from './jwt-verify.ts'
 
 export interface FakeRoute {
   match: string
@@ -12,10 +15,17 @@ export interface FakeRoute {
   remaining: number | null
 }
 
+export interface FakeRoutesScript {
+  routes: FakeRoute[]
+  jwtPublicKey: string | null
+}
+
 export type RoutesParseResult = FakeRoute[] | string
+export type RoutesScriptParseResult = FakeRoutesScript | string
 
 const invalidRoute: string = 'fake: invalid route'
 const invalidRoutesBody: string = 'fake: invalid routes body'
+const invalidJwtPublicKey: string = 'fake: invalid jwt public key'
 
 function parseJsonBody(text: string): Record<string, unknown> | null {
   try {
@@ -102,6 +112,33 @@ export function parseRoutes(bodyBytes: Buffer): RoutesParseResult {
   }
 
   return nextRoutes
+}
+
+export function parseRoutesScript(bodyBytes: Buffer): RoutesScriptParseResult {
+  const routes: RoutesParseResult = parseRoutes(bodyBytes)
+
+  if (typeof routes === 'string') {
+    return routes
+  }
+
+  const parsed: Record<string, unknown> | null = parseJsonBody(bodyBytes.toString('utf8'))
+  const key: unknown = parsed?.jwt_public_key
+
+  if (key === undefined || key === null) {
+    return {
+      routes,
+      jwtPublicKey: null,
+    }
+  }
+
+  if (typeof key !== 'string' || key === '' || !isParseableJwtPublicKey(key)) {
+    return invalidJwtPublicKey
+  }
+
+  return {
+    routes,
+    jwtPublicKey: key,
+  }
 }
 
 export class FakeRouteStore {

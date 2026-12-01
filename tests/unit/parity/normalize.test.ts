@@ -115,6 +115,77 @@ describe('transcript line normalization', (): void => {
     expect(normalizeTranscriptLine('plain text line', context)).toBe('plain text line')
   })
 
+  it('replaces the bare fake host of a logged host field with the placeholder', (): void => {
+    const directLine: string = JSON.stringify({
+      t: 'http',
+      id: 1,
+      method: 'GET',
+      path: '/languages',
+      host: '127.0.0.1:43210',
+      query: {},
+      headers: {},
+      auth: false,
+      body_text: '',
+    })
+    const googleLine: string = JSON.stringify({
+      t: 'http',
+      id: 2,
+      method: 'POST',
+      path: '/token',
+      host: 'oauth2.googleapis.com',
+      query: {},
+      headers: {},
+      auth: false,
+      body_text: '',
+      sig_ok: false,
+    })
+
+    const normalizedDirect: string = normalizeTranscriptLine(directLine, context)
+    const normalizedGoogle: string = normalizeTranscriptLine(googleLine, context)
+
+    expect(normalizedDirect).toContain('"host":"<fake>"')
+    expect(normalizedDirect).not.toContain('127.0.0.1:43210')
+    expect(normalizedGoogle).toContain('"host":"oauth2.googleapis.com"')
+  })
+
+  it('leaves sig_ok untouched while masking the assertion signature', (): void => {
+    const tokenLine: string = JSON.stringify({
+      t: 'http',
+      id: 2,
+      method: 'POST',
+      path: '/token',
+      host: 'oauth2.googleapis.com',
+      query: {},
+      headers: {},
+      auth: false,
+      sig_ok: false,
+      body_form: [
+        `assertion=${tokenHeader}.${tokenPayload}.${tokenSignature}`,
+      ],
+    })
+
+    const normalized: string = normalizeTranscriptLine(tokenLine, context)
+
+    expect(normalized).toContain('"sig_ok":false')
+    expect(normalized).toContain(`assertion=${tokenHeader}.${tokenPayload}.<signature>`)
+  })
+
+  it('is a no-op for the host rule when the context carries no origin', (): void => {
+    const line: string = JSON.stringify({
+      t: 'http',
+      id: 1,
+      method: 'GET',
+      path: '/languages',
+      host: '127.0.0.1:43210',
+      query: {},
+      headers: {},
+      auth: false,
+      body_text: '',
+    })
+
+    expect(normalizeTranscriptLine(line, emptyContext)).toBe(line)
+  })
+
   it('keeps other rules active when the http line also carries volatile strings', (): void => {
     const line: string = httpLineWithBodyForm([
       `assertion=${tokenHeader}.${tokenPayload}.${tokenSignature}`,

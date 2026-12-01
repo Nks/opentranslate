@@ -68,6 +68,7 @@ function logEntry(extra: Record<string, unknown>): object {
   return {
     method: 'GET',
     path: '/called',
+    host: base.slice('http://'.length),
     query: {},
     headers: {},
     auth: false,
@@ -116,6 +117,27 @@ describe('fake provider parity call attribution', (): void => {
         call: 7,
       }),
       logEntry({}),
+      logEntry({}),
+    ])
+    expect(after.entries[0]?.headers).toEqual({})
+  })
+
+  it('records the x-parity-host header as host and keeps it out of the logged headers', async (): Promise<void> => {
+    await reset()
+
+    await fetch(`${base}/called`, {
+      headers: {
+        'x-parity-host': 'translation.googleapis.com',
+      },
+    })
+    await fetch(`${base}/called`)
+
+    const after: LogResponse = await fetchLog(0)
+
+    expect(after.entries).toEqual([
+      logEntry({
+        host: 'translation.googleapis.com',
+      }),
       logEntry({}),
     ])
     expect(after.entries[0]?.headers).toEqual({})

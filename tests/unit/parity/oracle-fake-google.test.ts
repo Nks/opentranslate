@@ -3,6 +3,7 @@ import {
 } from 'vitest'
 import { field } from '@tests/parity/oracle/protocol'
 import {
+  booleanField,
   buildBundle, rows, runBundle, stringField, terminateOracleChildren,
 } from '@tests/unit/parity/oracle-lines'
 import type { JsonLine } from '@tests/unit/parity/oracle-lines'
@@ -23,6 +24,7 @@ import {
   tokenPath,
   v2LanguagesPath,
   v2TranslatePath,
+  withForeignServiceAccountKey,
   withServiceAccountFile,
 } from '@tests/unit/parity/oracle-fake-lines'
 
@@ -78,7 +80,10 @@ function apiKeyTranscript(): string {
   ])
 }
 
-function serviceAccountTranscript(credentialsPath: string): string {
+function serviceAccountTranscript(
+  credentialsPath: string,
+  jwtPublicKey?: string,
+): string {
   return transcriptOf([
     {
       t: 'clock',
@@ -87,6 +92,11 @@ function serviceAccountTranscript(credentialsPath: string): string {
     {
       t: 'fake',
       routes: googleFakeRoutes,
+      ...(jwtPublicKey === undefined
+        ? {}
+        : {
+            jwt_public_key: jwtPublicKey,
+          }),
     },
     googleSettingsUpdate('service-account', {
       credentialsJsonPath: credentialsPath,
@@ -199,7 +209,10 @@ describe('oracle Google Cloud Translation through the fake provider', (): void =
       expect(field(tokenRequest, 'auth')).toBe(false)
       expect(headerOf(tokenRequest, 'content-type')).toBe(urlencodedType)
       expect(queryOf(tokenRequest)).toEqual({})
+      expect(field(tokenRequest, 'sig_ok')).toBeNull()
+      expect(stringField(tokenRequest, 'host')).toBe('oauth2.googleapis.com')
       expect(requestTarget(languagesRequest)).toBe(`GET ${v2LanguagesPath}`)
+      expect(stringField(languagesRequest, 'host')).toBe('translation.googleapis.com')
       expect(headerOf(languagesRequest, 'authorization')).toBe(bearerToken)
       expect(queryOf(languagesRequest)).toEqual({
         target: 'en',
@@ -208,6 +221,52 @@ describe('oracle Google Cloud Translation through the fake provider', (): void =
       expect(logged.filter(
         (entry: JsonLine): boolean => stringField(entry, 'path') === tokenPath,
       ).length).toBe(1)
+    })
+  }, bundleTimeoutMs)
+
+  it('verifies the service-account assertion against the key on the fake line', async (): Promise<void> => {
+    buildBundle()
+
+    await withServiceAccountFile(async (
+      credentialsPath: string,
+      jwtPublicKey: string,
+    ): Promise<void> => {
+      const lines: JsonLine[] = outputLines(
+        await runBundle(serviceAccountTranscript(credentialsPath, jwtPublicKey)),
+      )
+
+      const logged: JsonLine[] = httpLines(lines)
+      const tokenRequest: JsonLine = logged[0] ?? {}
+
+      expect(requestTarget(tokenRequest)).toBe(`POST ${tokenPath}`)
+      expect(booleanField(tokenRequest, 'sig_ok')).toBe(true)
+      expect(field(lines[lines.length - 1] ?? {}, 'result')).toEqual({
+        translatedText: 'Hola',
+        provider: 'google',
+      })
+    })
+  }, bundleTimeoutMs)
+
+  it('logs sig_ok false when the fake holds another public key than the signer', async (): Promise<void> => {
+    buildBundle()
+
+    await withForeignServiceAccountKey(async (
+      credentialsPath: string,
+      foreignJwtPublicKey: string,
+    ): Promise<void> => {
+      const lines: JsonLine[] = outputLines(
+        await runBundle(serviceAccountTranscript(credentialsPath, foreignJwtPublicKey)),
+      )
+
+      const logged: JsonLine[] = httpLines(lines)
+      const tokenRequest: JsonLine = logged[0] ?? {}
+
+      expect(requestTarget(tokenRequest)).toBe(`POST ${tokenPath}`)
+      expect(booleanField(tokenRequest, 'sig_ok')).toBe(false)
+      expect(field(lines[lines.length - 1] ?? {}, 'result')).toEqual({
+        translatedText: 'Hola',
+        provider: 'google',
+      })
     })
   }, bundleTimeoutMs)
 })

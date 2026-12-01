@@ -1,5 +1,8 @@
 import { createHash } from 'node:crypto'
 import type { IncomingMessage } from 'node:http'
+import {
+  verifyRs256Assertion,
+} from './jwt-verify.ts'
 
 export interface MultipartPart {
   name: string
@@ -20,10 +23,12 @@ export type LogQuery = Record<string, string | string[]>
 export type LogEntry = {
   method: string
   path: string
+  host: string
   query: LogQuery
   headers: Record<string, string>
   auth: boolean
   call?: number
+  sig_ok?: boolean | null
 } & RequestBody
 
 export interface LogSnapshot {
@@ -40,16 +45,47 @@ const settleCapMs: number = 5000
 const settlePollMs: number = 25
 const authNames: string[] = ['key', 'api_key']
 const parityCallHeader: string = 'x-parity-call'
+const parityHostHeader: string = 'x-parity-host'
+const tokenPath: string = '/token'
+const assertionPrefix: string = 'assertion='
+
+function firstHeaderValue(raw: string | string[] | undefined): string | undefined {
+  return Array.isArray(raw) ? raw[0] : raw
+}
 
 function parityCallOf(req: IncomingMessage): number | null {
-  const raw: string | string[] | undefined = req.headers[parityCallHeader]
-  const text: string | undefined = Array.isArray(raw) ? raw[0] : raw
+  const text: string | undefined = firstHeaderValue(req.headers[parityCallHeader])
 
   if (text === undefined || !/^\d+$/.test(text)) {
     return null
   }
 
   return Number(text)
+}
+
+function requestHostOf(req: IncomingMessage): string {
+  return firstHeaderValue(req.headers[parityHostHeader]) ?? req.headers.host ?? ''
+}
+
+function signatureOkOf(bodyField: RequestBody, jwtPublicKey: string | null): boolean | null {
+  if (jwtPublicKey === null) {
+    return null
+  }
+
+  if (!('body_form' in bodyField)) {
+    return false
+  }
+
+  const pairs: string[] = bodyField.body_form
+  const assertionPair: string | undefined = pairs.find(
+    (pair: string): boolean => pair.startsWith(assertionPrefix),
+  )
+
+  if (assertionPair === undefined) {
+    return false
+  }
+
+  return verifyRs256Assertion(assertionPair.slice(assertionPrefix.length), jwtPublicKey)
 }
 
 export function sleep(milliseconds: number): Promise<void> {
@@ -220,6 +256,7 @@ export async function buildLogEntry(
   method: string,
   url: URL,
   bodyBytes: Buffer,
+  jwtPublicKey: string | null,
 ): Promise<LogEntry> {
   const contentType: string | undefined = req.headers['content-type']
   const authorization: string | undefined = req.headers.authorization
@@ -239,14 +276,17 @@ export async function buildLogEntry(
     ...(authorization === undefined ? {} : { authorization }),
   }
   const call: number | null = parityCallOf(req)
+  const isTokenRequest: boolean = method === 'POST' && url.pathname === tokenPath
 
   return {
     method,
     path: url.pathname,
+    host: requestHostOf(req),
     query,
     headers,
     auth,
     ...(call === null ? {} : { call }),
+    ...(isTokenRequest ? { sig_ok: signatureOkOf(bodyField, jwtPublicKey) } : {}),
     ...bodyField,
   }
 }

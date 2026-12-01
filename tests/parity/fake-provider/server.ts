@@ -10,16 +10,18 @@ import type {
   LogSnapshot, LogToken,
 } from './log.ts'
 import {
-  FakeRouteStore, parseRoutes, respondWithRoute,
+  FakeRouteStore, parseRoutesScript, respondWithRoute,
 } from './routes.ts'
 import type {
-  FakeRoute, RoutesParseResult,
+  FakeRoute, RoutesScriptParseResult,
 } from './routes.ts'
 
 const controlPaths: string[] = ['/__routes', '/__log', '/__reset']
 
 const routeStore: FakeRouteStore = new FakeRouteStore()
 const requestLog: FakeRequestLog = new FakeRequestLog()
+
+let jwtPublicKey: string | null = null
 
 const stop: () => void = (): void => {
   process.exit(0)
@@ -45,7 +47,7 @@ async function readBodyBytes(req: IncomingMessage): Promise<Buffer> {
 }
 
 function handleRoutesRequest(bodyBytes: Buffer, res: ServerResponse): void {
-  const parsed: RoutesParseResult = parseRoutes(bodyBytes)
+  const parsed: RoutesScriptParseResult = parseRoutesScript(bodyBytes)
 
   if (typeof parsed === 'string') {
     sendJson(res, 400, { error: parsed })
@@ -53,7 +55,8 @@ function handleRoutesRequest(bodyBytes: Buffer, res: ServerResponse): void {
     return
   }
 
-  routeStore.replace(parsed)
+  routeStore.replace(parsed.routes)
+  jwtPublicKey = parsed.jwtPublicKey
   sendJson(res, 200, { ok: true })
 }
 
@@ -107,13 +110,17 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise
   if (url.pathname === '/__reset') {
     routeStore.clear()
     requestLog.clear()
+    jwtPublicKey = null
     sendJson(res, 200, { ok: true })
 
     return
   }
 
   if (token !== null) {
-    requestLog.complete(token, await buildLogEntry(req, method, url, bodyBytes))
+    requestLog.complete(
+      token,
+      await buildLogEntry(req, method, url, bodyBytes, jwtPublicKey),
+    )
   }
 
   const route: FakeRoute | null = routeStore.take(method, url.pathname)

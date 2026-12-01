@@ -19,11 +19,18 @@ import {
   FAKE_PORT_MESSAGE,
   FAKE_ROUTES_MESSAGE,
   FAKE_SERVER_MISSING_MESSAGE,
-  PARITY_CALL_FIELD,
   field,
   httpEffectLine,
   readNumber,
+  readString,
 } from './protocol'
+import {
+  assertBufferAttributable,
+  attributeEntry,
+  clearAttribution,
+  noteCallDrained,
+  takeBufferedEntries,
+} from './attribution'
 
 const fakeServerFromBundle: string = '../../fake-provider/server.ts'
 const fakeServerFromSource: string = '../fake-provider/server.ts'
@@ -40,8 +47,6 @@ const fakeHost: string = '127.0.0.1'
 let fakeChild: ChildProcessWithoutNullStreams | null = null
 let fakeBaseUrl: string = ''
 let logCursor: number = 0
-
-const bufferedEntriesByCall: Map<number, unknown[]> = new Map()
 
 function envPositiveNumber(name: string, fallback: number): number {
   const raw: string | undefined = process.env[name]
@@ -181,20 +186,29 @@ async function startFake(): Promise<void> {
   fakeChild = child
   fakeBaseUrl = `http://${fakeHost}:${String(port)}`
   logCursor = 0
-  bufferedEntriesByCall.clear()
+  clearAttribution()
   setFakeOrigin(fakeBaseUrl)
 }
 
-function routesBodyOf(routes: unknown): string {
+function routesBodyOf(routes: unknown, jwtPublicKey: unknown): string {
   if (!Array.isArray(routes)) {
     throw new Error(FAKE_ROUTES_MESSAGE)
   }
 
-  return JSON.stringify({ routes })
+  const key: string | null = readString(jwtPublicKey)
+
+  return JSON.stringify({
+    routes,
+    ...(key === null || key === ''
+      ? {}
+      : {
+          jwt_public_key: key,
+        }),
+  })
 }
 
-export async function applyFakeRoutes(routes: unknown): Promise<string> {
-  const body: string = routesBodyOf(routes)
+export async function applyFakeRoutes(routes: unknown, jwtPublicKey?: unknown): Promise<string> {
+  const body: string = routesBodyOf(routes, jwtPublicKey)
 
   if (fakeChild === null) {
     await startFake()
@@ -212,48 +226,13 @@ export async function applyFakeRoutes(routes: unknown): Promise<string> {
   return fakeBaseUrl
 }
 
-function callOfEntry(entry: unknown): number | null {
-  return readNumber(field(entry, PARITY_CALL_FIELD))
-}
-
-function takeBufferedEntries(id: number | null): unknown[] {
-  if (id === null) {
-    return []
-  }
-
-  const buffered: unknown[] | undefined = bufferedEntriesByCall.get(id)
-
-  if (buffered === undefined) {
-    return []
-  }
-
-  bufferedEntriesByCall.delete(id)
-
-  return buffered
-}
-
-function bufferForeignEntry(id: number | null, entry: unknown): boolean {
-  const call: number | null = callOfEntry(entry)
-
-  if (call === null || (id !== null && call === id)) {
-    return false
-  }
-
-  const buffered: unknown[] | undefined = bufferedEntriesByCall.get(call)
-
-  if (buffered === undefined) {
-    bufferedEntriesByCall.set(call, [entry])
-  } else {
-    buffered.push(entry)
-  }
-
-  return true
-}
-
 export async function takeHttpEffectLines(id: number | null): Promise<string[]> {
   if (fakeChild === null) {
     return []
   }
+
+  assertBufferAttributable()
+  noteCallDrained(id)
 
   const response: Response = await directFetch(
     `${fakeBaseUrl}/__log?since=${String(logCursor)}&settle_ms=${String(logSettleMs)}`,
@@ -266,15 +245,13 @@ export async function takeHttpEffectLines(id: number | null): Promise<string[]> 
     throw new Error(FAKE_LOG_MESSAGE)
   }
 
-  logCursor = next
-
   const own: unknown[] = takeBufferedEntries(id)
 
   for (const entry of entries) {
-    if (!bufferForeignEntry(id, entry)) {
-      own.push(entry)
-    }
+    attributeEntry(id, entry, own)
   }
+
+  logCursor = next
 
   return own
     .map((entry: unknown): string | null => httpEffectLine(id, entry))
@@ -287,7 +264,7 @@ export function stopFake(): void {
   fakeChild = null
   fakeBaseUrl = ''
   logCursor = 0
-  bufferedEntriesByCall.clear()
+  clearAttribution()
   clearFakeOrigin()
 
   if (child === null) {

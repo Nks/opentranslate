@@ -84,7 +84,7 @@ export function requestShapeOf(args: readonly unknown[]): HttpRequestShape {
   }
 }
 
-function hostOfOptions(options: Record<string, unknown>): string | null {
+export function hostOfOptions(options: Record<string, unknown>): string | null {
   const hostname: string | null = readString(options.hostname)
 
   if (hostname !== null) {
@@ -96,7 +96,7 @@ function hostOfOptions(options: Record<string, unknown>): string | null {
   return host === null ? null : host.split(':', 1)[0] ?? null
 }
 
-function portOfOptions(options: Record<string, unknown>): string | null {
+export function portOfOptions(options: Record<string, unknown>): string | null {
   const textPort: string | null = readString(options.port)
 
   if (textPort !== null) {
@@ -123,7 +123,11 @@ function pathOfOptions(options: Record<string, unknown>): string {
   return readString(options.path) ?? '/'
 }
 
-function routeForHostPort(host: string | null, port: string | null, path: string): OutboundRoute {
+export function routeForHostPort(
+  host: string | null,
+  port: string | null,
+  path: string,
+): OutboundRoute {
   const origin: URL | null = fakeOrigin
 
   if (origin !== null && host === origin.hostname && (port ?? '') === origin.port) {

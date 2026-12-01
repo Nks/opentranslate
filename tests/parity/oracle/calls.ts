@@ -11,6 +11,9 @@ import {
   takeHttpEffectLines,
 } from './fake-client'
 import {
+  assertBufferAttributable, noteCallDrained,
+} from './attribution'
+import {
   wiredHandler,
 } from './bootstrap'
 import {
@@ -122,5 +125,10 @@ export async function runCall(id: number | null, request: unknown): Promise<stri
 }
 
 export function resetCalls(): void {
+  for (const id of startedCalls.keys()) {
+    noteCallDrained(id)
+  }
+
   startedCalls.clear()
+  assertBufferAttributable()
 }

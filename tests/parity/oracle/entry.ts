@@ -115,7 +115,10 @@ async function dispatch(request: unknown, id: number | null): Promise<string | n
   }
 
   if (type === 'fake') {
-    await pointLibretranslateAt(await applyFakeRoutes(field(request, 'routes')))
+    await pointLibretranslateAt(await applyFakeRoutes(
+      field(request, 'routes'),
+      field(request, 'jwt_public_key'),
+    ))
 
     return null
   }

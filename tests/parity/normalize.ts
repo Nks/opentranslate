@@ -67,8 +67,10 @@ export function normalizeTranscriptLine(
   context: TranscriptContext,
 ): string {
   const originNormalized: string = replaceLiteral(line, context.fakeOrigin, fakeOriginPlaceholder)
+  const fakeHost: string = URL.canParse(context.fakeOrigin) ? new URL(context.fakeOrigin).host : ''
+  const hostNormalized: string = replaceLiteral(originNormalized, fakeHost, fakeOriginPlaceholder)
   const dataNormalized: string = replaceLiteral(
-    originNormalized,
+    hostNormalized,
     context.dataDir,
     dataDirPlaceholder,
   )

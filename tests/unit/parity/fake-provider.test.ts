@@ -31,7 +31,6 @@ interface LogResponse {
   entries: LogEntry[]
   next: number
 }
-
 let child: ChildProcessWithoutNullStreams
 let base: string = ''
 let firstPortLine: string = ''
@@ -73,6 +72,7 @@ function logEntry(method: string, path: string, extra: Record<string, unknown>):
   return {
     method,
     path,
+    host: base.slice('http://'.length),
     query: {},
     headers: {},
     auth: false,

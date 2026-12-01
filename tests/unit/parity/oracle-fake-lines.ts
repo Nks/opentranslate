@@ -139,7 +139,12 @@ export function headerOf(httpLine: JsonLine, name: string): string | null {
   return readString(field(field(httpLine, 'headers'), name))
 }
 
-export function serviceAccountJson(): string {
+export interface ServiceAccountMaterial {
+  credentialsJson: string
+  jwtPublicKey: string
+}
+
+export function serviceAccountMaterial(): ServiceAccountMaterial {
   const generated = generateKeyPairSync('rsa', {
     modulusLength: 2048,
   })
@@ -147,26 +152,59 @@ export function serviceAccountJson(): string {
     type: 'pkcs8',
     format: 'pem',
   }).toString()
+  const publicKey: string = generated.publicKey.export({
+    type: 'spki',
+    format: 'pem',
+  }).toString()
 
-  return JSON.stringify({
-    type: 'service_account',
-    project_id: 'fake-project',
-    private_key: privateKey,
-    client_email: 'fake-service-account@fake-project.iam.googleapis.com',
-  })
+  return {
+    credentialsJson: JSON.stringify({
+      type: 'service_account',
+      project_id: 'fake-project',
+      private_key: privateKey,
+      client_email: 'fake-service-account@fake-project.iam.googleapis.com',
+    }),
+    jwtPublicKey: publicKey,
+  }
+}
+
+export function serviceAccountJson(): string {
+  return serviceAccountMaterial().credentialsJson
 }
 
 export async function withServiceAccountFile<T>(
-  run: (path: string) => Promise<T>,
+  run: (path: string, jwtPublicKey: string) => Promise<T>,
 ): Promise<T> {
   const dir: string = await mkdtemp(join(tmpdir(), saScratchPrefix))
 
   try {
     const credentialsPath: string = join(dir, 'credentials.json')
+    const material: ServiceAccountMaterial = serviceAccountMaterial()
 
-    await writeFile(credentialsPath, serviceAccountJson(), 'utf8')
+    await writeFile(credentialsPath, material.credentialsJson, 'utf8')
 
-    return await run(credentialsPath)
+    return await run(credentialsPath, material.jwtPublicKey)
+  } finally {
+    await rm(dir, {
+      force: true,
+      recursive: true,
+    })
+  }
+}
+
+export async function withForeignServiceAccountKey<T>(
+  run: (path: string, foreignJwtPublicKey: string) => Promise<T>,
+): Promise<T> {
+  const dir: string = await mkdtemp(join(tmpdir(), saScratchPrefix))
+
+  try {
+    const credentialsPath: string = join(dir, 'credentials.json')
+    const signer: ServiceAccountMaterial = serviceAccountMaterial()
+    const foreign: ServiceAccountMaterial = serviceAccountMaterial()
+
+    await writeFile(credentialsPath, signer.credentialsJson, 'utf8')
+
+    return await run(credentialsPath, foreign.jwtPublicKey)
   } finally {
     await rm(dir, {
       force: true,

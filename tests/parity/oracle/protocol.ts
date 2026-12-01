@@ -44,8 +44,11 @@ export const FAKE_PORT_MESSAGE: string = 'oracle: fake provider did not report a
 export const FAKE_ROUTES_MESSAGE: string = 'oracle: fake routes rejected'
 export const FAKE_LOG_MESSAGE: string = 'oracle: fake provider log is unreadable'
 export const OUTBOUND_BLOCKED_MESSAGE_PREFIX: string = 'oracle: outbound request blocked'
+export const UNATTRIBUTED_HTTP_MESSAGE: string = 'oracle: unattributed http entry'
 export const PARITY_CALL_HEADER: string = 'x-parity-call'
 export const PARITY_CALL_FIELD: string = 'call'
+export const PARITY_HOST_HEADER: string = 'x-parity-host'
+export const PARITY_HOST_FIELD: string = 'host'
 
 const APP_TEXT_TEMPLATES: readonly string[] = [
   'Invalid settings update at ',
