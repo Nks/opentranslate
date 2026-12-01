@@ -491,7 +491,10 @@
       { "do": "expect-value", "target": { "role": "textbox", "name": "Translated text" }, "value": "Hola" },
       { "do": "select", "target": { "role": "combobox", "name": "Translation provider" }, "option": "Google Cloud Translation" },
       { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "Good morning" },
+      { "do": "wait-for", "text": "Ready" },
+      { "do": "expect-history-rows", "count": 2 },
       { "do": "press", "target": { "role": "link", "name": "History" } },
+      { "do": "wait-for", "target": { "role": "heading", "name": "History" } },
       { "do": "expect-history-rows", "count": 2 },
       { "do": "expect-text", "text": "es → ru · libretranslate ·" },
       { "do": "expect-text", "text": "es → en · google ·" }

@@ -41,7 +41,7 @@
       { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
       { "do": "expect-value", "target": { "role": "combobox", "name": "Translation provider" }, "value": "LibreTranslate" },
       { "do": "expect-value", "target": { "role": "combobox", "name": "Source language" }, "value": "Auto Detect" },
-      { "do": "expect-text", "text": "Select language" },
+      { "do": "expect-value", "target": { "role": "combobox", "name": "Target language" }, "value": "English" },
       { "do": "expect-text", "text": "Type or paste text here..." },
       { "do": "expect-text", "text": "libretranslate" },
       { "do": "expect-text", "text": "Ready" }
@@ -288,8 +288,8 @@
       { "do": "wait-for", "target": { "role": "textbox", "name": "Translated text" } },
       { "do": "expect-value", "target": { "role": "textbox", "name": "Translated text" }, "value": "Hola mundo" },
       { "do": "press", "target": { "role": "button", "name": "Swap languages" } },
-      { "do": "expect-value", "target": { "role": "combobox", "name": "Source language" }, "value": "English" },
-      { "do": "expect-value", "target": { "role": "combobox", "name": "Target language" }, "value": "Spanish" },
+      { "do": "expect-value", "target": { "role": "combobox", "name": "Source language" }, "value": "Spanish" },
+      { "do": "expect-value", "target": { "role": "combobox", "name": "Target language" }, "value": "English" },
       { "do": "expect-value", "target": { "role": "textbox", "name": "Source text" }, "value": "Hola mundo" },
       { "do": "wait-for", "text": "Ready" },
       { "do": "expect-history-rows", "count": 2 }

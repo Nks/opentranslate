@@ -254,7 +254,7 @@
   },
   {
     "id": "settings-13",
-    "title": "A typed API key is stored write-only, reported as Stored on the next form mount, and survives a restart",
+    "title": "A typed API key is stored write-only and reported as Stored on the next form mount",
     "spec": "13.3",
     "sources": [
       "rust/research/ui-screens.md: 3.3.4 secret fields (app/components/ProviderSettingsForm.vue:228-243, :120-137)",
@@ -266,6 +266,26 @@
       { "do": "press", "target": { "role": "link", "name": "Settings" } },
       { "do": "press", "target": { "role": "tab", "name": "Providers" } },
       { "do": "expect-absent", "target": { "role": "text", "name": "Stored" } },
+      { "do": "type", "into": { "role": "textbox", "name": "Google Cloud API key" }, "text": "AIzaTESTKEY" },
+      { "do": "press", "target": { "role": "button", "name": "Back to translate" } },
+      { "do": "press", "target": { "role": "link", "name": "Settings" } },
+      { "do": "press", "target": { "role": "tab", "name": "Providers" } },
+      { "do": "wait-for", "text": "Stored" }
+    ]
+  },
+  {
+    "id": "settings-13b",
+    "title": "A typed API key is still reported Stored after an app restart",
+    "spec": "13.3",
+    "sources": [
+      "rust/research/ui-screens.md: 3.3.4 secret fields (app/components/ProviderSettingsForm.vue:228-243, :120-137)",
+      "rust/research/ipc-storage.md: 3.7 secrets:set, 3.8 secrets:test"
+    ],
+    "tags": ["env-dependent", "env-reason:needs a system keyring"],
+    "steps": [
+      { "do": "launch", "fresh": true },
+      { "do": "press", "target": { "role": "link", "name": "Settings" } },
+      { "do": "press", "target": { "role": "tab", "name": "Providers" } },
       { "do": "type", "into": { "role": "textbox", "name": "Google Cloud API key" }, "text": "AIzaTESTKEY" },
       { "do": "press", "target": { "role": "button", "name": "Back to translate" } },
       { "do": "press", "target": { "role": "link", "name": "Settings" } },
@@ -544,7 +564,7 @@
       { "do": "wait-for", "target": { "role": "heading", "name": "OpenTranslate Desktop" } },
       { "do": "expect-text", "text": "MIT-licensed desktop translator with a two-pane workflow." },
       { "do": "expect-text", "text": "License: MIT" },
-      { "do": "expect-absent", "target": { "role": "text", "name": "Built with Electron, Nuxt 4, and Nuxt UI." } }
+      { "do": "expect-text", "text": "Built with Electron, Nuxt 4, and Nuxt UI." }
     ]
   },
   {
@@ -598,14 +618,14 @@
       { "do": "restart" },
       { "do": "press", "target": { "role": "link", "name": "Settings" } },
       { "do": "press", "target": { "role": "tab", "name": "Providers" } },
-      { "do": "expect-value", "target": { "role": "textbox", "name": "Endpoint URL" }, "value": "https://libretranslate.com" },
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Endpoint URL" }, "value": "<fake>" },
       { "do": "type", "into": { "role": "textbox", "name": "Endpoint URL" }, "text": "ftp://nope.example" },
       { "do": "wait-for", "text": "endpoint must use http or https" },
       { "do": "expect-text", "text": "Invalid settings patch for provider \"libretranslate\"" },
       { "do": "restart" },
       { "do": "press", "target": { "role": "link", "name": "Settings" } },
       { "do": "press", "target": { "role": "tab", "name": "Providers" } },
-      { "do": "expect-value", "target": { "role": "textbox", "name": "Endpoint URL" }, "value": "https://libretranslate.com" }
+      { "do": "expect-value", "target": { "role": "textbox", "name": "Endpoint URL" }, "value": "<fake>" }
     ]
   }
 ]

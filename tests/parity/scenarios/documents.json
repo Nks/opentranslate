@@ -34,7 +34,7 @@
       "routes": [
         { "match": "GET /languages", "status": 200, "headers": {}, "body": [{ "code": "en", "name": "English", "targets": ["es", "pt", "de", "ru"] }, { "code": "es", "name": "Spanish", "targets": ["en", "pt", "de", "ru"] }, { "code": "pt", "name": "Portuguese", "targets": ["en", "es", "de", "ru"] }, { "code": "de", "name": "German", "targets": ["en", "es", "pt", "ru"] }, { "code": "ru", "name": "Russian", "targets": ["en", "es", "pt", "de"] }] },
         { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": true, "supportedFilesFormat": [".TXT", "odt"] } },
-        { "match": "POST /translate_file", "status": 200, "headers": {}, "body": { "translatedFileUrl": "<origin>/download_file/0b9e.notes.txt" } },
+        { "match": "POST /translate_file", "status": 200, "headers": {}, "body": { "translatedFileUrl": "<fake>/download_file/0b9e.notes.txt" } },
         { "match": "GET /download_file/0b9e.notes.txt", "status": 200, "headers": { "Content-Type": "application/octet-stream" }, "body": "Bonjour le monde" }
       ]
     },
@@ -635,7 +635,7 @@
       "routes": [
         { "match": "GET /languages", "status": 200, "headers": {}, "body": [{ "code": "en", "name": "English", "targets": ["ru"] }, { "code": "ru", "name": "Russian", "targets": ["en"] }] },
         { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": true, "supportedFilesFormat": [".TXT"] } },
-        { "match": "POST /translate_file", "status": 200, "headers": {}, "body": { "translatedFileUrl": "<origin>/download_file/0b9e.notes.txt" } },
+        { "match": "POST /translate_file", "status": 200, "headers": {}, "body": { "translatedFileUrl": "<fake>/download_file/0b9e.notes.txt" } },
         { "match": "GET /download_file/0b9e.notes.txt", "status": 200, "headers": { "Content-Type": "application/octet-stream" }, "body": "Bonjour le monde" }
       ]
     },
