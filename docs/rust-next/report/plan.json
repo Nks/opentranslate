@@ -64,6 +64,7 @@
     "C9",
     "O4",
     "C11",
+    "C10",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -540,11 +541,12 @@
       "ticket": "RN-15",
       "title": "Google service-account token client",
       "status": "progress",
-      "branch": "rn/gauth2",
+      "branch": "feature/rust-next",
       "criteria": [
-        0,
+        1,
         1
-      ]
+      ],
+      "mr": "https://github.com/Nks/opentranslate/commit/e91fef8e93369b1da08d09479b555e58e0142c98"
     },
     {
       "id": "C11",
@@ -555,6 +557,17 @@
       "mr": "https://github.com/Nks/opentranslate/commit/e5b652326447e42242d88b347c2120869f4551ec",
       "criteria": [
         1,
+        1
+      ]
+    },
+    {
+      "id": "C12",
+      "ticket": "RN-10",
+      "title": "Core entry point for the storage channels",
+      "status": "progress",
+      "branch": "rn/corefacade",
+      "criteria": [
+        0,
         1
       ]
     },
