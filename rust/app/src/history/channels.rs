@@ -60,18 +60,19 @@ impl HistoryService {
         if !file.app.history_enabled {
             return Ok(None);
         }
-        let entry = HistoryEntry {
-            id: self.ids.uuid_v4(),
+        let id = self.ids.uuid_v4();
+        let created_at = self.clock.now_iso();
+        store.insert(&id, &created_at, input)?;
+        self.apply_retention(store, file.app.history_retention_mode)?;
+        Ok(Some(HistoryEntry {
+            id,
             source_text: input.source_text.clone().unwrap_or(Value::Null),
             translated_text: input.translated_text.clone().unwrap_or(Value::Null),
             source_language_code: input.source_language_code.clone().unwrap_or(Value::Null),
             target_language_code: input.target_language_code.clone().unwrap_or(Value::Null),
             provider: input.provider.clone().unwrap_or(Value::Null),
-            created_at: self.clock.now_iso(),
-        };
-        store.insert(&entry)?;
-        self.apply_retention(store, file.app.history_retention_mode)?;
-        Ok(Some(entry))
+            created_at,
+        }))
     }
 
     /// `history:list`: newest first, `limit` defaulting to 50 and `offset` to 0.
@@ -93,7 +94,7 @@ impl HistoryService {
         self.ready()?.search(input)
     }
 
-    /// `history:delete`: removes the row; an unknown or null id is a silent no-op.
+    /// `history:delete`: removes the row; an unknown or explicitly-null id is a silent no-op.
     ///
     /// # Errors
     /// Unknown-category errors for store init failure, binding and SQLite failures.
@@ -162,8 +163,14 @@ fn toggle_patch(enabled: Option<&Value>) -> SettingsPatch {
 
 #[cfg(test)]
 mod tests {
-    use super::{toggle_patch, unavailable};
+    use super::{HistoryService, toggle_patch, unavailable};
     use serde_json::{Value, json};
+
+    #[test]
+    fn service_is_send_and_sync_for_the_shared_core_object() {
+        fn assert_sync<T: Send + Sync>() {}
+        assert_sync::<HistoryService>();
+    }
 
     #[test]
     fn init_failure_keeps_app_spans_and_hides_the_cause_as_detail() {

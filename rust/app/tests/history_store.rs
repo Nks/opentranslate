@@ -30,7 +30,7 @@ fn add_returns_the_entry_and_list_reads_it_back() {
 }
 
 #[test]
-fn add_missing_or_null_field_hits_the_not_null_constraint() {
+fn add_missing_field_throws_type_error_and_null_hits_not_null_constraint() {
     let h = harness(true, "forever");
     for field in [
         "sourceText",
@@ -44,7 +44,7 @@ fn add_missing_or_null_field_hits_the_not_null_constraint() {
         let missing = h.service.history_add(&request(absent));
         assert_eq!(
             name_of(missing.as_ref().err().unwrap()),
-            ("unknown", "SqliteError"),
+            ("unknown", "TypeError"),
             "absent {field}"
         );
         let mut nulled = base_add();
@@ -190,7 +190,6 @@ fn delete_removes_the_row_and_loose_ids_are_no_ops() {
         json!({"id": added.id}),
         json!({"id": "nope"}),
         json!({"id": null}),
-        json!({}),
         json!({"id": 42}),
     ] {
         assert_eq!(
@@ -199,6 +198,8 @@ fn delete_removes_the_row_and_loose_ids_are_no_ops() {
             "case {loose}"
         );
     }
+    let missing = h.service.history_delete(&request(json!({}))).unwrap_err();
+    assert_eq!(name_of(&missing), ("unknown", "TypeError"));
     let bad_type = h
         .service
         .history_delete(&request(json!({"id": true})))

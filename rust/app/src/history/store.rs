@@ -1,11 +1,14 @@
 use std::path::Path;
+use std::sync::{Mutex, MutexGuard};
 
 use rusqlite::{Connection, params_from_iter, types::Value as SqliteValue};
 use serde_json::{Value, json};
 
-use crate::error::CoreError;
+use crate::error::{CoreError, ErrorParts};
 use crate::history::bind::{bind_value, coalesce_nullish, sqlite_error};
-use crate::types::history::{HistoryEntry, HistoryListRequest, HistorySearchRequest};
+use crate::types::history::{
+    HistoryAddRequest, HistoryEntry, HistoryListRequest, HistorySearchRequest,
+};
 use crate::types::js_template_string;
 
 const SCHEMA_SQL: &str = r"
@@ -39,7 +42,7 @@ const PRUNE_OLD_SQL: &str = "DELETE FROM history WHERE created_at < @cutoff";
 const PRUNE_EXCESS_SQL: &str = "DELETE FROM history WHERE id NOT IN (SELECT id FROM history ORDER BY created_at DESC LIMIT @keep)";
 
 pub(crate) struct HistoryStore {
-    conn: Connection,
+    conn: Mutex<Connection>,
 }
 
 impl HistoryStore {
@@ -47,18 +50,25 @@ impl HistoryStore {
         let conn = Connection::open(path)?;
         conn.pragma_update(None, "journal_mode", "WAL")?;
         conn.execute_batch(SCHEMA_SQL)?;
-        Ok(Self { conn })
+        Ok(Self {
+            conn: Mutex::new(conn),
+        })
     }
 
-    pub(crate) fn insert(&self, entry: &HistoryEntry) -> Result<(), CoreError> {
+    pub(crate) fn insert(
+        &self,
+        id: &str,
+        created_at: &str,
+        input: &HistoryAddRequest,
+    ) -> Result<(), CoreError> {
         let values = [
-            SqliteValue::Text(entry.id.clone()),
-            bind_value(Some(&entry.source_text))?,
-            bind_value(Some(&entry.translated_text))?,
-            bind_value(Some(&entry.source_language_code))?,
-            bind_value(Some(&entry.target_language_code))?,
-            bind_value(Some(&entry.provider))?,
-            SqliteValue::Text(entry.created_at.clone()),
+            SqliteValue::Text(id.to_owned()),
+            bind_value(input.source_text.as_ref())?,
+            bind_value(input.translated_text.as_ref())?,
+            bind_value(input.source_language_code.as_ref())?,
+            bind_value(input.target_language_code.as_ref())?,
+            bind_value(input.provider.as_ref())?,
+            SqliteValue::Text(created_at.to_owned()),
         ];
         self.run(INSERT_SQL, &values)
     }
@@ -94,8 +104,17 @@ impl HistoryStore {
         self.run(PRUNE_EXCESS_SQL, &[SqliteValue::Real(100.0)])
     }
 
+    fn lock(&self) -> Result<MutexGuard<'_, Connection>, CoreError> {
+        self.conn.lock().map_err(|_| {
+            CoreError::InternalAppError(ErrorParts::app(
+                "Error",
+                "History store connection lock is poisoned.",
+            ))
+        })
+    }
+
     fn run(&self, sql: &str, values: &[SqliteValue]) -> Result<(), CoreError> {
-        self.conn
+        self.lock()?
             .execute(sql, params_from_iter(values.iter()))
             .map_err(|error| sqlite_error(&error.to_string()))?;
         Ok(())
@@ -103,7 +122,7 @@ impl HistoryStore {
 
     fn query(&self, sql: &str, values: &[SqliteValue]) -> Result<Vec<HistoryEntry>, CoreError> {
         let rows = self
-            .conn
+            .lock()?
             .prepare(sql)
             .map_err(|error| sqlite_error(&error.to_string()))?
             .query_map(params_from_iter(values.iter()), map_row)
@@ -147,14 +166,46 @@ fn sqlite_json(value: &SqliteValue) -> Value {
 
 #[cfg(test)]
 mod tests {
-    use super::{search_pattern, sqlite_json};
+    use super::{HistoryStore, search_pattern, sqlite_json};
     use crate::types::history::HistorySearchRequest;
     use rusqlite::types::Value as SqliteValue;
     use serde_json::{Value, json};
+    use std::panic;
+    use std::path::{Path, PathBuf};
 
     fn query_of(text: &str) -> Option<Value> {
         let request: HistorySearchRequest = serde_json::from_str(text).unwrap();
         request.query
+    }
+
+    fn scratch_db(name: &str) -> PathBuf {
+        std::env::temp_dir().join(format!(
+            "translator-rn-history2-{}-{}.db",
+            name,
+            std::process::id()
+        ))
+    }
+
+    fn remove_db_files(path: &Path) {
+        for suffix in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{}", path.display(), suffix));
+        }
+    }
+
+    #[test]
+    fn poisoned_connection_lock_reports_the_internal_error() {
+        let path = scratch_db("poison-lock");
+        remove_db_files(&path);
+        let store = HistoryStore::open(&path).unwrap();
+        let panicked = panic::catch_unwind(panic::AssertUnwindSafe(|| {
+            let _guard = store.conn.lock().unwrap();
+            panic!("poison the history connection lock");
+        }));
+        assert!(panicked.is_err());
+        let error = store.clear().unwrap_err();
+        assert_eq!(error.category_id(), "internal_app_error");
+        drop(store);
+        remove_db_files(&path);
     }
 
     #[test]

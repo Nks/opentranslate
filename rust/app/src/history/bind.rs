@@ -8,8 +8,8 @@ const BIND_TYPE_MESSAGE: &str =
 
 pub(crate) fn bind_value(value: Option<&Value>) -> Result<SqliteValue, CoreError> {
     match value {
-        None | Some(Value::Null) => Ok(SqliteValue::Null),
-        Some(Value::Bool(_) | Value::Array(_) | Value::Object(_)) => Err(bind_type_error()),
+        Some(Value::Null) => Ok(SqliteValue::Null),
+        None | Some(Value::Bool(_) | Value::Array(_) | Value::Object(_)) => Err(bind_type_error()),
         Some(Value::String(text)) => Ok(SqliteValue::Text(text.clone())),
         Some(Value::Number(number)) => {
             Ok(number.as_f64().map_or(SqliteValue::Null, SqliteValue::Real))
@@ -49,8 +49,14 @@ mod tests {
     }
 
     #[test]
-    fn absent_binds_null_like_better_sqlite3_undefined() {
-        assert_eq!(bind_value(None), Ok(SqliteValue::Null));
+    fn absent_throws_type_error_like_better_sqlite3_undefined() {
+        let error = bind_value(None).err().unwrap();
+        assert_eq!(error.category_id(), "unknown");
+        assert_eq!(error.error_name(), "TypeError");
+        assert_eq!(
+            error.parts().message,
+            "SQLite3 can only bind numbers, strings, bigints, buffers, and null"
+        );
         assert_eq!(bind(r"null"), Ok(SqliteValue::Null));
     }
 
