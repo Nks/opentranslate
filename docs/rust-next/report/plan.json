@@ -95,6 +95,7 @@
     "L2",
     "M5",
     "M6",
+    "L3",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -500,9 +501,9 @@
       "title": "Linux: History and Documents windows",
       "status": "progress",
       "branch": "feature/rust-next",
-      "mr": null,
+      "mr": "https://github.com/Nks/opentranslate/commit/81d0963e27ae2fd4c84c69ae7047a50a43401593",
       "criteria": [
-        0,
+        1,
         1
       ]
     },
