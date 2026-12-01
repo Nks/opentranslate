@@ -1,18 +1,17 @@
-use gtk::gio::prelude::*;
-use gtk::prelude::*;
-use libadwaita as adw;
+mod a11y;
+mod actions;
+mod app;
+mod bridge;
+mod build;
+mod controller;
+mod copy;
+mod deps;
+mod model;
+mod picker;
+mod render;
+mod status_bar;
+mod widgets;
 
-fn show_window(app: &adw::Application) {
-    let window = adw::ApplicationWindow::new(app);
-    window.set_title(Some("OpenTranslate Desktop"));
-    window.present();
-}
-
-fn main() -> gtk::glib::ExitCode {
-    let app = adw::Application::new(
-        Some("com.opentranslate.desktop"),
-        gtk::gio::ApplicationFlags::empty(),
-    );
-    app.connect_activate(show_window);
-    app.run()
+fn main() -> glib::ExitCode {
+    app::run()
 }

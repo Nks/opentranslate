@@ -5,8 +5,12 @@ edition.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-gtk = { package = "gtk4", version = "0.11" }
-libadwaita = "0.9"
+opentranslate-core = { path = "../app" }
+gtk = { package = "gtk4", version = "0.11", features = ["v4_6"] }
+libadwaita = { version = "0.9", features = ["v1_1"] }
+glib = "0.22"
+serde_json = { version = "1.0.154", features = ["float_roundtrip", "preserve_order"] }
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "sync", "time"] }
 
 [lints]
 workspace = true

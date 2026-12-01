@@ -1,0 +1,272 @@
+use gtk::prelude::*;
+use gtk::{Button, TextView};
+
+use crate::copy;
+use crate::model::controls::{self, CopyButton, DetailsToggle};
+use crate::model::flow::character_count;
+use crate::model::language_rows::{AUTO_PAYLOAD, PickRow, language_rows};
+use crate::model::state::UiState;
+use crate::widgets::TranslatorWidgets;
+
+#[must_use]
+pub fn text_view_content(view: &TextView) -> String {
+    let buffer = view.buffer();
+    buffer
+        .text(&buffer.start_iter(), &buffer.end_iter(), false)
+        .to_string()
+}
+
+pub fn set_text_view(view: &TextView, text: &str) {
+    if text_view_content(view) != text {
+        view.buffer().set_text(text);
+    }
+}
+
+pub fn render_all(w: &TranslatorWidgets, state: &UiState) {
+    render_header(w, state);
+    let configured = state.has_configured_provider();
+    w.panes.set_visible(configured);
+    w.empty.container.set_visible(!configured);
+    render_input(w, state);
+    render_output(w, state);
+    render_banner(w, state);
+    render_status(w, state);
+}
+
+fn render_header(w: &TranslatorWidgets, state: &UiState) {
+    let provider_rows: Vec<PickRow> = state
+        .provider_options()
+        .into_iter()
+        .map(|(id, display_name)| PickRow {
+            label: display_name,
+            payload: id,
+        })
+        .collect();
+    w.header.provider.set_rows(provider_rows);
+    w.header
+        .provider
+        .set_selected_payload(state.active_provider_id.clone());
+    w.header.provider.set_text(
+        state
+            .provider_display_name()
+            .unwrap_or(copy::PROVIDER_PLACEHOLDER),
+    );
+
+    let source_languages = state.source_languages();
+    let source_empty = source_languages.is_empty();
+    w.header
+        .source
+        .set_rows(language_rows(&source_languages, true));
+    w.header
+        .source
+        .set_selected_payload(Some(source_selected_payload(state)));
+    w.header.source.set_text(if source_empty {
+        copy::NO_LANGUAGES_PLACEHOLDER
+    } else {
+        state
+            .source_selection_code()
+            .and_then(|code| state.language_name(code))
+            .unwrap_or(copy::AUTO_DETECT_LABEL)
+    });
+    w.header.source.set_enabled(
+        !source_empty,
+        source_empty.then_some(copy::NO_LANGUAGES_REASON),
+    );
+
+    let target_languages = state.target_languages();
+    let target_empty = target_languages.is_empty();
+    w.header
+        .target
+        .set_rows(language_rows(&target_languages, false));
+    w.header
+        .target
+        .set_selected_payload(state.pair.target.clone());
+    w.header.target.set_text(if target_empty {
+        copy::NO_LANGUAGES_PLACEHOLDER
+    } else {
+        state
+            .pair
+            .target
+            .as_ref()
+            .and_then(|code| state.language_name(code))
+            .unwrap_or(copy::TARGET_PLACEHOLDER)
+    });
+    w.header.target.set_enabled(
+        !target_empty,
+        target_empty.then_some(copy::NO_LANGUAGES_REASON),
+    );
+
+    w.header
+        .swap
+        .set_sensitive(state.source_selection_code().is_some());
+}
+
+fn show_button_pair(hidden: &Button, shown: &Button, shown_visible: bool) {
+    let move_focus = hidden.has_focus();
+    hidden.set_visible(false);
+    shown.set_visible(shown_visible);
+    if shown_visible && move_focus {
+        shown.grab_focus();
+    }
+}
+
+fn source_selected_payload(state: &UiState) -> String {
+    state
+        .source_selection_code()
+        .map_or_else(|| AUTO_PAYLOAD.to_owned(), str::to_owned)
+}
+
+fn render_input(w: &TranslatorWidgets, state: &UiState) {
+    let disabled = !state.can_translate();
+    w.input.view.set_editable(!disabled);
+    set_text_view(&w.input.view, &state.source_text);
+    w.input.placeholder.set_label(if disabled {
+        copy::PANE_DISABLED_PLACEHOLDER
+    } else {
+        copy::SOURCE_PLACEHOLDER
+    });
+    w.input
+        .placeholder
+        .set_visible(state.source_text.is_empty());
+    w.input
+        .char_count
+        .set_label(&copy::characters_label(character_count(&state.source_text)));
+    w.input
+        .clear
+        .set_visible(!state.source_text.is_empty() && !disabled);
+}
+
+fn render_output(w: &TranslatorWidgets, state: &UiState) {
+    let disabled = !state.can_translate();
+    set_text_view(&w.output.view, &state.translated_text);
+    w.output
+        .placeholder
+        .set_label(copy::PANE_DISABLED_PLACEHOLDER);
+    w.output
+        .placeholder
+        .set_visible(state.translated_text.is_empty() && disabled);
+    w.output.spinner.set_visible(state.translate_loading);
+    w.output.spinner.set_spinning(state.translate_loading);
+    w.output
+        .provider_badge
+        .set_label(state.active_provider_id.as_deref().unwrap_or(""));
+    w.output
+        .provider_badge
+        .set_visible(state.active_provider_id.is_some());
+    let copy_shown = controls::copy_button_shown(state);
+    let (hidden, shown) = match controls::copy_button_active(state) {
+        CopyButton::Normal => (&w.output.copied, &w.output.copy),
+        CopyButton::Copied => (&w.output.copy, &w.output.copied),
+    };
+    show_button_pair(hidden, shown, copy_shown);
+}
+
+fn render_banner(w: &TranslatorWidgets, state: &UiState) {
+    w.banner.container.set_visible(state.banner_error.is_some());
+    w.banner
+        .text
+        .set_label(state.banner_error.as_deref().unwrap_or(""));
+}
+
+fn render_status(w: &TranslatorWidgets, state: &UiState) {
+    let busy = state.status_busy();
+    w.status.spinner.set_visible(busy);
+    w.status.spinner.set_spinning(busy);
+    let has_error = state.status_error.is_some();
+    w.status
+        .error
+        .set_label(state.status_error.as_deref().unwrap_or(""));
+    w.status.error.set_visible(has_error);
+    let show_toggle = controls::details_toggle_shown(state);
+    let (hidden, shown) = match controls::details_toggle_active(state) {
+        DetailsToggle::Show => (&w.status.toggle_hide, &w.status.toggle_show),
+        DetailsToggle::Hide => (&w.status.toggle_show, &w.status.toggle_hide),
+    };
+    show_button_pair(hidden, shown, show_toggle);
+    w.status.retry.set_visible(has_error);
+    w.status.ready.set_visible(!busy && !has_error);
+    let panel_visible = show_toggle && state.details_open;
+    w.status.detail_panel.set_visible(panel_visible);
+    w.status
+        .detail
+        .set_label(state.status_detail.as_deref().unwrap_or(""));
+    w.status.copy_detail.set_label(if state.copied_detail {
+        copy::COPIED_LABEL
+    } else {
+        copy::COPY_LABEL
+    });
+}
+
+#[cfg(test)]
+mod text_sync_tests {
+    use crate::model::state::UiState;
+    use std::cell::{Cell, RefCell};
+
+    struct FakeBuffer {
+        contents: String,
+    }
+
+    impl FakeBuffer {
+        fn set_text(&mut self, text: &str, mut on_changed: impl FnMut(&str)) {
+            if self.contents == text {
+                return;
+            }
+            self.contents.clear();
+            on_changed("");
+            self.contents.push_str(text);
+            on_changed(text);
+        }
+    }
+
+    fn changed_handler(
+        state: &RefCell<UiState>,
+        syncing: &Cell<bool>,
+        reentries: &Cell<usize>,
+    ) -> impl FnMut(&str) {
+        move |text: &str| {
+            if syncing.get() {
+                return;
+            }
+            reentries.set(reentries.get() + 1);
+            state.borrow_mut().source_text = text.to_owned();
+        }
+    }
+
+    #[test]
+    fn programmatic_text_sync_leaves_the_changed_handler_disarmed() {
+        let state = RefCell::new(UiState::initial());
+        state.borrow_mut().source_text = "Hallo".to_owned();
+        let syncing = Cell::new(true);
+        let reentries = Cell::new(0_usize);
+        let mut buffer = FakeBuffer {
+            contents: "Hello".to_owned(),
+        };
+        buffer.set_text("Hallo", changed_handler(&state, &syncing, &reentries));
+        assert_eq!(reentries.get(), 0);
+        assert_eq!(buffer.contents, "Hallo");
+        assert_eq!(state.borrow().source_text, "Hallo");
+    }
+
+    #[test]
+    fn unguarded_set_text_over_existing_content_fires_the_handler_twice() {
+        let state = RefCell::new(UiState::initial());
+        state.borrow_mut().source_text = "Hallo".to_owned();
+        let syncing = Cell::new(false);
+        let reentries = Cell::new(0_usize);
+        let mut buffer = FakeBuffer {
+            contents: "Hello".to_owned(),
+        };
+        buffer.set_text("Hallo", changed_handler(&state, &syncing, &reentries));
+        assert_eq!(reentries.get(), 2);
+    }
+
+    #[test]
+    fn typed_text_with_the_guard_down_still_updates_source_text() {
+        let state = RefCell::new(UiState::initial());
+        let syncing = Cell::new(false);
+        let reentries = Cell::new(0_usize);
+        changed_handler(&state, &syncing, &reentries)("Hola");
+        assert_eq!(reentries.get(), 1);
+        assert_eq!(state.borrow().source_text, "Hola");
+    }
+}
