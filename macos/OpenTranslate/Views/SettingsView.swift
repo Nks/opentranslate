@@ -25,14 +25,18 @@ enum SettingsTab: Hashable {
 
 struct SettingsWindowView: View {
     let bridge: SettingsDataBridge
-    @State private var generalViewModel: GeneralSettingsViewModel
-    @State private var providersViewModel: ProvidersSettingsViewModel
+    @State private var model: SettingsWindowModel
     @State private var selection: SettingsTab = .general
 
-    init(bridge: SettingsDataBridge) {
+    init(
+        bridge: SettingsDataBridge,
+        keyMonitor: any ShortcutKeyMonitoring = AppKitShortcutKeyMonitor()
+    ) {
         self.bridge = bridge
-        _generalViewModel = State(initialValue: GeneralSettingsViewModel(bridge: bridge))
-        _providersViewModel = State(initialValue: ProvidersSettingsViewModel(bridge: bridge))
+        _model = State(initialValue: SettingsWindowModel(
+            bridge: bridge,
+            keyMonitor: keyMonitor
+        ))
     }
 
     var body: some View {
@@ -51,45 +55,36 @@ struct SettingsWindowView: View {
             }
             Divider()
             TabView(selection: $selection) {
-                SettingsGeneralTabView(viewModel: generalViewModel)
+                SettingsGeneralTabView(viewModel: model.general)
                     .tabItem {
                         Text(SettingsTab.general.title)
                             .accessibilityIdentifier(SettingsTab.general.title)
                     }
                     .tag(SettingsTab.general)
-                SettingsProvidersTabView(viewModel: providersViewModel)
+                SettingsProvidersTabView(viewModel: model.providers)
                     .tabItem {
                         Text(SettingsTab.providers.title)
                             .accessibilityIdentifier(SettingsTab.providers.title)
                     }
                     .tag(SettingsTab.providers)
-                SettingsPlaceholderTabView(
-                    message: "Shortcuts settings are coming in a later build.",
-                    identifier: "Shortcuts placeholder"
-                )
-                .tabItem {
-                    Text(SettingsTab.shortcuts.title)
-                        .accessibilityIdentifier(SettingsTab.shortcuts.title)
-                }
-                .tag(SettingsTab.shortcuts)
-                SettingsPlaceholderTabView(
-                    message: "Advanced settings are coming in a later build.",
-                    identifier: "Advanced placeholder"
-                )
-                .tabItem {
-                    Text(SettingsTab.advanced.title)
-                        .accessibilityIdentifier(SettingsTab.advanced.title)
-                }
-                .tag(SettingsTab.advanced)
-                SettingsPlaceholderTabView(
-                    message: "About information is coming in a later build.",
-                    identifier: "About placeholder"
-                )
-                .tabItem {
-                    Text(SettingsTab.about.title)
-                        .accessibilityIdentifier(SettingsTab.about.title)
-                }
-                .tag(SettingsTab.about)
+                SettingsShortcutsTabView(viewModel: model.shortcuts)
+                    .tabItem {
+                        Text(SettingsTab.shortcuts.title)
+                            .accessibilityIdentifier(SettingsTab.shortcuts.title)
+                    }
+                    .tag(SettingsTab.shortcuts)
+                SettingsAdvancedTabView(viewModel: model.advanced)
+                    .tabItem {
+                        Text(SettingsTab.advanced.title)
+                            .accessibilityIdentifier(SettingsTab.advanced.title)
+                    }
+                    .tag(SettingsTab.advanced)
+                SettingsAboutTabView(viewModel: model.about)
+                    .tabItem {
+                        Text(SettingsTab.about.title)
+                            .accessibilityIdentifier(SettingsTab.about.title)
+                    }
+                    .tag(SettingsTab.about)
             }
             .padding(12)
         }
@@ -103,13 +98,15 @@ struct SettingsWindowView: View {
             )
         }
         .onAppear {
+            bridge.syncReadOnlyNote()
             Task {
-                await providersViewModel.reload()
+                await model.reloadAllTabs()
             }
         }
         .onDisappear {
             bridge.markStale()
-            providersViewModel.clearTypedSecrets()
+            model.providers.clearTypedSecrets()
+            model.shortcuts.recorder.cancelRecording()
         }
     }
 
@@ -128,19 +125,5 @@ struct SettingsWindowView: View {
             }
         }
         .padding(12)
-    }
-}
-
-struct SettingsPlaceholderTabView: View {
-    let message: String
-    let identifier: String
-
-    var body: some View {
-        Text(message)
-            .font(.callout)
-            .foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .padding(20)
-            .accessibilityIdentifier(identifier)
     }
 }

@@ -10,6 +10,10 @@ final class GeneralSettingsViewModel {
         self.bridge = bridge
     }
 
+    func reload() async {
+        await bridge.loadIfNeeded()
+    }
+
     var theme: Theme { bridge.app.theme }
     var debounceValue: Double? { bridge.app.debounceMs }
     var historyEnabled: Bool { bridge.app.historyEnabled }

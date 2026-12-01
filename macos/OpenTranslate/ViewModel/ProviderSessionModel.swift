@@ -170,6 +170,10 @@ final class ProviderSessionModel {
         toastFeed.recordFailure(failure)
     }
 
+    func recordNotice(title: String, description: String, isError: Bool) {
+        toastFeed.recordNotice(title: title, description: description, isError: isError)
+    }
+
     func dismissToast(_ id: Int) {
         toastFeed.dismissToast(id)
     }

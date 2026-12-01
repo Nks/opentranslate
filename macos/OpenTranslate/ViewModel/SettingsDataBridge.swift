@@ -60,6 +60,19 @@ final class SettingsDataBridge {
         } catch {
             session.recordFailure(formattedError(error))
         }
+        syncReadOnlyNote()
+    }
+
+    func syncReadOnlyNote() {
+        if let block = core.settingsWriteBlock() {
+            readOnlyNote = SettingsWriteNote.text(for: block)
+        } else {
+            readOnlyNote = nil
+        }
+    }
+
+    func recordNotice(title: String, description: String, isError: Bool) {
+        session.recordNotice(title: title, description: description, isError: isError)
     }
 
     func markStale() {
@@ -147,7 +160,7 @@ final class SettingsDataBridge {
             }
         } catch {
             let parts = errorParts(of: error)
-            if parts.appText.hasPrefix(SettingsDataBridge.writeBlockPrefix) {
+            if SettingsWriteNote.isWriteBlock(parts.appText) {
                 readOnlyNote = parts.message
             }
             saveMessage = "Error: \(parts.message)"
@@ -160,6 +173,4 @@ final class SettingsDataBridge {
             self?.saveMessage = nil
         }
     }
-
-    private static let writeBlockPrefix = "Settings can't be saved:"
 }

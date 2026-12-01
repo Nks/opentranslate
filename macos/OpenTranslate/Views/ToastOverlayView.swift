@@ -11,7 +11,7 @@ struct ToastOverlayView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(toast.title)
                             .font(.callout.weight(.semibold))
-                            .foregroundStyle(.red)
+                            .foregroundStyle(toast.isError ? Color.red : Color.green)
                         Text(toast.description)
                             .font(.caption)
                             .textSelection(.enabled)
@@ -29,7 +29,8 @@ struct ToastOverlayView: View {
                 .background(.regularMaterial)
                 .clipShape(RoundedRectangle(cornerRadius: 8))
                 .accessibilityElement(children: .contain)
-                .accessibilityIdentifier("Error")
+                .accessibilityLabel(toast.title)
+                .accessibilityIdentifier(toast.title)
             }
         }
         .padding(12)

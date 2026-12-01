@@ -103,6 +103,18 @@ final class FakeCore: CoreObjectProtocol, @unchecked Sendable {
         get { withLock { settingsGetCallsStorage } }
         set { withLock { settingsGetCallsStorage = newValue } }
     }
+    var settingsWriteBlockValue: SettingsWriteBlock? {
+        get { withLock { settingsWriteBlockStorage } }
+        set { withLock { settingsWriteBlockStorage = newValue } }
+    }
+    private(set) var settingsResetCalls: Int {
+        get { withLock { settingsResetCallsStorage } }
+        set { withLock { settingsResetCallsStorage = newValue } }
+    }
+    var settingsResetDelayNanoseconds: UInt64 {
+        get { withLock { settingsResetDelayStorage } }
+        set { withLock { settingsResetDelayStorage = newValue } }
+    }
 
     private var descriptorsStorage: [ProviderDescriptorDto] = []
     private var snapshotStorage = makeSnapshot()
@@ -130,6 +142,9 @@ final class FakeCore: CoreObjectProtocol, @unchecked Sendable {
     private var pickFileCallsStorage: [String?] = []
     private var pickFileProfilesStorage: [CredentialProfile?] = []
     private var settingsGetCallsStorage = 0
+    private var settingsWriteBlockStorage: SettingsWriteBlock?
+    private var settingsResetCallsStorage = 0
+    private var settingsResetDelayStorage: UInt64 = 0
 
     private func withLock<T>(_ body: () -> T) -> T {
         lock.lock()
@@ -141,6 +156,10 @@ final class FakeCore: CoreObjectProtocol, @unchecked Sendable {
 
     func providersList() -> [ProviderDescriptorDto] {
         descriptorsValue
+    }
+
+    func settingsWriteBlock() -> SettingsWriteBlock? {
+        settingsWriteBlockValue
     }
 
     func settingsGet() async throws -> SettingsSnapshot {
@@ -201,6 +220,11 @@ final class FakeCore: CoreObjectProtocol, @unchecked Sendable {
     }
 
     func settingsReset() async throws -> SettingsSnapshot {
+        withLock { settingsResetCallsStorage += 1 }
+        let delay = settingsResetDelayNanoseconds
+        if delay > 0 {
+            try? await Task.sleep(nanoseconds: delay)
+        }
         if let settingsResetError {
             throw settingsResetError
         }

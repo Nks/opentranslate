@@ -1,0 +1,184 @@
+import XCTest
+
+@MainActor
+final class AdvancedSettingsTabTests: XCTestCase {
+    private func makeSetup() async -> (
+        FakeCore,
+        SettingsDataBridge,
+        AdvancedSettingsViewModel
+    ) {
+        let core = FakeCore()
+        let session = ProviderSessionModel(core: core)
+        let bridge = SettingsDataBridge(
+            core: core,
+            picker: StubPicker(path: nil),
+            session: session
+        )
+        let viewModel = AdvancedSettingsViewModel(bridge: bridge)
+        await viewModel.reload()
+        return (core, bridge, viewModel)
+    }
+
+    private func advanced(of patch: SettingsPatch) -> [String: Any] {
+        let decoded = SettingsSliceJSON.decodedObject(from: patch.app ?? "")
+        return decoded?["advanced"] as? [String: Any] ?? [:]
+    }
+
+    func testStoredTimeoutIsShown() async {
+        let (_, _, viewModel) = await makeSetup()
+        XCTAssertEqual(viewModel.timeoutValue, 30_000)
+    }
+
+    func testTimeoutChangeSavesAdvancedSlice() async {
+        let (core, bridge, viewModel) = await makeSetup()
+        await viewModel.changeTimeout(value: 2500)
+        XCTAssertEqual(core.settingsPatches.count, 1)
+        XCTAssertEqual(advanced(of: core.settingsPatches[0])["requestTimeoutMs"] as? Double, 2500)
+        XCTAssertEqual(bridge.app.advanced.requestTimeoutMs, 2500)
+        XCTAssertEqual(bridge.saveMessage, "Saved")
+    }
+
+    func testResetDialogOpensAndCancels() async {
+        let (core, _, viewModel) = await makeSetup()
+        viewModel.openResetDialog()
+        XCTAssertTrue(viewModel.resetDialogOpen)
+        XCTAssertEqual(core.settingsResetCalls, 0)
+        viewModel.cancelReset()
+        XCTAssertFalse(viewModel.resetDialogOpen)
+        XCTAssertEqual(core.settingsResetCalls, 0)
+    }
+
+    func testConfirmedResetReloadsSettingsAndNoticesSuccess() async {
+        let (core, bridge, viewModel) = await makeSetup()
+        viewModel.openResetDialog()
+        await viewModel.confirmReset()
+        XCTAssertEqual(core.settingsResetCalls, 1)
+        XCTAssertFalse(viewModel.resetDialogOpen)
+        XCTAssertFalse(viewModel.resetting)
+        XCTAssertEqual(core.historyOps.clearCalls, 0)
+        XCTAssertGreaterThan(core.settingsGetCalls, 1)
+        let notice = bridge.toasts.first
+        XCTAssertEqual(notice?.title, "Settings reset")
+        XCTAssertEqual(
+            notice?.description,
+            "Settings cleared. History and Keychain keys were not affected."
+        )
+        XCTAssertEqual(notice?.isError, false)
+    }
+
+    func testFailedResetKeepsDialogOpenAndReportsMessage() async {
+        let (core, bridge, viewModel) = await makeSetup()
+        core.settingsResetError = makeCoreError(message: "settings.json is on a read-only volume")
+        viewModel.openResetDialog()
+        await viewModel.confirmReset()
+        XCTAssertTrue(viewModel.resetDialogOpen)
+        XCTAssertFalse(viewModel.resetting)
+        let notice = bridge.toasts.first
+        XCTAssertEqual(notice?.title, "Reset failed")
+        XCTAssertEqual(
+            notice?.description,
+            "settings.json is on a read-only volume"
+        )
+        XCTAssertEqual(notice?.isError, true)
+    }
+
+    func testDialogCannotBeDismissedWhileResetIsInFlight() async {
+        let (core, _, viewModel) = await makeSetup()
+        core.settingsResetDelayNanoseconds = 250_000_000
+        viewModel.openResetDialog()
+        let reset = Task {
+            await viewModel.confirmReset()
+        }
+        await waitForPendingWork(nanoseconds: 60_000_000)
+        XCTAssertTrue(viewModel.resetting)
+        viewModel.cancelReset()
+        XCTAssertTrue(viewModel.resetDialogOpen)
+        await reset.value
+        XCTAssertFalse(viewModel.resetting)
+        XCTAssertFalse(viewModel.resetDialogOpen)
+    }
+
+    func testResetFlowCallsSettingsResetOnly() async {
+        let (core, _, viewModel) = await makeSetup()
+        await viewModel.confirmReset()
+        XCTAssertEqual(core.settingsResetCalls, 1)
+        XCTAssertEqual(core.historyOps.clearCalls, 0)
+        XCTAssertEqual(core.secretsSetCalls.count, 0)
+    }
+
+    func testAdvancedTabCopyFollowsMacWording() async {
+        XCTAssertEqual(AdvancedSettingsViewModel.timeoutLabel, "Request timeout (ms)")
+        XCTAssertEqual(AdvancedSettingsViewModel.timeoutName, "Request timeout")
+        XCTAssertEqual(AdvancedSettingsViewModel.resetButtonLabel, "Reset Settings…")
+        XCTAssertEqual(
+            AdvancedSettingsViewModel.resetHelperText,
+            "Erases saved settings. Translation history and keys in the Keychain are kept."
+        )
+        XCTAssertEqual(AdvancedSettingsViewModel.resetDialogTitle, "Reset settings?")
+        XCTAssertEqual(
+            AdvancedSettingsViewModel.resetDialogBody,
+            "This erases the settings saved on this Mac, including cached languages and "
+                + "the last-used provider. Translation history and keys in the Keychain are "
+                + "not affected."
+        )
+        XCTAssertEqual(AdvancedSettingsViewModel.resetCancelLabel, "Cancel")
+        XCTAssertEqual(AdvancedSettingsViewModel.resetConfirmLabel, "Reset Settings")
+        XCTAssertEqual(AdvancedSettingsViewModel.resetSuccessTitle, "Settings reset")
+        XCTAssertEqual(
+            AdvancedSettingsViewModel.resetSuccessDescription,
+            "Settings cleared. History and Keychain keys were not affected."
+        )
+        XCTAssertEqual(AdvancedSettingsViewModel.resetFailureTitle, "Reset failed")
+    }
+
+    func testResetControlIdentifiersAreStable() async {
+        XCTAssertEqual(AdvancedSettingsViewModel.resetButtonIdentifier, "Reset all local data")
+        XCTAssertEqual(AdvancedSettingsViewModel.resetHelperIdentifier, "advanced.reset.helper")
+        XCTAssertEqual(AdvancedSettingsViewModel.resetDialogBodyIdentifier, "advanced.reset.body")
+        XCTAssertEqual(AdvancedSettingsViewModel.resetCancelIdentifier, "Cancel reset")
+        XCTAssertEqual(AdvancedSettingsViewModel.resetConfirmIdentifier, "Confirm reset local data")
+    }
+
+    func testSuccessfulResetReloadsShortcutsTabToShowResetAccelerator() async {
+        let core = FakeCore()
+        core.snapshotValue.app.shortcuts = ShortcutsSettings(
+            quickTranslate: "Meta+K+K",
+            openMain: "CommandOrControl+Shift+T",
+            quickTranslateEnabled: false,
+            unknown: "{}"
+        )
+        core.snapshotValue.app.advanced = AdvancedSettings(
+            requestTimeoutMs: 9000,
+            unknown: "{}"
+        )
+        let session = ProviderSessionModel(core: core)
+        let bridge = SettingsDataBridge(
+            core: core,
+            picker: StubPicker(path: nil),
+            session: session
+        )
+        let model = SettingsWindowModel(bridge: bridge, keyMonitor: StubKeyMonitor())
+        await model.reloadAllTabs()
+        XCTAssertEqual(model.shortcuts.recorder.accelerator, "Meta+K+K")
+        XCTAssertEqual(model.advanced.timeoutValue, 9000)
+
+        core.snapshotValue.app.shortcuts = ShortcutsSettings(
+            quickTranslate: "CommandOrControl+C+C",
+            openMain: "CommandOrControl+Shift+T",
+            quickTranslateEnabled: true,
+            unknown: "{}"
+        )
+        core.snapshotValue.app.advanced = AdvancedSettings(
+            requestTimeoutMs: 30_000,
+            unknown: "{}"
+        )
+        await model.advanced.confirmReset()
+
+        XCTAssertEqual(model.shortcuts.recorder.accelerator, "CommandOrControl+C+C")
+        XCTAssertEqual(model.shortcuts.recorder.displayValue, "⌘+C+C")
+        XCTAssertTrue(model.shortcuts.quickTranslateEnabled)
+        XCTAssertEqual(model.advanced.timeoutValue, 30_000)
+        XCTAssertFalse(model.advanced.resetDialogOpen)
+        XCTAssertEqual(bridge.toasts.first?.title, "Settings reset")
+    }
+}
