@@ -1,6 +1,7 @@
 mod documents;
 
 use opentranslate_core::error::{CoreError, ErrorParts};
+use opentranslate_core::settings::{SettingsWriteBlock, SettingsWriteReason};
 use opentranslate_core::types::history::{
     HistoryAddRequest, HistoryDeleteRequest, HistoryEntry, HistoryListRequest,
     HistorySearchRequest, HistoryToggleRequest,
@@ -24,7 +25,8 @@ use crate::records::{
     FfiHistoryToggleRequest, FfiLanguageDetectionResult, FfiLanguageListRequest,
     FfiProviderDescriptorDto, FfiProviderFieldDependency, FfiProviderSettingsField,
     FfiProviderSwitchRequest, FfiSecretsSetRequest, FfiSecretsTestRequest, FfiSettingsPatch,
-    FfiSettingsSnapshot, FfiShortcutsSettings, FfiTranslationInput, FfiTranslationOutput,
+    FfiSettingsSnapshot, FfiSettingsWriteBlock, FfiSettingsWriteReason, FfiShortcutsSettings,
+    FfiTranslationInput, FfiTranslationOutput,
 };
 
 fn map_json(map: &Map<String, Value>) -> String {
@@ -271,6 +273,19 @@ impl From<FfiSecretsTestRequest> for SecretsTestRequest {
     fn from(request: FfiSecretsTestRequest) -> Self {
         Self {
             provider_id: Some(Value::String(request.provider_id)),
+        }
+    }
+}
+
+impl From<SettingsWriteBlock> for FfiSettingsWriteBlock {
+    fn from(block: SettingsWriteBlock) -> Self {
+        Self {
+            reason: match block.reason {
+                SettingsWriteReason::Unreadable => FfiSettingsWriteReason::Unreadable,
+                SettingsWriteReason::NewerVersion => FfiSettingsWriteReason::NewerVersion,
+            },
+            path: block.path,
+            detail: block.detail,
         }
     }
 }

@@ -38,6 +38,31 @@ impl Sleeper for InstantSleeper {
     }
 }
 
+pub struct GateSleeper {
+    gate: tokio::sync::Mutex<()>,
+}
+
+impl GateSleeper {
+    pub fn new() -> Self {
+        Self {
+            gate: tokio::sync::Mutex::new(()),
+        }
+    }
+
+    pub async fn hold(&self) -> tokio::sync::MutexGuard<'_, ()> {
+        self.gate.lock().await
+    }
+}
+
+impl Sleeper for GateSleeper {
+    fn sleep(&self, _duration: Duration) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
+        let gate = &self.gate;
+        Box::pin(async move {
+            let _entered = gate.lock().await;
+        })
+    }
+}
+
 pub struct ScriptedClipboard {
     queue: Mutex<VecDeque<String>>,
     reads: Mutex<usize>,
@@ -133,6 +158,26 @@ fn build_harness(clipboard_texts: &[&str], register_clipboard: bool) -> QtHarnes
         clipboard,
         sleeper,
     }
+}
+
+pub async fn keydown(harness: &QtHarness, event: KeyEvent) {
+    if harness.core.chord_key_down(&event) {
+        harness.core.chord_clipboard_read().await;
+    }
+}
+
+pub fn reopen_core(harness: &QtHarness) -> Core {
+    let clock = Arc::new(FixedClock::new(START_MS));
+    Core::new(CoreDeps {
+        clock: clock.clone(),
+        ids: Arc::new(SeqIds::default()),
+        data_dir: Arc::new(PathDataDir::new(harness.dir.path())),
+        vault: SecretsVault::in_memory(harness.dir.path(), clock, None),
+        platform: SettingsPlatform::Linux,
+        events: Arc::new(RecordingEvents::default()),
+        sleeper: Arc::new(InstantSleeper::new()),
+    })
+    .expect("core rebuilt over the same data dir")
 }
 
 pub fn ctrl_press(key: &str) -> KeyEvent {

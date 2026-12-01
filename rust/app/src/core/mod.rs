@@ -8,9 +8,11 @@
 
 #![allow(clippy::module_name_repetitions)]
 
+mod blocking;
 mod catalog;
 mod deps;
 mod document_payload;
+mod document_service;
 mod documents;
 mod events;
 mod history;
@@ -43,6 +45,7 @@ use crate::secrets::{SecretRead, SecretStore, SecretsService};
 use crate::settings::{SettingsPlatform, SettingsStore};
 use crate::types::languages::Language;
 use crate::types::providers::Selection;
+use crate::types::settings::CloseBehavior;
 use crate::types::translation::SourceLanguageSelection;
 
 use deps::{SharedClock, SharedDataDir};
@@ -68,6 +71,7 @@ pub struct Core {
     clipboard: Mutex<Option<Arc<dyn Clipboard>>>,
     quick_translate_events: Mutex<Option<Arc<dyn QuickTranslateEvents>>>,
     shortcut_state: Mutex<ShortcutState>,
+    applied_close_behavior: Mutex<CloseBehavior>,
     api_base_url_override: Option<String>,
     token_url_override: Option<String>,
     active_adapter: Mutex<Option<Arc<dyn TranslationProvider>>>,
@@ -137,6 +141,9 @@ impl Core {
             Arc::clone(&clock),
             Arc::clone(&ids),
         );
+        let applied_close_behavior = settings
+            .settings_get()
+            .map_or(CloseBehavior::Ask, |snapshot| snapshot.app.close_behavior);
         let vault = Arc::new(vault);
         Ok(Self {
             settings: Arc::clone(&settings),
@@ -153,6 +160,7 @@ impl Core {
             clipboard: Mutex::new(None),
             quick_translate_events: Mutex::new(None),
             shortcut_state: Mutex::new(ShortcutState::default()),
+            applied_close_behavior: Mutex::new(applied_close_behavior),
             api_base_url_override,
             token_url_override,
             active_adapter: Mutex::new(None),

@@ -2,6 +2,7 @@ use super::DEFAULT_CHORD_WINDOW_MS;
 use crate::types::quick_translate::ParsedShortcut;
 
 /// A normalized keydown forwarded by the UI (CONTRACT section 7).
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
 #[allow(clippy::struct_excessive_bools)]
 pub struct KeyEvent {
     pub key: String,

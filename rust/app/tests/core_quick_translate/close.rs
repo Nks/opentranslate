@@ -1,7 +1,9 @@
+use std::fs;
+
 use opentranslate_core::CloseDecision;
 use serde_json::json;
 
-use super::support::qt_harness;
+use super::support::{qt_harness, reopen_core};
 use crate::core_support::patch;
 
 fn set_close_behavior(harness: &super::support::QtHarness, behavior: &str) {
@@ -85,5 +87,42 @@ fn ask_behavior_asks_and_the_default_behavior_asks() {
     assert_eq!(
         harness.core.window_close_decision(false, true),
         CloseDecision::Ask
+    );
+}
+
+#[test]
+fn the_decision_reflects_the_written_behavior_without_reading_the_file() {
+    let harness = qt_harness(&[]);
+    set_close_behavior(&harness, "hide");
+    assert_eq!(
+        harness.core.window_close_decision(false, true),
+        CloseDecision::Hide
+    );
+    let target = harness.dir.path().join("settings.json");
+    fs::write(&target, "{not json").expect("settings file replaced with garbage");
+    assert_eq!(
+        harness.core.window_close_decision(false, true),
+        CloseDecision::Hide,
+        "the decision answers from the applied behavior, never from disk"
+    );
+    assert_eq!(
+        fs::read_to_string(&target).expect("a decision must not read or quarantine the file"),
+        "{not json"
+    );
+}
+
+#[test]
+fn a_rebuilt_core_seeds_the_decision_from_the_stored_behavior() {
+    let harness = qt_harness(&[]);
+    set_close_behavior(&harness, "hide");
+    let rebuilt = reopen_core(&harness);
+    assert_eq!(
+        rebuilt.window_close_decision(false, true),
+        CloseDecision::Hide,
+        "construction seeds from the loaded settings"
+    );
+    assert_eq!(
+        rebuilt.window_close_decision(true, true),
+        CloseDecision::Allow
     );
 }

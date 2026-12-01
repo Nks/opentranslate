@@ -1,10 +1,11 @@
 //! Quick-translate orchestration on the `Core` (CONTRACT section 7,
 //! `rust/research/main-process.md` sections 1 to 3): the registered
 //! accelerator's chord detector fed by UI-forwarded keydowns stamped on the
-//! injected clock, the delayed clipboard read through the injected `Sleeper`,
-//! the trim and empty-skip of `quick-translate-controller.ts`, and the
-//! tray-triggered immediate read. The OS key hook, the Accessibility gate and
-//! the failure dialogs stay in the apps.
+//! injected clock at delivery, the delayed clipboard read through the
+//! injected `Sleeper` with the foreign read on the blocking pool, the trim
+//! and empty-skip of `quick-translate-controller.ts`, and the
+//! tray-triggered immediate read. The OS key hook, the Accessibility gate
+//! and the failure dialogs stay in the apps.
 
 use std::sync::Arc;
 use std::sync::MutexGuard;
@@ -12,6 +13,7 @@ use std::sync::PoisonError;
 use std::time::Duration;
 
 use crate::core::Core;
+use crate::core::blocking::run_on_blocking;
 use crate::deps::Clipboard;
 use crate::deps::QuickTranslateEvents;
 use crate::ported::js::js_trim;
@@ -74,57 +76,66 @@ impl Core {
         Ok(())
     }
 
-    /// One normalized keydown forwarded by the UI: the injected clock stamps
-    /// it, the detector decides, and a chord waits 100 ms on the injected
-    /// `Sleeper`, reads the clipboard, trims, skips empty, and otherwise
-    /// delivers `on_quick_translate_text`. Each chord reads once; a newer
-    /// chord supersedes nothing, as the controller's timers do. Disabled
-    /// ignores every key.
-    ///
-    /// The method is async so the delay runs on the tokio runtime the core's
-    /// other async methods already run on: the `UniFFI` export of an async
-    /// method schedules the future as a task and hands the caller its result
-    /// channel at once, so the key-down caller is never held up by the wait.
-    pub async fn chord_key_down(&self, event: KeyEvent) {
+    /// One normalized keydown forwarded by the UI: the injected clock
+    /// stamps it and the detector decides, both synchronously on the
+    /// caller's thread, exactly where the shipped key observer stamps and
+    /// checks (`key-observer.ts:73`, `chord-detector.ts:31`), so keydowns
+    /// delivered in order are always stamped in order. Returns whether this
+    /// keydown completed a chord; only then is the deferred half worth
+    /// running, and a dropped deferred half cancels that read (nothing else
+    /// is outstanding). Disabled ignores every key.
+    #[must_use]
+    pub fn chord_key_down(&self, event: &KeyEvent) -> bool {
         let now_ms = self.clock.now_ms();
-        let chord_fired = {
-            let mut state = self.lock_shortcut_state();
-            state
-                .detector
-                .as_mut()
-                .is_some_and(|detector| detector.on_key_down(&event, now_ms))
-        };
-        if !chord_fired {
-            return;
-        }
+        self.lock_shortcut_state()
+            .detector
+            .as_mut()
+            .is_some_and(|detector| detector.on_key_down(event, now_ms))
+    }
+
+    /// The chord's deferred half: waits 100 ms on the injected `Sleeper`,
+    /// reads the clipboard on the blocking pool so a foreign implementation
+    /// waiting on the UI process never occupies an async worker, trims,
+    /// skips empty, and otherwise delivers `on_quick_translate_text` from
+    /// the async context awaiting it, never from the keydown delivery
+    /// (CONTRACT section 7; ADR-010). Each chord reads once; a read whose
+    /// blocking task failed to join delivers nothing, like an implementation
+    /// that answered with an empty clipboard.
+    pub async fn chord_clipboard_read(&self) {
         self.sleeper
             .sleep(Duration::from_millis(CLIPBOARD_READ_DELAY_MS))
             .await;
-        self.forward_clipboard_text();
+        let Some(clipboard) = self.lock_clipboard().clone() else {
+            return;
+        };
+        let Ok(text) = run_on_blocking(move || clipboard.read_text()).await else {
+            return;
+        };
+        self.deliver_quick_translate_text(&text);
     }
 
     /// The tray Quick Translate entry: the same clipboard-to-event flow with
     /// no delay (`main-process.md` section 3, tray variant). Honors no
     /// shortcut state: the tray item is never disabled and the read is the
-    /// explicit invocation ADR-010 requires.
+    /// explicit invocation ADR-010 requires; read and delivery run on the
+    /// calling thread.
     pub fn quick_translate_now(&self) {
-        self.forward_clipboard_text();
-    }
-
-    fn forward_clipboard_text(&self) {
-        let clipboard = self.lock_clipboard().clone();
-        let Some(clipboard) = clipboard else {
+        let Some(clipboard) = self.lock_clipboard().clone() else {
             return;
         };
         let text = clipboard.read_text();
-        let trimmed = js_trim(&text);
+        self.deliver_quick_translate_text(&text);
+    }
+
+    fn deliver_quick_translate_text(&self, text: &str) {
+        let trimmed = js_trim(text);
         if trimmed.is_empty() {
             return;
         }
-        let events = self.lock_quick_translate_events().clone();
-        if let Some(events) = events {
-            events.on_quick_translate_text(trimmed.to_owned());
-        }
+        let Some(events) = self.lock_quick_translate_events().clone() else {
+            return;
+        };
+        events.on_quick_translate_text(trimmed.to_owned());
     }
 
     fn lock_shortcut_state(&self) -> MutexGuard<'_, ShortcutState> {

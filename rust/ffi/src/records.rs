@@ -219,3 +219,18 @@ pub struct FfiDocumentTranslateRequest {
     pub source_language: FfiDocumentSourceLanguage,
     pub target_language: String,
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+#[uniffi(name = "SettingsWriteReason")]
+pub enum FfiSettingsWriteReason {
+    Unreadable,
+    NewerVersion,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+#[uniffi(name = "SettingsWriteBlock")]
+pub struct FfiSettingsWriteBlock {
+    pub reason: FfiSettingsWriteReason,
+    pub path: String,
+    pub detail: String,
+}

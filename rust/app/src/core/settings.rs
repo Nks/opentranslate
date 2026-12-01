@@ -48,6 +48,7 @@ impl Core {
     pub fn settings_update(&self, patch: &SettingsPatch) -> Result<SettingsSnapshot, CoreError> {
         let _settings_write_order = self.lock_settings_write_order();
         let snapshot = self.settings.settings_update(patch)?;
+        self.set_applied_close_behavior(snapshot.app.close_behavior);
         events::emit_settings_reapply(&self.events, &snapshot);
         Ok(snapshot)
     }
@@ -61,6 +62,7 @@ impl Core {
     pub fn settings_reset(&self) -> Result<SettingsSnapshot, CoreError> {
         let _settings_write_order = self.lock_settings_write_order();
         let snapshot = self.settings.settings_reset()?;
+        self.set_applied_close_behavior(snapshot.app.close_behavior);
         events::emit_settings_reapply(&self.events, &snapshot);
         Ok(snapshot)
     }

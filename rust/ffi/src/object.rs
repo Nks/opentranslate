@@ -7,6 +7,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use opentranslate_core::CloseDecision;
 use opentranslate_core::Core;
 use opentranslate_core::deps::CoreEvents;
 use opentranslate_core::error::CoreError;
@@ -30,13 +31,13 @@ use crate::records::{
     FfiHistoryListRequest, FfiHistorySearchRequest, FfiHistoryToggleRequest,
     FfiLanguageDetectionResult, FfiLanguageListRequest, FfiProviderDescriptorDto,
     FfiProviderSwitchRequest, FfiSecretsSetRequest, FfiSecretsTestRequest, FfiSettingsPatch,
-    FfiSettingsSnapshot, FfiTranslationInput, FfiTranslationOutput,
+    FfiSettingsSnapshot, FfiSettingsWriteBlock, FfiTranslationInput, FfiTranslationOutput,
 };
 use crate::runtime::{run_blocking, spawn_core};
 
 #[derive(uniffi::Object)]
 pub struct CoreObject {
-    core: Arc<Core>,
+    pub(crate) core: Arc<Core>,
 }
 
 #[uniffi::export]
@@ -73,6 +74,22 @@ impl CoreObject {
     /// `internal_app_error` when no translate has succeeded yet.
     pub fn document_reveal_target(&self) -> Result<String, CoreError> {
         self.core.document_reveal_target()
+    }
+
+    /// Current read-only reason for the settings window to show when it
+    /// opens; `None` while the settings store can write (S21). Reflects the
+    /// last settings read; a UI reads its settings before asking.
+    #[must_use]
+    pub fn settings_write_block(&self) -> Option<FfiSettingsWriteBlock> {
+        self.core.settings_write_block().map(Into::into)
+    }
+
+    /// The main-window close verdict for the close behavior last applied
+    /// from a settings write or reset; answers from memory, touching no
+    /// file. The UI acts on `Ask` with its own dialog.
+    #[must_use]
+    pub fn window_close_decision(&self, is_quitting: bool, tray_active: bool) -> CloseDecision {
+        self.core.window_close_decision(is_quitting, tray_active)
     }
 }
 

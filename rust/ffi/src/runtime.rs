@@ -31,7 +31,7 @@ where
     core_runtime()?
         .spawn_blocking(task)
         .await
-        .map_err(|error| blocking_join_error(&error))?
+        .map_err(|error| task_join_error(&error))?
 }
 
 pub(crate) async fn spawn_core<T>(
@@ -43,10 +43,18 @@ where
     core_runtime()?
         .spawn(future)
         .await
-        .map_err(|error| blocking_join_error(&error))?
+        .map_err(|error| task_join_error(&error))?
 }
 
-fn blocking_join_error(error: &tokio::task::JoinError) -> CoreError {
+pub(crate) fn spawn_detached(
+    future: impl Future<Output = ()> + Send + 'static,
+) -> Result<(), CoreError> {
+    let handle = core_runtime()?.spawn(future);
+    drop(handle);
+    Ok(())
+}
+
+fn task_join_error(error: &tokio::task::JoinError) -> CoreError {
     let text = error.to_string();
     CoreError::Unknown(ErrorParts::with_detail("Error", &text, "", &text))
 }

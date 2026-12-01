@@ -35,6 +35,10 @@ fn static_library_path() -> PathBuf {
     library
 }
 
+fn assert_declares(generated: &str, declaration: &str) {
+    assert!(generated.contains(declaration), "{declaration} is missing");
+}
+
 #[test]
 fn swift_bindings_declare_the_object_methods_and_the_error_enum() {
     let library = static_library_path();
@@ -71,30 +75,12 @@ fn swift_bindings_declare_the_object_methods_and_the_error_enum() {
     let _ = fs::remove_dir_all(&out_dir);
 
     assert!(!swift_files.is_empty(), "no swift files were generated");
-    assert!(
-        generated.contains("class CoreObject"),
-        "the object is missing"
-    );
-    assert!(
-        generated.contains("func settingsGet"),
-        "settingsGet is missing"
-    );
-    assert!(
-        generated.contains("func providerSwitch"),
-        "providerSwitch is missing"
-    );
-    assert!(
-        generated.contains("func translateCancel"),
-        "translateCancel is missing"
-    );
-    assert!(
-        generated.contains("func appGetVersion"),
-        "appGetVersion is missing"
-    );
-    assert!(
-        generated.contains("func appGetPlatform"),
-        "appGetPlatform is missing"
-    );
+    assert_declares(&generated, "class CoreObject");
+    assert_declares(&generated, "func settingsGet");
+    assert_declares(&generated, "func providerSwitch");
+    assert_declares(&generated, "func translateCancel");
+    assert_declares(&generated, "func appGetVersion");
+    assert_declares(&generated, "func appGetPlatform");
     assert!(
         !generated.contains("func version("),
         "the retired version export must not be generated"
@@ -103,41 +89,30 @@ fn swift_bindings_declare_the_object_methods_and_the_error_enum() {
         !generated.contains("newWithTestVault"),
         "the test-vault constructor must be absent from a build without the feature"
     );
-    assert!(generated.contains("enum CoreError"), "CoreError is missing");
-    assert!(
-        generated.contains("protocol CoreEvents"),
-        "CoreEvents is missing"
-    );
-    assert!(
-        generated.contains("struct SettingsSnapshot"),
-        "SettingsSnapshot is missing"
-    );
-    assert!(
-        generated.contains("func documentTranslate"),
-        "documentTranslate is missing"
-    );
-    assert!(
-        generated.contains("func documentRevealTarget"),
-        "documentRevealTarget is missing"
-    );
-    assert!(
-        generated.contains("struct DocumentStatus"),
-        "DocumentStatus is missing"
-    );
-    assert!(
-        generated.contains("enum DocumentSourceLanguage"),
-        "DocumentSourceLanguage is missing"
-    );
+    assert_declares(&generated, "enum CoreError");
+    assert_declares(&generated, "protocol CoreEvents");
+    assert_declares(&generated, "struct SettingsSnapshot");
+    assert_declares(&generated, "func documentTranslate");
+    assert_declares(&generated, "func documentRevealTarget");
+    assert_declares(&generated, "struct DocumentStatus");
+    assert_declares(&generated, "enum DocumentSourceLanguage");
     assert!(
         !generated.contains("DocumentAutoLanguage"),
         "the empty-payload document language record must not reach Swift"
     );
-    assert!(
-        generated.contains("func parseQuickTranslateShortcut"),
-        "parseQuickTranslateShortcut is missing"
-    );
-    assert!(
-        generated.contains("struct ParsedShortcut"),
-        "ParsedShortcut is missing"
-    );
+    assert_declares(&generated, "func parseQuickTranslateShortcut");
+    assert_declares(&generated, "struct ParsedShortcut");
+    assert_declares(&generated, "func setShortcut");
+    assert_declares(&generated, "func chordKeyDown");
+    assert_declares(&generated, "func quickTranslateNow");
+    assert_declares(&generated, "func windowCloseDecision");
+    assert_declares(&generated, "func settingsWriteBlock");
+    assert_declares(&generated, "func setClipboard");
+    assert_declares(&generated, "func setQuickTranslateEvents");
+    assert_declares(&generated, "struct KeyEvent");
+    assert_declares(&generated, "enum CloseDecision");
+    assert_declares(&generated, "protocol Clipboard");
+    assert_declares(&generated, "protocol QuickTranslateEvents");
+    assert_declares(&generated, "struct SettingsWriteBlock");
+    assert_declares(&generated, "enum SettingsWriteReason");
 }

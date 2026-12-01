@@ -71,10 +71,14 @@ impl DataDir for PathDataDir {
 /// implements it on its events object and registers that object once
 /// through `Core::set_quick_translate_events`, exactly as it registers the
 /// clipboard through `Core::set_clipboard`.
+#[cfg_attr(feature = "ffi", uniffi::export(rust, foreign))]
 pub trait QuickTranslateEvents: Send + Sync {
     /// Deliver the trimmed clipboard text a quick-translate read produced;
-    /// the core emits it only from `chord_key_down` or `quick_translate_now`
-    /// (CONTRACT section 7, ADR-010).
+    /// the core emits it only from a chord's deferred `chord_clipboard_read`
+    /// or from `quick_translate_now` (CONTRACT section 7, ADR-010). A chord
+    /// delivers on the async context that awaits the read (the FFI bridge's
+    /// runtime thread), `quick_translate_now` on the calling thread; under
+    /// the callback rule the implementation returns at once.
     fn on_quick_translate_text(&self, text: String);
 }
 
@@ -102,6 +106,7 @@ pub trait CoreEvents: Send + Sync {
 /// section 7); the core calls `read_text` only after an explicit chord or
 /// `quick_translate_now` (ADR-010). An implementation whose OS read fails
 /// returns the empty string, which the core treats as an empty clipboard.
+#[cfg_attr(feature = "ffi", uniffi::export(rust, foreign))]
 pub trait Clipboard: Send + Sync {
     fn read_text(&self) -> String;
 }

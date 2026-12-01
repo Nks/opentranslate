@@ -5,27 +5,31 @@
 //! `rust/research/ipc-documents.md` sections 1 to 6 and `rust/CONTRACT.md` 3.5.
 //! The native open dialog and the Finder reveal are UI-side: select answers
 //! with what the chosen file is, reveal answers with the last output path.
-//! The allowlist selection and the last output path live as this object's
-//! state; every state write happens after the last await, so a dropped
-//! future leaves neither half-updated nor behind (CONTRACT section 5).
+//! File screening, reading and output writing run on the blocking pool
+//! (`crate::core::blocking`); the allowlist selection and the last output
+//! path live as this object's state, and every state write happens after
+//! the last await, so a dropped future leaves neither half-updated nor
+//! behind (CONTRACT section 5).
 
 use std::sync::Arc;
 use std::sync::MutexGuard;
 use std::sync::PoisonError;
 
 use crate::core::Core;
+use crate::core::blocking::run_on_blocking;
 use crate::core::document_payload::{assert_translate_payload, is_valid_file_path};
+use crate::core::document_service::{
+    internal_app_error, provider_document_input, resolve_formats, same_adapter, status_message,
+    to_document_error,
+};
 use crate::document_layer::output_name::build_output_filename;
 use crate::document_layer::output_write::write_document_atomically;
 use crate::document_layer::screening::{inspect_source_document, load_source_document};
-use crate::error::{CoreError, ErrorCategory};
-use crate::http::app_message_error;
-use crate::providers::{DocumentTranslationInput, TranslationProvider};
+use crate::error::CoreError;
+use crate::providers::TranslationProvider;
 use crate::types::documents::{
-    DocumentPickResponse, DocumentSourceLanguage, DocumentStatus, DocumentTranslateRequest,
-    DocumentTranslateResponse,
+    DocumentPickResponse, DocumentStatus, DocumentTranslateRequest, DocumentTranslateResponse,
 };
-use crate::types::translation::SourceLanguageSelection;
 
 const NO_PROVIDER_MESSAGE: &str = "No provider selected";
 const UNSUPPORTED_MESSAGE: &str = "Document translation not supported by this provider";
@@ -37,7 +41,6 @@ const PROVIDER_CHANGED_SINCE_SELECT: &str = "document:translate: the provider ch
 const PROVIDER_CHANGED_DURING_CHECK: &str = "document:select: the provider changed while the file was being checked \u{2014} Select the file again.";
 const NOTHING_TO_REVEAL_MESSAGE: &str = "document:reveal: no translated file to show yet";
 const NO_ACTIVE_ADAPTER_MESSAGE: &str = "no active provider adapter";
-const UNEXPECTED_FAILURE_MESSAGE: &str = "document: translation failed unexpectedly";
 
 pub(crate) struct DocumentSelection {
     pub(crate) file_path: String,
@@ -67,9 +70,10 @@ impl Core {
     }
 
     /// `document:pick` and `document:drop` share this half: the post-dialog
-    /// selection. One fresh formats probe, full file screening, and only then
-    /// the allowlist write; a failed select keeps the previous selection, and
-    /// a provider swap while the file was being checked rejects the pick.
+    /// selection. One fresh formats probe, full file screening on the
+    /// blocking pool, and only then the allowlist write; a failed select
+    /// keeps the previous selection, and a provider swap while the file was
+    /// being checked rejects the pick.
     ///
     /// # Errors
     /// Screening, formats and provider-change errors per CONTRACT 6.4
@@ -83,7 +87,10 @@ impl Core {
             return Err(internal_app_error(NO_ACTIVE_ADAPTER_MESSAGE));
         };
         let formats = resolve_formats(active).await.map_err(to_document_error)?;
-        let document = inspect_source_document(&file_path, &formats).map_err(to_document_error)?;
+        let screening_path = file_path.clone();
+        let screened =
+            run_on_blocking(move || inspect_source_document(&screening_path, &formats)).await?;
+        let document = screened.map_err(to_document_error)?;
         if !same_adapter(adapter.as_ref(), self.current_adapter().as_ref()) {
             return Err(internal_app_error(PROVIDER_CHANGED_DURING_CHECK));
         }
@@ -118,8 +125,9 @@ impl Core {
     /// `document:translate`: payload value rules first, then the allowlist
     /// (path-string equality against the latest selection plus adapter
     /// identity), then a fresh formats probe, a re-screening re-read of the
-    /// file, the upload and download, the atomic output write, and only on
-    /// success the recorded last output path.
+    /// file on the blocking pool, the upload and download, the atomic output
+    /// write on the blocking pool, and only on success the recorded last
+    /// output path.
     ///
     /// # Errors
     /// Every CONTRACT 6.4 group D translate error; adapter and file errors
@@ -167,14 +175,21 @@ impl Core {
             return Err(internal_app_error(NO_ACTIVE_ADAPTER_MESSAGE));
         };
         let formats = resolve_formats(&adapter).await?;
-        let loaded = load_source_document(&request.file_path, &formats)?;
+        let load_path = request.file_path.clone();
+        let loaded = run_on_blocking(move || load_source_document(&load_path, &formats)).await??;
         let source_path = loaded.document.path;
         let file_name = loaded.document.file_name;
         let translated = adapter
             .translate_document(provider_document_input(request, file_name, loaded.content))
             .await?;
         let output_path = build_output_filename(&source_path, &request.target_language);
-        write_document_atomically(&output_path, &translated.content, self.ids.as_ref())?;
+        let write_path = output_path.clone();
+        let write_content = translated.content;
+        let ids = Arc::clone(&self.ids);
+        run_on_blocking(move || {
+            write_document_atomically(&write_path, &write_content, ids.as_ref())
+        })
+        .await??;
         *self.lock_last_output() = Some(output_path.clone());
         Ok(DocumentTranslateResponse {
             output_path,
@@ -192,97 +207,5 @@ impl Core {
         self.document_last_output
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-    }
-}
-
-async fn resolve_formats(adapter: &Arc<dyn TranslationProvider>) -> Result<Vec<String>, CoreError> {
-    let formats = adapter.get_supported_document_formats().await?;
-    if formats.is_empty() {
-        return Err(unsupported_provider(adapter.id()));
-    }
-    Ok(formats)
-}
-
-fn provider_document_input(
-    request: &DocumentTranslateRequest,
-    file_name: String,
-    content: Vec<u8>,
-) -> DocumentTranslationInput {
-    DocumentTranslationInput {
-        file_name,
-        content,
-        source: match &request.source_language {
-            DocumentSourceLanguage::Auto(_) => SourceLanguageSelection::Auto,
-            DocumentSourceLanguage::Explicit(explicit) => SourceLanguageSelection::Explicit {
-                code: explicit.code.clone(),
-            },
-        },
-        target_language: request.target_language.clone(),
-    }
-}
-
-fn same_adapter(
-    left: Option<&Arc<dyn TranslationProvider>>,
-    right: Option<&Arc<dyn TranslationProvider>>,
-) -> bool {
-    match (left, right) {
-        (Some(left), Some(right)) => Arc::ptr_eq(left, right),
-        (None, None) => true,
-        _ => false,
-    }
-}
-
-fn to_document_error(error: CoreError) -> CoreError {
-    match error {
-        CoreError::Unknown(_) => internal_app_error(UNEXPECTED_FAILURE_MESSAGE),
-        categorized => categorized,
-    }
-}
-
-fn status_message(supported: bool, formats: Vec<String>, message: &str) -> DocumentStatus {
-    DocumentStatus {
-        supported,
-        formats,
-        message: message.to_owned(),
-    }
-}
-
-fn internal_app_error(message: &str) -> CoreError {
-    app_message_error(ErrorCategory::InternalAppError, message)
-}
-
-fn unsupported_provider(adapter_id: &str) -> CoreError {
-    app_message_error(
-        ErrorCategory::UnsupportedDocumentType,
-        &format!("provider \"{adapter_id}\" does not support document translation"),
-    )
-}
-
-#[cfg(test)]
-mod tests {
-    use super::to_document_error;
-    use crate::error::{CoreError, ErrorCategory, ErrorParts};
-
-    #[test]
-    fn an_uncategorized_failure_answers_the_unexpected_text_only() {
-        let raw = CoreError::Unknown(ErrorParts::with_detail(
-            "TypeError",
-            "cannot read properties",
-            "",
-            "cannot read properties",
-        ));
-        let mapped = to_document_error(raw);
-        assert_eq!(mapped.category(), ErrorCategory::InternalAppError);
-        assert_eq!(
-            mapped.parts().message,
-            "document: translation failed unexpectedly"
-        );
-        assert_eq!(mapped.parts().app_text, mapped.parts().message);
-        assert_eq!(mapped.parts().detail, None);
-        let categorized = CoreError::RateLimited(ErrorParts::app(
-            "AppError",
-            "libretranslate: http 429 \u{2014} Too Many Requests",
-        ));
-        assert_eq!(to_document_error(categorized.clone()), categorized);
     }
 }

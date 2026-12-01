@@ -1,5 +1,6 @@
 #![allow(dead_code)]
 
+use std::collections::VecDeque;
 use std::env;
 use std::fs;
 use std::path::Path;
@@ -10,8 +11,11 @@ use std::sync::Mutex;
 use std::sync::PoisonError;
 use std::sync::atomic::AtomicU32;
 use std::sync::atomic::Ordering;
+use std::sync::mpsc;
 
+use opentranslate_core::Clipboard;
 use opentranslate_core::CoreEvents;
+use opentranslate_core::QuickTranslateEvents;
 use opentranslate_core::types::translation::SourceLanguageSelection;
 use opentranslate_ffi::CoreObject;
 use opentranslate_ffi::records::FfiTranslationInput;
@@ -81,6 +85,58 @@ impl CoreEvents for EventRecorder {
 
     fn apply_close_behavior(&self, behavior: String) {
         self.push(format!("close {behavior}"));
+    }
+}
+
+pub struct ScriptedClipboard {
+    queue: Mutex<VecDeque<String>>,
+    reads: Mutex<usize>,
+}
+
+impl ScriptedClipboard {
+    pub fn new(texts: &[&str]) -> Self {
+        Self {
+            queue: Mutex::new(texts.iter().map(|text| (*text).to_owned()).collect()),
+            reads: Mutex::new(0),
+        }
+    }
+
+    pub fn reads(&self) -> usize {
+        *self.reads.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+impl Clipboard for ScriptedClipboard {
+    fn read_text(&self) -> String {
+        *self.reads.lock().unwrap_or_else(PoisonError::into_inner) += 1;
+        self.queue
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .pop_front()
+            .unwrap_or_default()
+    }
+}
+
+pub struct TranslateTextSink {
+    sender: Mutex<mpsc::Sender<String>>,
+}
+
+impl TranslateTextSink {
+    pub fn pair() -> (mpsc::Receiver<String>, Arc<Self>) {
+        let (sender, receiver) = mpsc::channel();
+        (
+            receiver,
+            Arc::new(Self {
+                sender: Mutex::new(sender),
+            }),
+        )
+    }
+}
+
+impl QuickTranslateEvents for TranslateTextSink {
+    fn on_quick_translate_text(&self, text: String) {
+        let sender = self.sender.lock().unwrap_or_else(PoisonError::into_inner);
+        let _ = sender.send(text);
     }
 }
 

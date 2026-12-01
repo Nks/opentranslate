@@ -3,6 +3,7 @@ uniffi::setup_scaffolding!();
 mod convert;
 mod deps;
 mod object;
+mod quick_translate;
 pub mod records;
 mod runtime;
 
