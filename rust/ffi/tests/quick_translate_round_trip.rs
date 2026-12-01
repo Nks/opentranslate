@@ -1,6 +1,7 @@
 mod ffi_support;
 
 use std::fs;
+use std::os::unix::fs::PermissionsExt;
 use std::sync::Arc;
 use std::thread::sleep;
 use std::time::Duration;
@@ -172,5 +173,52 @@ fn settings_write_block_round_trips_the_read_only_state() {
     assert_eq!(
         parts.message,
         "Settings can't be saved: they were written by a newer version of OpenTranslate. schemaVersion 2"
+    );
+    assert_eq!(block.app_text, parts.app_text);
+    assert_eq!(block.message, parts.message);
+}
+
+#[test]
+fn unreadable_write_block_exports_the_refused_write_texts() {
+    let recorder = Arc::new(EventRecorder::default());
+    let (temp, core) = open_core("write-block-unreadable", Arc::clone(&recorder));
+    let runtime = tokio::runtime::Runtime::new().expect("runtime for the async surface");
+    runtime
+        .block_on(core.settings_update(FfiSettingsPatch {
+            app: Some(r#"{"debounceMs":600}"#.to_owned()),
+            providers: None,
+        }))
+        .expect("written");
+    drop(core);
+
+    let file = temp.path().join("settings.json");
+    fs::set_permissions(&file, fs::Permissions::from_mode(0o000))
+        .expect("the settings file becomes unreadable");
+
+    let reopened =
+        CoreObject::new_with_test_vault(temp.path_text(), recorder).expect("core reopened");
+    runtime
+        .block_on(reopened.settings_get())
+        .expect("an unreadable file still answers with defaults");
+    let block = reopened
+        .settings_write_block()
+        .expect("the unreadable read puts the store read-only");
+    assert_eq!(block.reason, FfiSettingsWriteReason::Unreadable);
+    assert_eq!(block.path, file.to_string_lossy());
+
+    let error = runtime
+        .block_on(reopened.settings_update(FfiSettingsPatch {
+            app: Some(r#"{"debounceMs":700}"#.to_owned()),
+            providers: None,
+        }))
+        .expect_err("writes stay refused");
+    let CoreError::InternalAppError(parts) = &error else {
+        panic!("internal app error expected, got {error:?}");
+    };
+    assert_eq!(block.app_text, parts.app_text);
+    assert_eq!(block.message, parts.message);
+    assert_eq!(
+        block.message,
+        format!("{} {}", block.app_text, block.detail)
     );
 }

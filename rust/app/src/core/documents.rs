@@ -88,8 +88,9 @@ impl Core {
         };
         let formats = resolve_formats(active).await.map_err(to_document_error)?;
         let screening_path = file_path.clone();
-        let screened =
-            run_on_blocking(move || inspect_source_document(&screening_path, &formats)).await?;
+        let screened = run_on_blocking(move || inspect_source_document(&screening_path, &formats))
+            .await
+            .map_err(to_document_error)?;
         let document = screened.map_err(to_document_error)?;
         if !same_adapter(adapter.as_ref(), self.current_adapter().as_ref()) {
             return Err(internal_app_error(PROVIDER_CHANGED_DURING_CHECK));
@@ -207,5 +208,27 @@ impl Core {
         self.document_last_output
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::core::blocking::run_on_blocking;
+    use crate::core::document_service::to_document_error;
+    use crate::error::{CoreError, ErrorCategory};
+
+    #[tokio::test]
+    async fn a_panicking_screening_task_joins_as_a_document_error() {
+        let joined: Result<i32, CoreError> =
+            run_on_blocking(|| -> i32 { panic!("the screening task panicked") }).await;
+        let Err(mapped) = joined.map_err(to_document_error) else {
+            panic!("a panicking blocking task must not join as Ok");
+        };
+        assert_eq!(mapped.category(), ErrorCategory::InternalAppError);
+        assert_eq!(
+            mapped.parts().message,
+            "document: translation failed unexpectedly"
+        );
+        assert_eq!(mapped.parts().detail, None);
     }
 }

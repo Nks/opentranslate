@@ -2,6 +2,10 @@ import XCTest
 
 @MainActor
 final class SettingsWriteBlockNoteTests: XCTestCase {
+    private let unreadableAppText = "Settings can't be saved: the settings file could not be read."
+    private let newerVersionAppText =
+        "Settings can't be saved: they were written by a newer version of OpenTranslate."
+
     private func makeBridge(core: FakeCore) -> SettingsDataBridge {
         SettingsDataBridge(
             core: core,
@@ -11,45 +15,46 @@ final class SettingsWriteBlockNoteTests: XCTestCase {
     }
 
     private func unreadableBlock() -> SettingsWriteBlock {
-        SettingsWriteBlock(
+        let detail = "/data/settings.json: PermissionDenied"
+        return SettingsWriteBlock(
             reason: .unreadable,
             path: "/data/settings.json",
-            detail: "/data/settings.json: PermissionDenied"
+            detail: detail,
+            appText: unreadableAppText,
+            message: "\(unreadableAppText) \(detail)"
         )
     }
 
     private func newerVersionBlock() -> SettingsWriteBlock {
-        SettingsWriteBlock(
+        let detail = "schemaVersion 2"
+        return SettingsWriteBlock(
             reason: .newerVersion,
             path: "/data/settings.json",
-            detail: "schemaVersion 2"
+            detail: detail,
+            appText: newerVersionAppText,
+            message: "\(newerVersionAppText) \(detail)"
         )
     }
 
     func testUnreadableBlockShowsNoteAtOnce() {
         let core = FakeCore()
-        core.settingsWriteBlockValue = unreadableBlock()
+        let block = unreadableBlock()
+        core.settingsWriteBlockValue = block
         let bridge = makeBridge(core: core)
         bridge.syncReadOnlyNote()
         XCTAssertTrue(bridge.isReadOnly)
-        XCTAssertEqual(
-            bridge.readOnlyNote,
-            "Settings can't be saved: the settings file could not be read. "
-                + "/data/settings.json: PermissionDenied"
-        )
+        XCTAssertEqual(bridge.readOnlyNote, block.message)
         XCTAssertEqual(core.settingsPatches.count, 0)
     }
 
     func testNewerVersionBlockShowsItsOwnNote() {
         let core = FakeCore()
-        core.settingsWriteBlockValue = newerVersionBlock()
+        let block = newerVersionBlock()
+        core.settingsWriteBlockValue = block
         let bridge = makeBridge(core: core)
         bridge.syncReadOnlyNote()
-        XCTAssertEqual(
-            bridge.readOnlyNote,
-            "Settings can't be saved: they were written by a newer version of OpenTranslate. "
-                + "schemaVersion 2"
-        )
+        XCTAssertEqual(bridge.readOnlyNote, block.message)
+        XCTAssertNotEqual(bridge.readOnlyNote, unreadableBlock().message)
     }
 
     func testOpenTimeNoteMatchesTheNoteASaveRefusalShows() async {
@@ -71,15 +76,12 @@ final class SettingsWriteBlockNoteTests: XCTestCase {
         let bridge = makeBridge(core: core)
         await bridge.loadIfNeeded()
         XCTAssertNil(bridge.readOnlyNote)
-        core.settingsWriteBlockValue = newerVersionBlock()
+        let block = newerVersionBlock()
+        core.settingsWriteBlockValue = block
         bridge.markStale()
         await bridge.loadIfNeeded()
         XCTAssertTrue(bridge.isReadOnly)
-        XCTAssertTrue(
-            bridge.readOnlyNote?.hasPrefix(
-                "Settings can't be saved: they were written by a newer version of OpenTranslate."
-            ) ?? false
-        )
+        XCTAssertEqual(bridge.readOnlyNote, block.message)
     }
 
     func testNoBlockClearsAStaleNote() {
@@ -113,39 +115,33 @@ final class SettingsWriteBlockNoteTests: XCTestCase {
     }
 
     func testNoteSentencesAreTheCoreAuthoredTexts() {
-        XCTAssertEqual(
-            SettingsWriteNote.unreadableAppText,
-            "Settings can't be saved: the settings file could not be read."
+        let core = FakeCore()
+        let block = SettingsWriteBlock(
+            reason: .unreadable,
+            path: "/data/settings.json",
+            detail: "core detail",
+            appText: "core app text",
+            message: "core composed message"
         )
-        XCTAssertEqual(
-            SettingsWriteNote.newerVersionAppText,
-            "Settings can't be saved: they were written by a newer version of OpenTranslate."
-        )
+        core.settingsWriteBlockValue = block
+        let bridge = makeBridge(core: core)
+        bridge.syncReadOnlyNote()
+        XCTAssertEqual(bridge.readOnlyNote, block.message)
     }
 
-    func testWriteBlockCarriesOnlyKindPathAndDetailSoTheDetailIsAppended() {
-        let block = SettingsWriteBlock(
-            reason: .newerVersion,
-            path: "/data/settings.json",
-            detail: "schemaVersion 2"
-        )
-        XCTAssertEqual(
-            SettingsWriteNote.text(for: block),
-            SettingsWriteNote.newerVersionAppText + " " + block.detail
-        )
+    func testNoteShowsTheRecordMessageAsTheCoreComposedIt() {
+        let core = FakeCore()
+        let block = newerVersionBlock()
+        core.settingsWriteBlockValue = block
+        let bridge = makeBridge(core: core)
+        bridge.syncReadOnlyNote()
+        XCTAssertEqual(bridge.readOnlyNote, "\(block.appText) \(block.detail)")
+        XCTAssertEqual(bridge.readOnlyNote, block.message)
     }
 
     func testNoteTextComesFromTheCoreBlock() {
-        XCTAssertEqual(
-            SettingsWriteNote.text(for: unreadableBlock()),
-            "Settings can't be saved: the settings file could not be read. "
-                + "/data/settings.json: PermissionDenied"
-        )
-        XCTAssertTrue(
-            SettingsWriteNote.isWriteBlock(
-                "Settings can't be saved: they were written by a newer version of OpenTranslate."
-            )
-        )
+        XCTAssertTrue(SettingsWriteNote.isWriteBlock(unreadableBlock().appText))
+        XCTAssertTrue(SettingsWriteNote.isWriteBlock(newerVersionBlock().appText))
         XCTAssertFalse(SettingsWriteNote.isWriteBlock("Invalid settings update at app.debounceMs: "))
     }
 }

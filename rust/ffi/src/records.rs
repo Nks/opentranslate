@@ -233,4 +233,6 @@ pub struct FfiSettingsWriteBlock {
     pub reason: FfiSettingsWriteReason,
     pub path: String,
     pub detail: String,
+    pub app_text: String,
+    pub message: String,
 }

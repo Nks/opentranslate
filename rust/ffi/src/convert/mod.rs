@@ -1,7 +1,7 @@
 mod documents;
 
 use opentranslate_core::error::{CoreError, ErrorParts};
-use opentranslate_core::settings::{SettingsWriteBlock, SettingsWriteReason};
+use opentranslate_core::settings::{SettingsWriteBlock, SettingsWriteReason, block_texts};
 use opentranslate_core::types::history::{
     HistoryAddRequest, HistoryDeleteRequest, HistoryEntry, HistoryListRequest,
     HistorySearchRequest, HistoryToggleRequest,
@@ -279,6 +279,7 @@ impl From<FfiSecretsTestRequest> for SecretsTestRequest {
 
 impl From<SettingsWriteBlock> for FfiSettingsWriteBlock {
     fn from(block: SettingsWriteBlock) -> Self {
+        let (app_text, message) = block_texts(&block);
         Self {
             reason: match block.reason {
                 SettingsWriteReason::Unreadable => FfiSettingsWriteReason::Unreadable,
@@ -286,6 +287,8 @@ impl From<SettingsWriteBlock> for FfiSettingsWriteBlock {
             },
             path: block.path,
             detail: block.detail,
+            app_text: app_text.to_owned(),
+            message,
         }
     }
 }

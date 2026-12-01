@@ -22,4 +22,4 @@ pub use crate::deps::{Clock, DataDir, PathDataDir};
 pub use accelerator::SettingsPlatform;
 pub use pick_file::pick_credentials_file;
 pub use store::SettingsStore;
-pub use write_block::{SettingsWriteBlock, SettingsWriteReason};
+pub use write_block::{SettingsWriteBlock, SettingsWriteReason, block_texts};

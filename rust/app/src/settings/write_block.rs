@@ -46,12 +46,19 @@ pub(crate) fn newer_version_block(path: &Path, version: f64) -> SettingsWriteBlo
     }
 }
 
-pub(crate) fn block_error(block: &SettingsWriteBlock) -> CoreError {
+/// The app text for the block's reason plus the composed message, in that
+/// order; `block_error` and the FFI record both render from here.
+#[must_use]
+pub fn block_texts(block: &SettingsWriteBlock) -> (&'static str, String) {
     let app_text = match block.reason {
         SettingsWriteReason::Unreadable => UNREADABLE_APP_TEXT,
         SettingsWriteReason::NewerVersion => NEWER_APP_TEXT,
     };
-    let message = format!("{} {}", app_text, block.detail);
+    (app_text, format!("{} {}", app_text, block.detail))
+}
+
+pub(crate) fn block_error(block: &SettingsWriteBlock) -> CoreError {
+    let (app_text, message) = block_texts(block);
     CoreError::InternalAppError(ErrorParts::with_detail(
         "AppError",
         &message,

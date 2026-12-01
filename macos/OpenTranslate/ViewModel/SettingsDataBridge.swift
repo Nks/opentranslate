@@ -73,7 +73,7 @@ final class SettingsDataBridge: CloseBehaviorPersisting {
 
     func syncReadOnlyNote() {
         if let block = core.settingsWriteBlock() {
-            readOnlyNote = SettingsWriteNote.text(for: block)
+            readOnlyNote = block.message
         } else {
             readOnlyNote = nil
         }
