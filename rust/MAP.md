@@ -197,6 +197,15 @@ Native look (owner S22, S23, 2026-12-01; rule R18): both apps follow their platf
 
 | platform | screen | today's text | native text | why |
 |---|---|---|---|---|
+| Linux | Shortcuts | `...key combo you want. The chord pattern (same key pressed twice) is fixed.` | `...key combination you want. The shortcut is always the same key pressed twice.` | vendor/web wording; matches the macOS row |
+| Linux | Shortcuts | `(not set - click to record)` | `Click to record` | short native hint; matches macOS |
+| Linux | Shortcuts | `...(Ctrl/⌘/Alt/Shift)` | `Shortcut must include at least one modifier (Win, Ctrl, Alt, or Shift).` | no ⌘ on Linux; uses this app's own Linux display labels |
+| Linux | Shortcuts | `Shortcut cannot be empty. Record a new combo...` | `Shortcut can't be empty. Record a new shortcut or keep the current one.` | matches macOS |
+| Linux | Advanced | `Reset Local Data` | `Reset Settings…` (id kept: `Reset all local data`) | only settings erased; GNOME destructive naming |
+| Linux | Advanced helper | `Clears stored settings and the renderer cache. ...OS keychain...` | `Erases saved settings. Translation history and keys in the keyring are kept.` | no renderer cache; keyring is the Linux keystore |
+| Linux | Advanced dialog | `Reset all local data?` / long body / `Confirm` | `Reset settings?` / `This erases the settings saved on this computer... keyring...` / `Reset Settings` (id `Confirm reset local data`) | same reasons |
+| Linux | Advanced success | title+description pair | one toast `Settings cleared. History and keyring keys were not affected.` | libadwaita 1.1 toasts are title-only (existing MAP row) |
+| Linux | About | `Built with Electron, Nuxt 4, and Nuxt UI.` / no version | `Built with Rust, GTK 4, and libadwaita.` / `Version 0.1.1` | ui-screens.md:205 requires the replacement; native About convention as macOS |
 | Linux | Documents | (none: today's reveal stub never fails visibly) | `translated file has no containing folder` (reveal failure text when the output path has no parent) | new native failure path for Show in folder; app text, not a core error |
 | Linux | History + Documents | back button `Translate`, name `Back to translate` | none; the header close control hides the window | screens are their own windows (macOS 34ca031 made the same call); GNOME closes windows, does not navigate back |
 | Linux | History | `No translation history yet` / `No results for "<q>"` as plain dimmed text | same strings as AdwStatusPage titles | native GNOME empty state; text unchanged |
