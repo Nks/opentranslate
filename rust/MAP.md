@@ -197,6 +197,27 @@ Native look (owner S22, S23, 2026-12-01; rule R18): both apps follow their platf
 
 | platform | screen | today's text | native text | why |
 |---|---|---|---|---|
+| macOS  Shortcuts | `Click the field, then press the key combo you want. The chord pattern (same key pressed twice) is fixed.` | `Click the field, then press the key combination you want. The shortcut is always the same key pressed twice.` | "combo" and "chord pattern" are vendor/web wording; macOS says key combination and states the double press |
+| macOS  Shortcuts | `(not set — click to record)` | `Click to record` | macOS hints are short; no parenthetical sentence |
+| macOS  Shortcuts | `Press shortcut… (Esc to cancel)` | `Type the shortcut… (Esc to cancel)` | recorder fields invite typing (Record Shortcut / Type shortcut) |
+| macOS  Shortcuts | `Shortcut must include at least one modifier (Ctrl/⌘/Alt/Shift)` | `Shortcut must include at least one modifier (⌘, ⌃, ⌥, or ⇧).` | app copy, not core: macOS names modifiers by glyph, Command first |
+| macOS  Shortcuts | `Shortcut cannot be empty. Record a new combo or keep the current one.` | `Shortcut can't be empty. Record a new shortcut or keep the current one.` | contraction; "shortcut" not "combo" |
+| macOS  Advanced | `Reset Local Data` | `Reset Settings…` | "local data" is not a Mac concept; only settings are erased; ellipsis marks the confirmation |
+| macOS  Advanced | `Clears stored settings and the renderer cache. Translation history and credentials in the OS keychain are not affected.` | `Erases saved settings. Translation history and keys in the Keychain are kept.` | no renderer cache in the native app; Keychain is the macOS name; helper text terse |
+| macOS  Advanced | `Reset all local data?` | `Reset settings?` | same naming |
+| macOS  Advanced | `This will erase stored settings and the renderer cache (cached languages, last-used provider). Translation history and provider credentials in the OS keychain are not affected.` | `This erases the settings saved on this Mac, including cached languages and the last-used provider. Translation history and keys in the Keychain are not affected.` | no renderer cache; Keychain wording |
+| macOS  Advanced | `Confirm` | `Reset Settings` | macOS destructive alerts name the action |
+| macOS  Advanced | `Local data reset` | `Settings reset` | coherence with the renamed action |
+| macOS  Advanced | `Stored settings cleared. History and keychain credentials were not affected.` | `Settings cleared. History and Keychain keys were not affected.` | same |
+| macOS  About | (no version line; `ui-screens.md` BC-3) | `Version` row with the core version | native About convention, allowed by review finding 4 |
+| macOS  About | `License: MIT` | `License` label with value `MIT` | macOS label/value rows |
+| macOS  About | `Built with Electron, Nuxt 4, and Nuxt UI.` | `Built with Swift, SwiftUI, and the OpenTranslate Rust core.` | `ui-screens.md:205` requires the replacement (carried from the prior round) |
+
+Settings windows are non-modal on both platforms (2026-12-01, Linux final read): a Settings save that sends the whole app slice from the snapshot taken at open writes stale values over a selection the main window changed meanwhile. Linux: fixing in qw-rn-gtkset2 round 2 (patch only the changed key). macOS has the same pattern (macos/OpenTranslate/ViewModel/SettingsDataBridge.swift:77-82 `saveAppSlice` sends `SettingsSliceJSON.appSliceJSON(app)`): fix in the next macOS round (patch only the changed key; the shared provider session keeps the selection). In today's app the settings page and the main page never coexist (one page app), so this is new with native windows. Also: Linux toasts set an AdwToast `description` property that does not exist (panic on first toast, merged main window included): fixing in the same Linux round.
+
+FFI follow-up (2026-12-01, macOS settings tabs): the exported SettingsWriteBlock record carries reason, path and detail but not the composed message, so the macOS app keeps one copy of the two core texts pinned by a test; export the message (or the app text) in the next ffi round so the core stays the only author.
+
+macOS Settings tabs, final read (2026-12-01): rule clarified: accessibility identifiers stay today's values on every platform (the cross-platform scenario keys); accessibility labels may follow native wording like visible text, each listed in the wording table. Deliberate difference (ADR-016 class): the macOS recorder accepts Option+letter, which today's Electron recorder ignores because Chromium reports the composed character (for example å). Follow-ups: after a reset the Shortcuts tab keeps showing the old accelerator (reload it); a failed reset closes the native alert where today's dialog stays open; the note test pins Swift literals that match write_block.rs:8-10 today (export the message, FFI follow-up above).
 
 Flaky test (2026-12-01, my gate on b86126a): tests/unit/parity/oracle-bundle.test.ts "removes the boot userData directory on SIGTERM" failed once in the full `pnpm test` run (`SyntaxError: Unexpected end of JSON input` at tests/unit/parity/oracle-lines.ts:53 via oracle-bundle.test.ts:206: an empty stdout read), then passed 5 of 5 runs alone. Load-dependent: the test parses a line before the child wrote one. Fix later: wait for a complete line (or the data_dir side-channel line) before sending SIGTERM.
 
