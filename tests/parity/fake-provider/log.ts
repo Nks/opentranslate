@@ -23,6 +23,7 @@ export type LogEntry = {
   query: LogQuery
   headers: Record<string, string>
   auth: boolean
+  call?: number
 } & RequestBody
 
 export interface LogSnapshot {
@@ -38,6 +39,18 @@ export interface LogToken {
 const settleCapMs: number = 5000
 const settlePollMs: number = 25
 const authNames: string[] = ['key', 'api_key']
+const parityCallHeader: string = 'x-parity-call'
+
+function parityCallOf(req: IncomingMessage): number | null {
+  const raw: string | string[] | undefined = req.headers[parityCallHeader]
+  const text: string | undefined = Array.isArray(raw) ? raw[0] : raw
+
+  if (text === undefined || !/^\d+$/.test(text)) {
+    return null
+  }
+
+  return Number(text)
+}
 
 export function sleep(milliseconds: number): Promise<void> {
   return new Promise<void>((resolve: () => void): void => {
@@ -225,6 +238,7 @@ export async function buildLogEntry(
     ...(contentType === undefined ? {} : { 'content-type': mediaTypeOnly(contentType) }),
     ...(authorization === undefined ? {} : { authorization }),
   }
+  const call: number | null = parityCallOf(req)
 
   return {
     method,
@@ -232,6 +246,7 @@ export async function buildLogEntry(
     query,
     headers,
     auth,
+    ...(call === null ? {} : { call }),
     ...bodyField,
   }
 }

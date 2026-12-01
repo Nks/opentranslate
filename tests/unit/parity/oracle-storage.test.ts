@@ -237,15 +237,15 @@ describe('node oracle storage slice', () => {
   it('answers unwired channels and lines with a not-wired error', async () => {
     resetOracle()
 
-    const providersList = await call(1, 'providers:list', null)
+    const documentStatus = await call(1, 'document:status', null)
 
-    expect(stringField(providersList, 't')).toBe('error')
-    expect(stringField(providersList, 'category')).toBe('unknown')
-    expect(stringField(providersList, 'name')).toBe('Error')
-    expect(stringField(providersList, 'message')).toBe(NOT_WIRED)
-    expect(stringField(providersList, 'app_text')).toBe(NOT_WIRED)
-    expect(providersList.detail).toBeNull()
-    expect(stringField(providersList, 'rendered')).toBe(`[unknown] Error: ${NOT_WIRED}`)
+    expect(stringField(documentStatus, 't')).toBe('error')
+    expect(stringField(documentStatus, 'category')).toBe('unknown')
+    expect(stringField(documentStatus, 'name')).toBe('Error')
+    expect(stringField(documentStatus, 'message')).toBe(NOT_WIRED)
+    expect(stringField(documentStatus, 'app_text')).toBe(NOT_WIRED)
+    expect(documentStatus.detail).toBeNull()
+    expect(stringField(documentStatus, 'rendered')).toBe(`[unknown] Error: ${NOT_WIRED}`)
 
     const endpointOverride = await send({
       t: 'endpoint_override',
@@ -255,13 +255,6 @@ describe('node oracle storage slice', () => {
     expect(stringField(endpointOverride, 't')).toBe('error')
     expect(numberField(endpointOverride, 'id')).toBeNull()
     expect(stringField(endpointOverride, 'message')).toBe(NOT_WIRED)
-
-    const fakeLine = await send({
-      t: 'fake',
-      routes: [],
-    })
-
-    expect(stringField(fakeLine, 'message')).toBe(NOT_WIRED)
   })
 
   it('answers two protocol lines as a child process', async () => {

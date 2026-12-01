@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { createSecretsVault as createRealSecretsVault } from '@electron/services/secrets/vault'
 import type {
   SecretsVault, SecretsVaultInput,
@@ -15,6 +16,20 @@ export interface VaultReadEffectLine {
 }
 
 export type VaultReadReporter = (providerId: string) => void
+
+export interface CallEffects {
+  id: number | null
+  lines: string[]
+}
+
+const callEffects = new AsyncLocalStorage<CallEffects>()
+
+export function runWithCallEffects<T>(
+  effects: CallEffects,
+  task: () => Promise<T>,
+): Promise<T> {
+  return callEffects.run(effects, task)
+}
 
 export function vaultReadEffectLine(id: number | null, providerId: string): string {
   const effect: VaultReadEffectLine = {
@@ -43,16 +58,19 @@ export function instrumentVaultSecretReads(
   }
 }
 
-let currentVaultReadCallId: number | null = null
+function reportVaultRead(providerId: string): void {
+  const effects: CallEffects | undefined = callEffects.getStore()
+  const line: string = vaultReadEffectLine(effects?.id ?? null, providerId)
 
-export function setVaultReadCallId(id: number | null): void {
-  currentVaultReadCallId = id
+  if (effects === undefined) {
+    process.stdout.write(`${line}\n`)
+
+    return
+  }
+
+  effects.lines.push(line)
 }
 
 export function createSecretsVault(input: SecretsVaultInput): SecretsVault {
-  return instrumentVaultSecretReads(createRealSecretsVault(input), (providerId: string): void => {
-    const line: string = vaultReadEffectLine(currentVaultReadCallId, providerId)
-
-    process.stdout.write(`${line}\n`)
-  })
+  return instrumentVaultSecretReads(createRealSecretsVault(input), reportVaultRead)
 }

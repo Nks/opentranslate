@@ -39,6 +39,13 @@ export const NOT_WIRED_MESSAGE: string = 'oracle: not wired yet'
 export const NO_PINNED_CLOCK_MESSAGE: string = 'oracle: no pinned clock'
 export const NO_PINNED_UUID_MESSAGE: string = 'oracle: no pinned uuid'
 export const VAULT_AFTER_BOOT_MESSAGE: string = 'oracle: vault_encrypt_available after boot'
+export const FAKE_SERVER_MISSING_MESSAGE: string = 'oracle: fake provider script not found'
+export const FAKE_PORT_MESSAGE: string = 'oracle: fake provider did not report a port'
+export const FAKE_ROUTES_MESSAGE: string = 'oracle: fake routes rejected'
+export const FAKE_LOG_MESSAGE: string = 'oracle: fake provider log is unreadable'
+export const OUTBOUND_BLOCKED_MESSAGE_PREFIX: string = 'oracle: outbound request blocked'
+export const PARITY_CALL_HEADER: string = 'x-parity-call'
+export const PARITY_CALL_FIELD: string = 'call'
 
 const APP_TEXT_TEMPLATES: readonly string[] = [
   'Invalid settings update at ',
@@ -197,4 +204,34 @@ export function dumpLine(id: number | null, what: string, data: unknown): string
   }
 
   return JSON.stringify(line)
+}
+
+export function blockedOutboundError(host: string): Error {
+  return new Error(`${OUTBOUND_BLOCKED_MESSAGE_PREFIX}: ${host}`)
+}
+
+export function httpEffectLine(fallbackId: number | null, entry: unknown): string | null {
+  if (!isRecord(entry)) {
+    return null
+  }
+
+  const rest: Record<string, unknown> = {}
+
+  for (const name of Object.keys(entry)) {
+    if (name !== PARITY_CALL_FIELD) {
+      rest[name] = entry[name]
+    }
+  }
+
+  const call: number | null = readNumber(entry[PARITY_CALL_FIELD])
+
+  return JSON.stringify({
+    t: 'http',
+    id: call ?? fallbackId,
+    ...rest,
+  })
+}
+
+export function joinLines(lines: string[]): string {
+  return lines.join('\n')
 }
