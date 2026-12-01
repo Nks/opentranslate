@@ -197,6 +197,14 @@ Native look (owner S22, S23, 2026-12-01; rule R18): both apps follow their platf
 
 | platform | screen | today's text | native text | why |
 |---|---|---|---|---|
+| Linux | History + Documents | back button `Translate`, name `Back to translate` | none; the header close control hides the window | screens are their own windows (macOS 34ca031 made the same call); GNOME closes windows, does not navigate back |
+| Linux | History | `No translation history yet` / `No results for "<q>"` as plain dimmed text | same strings as AdwStatusPage titles | native GNOME empty state; text unchanged |
+| Linux | History | `Clear All`, red ghost | same text, `flat` + `destructive-action` | GNOME destructive styling |
+| Linux | History + Documents | error text carries the preload prefix (`[history:list] ...`) | core message without a channel prefix | no IPC layer exists; same difference already recorded in MAP.md for the merged main window/Settings |
+| Linux | Documents | `Show in folder` calls Electron `showItemInFolder` | same button text; opens the containing folder via `gio::AppInfo::launch_default_for_uri` on the folder URI | the GTK/GIO equivalent at the GTK 4.6 floor |
+| Linux | Documents | reveal failures beyond "no output yet" not observable (Electron stub) | a launcher failure shows the error panel with category `Unknown error` and the launcher text | honest native failure path; core texts unchanged |
+| Linux | Documents | capability message + format badges inline | supported: same message + badges; unsupported: same message as an AdwStatusPage title | R18 native look; no text changed |
+| Linux | Main header | nav links `History`, `Documents`, `Settings` (routes) | same labels as header-bar buttons | same window decision as macOS; Settings also reachable when providers are configured |
 | macOS | Menu bar icon | `trayTemplate@2x.png` custom template image | SF Symbol `character.bubble`, label "OpenTranslate Desktop" | no asset pipeline in macos/; native symbol; today's tooltip text kept as the accessibility label |
 | macOS | Tray click | click/double-click → focus main window | click opens the menu | macOS menu bar items open their menu on click |
 | macOS | Close ask title | "Hide to tray or quit?" | "Hide to menu bar or quit?" | platform wording |
