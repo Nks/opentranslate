@@ -56,7 +56,7 @@
 | W1 | qw-rn-workspace(2) | rn/workspace | cargo workspace skeleton | committed 57c5291: gates green at adddf40 (fmt, clippy, 3 tests); stand-in review fixed; Opus final review MERGE. Follow-ups in MAP (RN-05b, RN-20, RN-21) |
 | O2 | qw-rn-fake(2,3) | rn/fake | fake provider (ADR-013) | committed (gates green at b3ed898, Opus re-review MERGE). Follow-ups for the harness tasks: an abandoned upload leaves a null slot that hides later log entries until `__reset` (log.ts:76); a throw in buildLogEntry would leave `pending` raised (server.ts:128, unreachable today) |
 | O1 | qw-rn-oracle(2) | rn/oracle | oracle: storage channels | committed 69bfe1a (gates green at bc769b8; Opus final review MERGE) |
-| O3a | qw-rn-oracle3a | rn/oracle3a | oracle follow-ups: no silent real uuid/clock, late vault line error, history dump tie-break, eslint ignores .worktrees | running since 19:36 |
+| O3a | qw-rn-oracle3a(2) | rn/oracle3a | oracle follow-ups | committed (gates green at b42452b: 124 files, 1168 passed; Opus final MERGE). For O3b: a lock left by a killed test worker blocks later runs 360 s (no pid or age); same-process re-acquire stalls the event loop; cases that may quarantine a corrupt settings file must pin a clock (store.ts:226 swallows the clock error) |
 | O3b | - | - | oracle provider/translation channels through the fake provider, start/wait lines for overlapping cancel (brief ready: scratchpad task-oracle3.txt, minus the follow-ups) | waits on O3a |
 | E1 | qw-rn-errors(2,3) | rn/errors | layer-1 port of shared/errors/ (rust/errors-rs) | committed 349736f: all ten gates exit 0 at 846ecab (fmt, clippy, cargo test, rust-anything build/diff 790/790/gate with 51 fresh + 150 perturbed, pnpm install/lint/typecheck/test 115 files 1107 passed) |
 | T1 | qw-rn-types(2-6) | rn/types | rust/app DTO types + CoreError | committed (gates green at 69160bd: app 78, settings_file 3; Opus third read MERGE) |
@@ -66,6 +66,7 @@
 | C2 | qw-rn-settings | rn/settings | core settings store (RN-11) in rust/app | running since 19:30 |
 | C3 | qw-rn-history | rn/history | core history store (RN-13), rusqlite | running since 19:30 |
 | W2 | qw-rn-wire | rn/wire | spike: joining unit crates to rust/app | done: tool commands do not fit; manual fold (ADR-015, 725fcb1) |
+| F2 | qw-rn-fold(2) | rn/fold | fold errors, shortcuts, docformats ports into rust/app/src/ported with 1878 recorded cases replayed as Rust tests (ADR-015) | run 1 ended on a plan line with no gate; my gates: fmt 1, clippy 53 errors (pedantic), replay tests do not compile. Round 2 qw-rn-fold2 since 20:00 |
 
 Worktrees: `.worktrees/rn-<slug>` (self-ignoring `.worktrees/.gitignore`), all at c37fa58. Briefs and outputs: session scratchpad, `prompt-rn-<slug>.txt`, `rn-<slug>.*`. Launched 16:18; stall watcher `status.py --until-attention qw-rn-` in the background.
 
@@ -104,3 +105,4 @@ Worktrees: `.worktrees/rn-<slug>` (self-ignoring `.worktrees/.gitignore`), all a
 - 2026-11-30 19:10: qw-rn-oracle2 wrote a scratch repro under the Mac /tmp (outside its allowed paths; it moved it to the Trash itself) and attempted two writes at a mistyped path that left nothing on disk. Cause: debugging a spawn hang locally in files. Standing fix: briefs repeat that scratch files live only on the test host.
 - 2026-11-30 19:40: the integration lint ran out of heap (exit 134) because I synced the main checkout, whose .worktrees/ holds every worker tree. Standing fix: integration gates run from a clean `git worktree` of the head; ESLint ignores .worktrees/ (O3a).
 - 2026-11-30 20:00: the wiring spike could not delete its 573 MB throwaway copy on the test host because the host has no `trash` and briefs allowed only `trash`. I removed it by literal path. Standing fix: briefs allow `rm -rf` on the literal path inside the worker's own lane on the test host; `trash` stays the rule on the Mac.
+- 2026-11-30 19:58: qw-rn-fold ended on "gates start once it completes" and reported no gate (second time a run stopped on a plan line, after qw-rn-devimage). Standing fix: briefs state that a report without the gate exit lines at 0 is a failed run.
