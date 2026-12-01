@@ -1,0 +1,81 @@
+{"fn":"normalizeDocumentExtension","args":[".PDF"]}
+{"fn":"normalizeDocumentExtension","args":["pdf"]}
+{"fn":"normalizeDocumentExtension","args":["  .txt "]}
+{"fn":"normalizeDocumentExtension","args":["docx"]}
+{"fn":"normalizeDocumentExtension","args":[".DOCX "]}
+{"fn":"normalizeDocumentExtension","args":["   .PDF   "]}
+{"fn":"normalizeDocumentExtension","args":[""]}
+{"fn":"normalizeDocumentExtension","args":[" "]}
+{"fn":"normalizeDocumentExtension","args":["."]}
+{"fn":"normalizeDocumentExtension","args":[".."]}
+{"fn":"normalizeDocumentExtension","args":["../etc"]}
+{"fn":"normalizeDocumentExtension","args":[".tar.gz"]}
+{"fn":"normalizeDocumentExtension","args":["archive.TAR.GZ"]}
+{"fn":"normalizeDocumentExtension","args":["data.tar.gz"]}
+{"fn":"normalizeDocumentExtension","args":["backup.TAR.BZ2"]}
+{"fn":"normalizeDocumentExtension","args":["Makefile"]}
+{"fn":"normalizeDocumentExtension","args":["LICENSE"]}
+{"fn":"normalizeDocumentExtension","args":["notes"]}
+{"fn":"normalizeDocumentExtension","args":["v1.2"]}
+{"fn":"normalizeDocumentExtension","args":["report.PDF"]}
+{"fn":"normalizeDocumentExtension","args":["notes.DOCX"]}
+{"fn":"normalizeDocumentExtension","args":["sheet.XLSX"]}
+{"fn":"normalizeDocumentExtension","args":["deck.PPTx"]}
+{"fn":"normalizeDocumentExtension","args":["paper.odt"]}
+{"fn":"normalizeDocumentExtension","args":["PAGE.HTML"]}
+{"fn":"normalizeDocumentExtension","args":["readme.MD"]}
+{"fn":"normalizeDocumentExtension","args":["file.TXt"]}
+{"fn":"normalizeDocumentExtension","args":["file."]}
+{"fn":"normalizeDocumentExtension","args":["report.pdf."]}
+{"fn":"normalizeDocumentExtension","args":["x."]}
+{"fn":"normalizeDocumentExtension","args":[".pdf."]}
+{"fn":"normalizeDocumentExtension","args":["PDF."]}
+{"fn":"normalizeDocumentExtension","args":["report.pdf"]}
+{"fn":"normalizeDocumentExtension","args":["my file.PDF"]}
+{"fn":"normalizeDocumentExtension","args":["weird\tname.pdf"]}
+{"fn":"normalizeDocumentExtension","args":[".p d f"]}
+{"fn":"normalizeDocumentExtension","args":["a/b"]}
+{"fn":"normalizeDocumentExtension","args":[".toolongextension0"]}
+{"fn":"normalizeDocumentExtension","args":[".abcdefghijklmnop"]}
+{"fn":"normalizeDocumentExtension","args":[".abcdefghijklmnopq"]}
+{"fn":"normalizeDocumentExtension","args":[".abc123"]}
+{"fn":"normalizeDocumentExtension","args":[".123"]}
+{"fn":"normalizeDocumentExtension","args":["\t\r\n.pdf\n"]}
+{"fn":"normalizeDocumentExtension","args":[" .pdf"]}
+{"fn":"normalizeDocumentExtension","args":[".pdf "]}
+{"fn":"normalizeDocumentExtension","args":[" .TXT "]}
+{"fn":"normalizeDocumentExtension","args":["﻿.pdf"]}
+{"fn":"normalizeDocumentExtension","args":["\u0085.pdf"]}
+{"fn":"normalizeDocumentExtension","args":["​.pdf"]}
+{"fn":"normalizeDocumentExtension","args":["᠎.pdf"]}
+{"fn":"normalizeDocumentExtension","args":["　.PDF "]}
+{"fn":"normalizeDocumentExtension","args":["K"]}
+{"fn":"normalizeDocumentExtension","args":["K"]}
+{"fn":"normalizeDocumentExtension","args":["İ"]}
+{"fn":"normalizeDocumentExtension","args":["İ."]}
+{"fn":"normalizeDocumentExtension","args":["Å"]}
+{"fn":"normalizeDocumentExtension","args":["ẞ"]}
+{"fn":"normalizeDocumentExtension","args":["ﬀ"]}
+{"fn":"normalizeDocumentExtension","args":["ＡＤＣ"]}
+{"fn":"normalizeDocumentExtension","args":["А"]}
+{"fn":"normalizeDocumentExtension","args":[".document"]}
+{"fn":"normalizeDocumentExtension","args":["application/pdf"]}
+{"fn":"normalizeDocumentFormats","args":[["pdf","PDF",".DOCX","txt","TXT","ODT"]]}
+{"fn":"normalizeDocumentFormats","args":[["pdf","txt"]]}
+{"fn":"normalizeDocumentFormats","args":[[".pdf",".txt"]]}
+{"fn":"normalizeDocumentFormats","args":[[" pdf","pdf "]]}
+{"fn":"normalizeDocumentFormats","args":[["pdf","PDF",".PDF","  .pdf ","docx","DOCX",".docx"," .DOCX "]]}
+{"fn":"normalizeDocumentFormats","args":[["application/pdf","pdf"]]}
+{"fn":"normalizeDocumentFormats","args":[["pdf",42,null,true,{"a":1},["pdf"],".pdf"]]}
+{"fn":"normalizeDocumentFormats","args":[[""," ",".pdf",".",".."]]}
+{"fn":"normalizeDocumentFormats","args":[["文档","résumé",".café",".日本","pdf"]]}
+{"fn":"normalizeDocumentFormats","args":[[".tar.gz","gz"]]}
+{"fn":"normalizeDocumentFormats","args":[["1","2","x","abcdefghijklmnop","abcdefghijklmnopqr"]]}
+{"fn":"normalizeDocumentFormats","args":[["K","K","k"]]}
+{"fn":"normalizeDocumentFormats","args":[["​.pdf"]]}
+{"fn":"normalizeDocumentFormats","args":[[""]]}
+{"fn":"normalizeDocumentFormats","args":[[]]}
+{"fn":"normalizeDocumentFormats","args":[["f0","f1","f2","f3","f4","f5","f6","f7","f8","f9","f10","f11","f12","f13","f14","f15","f16","f17","f18","f19","f20","f21","f22","f23","f24","f25","f26","f27","f28","f29","f30","f31","f32","f33","f34","f35","f36","f37","f38","f39","f40","f41","f42","f43","f44","f45","f46","f47","f48","f49","f50","f51","f52","f53","f54","f55","f56","f57","f58","f59","f60","f61","f62","f63","f64"]]}
+{"fn":"normalizeDocumentFormats","args":[[".h0",".h1",".h2",".h3",".h4",".h5",".h6",".h7",".h8",".h9",".h10",".h11",".h12",".h13",".h14",".h15",".h16",".h17",".h18",".h19",".h20",".h21",".h22",".h23",".h24",".h25",".h26",".h27",".h28",".h29",".h30",".h31",".h32",".h33",".h34",".h35",".h36",".h37",".h38",".h39",".h40",".h41",".h42",".h43",".h44",".h45",".h46",".h47",".h48",".h49",".h50",".h51",".h52",".h53",".h54",".h55",".h56",".h57",".h58",".h59",".h60",".h61",".h62",".h63",".zz",".h0",".yy"]]}
+{"fn":"normalizeDocumentFormats","args":[[".g0",".g1",".g2",".g3",".g4",".g5",".g6",".g7",".g8",".g9",".g10",".g11",".g12",".g13",".g14",".g15",".g16",".g17",".g18",".g19",".g20",".g21",".g22",".g23",".g24",".g25",".g26",".g27",".g28",".g29",".g30",".g31",".g32",".g33",".g34",".g35",".g36",".g37",".g38",".g39",".g40",".g41",".g42",".g43",".g44",".g45",".g46",".g47",".g48",".g49",".g50",".g51",".g52",".g53",".g54",".g55",".g56",".g57",".g58",".g59",".g60",".g61",".g62",".g63"]]}
+{"fn":"normalizeDocumentFormats","args":[[".f0",".f1",".f2",".f3",".f4",".f5",".f6",".f7",".f8",".f9",".f10",".f11",".f12",".f13",".f14",".f15",".f16",".f17",".f18",".f19",".f20",".f21",".f22",".f23",".f24",".f25",".f26",".f27",".f28",".f29",".f30",".f31",".f32",".f33",".f34",".f35",".f36",".f37",".f38",".f39",".f40",".f41",".f42",".f43",".f44",".f45",".f46",".f47",".f48",".f49",".f50",".f51",".f52",".f53",".f54",".f55",".f56",".f57",".f58",".f59",".f60",".f61",".f62",".f63",".f64",".f65",".f66",".f67",".f68",".f69",".f70",".f71",".f72",".f73",".f74",".f75",".f76",".f77",".f78",".f79",".f80",".f81",".f82",".f83",".f84",".f85",".f86",".f87",".f88",".f89",".f90",".f91",".f92",".f93",".f94",".f95",".f96",".f97",".f98",".f99",".f100",".f101",".f102",".f103",".f104",".f105",".f106",".f107",".f108",".f109",".f110",".f111",".f112",".f113",".f114",".f115",".f116",".f117",".f118",".f119",".f120",".f121",".f122",".f123",".f124",".f125",".f126",".f127",".f128",".f129",".f130",".f131",".f132",".f133",".f134",".f135",".f136",".f137",".f138",".f139",".f140",".f141",".f142",".f143",".f144",".f145",".f146",".f147",".f148",".f149",".f150",".f151",".f152",".f153",".f154",".f155",".f156",".f157",".f158",".f159",".f160",".f161",".f162",".f163",".f164",".f165",".f166",".f167",".f168",".f169",".f170",".f171",".f172",".f173",".f174",".f175",".f176",".f177",".f178",".f179",".f180",".f181",".f182",".f183",".f184",".f185",".f186",".f187",".f188",".f189",".f190",".f191",".f192",".f193",".f194",".f195",".f196",".f197",".f198",".f199",".f0",".f1",".f2",".f3",".f4",".f5",".f6",".f7",".f8",".f9",".f10",".f11",".f12",".f13",".f14",".f15",".f16",".f17",".f18",".f19",".f20",".f21",".f22",".f23",".f24",".f25",".f26",".f27",".f28",".f29",".f30",".f31",".f32",".f33",".f34",".f35",".f36",".f37",".f38",".f39",".f40",".f41",".f42",".f43",".f44",".f45",".f46",".f47",".f48",".f49",".f50",".f51",".f52",".f53",".f54",".f55",".f56",".f57",".f58",".f59",".f60",".f61",".f62",".f63",".f64",".f65",".f66",".f67",".f68",".f69",".f70",".f71",".f72",".f73",".f74",".f75",".f76",".f77",".f78",".f79",".f80",".f81",".f82",".f83",".f84",".f85",".f86",".f87",".f88",".f89",".f90",".f91",".f92",".f93",".f94",".f95",".f96",".f97",".f98",".f99",".f100",".f101",".f102",".f103",".f104",".f105",".f106",".f107",".f108",".f109",".f110",".f111",".f112",".f113",".f114",".f115",".f116",".f117",".f118",".f119",".f120",".f121",".f122",".f123",".f124",".f125",".f126",".f127",".f128",".f129",".f130",".f131",".f132",".f133",".f134",".f135",".f136",".f137",".f138",".f139",".f140",".f141",".f142",".f143",".f144",".f145",".f146",".f147",".f148",".f149",".f150",".f151",".f152",".f153",".f154",".f155",".f156",".f157",".f158",".f159",".f160",".f161",".f162",".f163",".f164",".f165",".f166",".f167",".f168",".f169",".f170",".f171",".f172",".f173",".f174",".f175",".f176",".f177",".f178",".f179",".f180",".f181",".f182",".f183",".f184",".f185",".f186",".f187",".f188",".f189",".f190",".f191",".f192",".f193",".f194",".f195",".f196",".f197",".f198",".f199"]]}
