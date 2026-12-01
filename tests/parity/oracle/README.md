@@ -20,9 +20,9 @@ fake and is therefore blocked; nothing legitimate opens a raw socket to it.
 Requests the oracle sends carry `x-parity-call: <id>` (from the active call
 context) and `x-parity-host: <host>` (the originally requested host, before any
 Google rewrite). The fake records `call` and `host` from them, keeps both out of
-the logged `headers`, and logs `host` on every entry. Requests that arrive at
-the fake directly carry no `x-parity-host`; their logged `host` is the fake's
-own host, which `normalizeTranscriptLine` replaces with `<fake>`. A rewritten
+the logged `headers`, and logs `host` on every entry. Requests sent to the fake
+directly (LibreTranslate) carry `x-parity-host` with the fake's own host, which
+`normalizeTranscriptLine` replaces with `<fake>`. A rewritten
 Google request keeps its real Google host in the entry, so a wrong Google host
 with the right path cannot compare equal.
 

@@ -89,6 +89,8 @@ Decision:
 Consequences: request normalization lives in one place; the Rust harness needs `node` at test time, which the dev image has.
 Harness rules (from the fake provider final review, 2026-11-30): spawn the fake with piped stdin held open for the run (it exits when stdin ends) and piped stdout (its `{"port":N}` line must not reach the transcript); pull `__log` with the settle wait so a request still in flight lands under the call that caused it; pin the clock before any Google service-account call, since the JWT assertion carries `iat`/`exp`; a route answers at most `times` requests when set, so retries and token refreshes are scriptable.
 
+Amended 2026-12-01 (harness details, no change of decision): the `fake` line may carry `jwt_public_key`; requests carry `x-parity-call` and `x-parity-host`, which the fake records as `call` and `host` and leaves out of the logged headers; `POST /token` entries log `sig_ok`; unattributed entries fail the drain. rust/CONTRACT.md section 9 is the authoritative wording.
+
 ## ADR-014: Shape of the rust-anything unit crates
 Status: accepted (2026-11-30, owner S19; was proposed as a coordinator default)
 Context: the first unit crate (`rust/errors-rs`) joined the cargo workspace. Its generated manifest enables serde_json features (`preserve_order`, `float_roundtrip`, `unbounded_depth`) that cargo then unifies into every workspace build, so the core would behave differently under `cargo test --workspace` than when built alone; it does not inherit the workspace lints (its generated bindings use `unsafe`); and ESLint lints its generated JavaScript (`pnpm lint` fails with 438 errors).

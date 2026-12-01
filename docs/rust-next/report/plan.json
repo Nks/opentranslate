@@ -62,6 +62,7 @@
     "C6",
     "C8",
     "C9",
+    "O4",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -448,6 +449,18 @@
         1
       ],
       "mr": "https://github.com/Nks/opentranslate/commit/c552865eaeaa3ae690333566ee9c2e794e02251f"
+    },
+    {
+      "id": "O4",
+      "ticket": "RN-06",
+      "title": "Oracle hardening: egress, signature, host, attribution",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "mr": "https://github.com/Nks/opentranslate/commit/db5210db8722e70e9a8e9c81a6c4b461d3804926",
+      "criteria": [
+        1,
+        1
+      ]
     },
     {
       "id": "C4",

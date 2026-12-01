@@ -131,6 +131,8 @@ LibreTranslate port, final read (2026-12-01): wiring note for the translation se
 
 Known difference (LibreTranslate /languages, 2026-12-01, coordinator ruling): a `targets` value that is a JSON object answers false in Rust; JavaScript reads the object's own `length` with ToNumber (`{"length":3}` true). No LibreTranslate server sends an object there (the field is an array); not reproduced. Every other shape (absent, null, booleans, numbers incl. 0/0.0/-0, strings incl. "", arrays) matches `!lang.targets || lang.targets.length > 0`.
 
+Oracle hardening, final read (2026-12-01): follow-ups for a later oracle round (none used by current code): gate dns.lookup/resolve and dgram; worker_threads and child_process start ungated; `new net.Socket().connect()`, a direct `new http.ClientRequest` and `http.Agent#createConnection` bound before the patch; jwt-verify.ts:54 decodes the signature leniently (padding or non-canonical base64url still verifies): require re-encoding to equal the original.
+
 Settings store candidates (worker report, 2026-11-30; to triage once the store merges):
 
 1. `electron/main/pick-file.ts:61` - `ENOENT` maps to `permission-denied`; a missing file is reported as a permission problem.

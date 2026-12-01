@@ -1,5 +1,5 @@
 {
-  "read_at": "2026-12-01T01:26:50-05:00",
+  "read_at": "2026-12-01T01:31:46-05:00",
   "sprints": [
     {
       "name": "Wave 0 - inventory and research",
@@ -378,6 +378,11 @@
       "state": "merged",
       "target": "feature branch",
       "merged_at": "2026-12-01T01:26:32-05:00"
+    },
+    "https://github.com/Nks/opentranslate/commit/db5210db8722e70e9a8e9c81a6c4b461d3804926": {
+      "state": "merged",
+      "target": "feature branch",
+      "merged_at": "2026-12-01T01:31:18-05:00"
     }
   }
 }
