@@ -539,6 +539,18 @@
       ]
     },
     {
+      "id": "H7",
+      "ticket": "RN-20",
+      "title": "Harness: quick-translate lines",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "mr": null,
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
       "id": "M1",
       "ticket": "RN-22",
       "title": "macOS: project and main window",
