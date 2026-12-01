@@ -9,47 +9,43 @@ use std::sync::Arc;
 
 use opentranslate_core::Core;
 use opentranslate_core::deps::CoreEvents;
-use opentranslate_core::error::{CoreError, ErrorParts};
+use opentranslate_core::error::CoreError;
+use opentranslate_core::types::documents::{
+    DocumentPickResponse, DocumentStatus, DocumentTranslateRequest, DocumentTranslateResponse,
+};
 use opentranslate_core::types::languages::Language;
-use opentranslate_core::types::providers::ProviderSwitchResponse;
+use opentranslate_core::types::providers::{
+    LanguageListRequest, ProviderSwitchRequest, ProviderSwitchResponse,
+};
 use opentranslate_core::types::secrets::{SecretsSetResponse, SecretsTestResponse};
 use opentranslate_core::types::settings::CredentialProfile;
 use opentranslate_core::types::settings::PickFileResponse;
+use opentranslate_core::types::translation::TranslationInput;
 
 use crate::deps::build_core;
 #[cfg(feature = "test-vault")]
 use crate::deps::build_core_with_test_vault;
 use crate::records::{
-    FfiHistoryAddRequest, FfiHistoryDeleteRequest, FfiHistoryEntry, FfiHistoryListRequest,
-    FfiHistorySearchRequest, FfiHistoryToggleRequest, FfiLanguageDetectionResult,
-    FfiLanguageListRequest, FfiProviderDescriptorDto, FfiProviderSwitchRequest,
-    FfiSecretsSetRequest, FfiSecretsTestRequest, FfiSettingsPatch, FfiSettingsSnapshot,
-    FfiTranslationInput, FfiTranslationOutput,
+    FfiDocumentTranslateRequest, FfiHistoryAddRequest, FfiHistoryDeleteRequest, FfiHistoryEntry,
+    FfiHistoryListRequest, FfiHistorySearchRequest, FfiHistoryToggleRequest,
+    FfiLanguageDetectionResult, FfiLanguageListRequest, FfiProviderDescriptorDto,
+    FfiProviderSwitchRequest, FfiSecretsSetRequest, FfiSecretsTestRequest, FfiSettingsPatch,
+    FfiSettingsSnapshot, FfiTranslationInput, FfiTranslationOutput,
 };
+use crate::runtime::{run_blocking, spawn_core};
 
 #[derive(uniffi::Object)]
 pub struct CoreObject {
     core: Arc<Core>,
 }
 
-async fn run_blocking<T>(
-    task: impl FnOnce() -> Result<T, CoreError> + Send + 'static,
-) -> Result<T, CoreError>
-where
-    T: Send + 'static,
-{
-    tokio::task::spawn_blocking(task)
-        .await
-        .map_err(blocking_join_error)?
-}
-
-fn blocking_join_error(error: tokio::task::JoinError) -> CoreError {
-    let text = error.to_string();
-    CoreError::Unknown(ErrorParts::with_detail("Error", &text, "", &text))
-}
-
 #[uniffi::export]
 impl CoreObject {
+    /// Builds the core over the OS vault for a UI. `events` is the
+    /// `CoreEvents` callback interface: the core fires its events while it
+    /// holds the settings-write lock, so implementations return at once and
+    /// never call back into this object from inside a callback (CONTRACT
+    /// section 7, callback rule).
     #[uniffi::constructor]
     pub fn new(data_dir: String, events: Arc<dyn CoreEvents>) -> Result<Arc<Self>, CoreError> {
         Ok(Arc::new(Self {
@@ -68,6 +64,15 @@ impl CoreObject {
 
     pub fn translate_cancel(&self) {
         self.core.translate_cancel();
+    }
+
+    /// `document:reveal`: the last successful translate output path for the
+    /// UI to reveal; touches no file.
+    ///
+    /// # Errors
+    /// `internal_app_error` when no translate has succeeded yet.
+    pub fn document_reveal_target(&self) -> Result<String, CoreError> {
+        self.core.document_reveal_target()
     }
 }
 
@@ -196,27 +201,66 @@ impl CoreObject {
         &self,
         request: FfiProviderSwitchRequest,
     ) -> Result<ProviderSwitchResponse, CoreError> {
-        self.core.provider_switch(&request.into()).await
+        let core = Arc::clone(&self.core);
+        let request: ProviderSwitchRequest = request.into();
+        spawn_core(async move { core.provider_switch(&request).await }).await
     }
 
     pub async fn language_list(
         &self,
         request: FfiLanguageListRequest,
     ) -> Result<Vec<Language>, CoreError> {
-        self.core.language_list(&request.into()).await
+        let core = Arc::clone(&self.core);
+        let request: LanguageListRequest = request.into();
+        spawn_core(async move { core.language_list(&request).await }).await
     }
 
     pub async fn translate(
         &self,
         input: FfiTranslationInput,
     ) -> Result<Option<FfiTranslationOutput>, CoreError> {
-        self.core
-            .translate(&input.into())
-            .await
-            .map(|output| output.map(Into::into))
+        let core = Arc::clone(&self.core);
+        let input: TranslationInput = input.into();
+        spawn_core(async move {
+            core.translate(&input)
+                .await
+                .map(|output| output.map(Into::into))
+        })
+        .await
     }
 
     pub async fn detect(&self, text: String) -> Result<FfiLanguageDetectionResult, CoreError> {
-        self.core.detect(text).await.map(Into::into)
+        let core = Arc::clone(&self.core);
+        spawn_core(async move { core.detect(text).await.map(Into::into) }).await
+    }
+
+    pub async fn document_status(&self) -> Result<DocumentStatus, CoreError> {
+        let core = Arc::clone(&self.core);
+        spawn_core(async move { core.document_status().await }).await
+    }
+
+    pub async fn document_select(
+        &self,
+        file_path: String,
+    ) -> Result<DocumentPickResponse, CoreError> {
+        let core = Arc::clone(&self.core);
+        spawn_core(async move { core.document_select(file_path).await }).await
+    }
+
+    pub async fn document_drop(
+        &self,
+        file_path: String,
+    ) -> Result<DocumentPickResponse, CoreError> {
+        let core = Arc::clone(&self.core);
+        spawn_core(async move { core.document_drop(file_path).await }).await
+    }
+
+    pub async fn document_translate(
+        &self,
+        request: FfiDocumentTranslateRequest,
+    ) -> Result<DocumentTranslateResponse, CoreError> {
+        let core = Arc::clone(&self.core);
+        let request: DocumentTranslateRequest = request.into();
+        spawn_core(async move { core.document_translate(&request).await }).await
     }
 }

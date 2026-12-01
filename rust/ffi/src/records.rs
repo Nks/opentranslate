@@ -1,6 +1,7 @@
 use opentranslate_core::types::providers::{
     ProviderFieldEnumOption, ProviderFieldGroup, ProviderFieldType, ProviderSecretField,
 };
+use opentranslate_core::types::secrets::REDACTED;
 use opentranslate_core::types::settings::{
     CloseBehavior, CredentialProfile, HistoryRetentionMode, Theme,
 };
@@ -181,15 +182,40 @@ pub struct FfiHistoryToggleRequest {
     pub enabled: bool,
 }
 
-#[derive(Debug, uniffi::Record)]
+#[derive(uniffi::Record)]
 #[uniffi(name = "SecretsSetRequest")]
 pub struct FfiSecretsSetRequest {
     pub provider_id: String,
     pub secret: String,
 }
 
+impl std::fmt::Debug for FfiSecretsSetRequest {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("FfiSecretsSetRequest")
+            .field("provider_id", &self.provider_id)
+            .field("secret", &REDACTED)
+            .finish()
+    }
+}
+
 #[derive(Debug, uniffi::Record)]
 #[uniffi(name = "SecretsTestRequest")]
 pub struct FfiSecretsTestRequest {
     pub provider_id: String,
+}
+
+#[derive(Debug, Clone, uniffi::Enum)]
+#[uniffi(name = "DocumentSourceLanguage")]
+pub enum FfiDocumentSourceLanguage {
+    Auto,
+    Explicit { code: String },
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+#[uniffi(name = "DocumentTranslateRequest")]
+pub struct FfiDocumentTranslateRequest {
+    pub file_path: String,
+    pub source_language: FfiDocumentSourceLanguage,
+    pub target_language: String,
 }

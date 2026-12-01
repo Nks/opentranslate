@@ -112,4 +112,32 @@ fn swift_bindings_declare_the_object_methods_and_the_error_enum() {
         generated.contains("struct SettingsSnapshot"),
         "SettingsSnapshot is missing"
     );
+    assert!(
+        generated.contains("func documentTranslate"),
+        "documentTranslate is missing"
+    );
+    assert!(
+        generated.contains("func documentRevealTarget"),
+        "documentRevealTarget is missing"
+    );
+    assert!(
+        generated.contains("struct DocumentStatus"),
+        "DocumentStatus is missing"
+    );
+    assert!(
+        generated.contains("enum DocumentSourceLanguage"),
+        "DocumentSourceLanguage is missing"
+    );
+    assert!(
+        !generated.contains("DocumentAutoLanguage"),
+        "the empty-payload document language record must not reach Swift"
+    );
+    assert!(
+        generated.contains("func parseQuickTranslateShortcut"),
+        "parseQuickTranslateShortcut is missing"
+    );
+    assert!(
+        generated.contains("struct ParsedShortcut"),
+        "ParsedShortcut is missing"
+    );
 }

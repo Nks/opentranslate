@@ -2,6 +2,7 @@
 
 use std::env;
 use std::fs;
+use std::path::Path;
 use std::path::PathBuf;
 use std::process;
 use std::sync::Arc;
@@ -29,7 +30,12 @@ impl TempDir {
             process::id()
         ));
         fs::create_dir_all(&path).expect("temp data dir created");
+        let path = fs::canonicalize(&path).expect("canonical temp data dir");
         Self { path }
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.path
     }
 
     pub fn path_text(&self) -> String {

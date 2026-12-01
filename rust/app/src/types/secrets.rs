@@ -1,7 +1,11 @@
+use std::fmt;
+
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-#[derive(Serialize, Deserialize, Clone, Debug)]
+pub const REDACTED: &str = "<redacted>";
+
+#[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct SecretsSetRequest {
     #[serde(
@@ -16,6 +20,16 @@ pub struct SecretsSetRequest {
         skip_serializing_if = "Option::is_none"
     )]
     pub secret: Option<Value>,
+}
+
+impl fmt::Debug for SecretsSetRequest {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("SecretsSetRequest")
+            .field("provider_id", &self.provider_id)
+            .field("secret", &REDACTED)
+            .finish()
+    }
 }
 
 #[cfg_attr(feature = "ffi", derive(uniffi::Record))]

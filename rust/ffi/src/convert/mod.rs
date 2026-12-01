@@ -1,3 +1,5 @@
+mod documents;
+
 use opentranslate_core::error::{CoreError, ErrorParts};
 use opentranslate_core::types::history::{
     HistoryAddRequest, HistoryDeleteRequest, HistoryEntry, HistoryListRequest,
