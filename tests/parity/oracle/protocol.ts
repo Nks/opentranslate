@@ -1,0 +1,197 @@
+export interface MessageParts {
+  appText: string
+  detail: string | null
+}
+
+export interface RenderedError {
+  category: string
+  name: string
+  message: string
+  appText: string
+  detail: string | null
+}
+
+export interface ResultLine {
+  t: 'result'
+  id: number | null
+  result: unknown
+}
+
+export interface ErrorLine {
+  t: 'error'
+  id: number | null
+  category: string
+  name: string
+  message: string
+  app_text: string
+  detail: string | null
+  rendered: string
+}
+
+export interface DumpLine {
+  t: 'dump'
+  id: number | null
+  what: string
+  data: unknown
+}
+
+export const NOT_WIRED_MESSAGE: string = 'oracle: not wired yet'
+
+const APP_TEXT_TEMPLATES: readonly string[] = [
+  'Invalid settings update at ',
+  'Invalid settings patch for provider ',
+]
+const HISTORY_INIT_PREFIX: string =
+  'History store is unavailable. better-sqlite3 failed to initialise: '
+const HISTORY_INIT_TAIL: string = '. Reinstall (pnpm install)'
+
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+export function field(source: unknown, key: string): unknown {
+  if (isRecord(source)) {
+    return source[key]
+  }
+
+  return undefined
+}
+
+export function readString(value: unknown): string | null {
+  return typeof value === 'string' ? value : null
+}
+
+export function readNumber(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null
+}
+
+export function readBoolean(value: unknown): boolean | null {
+  return typeof value === 'boolean' ? value : null
+}
+
+export function thrownText(err: unknown): string {
+  return err instanceof Error ? err.message : String(err)
+}
+
+export function renderError(category: string, name: string, message: string): string {
+  return `[${category}] ${name}: ${message}`
+}
+
+function splitMessageParts(message: string): MessageParts {
+  for (const template of APP_TEXT_TEMPLATES) {
+    if (message.startsWith(template)) {
+      const separatorIndex = message.indexOf(': ')
+
+      return {
+        appText: message.slice(0, separatorIndex + 2),
+        detail: message.slice(separatorIndex + 2),
+      }
+    }
+  }
+
+  if (message.startsWith(HISTORY_INIT_PREFIX)) {
+    const tailStart = message.indexOf(HISTORY_INIT_TAIL, HISTORY_INIT_PREFIX.length)
+
+    if (tailStart === -1) {
+      return {
+        appText: HISTORY_INIT_PREFIX,
+        detail: message.slice(HISTORY_INIT_PREFIX.length),
+      }
+    }
+
+    return {
+      appText: `${HISTORY_INIT_PREFIX}${message.slice(tailStart)}`,
+      detail: message.slice(HISTORY_INIT_PREFIX.length, tailStart),
+    }
+  }
+
+  return {
+    appText: '',
+    detail: message,
+  }
+}
+
+export function parseRendered(rendered: string): RenderedError {
+  const bracket = /^\[([a-z_]+)\]\s*/.exec(rendered)
+
+  if (bracket === null) {
+    return {
+      category: 'unknown',
+      name: 'Error',
+      message: rendered,
+      ...splitMessageParts(rendered),
+    }
+  }
+
+  const body = rendered.slice(bracket[0].length)
+  const separatorIndex = body.indexOf(': ')
+  const name = separatorIndex === -1 ? 'Error' : body.slice(0, separatorIndex)
+  const message = separatorIndex === -1 ? body : body.slice(separatorIndex + 2)
+
+  return {
+    category: bracket[1] ?? 'unknown',
+    name,
+    message,
+    ...splitMessageParts(message),
+  }
+}
+
+export function errorName(err: unknown): string {
+  return err instanceof Error && err.name !== '' ? err.name : 'Error'
+}
+
+export function oracleErrorLine(id: number | null, err: unknown): string {
+  const name = errorName(err)
+  const message = thrownText(err)
+  const rendered = renderError('unknown', name, message)
+
+  return errorLine(id, parseRendered(rendered), rendered)
+}
+
+export function errorLine(id: number | null, parts: RenderedError, rendered: string): string {
+  const line: ErrorLine = {
+    t: 'error',
+    id,
+    category: parts.category,
+    name: parts.name,
+    message: parts.message,
+    app_text: parts.appText,
+    detail: parts.detail,
+    rendered,
+  }
+
+  return JSON.stringify(line)
+}
+
+export function plainError(id: number | null, message: string): string {
+  const parts: RenderedError = {
+    category: 'unknown',
+    name: 'Error',
+    message,
+    appText: message,
+    detail: null,
+  }
+
+  return errorLine(id, parts, renderError('unknown', 'Error', message))
+}
+
+export function resultLine(id: number | null, result: unknown): string {
+  const line: ResultLine = {
+    t: 'result',
+    id,
+    result: result === undefined ? null : result,
+  }
+
+  return JSON.stringify(line)
+}
+
+export function dumpLine(id: number | null, what: string, data: unknown): string {
+  const line: DumpLine = {
+    t: 'dump',
+    id,
+    what,
+    data,
+  }
+
+  return JSON.stringify(line)
+}

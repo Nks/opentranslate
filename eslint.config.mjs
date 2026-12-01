@@ -119,6 +119,7 @@ export default [
       '.output/**',
       'coverage/**',
       'playwright-report/**',
+      'tests/parity/oracle/dist/**',
       '.claude/**',
       '.claude-flow/**',
       '.swarm/**',
