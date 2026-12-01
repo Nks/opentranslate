@@ -600,6 +600,18 @@
       ]
     },
     {
+      "id": "M5",
+      "ticket": "RN-24",
+      "title": "macOS: quick translate, Settings stale-slice fix",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "mr": null,
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
       "id": "O3a",
       "ticket": "RN-06",
       "title": "Oracle follow-ups (pinned inputs, lock)",
