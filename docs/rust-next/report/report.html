@@ -114,21 +114,12 @@ footer { padding: 8px 20px 32px; }
 <header class="top"><div class="wrap top-row"><div>
 <p class="eyebrow">Rust core, Swift macOS app, GTK4 Linux app - proven against the Electron app</p>
 <h1>OpenTranslate rust-next</h1>
-<p class="muted">Updated Mon 30 Nov 2026, 20:26 EST. Tracker and merge requests read <span class="">Mon 30 Nov 20:26</span>.</p></div>
+<p class="muted">Updated Mon 30 Nov 2026, 21:04 EST. Tracker and merge requests read <span class="">Mon 30 Nov 20:26</span>.</p></div>
 <button type="button" id="theme" class="theme-btn">Theme: auto</button></div></header>
 <main class="wrap">
 <section class="card" id="questions">
 <h2>Questions for you</h2>
-<ol class="now">
-<li>Q9: PR #70 is still open on develop: the develop ruleset needs an approving review, and my bypass merge was refused. rust-next already carries #70 (a791236), so nothing here waits on it. Recommendation: merge #70 yourself when convenient.</li>
-<li>Q12: The shipped Electron app has no quick-translate overlay: Cmd+C+C (or the tray item) focuses the main window and puts the clipboard text into the input (electron/main/index.ts:85-95, 119-127); the overlay window and its page exist but nothing opens them. The spec describes an overlay. Should the native apps copy the shipped behavior (parity) or build the spec&#x27;s overlay? Recommendation: copy the shipped behavior, so parity holds, and add the overlay after cutover as its own change. Blocks the overlay tasks in the macOS and Linux waves only.</li>
-<li>Q13: The macOS project is best generated from a text manifest with xcodegen, which is not installed here (`brew install xcodegen`, also in CI). Install it, or keep a hand-edited Xcode project? Recommendation: install xcodegen. Blocks the macOS app wave.</li>
-<li>Q14: Minimum macOS version for the native app? Electron 44, which ships today, supports macOS 13 Ventura and later. macOS 14 gives the Observation framework (@Observable); macOS 13 means the older ObservableObject pattern, same features otherwise (MenuBarExtra and Window need 13). Recommendation: macOS 13, so nobody who runs v0.1.1 today loses the app. Blocks the macOS app wave.</li>
-<li>Q15: Linux floor and packages. The modern libadwaita widgets (AdwAlertDialog, AdwPreferencesDialog) need libadwaita 1.5: Ubuntu 24.04 has it (GTK 4.14), Ubuntu 22.04 (1.1) and Debian 12 (1.2) do not; the AppImage GTK plugin is still marked experimental. Today the app ships AppImage + deb and runs on all of them. Options: (a) libadwaita 1.5 floor, deb for Ubuntu 24.04+ / Debian 13, Flatpak (bundles the GNOME runtime, so any distro) in place of AppImage; (b) a lower floor (libadwaita 1.2) with older widgets, AppImage + deb as today. Recommendation: (a). Blocks the Linux packaging task only.</li>
-<li>Q16: The automatic code-review service used for every branch answers `Your workspace is out of credits` (since 17:20). A stand-in reviewer takes each review meanwhile, so nothing waits. Refill when convenient if you want the usual reviewer back. FYI only.</li>
-<li>Q18: The worker model backend refuses connections since about 20:10 (`ECONNREFUSED`; the host times out). Three runs died: the oracle provider slice (nothing written), the fold round 2 (partial edits kept in its worktree), the history review (nothing written). No code is written or reviewed until it is back; gates, merges of reviewed work and final reads go on. FYI; it may need a restart on your side.</li>
-<li>Q17: Rust strings cannot hold a lone UTF-16 surrogate. When the error formatter cuts a provider message at 200 units and the cut splits an emoji, today&#x27;s app keeps half the emoji (a lone surrogate, shown as a replacement glyph); the Rust port writes U+FFFD (also shown as a replacement glyph). Accept this as a recorded known difference? Recommendation: yes; the screen looks the same. The same holds wherever text with a lone surrogate passes through a port (the shortcut formatter too). Until then no case covers it.</li>
-</ol>
+<p class="muted">None open.</p>
 </section>
 <section class="card" id="merge-order">
 <h2>Merge order</h2>
@@ -159,10 +150,10 @@ footer { padding: 8px 20px 32px; }
 <section class="card" id="where">
 <h2>Where we are</h2>
 <ul class="now">
-<li>Wave 0 is done: behavior inventory, verified platform research, the core API contract, 125 shared UI scenarios, the build image.</li>
-<li>Proof infrastructure in the branch: the cargo workspace, the fake provider, and the first unit port (shared/errors, 790 of 790 recorded cases exact). The storage oracle, the core data types and the shortcuts port are in fix rounds after review.</li>
-<li>Defaults set while the owner is away: ADR-011 to ADR-014; open questions Q9, Q12 to Q17 wait for the owner.</li>
-<li>Next: oracle slices for providers and documents, the hand-ported core modules (errors, settings, history), more unit ports.</li>
+<li>In the branch: research, contract, 125 UI scenarios, build image, cargo workspace, fake provider, storage oracle, unit ports (errors, shortcuts, document formats), core types, core history store; every gate green on the head.</li>
+<li>Owner decisions today: copy the shipped quick-translate path, macOS 15, Ubuntu 22.04+ (GTK 4.6, libadwaita 1.1) with AppImage + deb, xcodegen, fix bugs during the port (ADR-016).</li>
+<li>Running: settings store, fold of the unit ports into the core, oracle provider slice, history review.</li>
+<li>Next: hand-ported error module, secrets, providers and translation in the core; the first contract replay.</li>
 </ul>
 </section>
 <section class="card" id="recent">

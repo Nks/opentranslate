@@ -33,10 +33,10 @@
 - Q8: End state? Owner: "Delete at cutover (Recommended)".
 
 ## Report
-- Wave 0 is done: behavior inventory, verified platform research, the core API contract, 125 shared UI scenarios, the build image.
-- Proof infrastructure in the branch: the cargo workspace, the fake provider, and the first unit port (shared/errors, 790 of 790 recorded cases exact). The storage oracle, the core data types and the shortcuts port are in fix rounds after review.
-- Defaults set while the owner is away: ADR-011 to ADR-014; open questions Q9, Q12 to Q17 wait for the owner.
-- Next: oracle slices for providers and documents, the hand-ported core modules (errors, settings, history), more unit ports.
+- In the branch: research, contract, 125 UI scenarios, build image, cargo workspace, fake provider, storage oracle, unit ports (errors, shortcuts, document formats), core types, core history store; every gate green on the head.
+- Owner decisions today: copy the shipped quick-translate path, macOS 15, Ubuntu 22.04+ (GTK 4.6, libadwaita 1.1) with AppImage + deb, xcodegen, fix bugs during the port (ADR-016).
+- Running: settings store, fold of the unit ports into the core, oracle provider slice, history review.
+- Next: hand-ported error module, secrets, providers and translation in the core; the first contract replay.
 
 ## Workers (wave 0, launched 2026-11-30)
 
@@ -66,16 +66,16 @@
 | O2 | qw-rn-fake(2,3) | rn/fake | fake provider (ADR-013) | committed (gates green at b3ed898, Opus re-review MERGE). Follow-ups for the harness tasks: an abandoned upload leaves a null slot that hides later log entries until `__reset` (log.ts:76); a throw in buildLogEntry would leave `pending` raised (server.ts:128, unreachable today) |
 | O1 | qw-rn-oracle(2) | rn/oracle | oracle: storage channels | committed 69bfe1a (gates green at bc769b8; Opus final review MERGE) |
 | O3a | qw-rn-oracle3a(2) | rn/oracle3a | oracle follow-ups | committed (gates green at b42452b: 124 files, 1168 passed; Opus final MERGE). For O3b: a lock left by a killed test worker blocks later runs 360 s (no pid or age); same-process re-acquire stalls the event loop; cases that may quarantine a corrupt settings file must pin a clock (store.ts:226 swallows the clock error) |
-| O3b | qw-rn-oracle3b (died 20:10, backend) | rn/oracle3b | oracle provider/translation channels through the fake provider, start/wait lines, lock owner pid | running since 20:13 (brief 8.3 KB, over the size guide: check the report against the code) |
+| O3b | qw-rn-oracle3b2 (rerun since 21:01) | rn/oracle3b | oracle provider/translation channels through the fake provider, start/wait lines, lock owner pid | running since 20:13 (brief 8.3 KB, over the size guide: check the report against the code) |
 | E1 | qw-rn-errors(2,3) | rn/errors | layer-1 port of shared/errors/ (rust/errors-rs) | committed 349736f: all ten gates exit 0 at 846ecab (fmt, clippy, cargo test, rust-anything build/diff 790/790/gate with 51 fresh + 150 perturbed, pnpm install/lint/typecheck/test 115 files 1107 passed) |
 | T1 | qw-rn-types(2-6) | rn/types | rust/app DTO types + CoreError | committed (gates green at 69160bd: app 78, settings_file 3; Opus third read MERGE) |
 | E2 | qw-rn-shortcuts(2) | rn/shortcuts | layer-1 port of shared/shortcuts/ (rust/shortcuts-rs) | committed: 2 of 5 exports, 501/501 exact, gate passed (my rerun at 52c8c7e), Opus final review MERGE |
 | E3 | qw-rn-langpair | rn/langpair | layer-1 port of shared/translation/ | stopped 18:35, nothing written: rust-anything cannot bridge it (`bridgeable: 0`, types outside the unit). Moved to a hand port in RN-16 |
 | E4 | qw-rn-docformats | rn/docformats | layer-1 port of shared/documents/ (rust/docformats-rs) | committed: 587/587 exact, gate passed (my rerun at c2ae6fd), stand-in no blockers, Opus final MERGE |
-| C2 | qw-rn-settings | rn/settings | core settings store (RN-11) in rust/app | running since 19:30 |
+| C2 | qw-rn-settings(2) | rn/settings | core settings store (RN-11) | round 1 stopped at 73% context on the outage (22 files kept); round 2 qw-rn-settings2 since 21:01: finish, list bug candidates (ADR-016) |
 | C3 | qw-rn-history | rn/history | core history store (RN-13) | committed: gates green at 4ea7b71, Opus final read MERGE. The stand-in review died on the backend outage; merged on the Opus read, stand-in review to run afterwards when the backend returns |
 | W2 | qw-rn-wire | rn/wire | spike: joining unit crates to rust/app | done: tool commands do not fit; manual fold (ADR-015, 725fcb1) |
-| F2 | qw-rn-fold(2) | rn/fold | fold three unit ports into rust/app/src/ported (ADR-015) | round 2 died 20:13 on the backend outage after editing 10 files (kept uncommitted in the worktree); relaunch when the backend is back |
+| F2 | qw-rn-fold(2,3) | rn/fold | fold three unit ports into rust/app/src/ported (ADR-015) | round 3 qw-rn-fold3 since 21:01 from the kept edits |
 
 Worktrees: `.worktrees/rn-<slug>` (self-ignoring `.worktrees/.gitignore`), all at c37fa58. Briefs and outputs: session scratchpad, `prompt-rn-<slug>.txt`, `rn-<slug>.*`. Launched 16:18; stall watcher `status.py --until-attention qw-rn-` in the background.
 
@@ -87,7 +87,8 @@ Worktrees: `.worktrees/rn-<slug>` (self-ignoring `.worktrees/.gitignore`), all a
 - Image translator/dev:1 (3.3 GB): Rust 1.100.1, rustfmt 1.11.0, clippy 0.1.100, Node 24.22.3, pnpm 10.34.7, rust-anything 5.1.0, GTK 4.14.5, libadwaita 1.5.0. Container translator-tests, /home/nks/projects/translator mounted at /work.
 
 ## Loops
-- Memory and report loops deleted 20:26 (idle on the worker backend). One-shot backend check: job 39fa9440 at 21:05.
+- Re-armed 21:01 after the owner fixed the backend: memory tick job 89adcf8f (:13, :43), report tick job a3178a47 (every 3 h at :27).
+- 20:26-21:01 loops deleted while the backend was down; the one-shot check 39fa9440 was cancelled when the owner said the backend was fixed.
 - MR loop: not armed - no per-task MRs (ADR-008).
 
 ## Interpretations (stated to the owner)
