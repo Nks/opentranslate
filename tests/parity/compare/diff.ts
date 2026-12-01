@@ -1,6 +1,16 @@
+import { splitAdapterErrorText } from '@tests/parity/oracle/message-split'
+import type { MessageParts } from '@tests/parity/oracle/message-split'
 import { isRecord } from '@tests/parity/oracle/protocol'
 
 export type DetailState = 'absent' | 'null' | 'text'
+
+const switchErrorPointer: string = '/result/error'
+const providerSwitchResultFields: readonly string[] = [
+  'languages',
+  'capabilities',
+  'selection',
+  'error',
+]
 
 function pointerChild(pointer: string, key: string): string {
   const escaped: string = key.replace(/~/gu, '~0').replace(/\//gu, '~1')
@@ -114,7 +124,105 @@ function comparableErrorSide(
   return comparable
 }
 
+interface SwitchResultSide {
+  line: Record<string, unknown>
+  result: Record<string, unknown>
+}
+
+function switchResultSideOf(value: unknown): SwitchResultSide | null {
+  if (!isRecord(value) || value['t'] !== 'result') {
+    return null
+  }
+
+  const result: unknown = value['result']
+
+  if (!isRecord(result)) {
+    return null
+  }
+
+  for (const name of providerSwitchResultFields) {
+    if (!Object.hasOwn(result, name)) {
+      return null
+    }
+  }
+
+  return {
+    line: value,
+    result,
+  }
+}
+
+function resultWithoutErrorKey(result: Record<string, unknown>): Record<string, unknown> {
+  const rest: Record<string, unknown> = {
+    ...result,
+  }
+
+  delete rest['error']
+
+  return rest
+}
+
+function switchErrorStringsDiffer(left: string, right: string): boolean {
+  if (left === right) {
+    return false
+  }
+
+  const leftParts: MessageParts = splitAdapterErrorText(left)
+  const rightParts: MessageParts = splitAdapterErrorText(right)
+
+  if (leftParts.appText !== rightParts.appText) {
+    return true
+  }
+
+  const leftHasDetail: boolean = leftParts.detail !== null
+  const rightHasDetail: boolean = rightParts.detail !== null
+
+  return leftHasDetail !== rightHasDetail || (!leftHasDetail && left !== right)
+}
+
+function switchErrorDiverges(leftError: unknown, rightError: unknown): boolean {
+  if (typeof leftError === 'string' && typeof rightError === 'string') {
+    return switchErrorStringsDiffer(leftError, rightError)
+  }
+
+  return leftError !== rightError
+}
+
+function lineWithoutSwitchError(side: SwitchResultSide): Record<string, unknown> {
+  return {
+    ...side.line,
+    result: resultWithoutErrorKey(side.result),
+  }
+}
+
+function switchErrorPointers(left: unknown, right: unknown): string[] | null {
+  const leftSide: SwitchResultSide | null = switchResultSideOf(left)
+  const rightSide: SwitchResultSide | null = switchResultSideOf(right)
+
+  if (leftSide === null || rightSide === null) {
+    return null
+  }
+
+  const pointers: string[] = diffValues(
+    lineWithoutSwitchError(leftSide),
+    lineWithoutSwitchError(rightSide),
+    '',
+  )
+
+  if (switchErrorDiverges(leftSide.result['error'], rightSide.result['error'])) {
+    pointers.push(switchErrorPointer)
+  }
+
+  return pointers.sort()
+}
+
 export function diffTranscriptLine(left: unknown, right: unknown): string[] {
+  const switchPointers: string[] | null = switchErrorPointers(left, right)
+
+  if (switchPointers !== null) {
+    return switchPointers
+  }
+
   if (isRecord(left) && isRecord(right) && left['t'] === 'error' && right['t'] === 'error') {
     const leftState: DetailState = detailStateOf(left)
     const rightState: DetailState = detailStateOf(right)

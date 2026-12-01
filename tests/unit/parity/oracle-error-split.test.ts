@@ -274,12 +274,45 @@ describe('oracle error line split', () => {
     expectParts(parsed, 'unknown', 'SyntaxError', SYNTAX_ERROR_MESSAGE, '', SYNTAX_ERROR_MESSAGE)
   })
 
-  it('sends a plain normalizeLanguage error whole to detail', (): void => {
+  it('splits an app-authored plain normalizeLanguage error like an AppError', (): void => {
     const parsed: RenderedError = parseRendered(
       renderedLine('unknown', 'Error', NORMALIZE_MESSAGE),
     )
 
-    expectParts(parsed, 'unknown', 'Error', NORMALIZE_MESSAGE, '', NORMALIZE_MESSAGE)
+    expectParts(parsed, 'unknown', 'Error', NORMALIZE_MESSAGE, NORMALIZE_MESSAGE, null)
+  })
+
+  it('splits an app-authored registry plain Error like an AppError', (): void => {
+    const message: string = 'Unknown provider: __proto__'
+    const parsed: RenderedError = parseRendered(renderedLine('unknown', 'Error', message))
+
+    expectParts(parsed, 'unknown', 'Error', message, message, null)
+  })
+
+  it('keeps a plain fs error that is not app-authored whole in detail', (): void => {
+    const message: string =
+      'ENOENT: no such file or directory, open \'/tmp/data/sa-key.json\''
+    const parsed: RenderedError = parseRendered(renderedLine('unknown', 'Error', message))
+
+    expectParts(parsed, 'unknown', 'Error', message, '', message)
+  })
+
+  it('splits a message carrying two detail markers at the earliest separator', (): void => {
+    const nested: string =
+      `google: failed to obtain access token${EM_DASH}google: network error${EM_DASH}` +
+      'error sending request'
+    const parsed: RenderedError = parseRendered(
+      renderedLine('authentication_failure', 'AppError', nested),
+    )
+
+    expectParts(
+      parsed,
+      'authentication_failure',
+      'AppError',
+      nested,
+      `google: failed to obtain access token${EM_DASH}`,
+      `google: network error${EM_DASH}error sending request`,
+    )
   })
 
   it('sends a raw TypeError whole to detail', (): void => {

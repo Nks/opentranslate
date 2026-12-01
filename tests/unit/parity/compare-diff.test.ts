@@ -26,6 +26,33 @@ function errorLine(id: number, overrides: Record<string, unknown>): Record<strin
   }
 }
 
+function switchResultRecord(error: string | null): Record<string, unknown> {
+  return {
+    languages: [],
+    capabilities: {
+      textTranslation: false,
+      languageDetection: false,
+      supportedLanguagesDiscovery: false,
+      documentTranslation: false,
+    },
+    selection: {
+      source: {
+        mode: 'auto',
+      },
+      target: null,
+    },
+    error,
+  }
+}
+
+function switchResultLine(id: number, error: string | null): Record<string, unknown> {
+  return {
+    t: 'result',
+    id,
+    result: switchResultRecord(error),
+  }
+}
+
 describe('compare diff', () => {
   it('ignores object key order', () => {
     const left: Record<string, unknown> = {
@@ -177,6 +204,105 @@ describe('compare diff', () => {
     })
 
     expect(diffNormalizedLines([left], [right]).flat()).toContain('/t')
+  })
+
+  it('compares switch error strings by app_text and detail presence', () => {
+    expect(pointers(
+      switchResultLine(1, 'libretranslate: network error \u2014 fetch failed'),
+      switchResultLine(1, 'libretranslate: network error \u2014 error sending request'),
+    )).toEqual([])
+    expect(pointers(
+      switchResultLine(1, 'google: failed to obtain access token \u2014 request to ' +
+      'https://oauth2.googleapis.com/token failed, reason: socket hang up'),
+      switchResultLine(1, 'google: failed to obtain access token \u2014 ' +
+      'google: network error \u2014 error sending request'),
+    )).toEqual([])
+    expect(pointers(
+      switchResultLine(1, 'google: failed to obtain access token \u2014 ' +
+      'ENOENT: no such file or directory, open \'/data/missing-sa-key.json\''),
+      switchResultLine(1, 'google: failed to obtain access token \u2014 ' +
+      'No such file or directory (os error 2): /data/missing-sa-key.json'),
+    )).toEqual([])
+  })
+
+  it('fails a switch error string whose app_text differs', () => {
+    expect(pointers(
+      switchResultLine(1, 'libretranslate: network error \u2014 fetch failed'),
+      switchResultLine(1, 'fetch failed'),
+    )).toEqual(['/result/error'])
+  })
+
+  it('fails two different non-marker adapter error texts', () => {
+    expect(pointers(
+      switchResultLine(1, 'libretranslate: http 401 \u2014 Invalid API key'),
+      switchResultLine(1, 'libretranslate: http 403 \u2014 Forbidden'),
+    )).toEqual(['/result/error'])
+  })
+
+  it('fails non-marker adapter texts that differ only after the separator', () => {
+    expect(pointers(
+      switchResultLine(1, 'libretranslate: http 401 \u2014 Invalid API key'),
+      switchResultLine(1, 'libretranslate: http 401 \u2014 Wrong key'),
+    )).toEqual(['/result/error'])
+  })
+
+  it('fails a switch error string whose detail appears or disappears', () => {
+    expect(pointers(
+      switchResultLine(1, 'libretranslate: network error \u2014 fetch failed'),
+      switchResultLine(1, 'libretranslate: network error'),
+    )).toEqual(['/result/error'])
+    expect(pointers(
+      switchResultLine(1, 'libretranslate: network error \u2014 fetch failed'),
+      switchResultLine(1, null),
+    )).toEqual(['/result/error'])
+  })
+
+  it('keeps comparing the rest of a switch result exactly', () => {
+    const left: Record<string, unknown> = switchResultLine(1, null)
+    const right: Record<string, unknown> = {
+      ...switchResultLine(1, null),
+      result: {
+        ...switchResultRecord(null),
+        languages: [
+          {
+            code: 'en',
+            name: 'English',
+          },
+        ],
+      },
+    }
+
+    expect(pointers(left, right)).toEqual(['/result/languages'])
+  })
+
+  it('fails switch result lines whose request ids differ', () => {
+    expect(pointers(
+      switchResultLine(4, null),
+      switchResultLine(5, null),
+    )).toEqual(['/id'])
+  })
+
+  it('fails a switch result line with an extra top-level key', () => {
+    expect(pointers(
+      switchResultLine(1, null),
+      {
+        ...switchResultLine(1, null),
+        extra: true,
+      },
+    )).toEqual(['/extra'])
+  })
+
+  it('fails a switch result with an extra key inside result', () => {
+    expect(pointers(
+      switchResultLine(1, null),
+      {
+        ...switchResultLine(1, null),
+        result: {
+          ...switchResultRecord(null),
+          extra: 1,
+        },
+      },
+    )).toEqual(['/result/extra'])
   })
 
   it('marks error detail absent distinctly from null', () => {
