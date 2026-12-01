@@ -633,12 +633,13 @@
       "id": "H5",
       "ticket": "RN-06",
       "title": "Rust harness: provider lines (in progress)",
-      "status": "progress",
+      "status": "done",
       "branch": "rn/hprov",
       "criteria": [
         0,
         1
-      ]
+      ],
+      "mr": "https://github.com/Nks/opentranslate/commit/2f28ed0d43e769cbc8d486670c19f91321b30558"
     },
     {
       "id": "O5",
