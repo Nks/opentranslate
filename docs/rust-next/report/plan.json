@@ -96,6 +96,7 @@
     "M5",
     "M6",
     "L3",
+    "H7",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -573,9 +574,9 @@
       "title": "Harness: quick-translate lines",
       "status": "progress",
       "branch": "feature/rust-next",
-      "mr": null,
+      "mr": "https://github.com/Nks/opentranslate/commit/dffb04b4b4041cf02320e26414263296e4281e49",
       "criteria": [
-        0,
+        1,
         1
       ]
     },
