@@ -72,10 +72,11 @@
 | E2 | qw-rn-shortcuts(2) | rn/shortcuts | layer-1 port of shared/shortcuts/ (rust/shortcuts-rs) | committed: 2 of 5 exports, 501/501 exact, gate passed (my rerun at 52c8c7e), Opus final review MERGE |
 | E3 | qw-rn-langpair | rn/langpair | layer-1 port of shared/translation/ | stopped 18:35, nothing written: rust-anything cannot bridge it (`bridgeable: 0`, types outside the unit). Moved to a hand port in RN-16 |
 | E4 | qw-rn-docformats | rn/docformats | layer-1 port of shared/documents/ (rust/docformats-rs) | committed: 587/587 exact, gate passed (my rerun at c2ae6fd), stand-in no blockers, Opus final MERGE |
-| C2 | qw-rn-settings(2) | rn/settings | core settings store (RN-11) | round 1 stopped at 73% context on the outage (22 files kept); round 2 qw-rn-settings2 since 21:01: finish, list bug candidates (ADR-016) |
+| C2 | qw-rn-settings(2) | rn/settings | core settings store (RN-11) | round 2 done: scratch commit, lib 115 + settings_load 11 + settings_store 16 per report; 8 bug candidates listed in MAP; my gates (incl. core alone) and stand-in review running |
 | C3 | qw-rn-history(2) | rn/history, rn/history2 | core history store (RN-13) | done: ad83344 + fix round (absent field TypeError, Mutex), gates green at 464b3c9, Opus final MERGE |
 | W2 | qw-rn-wire | rn/wire | spike: joining unit crates to rust/app | done: tool commands do not fit; manual fold (ADR-015, 725fcb1) |
-| F2 | qw-rn-fold(2,3) | rn/fold | fold three unit ports into rust/app/src/ported (ADR-015) | round 3 done: scratch b0411bd, gates and replay 790/501/587 per report; my gate rerun and stand-in review running |
+| F2 | qw-rn-fold(2-6) | rn/fold | fold three unit ports into rust/app/src/ported (ADR-015) | committed a6db10f: lib.rs conflict resolved by stand-in qw-rn-merge-fold; my gates on the merged tree: fmt 0, clippy 0, tests 0 (replay 790/501/587), core alone 0 |
+| C4 | qw-rn-secrets | rn/secrets | core secrets vault (RN-12): keyring + in-memory SecretStore, metadata as secrets.json, ephemeral mode, vault_read seam | running since 21:31 (brief 8.3 KB: check the report against the code) |
 
 Worktrees: `.worktrees/rn-<slug>` (self-ignoring `.worktrees/.gitignore`), all at c37fa58. Briefs and outputs: session scratchpad, `prompt-rn-<slug>.txt`, `rn-<slug>.*`. Launched 16:18; stall watcher `status.py --until-attention qw-rn-` in the background.
 
@@ -119,3 +120,4 @@ Worktrees: `.worktrees/rn-<slug>` (self-ignoring `.worktrees/.gitignore`), all a
 - 2026-11-30 20:10: worker backend outage (ECONNREFUSED; the host times out from the Mac too). Three runs lost. Standing fix (harness): stop launching, probe with one small run at the next wake-up, keep the partial worktrees.
 - 2026-11-30 20:25: merged the history store on the Opus final read alone, because the stand-in review died on the backend outage and the owner is offline. Standing fix: a review that cannot run because both reviewers are down is run after the merge, as soon as one is back, and its findings go to a fix round.
 - 2026-11-30 20:23: the worker backend answers again (HTTP 200). Probing with one small run (the post-merge history review) before relaunching the lost runs.
+- 2026-11-30 21:42: the fold passed every workspace gate while the core alone did not compile (serde_json `unbounded_depth` enabled only by another crate in the graph). Cause: gates ran only `--workspace`, where cargo unifies features. Standing fix: every Rust gate also runs `cargo test -p opentranslate-core` (the core on its own); the integration gate does too.

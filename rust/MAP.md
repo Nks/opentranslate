@@ -95,6 +95,18 @@ Windows (ADR-002), OCR, speech, browser extension, sync, a third provider (AGENT
 
 ## Bugs to fix during the port (ADR-016; each fix a recorded difference in the proof)
 
+Settings store candidates (worker report, 2026-11-30; to triage once the store merges):
+
+1. `electron/main/pick-file.ts:61` - `ENOENT` maps to `permission-denied`; a missing file is reported as a permission problem.
+2. `electron/services/settings/store.ts:305-309` - any read failure other than ENOENT (EACCES, EMFILE: `store.ts:253-258` only treats ENOENT as absent) silently falls back to defaults in memory; the next save rewrites the user's good file with defaults. Silent data loss with no user signal.
+3. `electron/services/settings/store.ts:236-240` with `shared/schemas/settings.ts:84` and `shared/schemas/provider-settings.ts:36-53` - default objects are module-level constants shared by reference across store instances and merges (spreads are shallow); a consumer mutating a returned object corrupts the shared defaults.
+4. `shared/schemas/settings.ts:21` - shortcut validation hardcodes platform `'linux'`; on macOS `CommandOrControl` validates against ctrl structure while at runtime it resolves as meta.
+5. `electron/services/settings/store.ts:312-331` - `save()` persists the raw merged object (only `.success` checked): the on-disk file can carry unknown `app.*` keys and untransformed `targetHistory` (duplicates, over the cap) that memory discards at next load; disk and state intentionally disagree (research `ipc-storage.md` section 5 trap 4).
+6. `electron/services/settings/store.ts:298-302` - a future `schemaVersion` (2+) loads, is forced to 1 in memory, and the next write silently downgrades the file's version; no forward-compat refusal (trap 5).
+7. `electron/services/settings/store.ts:224-232` - quarantine is best-effort with a millisecond stamp and swallowed errors; two corruptions in the same millisecond lose one copy.
+8. `electron/services/settings/handlers.ts` / registration (`ipc-storage.md` section 2) - no zod validation of `settings:update` payloads at the IPC boundary, against AGENTS.md security rule 7.
+
+
 The quick-translate overlay below stays after cutover (owner S13); every other item is fixed in the Rust core or the native apps when that module is ported.
 
 - After cutover: quick-translate overlay (spec 10.2); the native apps copy the shipped main-window path (owner S13).
