@@ -93,7 +93,8 @@
 | C14 | qw-rn-histabsent | rn/histabsent | core history absent/null fields | committed 565a8d1 (03:19): measured against the oracle per channel and field; my gates on the merged tree green; Opus final MERGE (2 follow-ups in MAP) |
 | C15 | qw-rn-translation(2,3), qw-rn-harnessfit | rn/merge-translation | translation channels on Core | committed 410620c + ca21bf9 + 77a2e84 (04:27, fast-forward): my gates green (fmt, clippy, workspace, core alone, harness build; ffi tree without parity-harness), storage comparison 23/23, 0 failures; Opus final MERGE |
 | H3 | qw-rn-known | rn/known | storage comparison green | committed 21ec379 (04:03): my gates green; storage comparison 53 cases, 371 lines, 0 failures, 23/23 known differences with expected Rust values. Opus final HOLD on 6 entries citing an unwritten null-payload rule: rule written into CONTRACT section 9 (ADR-016), MAP RN-13 corrected (f07f527) |
-| H4 | qw-rn-tcases | rn/tcases | translation case corpus (LibreTranslate, Google api-key and service-account; switch, languages, translate, cancel, detect, overlaps) validated oracle against itself | running since 04:25 |
+| H4 | qw-rn-tcases(2,3) | rn/tcases3 | translation case corpus | committed (fast-forward, 05:15): 98 cases in all (53 storage, 45 translation), oracle against itself twice over the whole corpus, 0 failures; my gates green; second Opus final MERGE. Rust side waits on the harness provider lines (H5) |
+| H5 | qw-rn-hprov | rn/hprov | harness provider lines: fake child, endpoints via new_with_endpoints, feature-gated parity headers in the kernel, http effect lines with attribution, async calls with start/wait | running since 04:28 (brief ~8.8 KB: check report against code) |
 
 Worktrees: `.worktrees/rn-<slug>` (self-ignoring `.worktrees/.gitignore`), all at c37fa58. Briefs and outputs: session scratchpad, `prompt-rn-<slug>.txt`, `rn-<slug>.*`. Launched 16:18; stall watcher `status.py --until-attention qw-rn-` in the background.
 

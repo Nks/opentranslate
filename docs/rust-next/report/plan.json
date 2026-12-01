@@ -72,6 +72,7 @@
     "H1",
     "H3",
     "C15",
+    "H4",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -618,9 +619,21 @@
     {
       "id": "H4",
       "ticket": "RN-06",
-      "title": "Translation case corpus (in progress)",
+      "title": "Translation case corpus (45 cases)",
       "status": "progress",
-      "branch": "rn/tcases",
+      "branch": "feature/rust-next",
+      "criteria": [
+        1,
+        1
+      ],
+      "mr": "https://github.com/Nks/opentranslate/commit/fe3e589f399460ea4812159db188d12860e08254"
+    },
+    {
+      "id": "H5",
+      "ticket": "RN-06",
+      "title": "Rust harness: provider lines (in progress)",
+      "status": "progress",
+      "branch": "rn/hprov",
       "criteria": [
         0,
         1
