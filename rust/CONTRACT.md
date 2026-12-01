@@ -70,9 +70,9 @@ All six share the init-failure rule: if the DB could not open at startup, every 
 | `history:add` | `history_add(input)` | yes | `HistoryAddRequest` | `Option<HistoryEntry>` (None when `historyEnabled` false) | `unknown` (init; binding/constraint errors) | one INSERT + retention PRUNE (read-time `historyRetentionMode`); reads settings |
 | `history:list` | `history_list(req)` | yes | `HistoryListRequest` (`limit` def 50, `offset` def 0) | `Vec<HistoryEntry>` (`created_at DESC`) | `unknown` | none |
 | `history:search` | `history_search(req)` | yes | `HistorySearchRequest` | `Vec<HistoryEntry>` (`limit` def 50, no offset) | `unknown` | none |
-| `history:delete` | `history_delete(id)` | yes | `String` | `()` -> harness JSON `null` (correction: actual `null`, not void) | `unknown` | `DELETE ... WHERE id = ?`; unknown id is a silent no-op |
+| `history:delete` | `history_delete(request)` | yes | `HistoryDeleteRequest { id: Option<Value> }` (loose; null or absent id is a silent no-op) | `()` -> harness JSON `null` (correction: actual `null`, not void) | `unknown` | `DELETE ... WHERE id = ?`; unknown id is a silent no-op |
 | `history:clear` | `history_clear()` | yes | () | `()` | `unknown` | deletes every row; no VACUUM, settings untouched |
-| `history:toggle` | `history_toggle(enabled)` | yes | `bool` | `()` | `unknown` (`Invalid settings update at app.historyEnabled: ...` on non-bool) | writes settings.json through the write chain; does NOT run re-apply (that is `settings:update`/`reset` only) |
+| `history:toggle` | `history_toggle(request)` | yes | `HistoryToggleRequest { enabled: Option<Value> }` (loose; a non-boolean fails in settings validation) | `()` | `unknown` (`Invalid settings update at app.historyEnabled: ...` on non-bool) | writes settings.json through the write chain; does NOT run re-apply (that is `settings:update`/`reset` only) |
 
 `id` = lowercase UUIDv4 from the injected `IdSource`; `createdAt` = injected clock as `YYYY-MM-DDTHH:mm:ss.sssZ` (3 fractional digits, always `Z`) (`ipc-storage.md:595,753-758`). Search is SQL `LIKE` with the pattern `%<query>%` and NO `ESCAPE`: `%`/`_` act as live wildcards, ASCII-only case fold, non-string query coerced to text (`ipc-storage.md:351-359`). Retention runs after EVERY insert (`ipc-storage.md:365-373`).
 

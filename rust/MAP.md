@@ -38,7 +38,7 @@ States: `open`, `claimed by <session> <date>`, `done (<commit>)`.
 | RN-10 | shared types, error categories, schemas | T1 types in review; errors-rs (layer 1) in review; JS-only exports of shared/errors (formatErrorMessage, formatErrorCategory, isKnownCategory, AppError, toErrorCategory, mapHttpStatusToCategory) to port by hand in rust/app error module |
 | RN-11 | settings store | open |
 | RN-12 | secrets vault | open |
-| RN-13 | history store | open |
+| RN-13 | history store | done (rust/app/src/history). For the replay: ties at one pinned millisecond order by the query plan, and the bundled SQLite differs (better-sqlite3 13.0.3 ships 3.53.4, libsqlite3-sys 0.40 ships 3.54.1): add a tie case to the corpus and compare; a null history:add payload with history off answers null, list/search/delete answer a TypeError, so the harness must pass null payloads through; statements prepare per call (Electron prepares at open), visible only with a tampered database |
 | RN-14 | http client + LibreTranslate adapter | open |
 | RN-15 | Google adapter | open |
 | RN-16 | provider registry, switching, capability gate, language catalog; language pair rules (shared/translation/language-pair.ts: not bridgeable, its types sit in shared/types/, so hand-ported into rust/app with its unit tests ported and the UI scenarios as proof) | open |
