@@ -167,8 +167,6 @@ pub fn core_harness() -> CoreHarness {
         platform: SettingsPlatform::Linux,
         events: events.clone(),
         sleeper: Arc::new(NoopSleeper),
-        api_base_url_override: None,
-        token_url_override: None,
     })
     .unwrap();
     CoreHarness {

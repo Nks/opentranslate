@@ -1827,6 +1827,7 @@ dependencies = [
  "base64",
  "jsonwebtoken",
  "keyring",
+ "opentranslate-core",
  "reqwest",
  "rusqlite",
  "rustls",
@@ -1849,6 +1850,13 @@ dependencies = [
 [[package]]
 name = "opentranslate-harness"
 version = "0.1.1"
+dependencies = [
+ "opentranslate-core",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
 
 [[package]]
 name = "opentranslate-linux"

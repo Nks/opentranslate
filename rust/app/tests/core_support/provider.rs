@@ -5,7 +5,7 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use opentranslate_core::core::{Core, CoreDeps};
+use opentranslate_core::core::{Core, CoreDeps, CoreEndpoints};
 use opentranslate_core::deps::{NoopCoreEvents, PathDataDir, Sleeper, TokioSleeper};
 use opentranslate_core::secrets::SecretsVault;
 use opentranslate_core::settings::SettingsPlatform;
@@ -61,17 +61,21 @@ pub async fn provider_harness(
         })),
     );
     let core = Arc::new(
-        Core::new(CoreDeps {
-            clock: clock.clone(),
-            ids: Arc::new(SeqIds::default()),
-            data_dir: Arc::new(PathDataDir::new(dir.path())),
-            vault,
-            platform: SettingsPlatform::Linux,
-            events: Arc::new(NoopCoreEvents),
-            sleeper: Arc::new(TokioSleeper),
-            api_base_url_override: Some(provider.origin.clone()),
-            token_url_override: Some(format!("{}/token", provider.origin)),
-        })
+        Core::new_with_endpoints(
+            CoreDeps {
+                clock: clock.clone(),
+                ids: Arc::new(SeqIds::default()),
+                data_dir: Arc::new(PathDataDir::new(dir.path())),
+                vault,
+                platform: SettingsPlatform::Linux,
+                events: Arc::new(NoopCoreEvents),
+                sleeper: Arc::new(TokioSleeper),
+            },
+            CoreEndpoints {
+                api_base_url_override: Some(provider.origin.clone()),
+                token_url_override: Some(format!("{}/token", provider.origin)),
+            },
+        )
         .unwrap(),
     );
     ProviderHarness {

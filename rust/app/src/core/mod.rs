@@ -16,6 +16,8 @@ mod settings;
 mod translation;
 
 pub use deps::CoreDeps;
+#[cfg(feature = "parity-harness")]
+pub use deps::CoreEndpoints;
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -68,6 +70,30 @@ impl Core {
     /// A provider registry that cannot hold the shipped descriptors; the
     /// builtin set always can.
     pub fn new(deps: CoreDeps) -> Result<Self, CoreError> {
+        Self::build(deps, None, None)
+    }
+
+    /// `Core::new` with the parity harness's endpoint overrides handed to
+    /// the provider adapters (CONTRACT section 8). Exists only under the
+    /// `parity-harness` feature, which no UI build enables.
+    ///
+    /// # Errors
+    /// A provider registry that cannot hold the shipped descriptors; the
+    /// builtin set always can.
+    #[cfg(feature = "parity-harness")]
+    pub fn new_with_endpoints(deps: CoreDeps, endpoints: CoreEndpoints) -> Result<Self, CoreError> {
+        Self::build(
+            deps,
+            endpoints.api_base_url_override,
+            endpoints.token_url_override,
+        )
+    }
+
+    fn build(
+        deps: CoreDeps,
+        api_base_url_override: Option<String>,
+        token_url_override: Option<String>,
+    ) -> Result<Self, CoreError> {
         let CoreDeps {
             clock,
             ids,
@@ -76,8 +102,6 @@ impl Core {
             platform,
             events,
             sleeper,
-            api_base_url_override,
-            token_url_override,
         } = deps;
         let data_root = data_dir.root();
         let settings = Arc::new(SettingsStore::new(

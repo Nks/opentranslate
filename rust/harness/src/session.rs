@@ -4,7 +4,7 @@ use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use opentranslate_core::core::{Core, CoreDeps};
+use opentranslate_core::core::{Core, CoreDeps, CoreEndpoints};
 use opentranslate_core::deps::{DataDir, PathDataDir, TokioSleeper};
 use opentranslate_core::error::CoreError;
 use opentranslate_core::settings::SettingsPlatform;
@@ -282,10 +282,8 @@ impl Session {
             platform: SettingsPlatform::Linux,
             events: Arc::new(NoopCoreEvents),
             sleeper: Arc::new(TokioSleeper),
-            api_base_url_override: None,
-            token_url_override: None,
         };
-        self.core = Some(Core::new(deps)?);
+        self.core = Some(Core::new_with_endpoints(deps, CoreEndpoints::default())?);
         Ok(())
     }
 

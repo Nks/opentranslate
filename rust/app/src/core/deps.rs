@@ -10,8 +10,8 @@ use crate::settings::SettingsPlatform;
 
 /// The single injected dependency set `Core` is built from (CONTRACT
 /// section 8). The vault arrives constructed so the caller's clock instance
-/// can be the one already stamped into it. The URL overrides are honored for
-/// the parity harness only; no UI path can set them.
+/// can be the one already stamped into it. It carries no endpoint override;
+/// `Core::new` uses today's URLs.
 pub struct CoreDeps {
     pub clock: Arc<dyn Clock>,
     pub ids: Arc<dyn IdSource>,
@@ -20,6 +20,15 @@ pub struct CoreDeps {
     pub platform: SettingsPlatform,
     pub events: Arc<dyn CoreEvents>,
     pub sleeper: Arc<dyn Sleeper>,
+}
+
+/// The endpoint overrides `Core::new_with_endpoints` accepts: they replace
+/// the two provider constants only for the parity harness (CONTRACT
+/// section 8). The type exists only under the `parity-harness` feature,
+/// which no UI build enables.
+#[cfg(feature = "parity-harness")]
+#[derive(Default)]
+pub struct CoreEndpoints {
     pub api_base_url_override: Option<String>,
     pub token_url_override: Option<String>,
 }

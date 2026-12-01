@@ -198,6 +198,46 @@ async fn cancel_lets_the_in_flight_request_finish_as_none_and_a_newer_one_wins()
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_superseded_translate_that_fails_at_the_adapter_resolves_none() {
+    let harness = provider_harness(vec![], both_providers).await;
+    switch_libre_ok(&harness).await;
+    let (first_tx, first_rx) = oneshot::channel();
+    let (second_tx, second_rx) = oneshot::channel();
+    harness
+        .provider
+        .push(Reply::json(401, r#"{"error":"invalid api key"}"#).gated(first_rx));
+    harness
+        .provider
+        .push(gated_translate(TRANSLATE_HOLA, second_rx));
+    let first = spawn_translate(Arc::clone(&harness.core), translate_input("first"));
+    harness.provider.wait_for_requests(3).await;
+    let second = spawn_translate(Arc::clone(&harness.core), translate_input("second"));
+    harness.provider.wait_for_requests(4).await;
+    first_tx.send(()).unwrap();
+    second_tx.send(()).unwrap();
+    assert!(first.await.unwrap().is_none());
+    assert_eq!(second.await.unwrap().unwrap().translated_text, "Hola");
+    assert_eq!(harness.provider.request_count(), 4);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_provider_switch_mid_flight_resolves_the_in_flight_translate_as_none() {
+    let harness = provider_harness(vec![], both_providers).await;
+    switch_libre_ok(&harness).await;
+    let (release_tx, release_rx) = oneshot::channel();
+    harness
+        .provider
+        .push(gated_translate(TRANSLATE_HOLA, release_rx));
+    let in_flight = spawn_translate(Arc::clone(&harness.core), translate_input("stale"));
+    harness.provider.wait_for_requests(3).await;
+    let switched = switch_google_api_key_ok(&harness).await;
+    assert_eq!(switched.error, None);
+    release_tx.send(()).unwrap();
+    assert!(in_flight.await.unwrap().is_none());
+    assert_eq!(harness.provider.request_count(), 4);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn detects_are_not_sequenced_and_a_cancel_does_not_touch_them() {
     let harness = provider_harness(vec![], both_providers).await;
     switch_libre_ok(&harness).await;
