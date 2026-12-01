@@ -1,5 +1,5 @@
 {"t":"clock","ms":1700000000000}
-{"t":"fake","routes":[{"match":"GET /languages","status":200,"headers":{},"body":[{"code":"en","name":"English"}]},{"match":"GET /frontend/settings","status":200,"headers":{},"body":{"filesTranslation":false,"supportedFilesFormat":[]}},{"match":"POST /translate","status":200,"headers":{},"body":{"translatedText":"Primero"},"delay_ms":250,"times":1},{"match":"POST /translate","status":200,"headers":{},"body":{"translatedText":"Segundo"}}]}
+{"t":"fake","routes":[{"match":"GET /languages","status":200,"headers":{},"body":[{"code":"en","name":"English"}]},{"match":"GET /frontend/settings","status":200,"headers":{},"body":{"filesTranslation":false,"supportedFilesFormat":[]}},{"match":"POST /translate","status":200,"headers":{},"body":{"translatedText":"Resultado"},"delay_ms":250}]}
 {"t":"call","id":1,"channel":"provider:switch","args":{"providerId":"libretranslate"}}
 {"t":"start","id":2,"channel":"translation:translate","args":{"text":"First","source":{"mode":"auto"},"targetLanguage":"es"}}
 {"t":"start","id":3,"channel":"translation:translate","args":{"text":"Second","source":{"mode":"auto"},"targetLanguage":"es"}}

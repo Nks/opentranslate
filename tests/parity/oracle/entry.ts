@@ -193,8 +193,12 @@ async function dispatch(request: unknown, id: number | null): Promise<string | n
   return plainError(id, NOT_WIRED_MESSAGE)
 }
 
+function escapedDataDirectory(): string {
+  return JSON.stringify(userDataDirectory()).slice(1, -1)
+}
+
 function dataTokenExpanded(line: string): string {
-  return line.split(DATA_DIR_TOKEN).join(userDataDirectory())
+  return line.split(DATA_DIR_TOKEN).join(escapedDataDirectory())
 }
 
 export async function handleLine(line: string): Promise<string | null> {

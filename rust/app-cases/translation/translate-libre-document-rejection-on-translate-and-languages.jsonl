@@ -1,0 +1,5 @@
+{"t":"clock","ms":1700000000000}
+{"t":"fake","routes":[{"match":"GET /languages","status":400,"headers":{},"body":{"error":"Error: Files translation are disabled."}},{"match":"GET /frontend/settings","status":200,"headers":{},"body":{"filesTranslation":false,"supportedFilesFormat":[]}},{"match":"POST /translate","status":400,"headers":{},"body":{"error":"Error: File format not supported."}}]}
+{"t":"call","id":1,"channel":"provider:switch","args":{"providerId":"libretranslate"}}
+{"t":"call","id":2,"channel":"translation:translate","args":{"text":"Hi","source":{"mode":"auto"},"targetLanguage":"es"}}
+{"t":"call","id":3,"channel":"language:list","args":{"providerId":"libretranslate"}}
