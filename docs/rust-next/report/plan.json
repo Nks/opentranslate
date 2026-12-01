@@ -84,6 +84,7 @@
     "Q2",
     "F4",
     "M1",
+    "M2",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -478,6 +479,18 @@
       "status": "progress",
       "branch": "feature/rust-next",
       "mr": "https://github.com/Nks/opentranslate/commit/972315991dc4c2913c93e20fc1b45128894707aa",
+      "criteria": [
+        1,
+        1
+      ]
+    },
+    {
+      "id": "M2",
+      "ticket": "RN-23",
+      "title": "macOS: Settings window (General, Providers)",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "mr": "https://github.com/Nks/opentranslate/commit/4ca0b0b9566a57d1cb971c7bd58445c8c0e0f1d3",
       "criteria": [
         1,
         1
