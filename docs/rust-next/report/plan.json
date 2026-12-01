@@ -71,6 +71,7 @@
     "C13",
     "H1",
     "H3",
+    "C15",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -605,9 +606,21 @@
     {
       "id": "C15",
       "ticket": "RN-16",
-      "title": "Translation channels on Core (in progress)",
+      "title": "Translation channels on Core",
       "status": "progress",
-      "branch": "rn/translation",
+      "branch": "feature/rust-next",
+      "criteria": [
+        1,
+        1
+      ],
+      "mr": "https://github.com/Nks/opentranslate/commit/77a2e8491b015789cd30ea9c7bf404d9b3cfa675"
+    },
+    {
+      "id": "H4",
+      "ticket": "RN-06",
+      "title": "Translation case corpus (in progress)",
+      "status": "progress",
+      "branch": "rn/tcases",
       "criteria": [
         0,
         1

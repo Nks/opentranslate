@@ -143,6 +143,12 @@ Google adapter, final read (2026-12-01, MERGE): follow-ups: providers/descriptor
 
 Rust harness, final read (2026-12-01, MERGE): follow-ups: no SIGTERM handler (a killed harness leaves its temp dir; the oracle cleans up); tests/temp_dir_cleanup.rs uses /dev/full (Linux only); a non-UTF-8 input line ends the loop where the oracle replaces bytes with U+FFFD; the dialog answer is taken before the core validates `filters`; a failing settings_get makes the seam precheck treat history as disabled.
 
+Known difference (translation channels, 2026-12-01, coordinator ruling, ADR-016): a non-string providerId is coerced with JavaScript's template conversion before the registry lookup, the cache key and the adapter-id comparison; today's app looks up the raw value (`["google"]` misses in TS, matches in Rust). Unreachable from the native UIs.
+
+Packaging note (2026-12-01): the core's cargo feature `parity-harness` (endpoint overrides, harness-only constructor) is enabled by rust/harness and by the core's own dev-dependency for tests. Cargo unifies features across packages built together, so release builds of the app crates (FFI library, Linux app) must build their package alone (`cargo build --release -p <crate>`), never the whole workspace; CI checks that `parity-harness` is off in those artifacts.
+
+Translation channels, final read (2026-12-01, MERGE): core/providers.rs ~64 falls back to null where handlers.ts uses the descriptor's defaultSettings (unreachable: the settings merge fills every registered provider's slice).
+
 Settings store candidates (worker report, 2026-11-30; to triage once the store merges):
 
 1. `electron/main/pick-file.ts:61` - `ENOENT` maps to `permission-denied`; a missing file is reported as a permission problem.

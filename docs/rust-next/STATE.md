@@ -36,7 +36,7 @@
 - In the branch: research, contract, 125 UI scenarios, build image, cargo workspace, fake provider, Node oracle (storage, providers, translation; egress gated, signature and host checked), unit ports folded into the core (errors 790, shortcuts 501, document formats 587 cases), core types, settings store (with owner-decided read-only modes), secrets vault (OS keystore, crate-private read), history store, error module, HTTP kernel, provider registry with LibreTranslate and Google adapters and the Google token client, Core entry point for the storage channels, Rust harness, comparison runner with 53 storage cases.
 - Owner decisions: copy the shipped quick-translate path, macOS 15, Ubuntu 22.04+ (GTK 4.6, libadwaita 1.1) with AppImage + deb, xcodegen, fix bugs during the port (ADR-016), and S21 (unreadable or newer settings read-only, no-keychain note, empty key removes).
 - 2026-12-01 04:03: milestone: the storage channels (settings, secrets, history) are proven against today's app through the contract replay: 53 cases, 371 lines, every difference listed with its source and the exact Rust answer (21ec379).
-- Running: translation channels on Core (providers list/switch, languages, translate/cancel/detect).
+- Running: translation case corpus; next the harness's provider lines (fake, http effects, overlaps).
 - Next: provider and translation cases in the replay; documents and quick-translate in the core; UniFFI surface; macOS and Linux apps; scenario runners; packaging; CI; cutover.
 
 ## Workers (wave 0, launched 2026-11-30)
@@ -91,8 +91,9 @@
 | H1 | qw-rn-harness(2-5) | rn/harness4 | Rust harness binary, storage channels | committed cf70012 (03:50): my gates on the merged tree green; full comparison on the head: 53 cases, 20 differing lines, all deliberate (S8/ADR-005 cipher, S21 empty key and newer file, triage corrupt secrets.json and provider ids) or null payloads; Opus final MERGE (follow-ups in MAP). Next: known differences with expected Rust values, comparison green |
 | H2 | qw-rn-cases(2) | rn/cases | compare runner + storage corpus | committed 89b69fb + 131af2f (03:07, fast-forward): my gates green (146 files, 1289 tests; oracle self-compare 53 cases, 0 failures); Opus final MERGE. Follow-up: known differences carry the expected Rust value (whole-line entries otherwise accept anything) |
 | C14 | qw-rn-histabsent | rn/histabsent | core history absent/null fields | committed 565a8d1 (03:19): measured against the oracle per channel and field; my gates on the merged tree green; Opus final MERGE (2 follow-ups in MAP) |
-| C15 | qw-rn-translation(2) | rn/translation | translation channels on Core | first run stopped correctly (SecretRead not reachable from core/); relaunched 03:36 with the one pub(crate) re-export allowed |
+| C15 | qw-rn-translation(2,3), qw-rn-harnessfit | rn/merge-translation | translation channels on Core | committed 410620c + ca21bf9 + 77a2e84 (04:27, fast-forward): my gates green (fmt, clippy, workspace, core alone, harness build; ffi tree without parity-harness), storage comparison 23/23, 0 failures; Opus final MERGE |
 | H3 | qw-rn-known | rn/known | storage comparison green | committed 21ec379 (04:03): my gates green; storage comparison 53 cases, 371 lines, 0 failures, 23/23 known differences with expected Rust values. Opus final HOLD on 6 entries citing an unwritten null-payload rule: rule written into CONTRACT section 9 (ADR-016), MAP RN-13 corrected (f07f527) |
+| H4 | qw-rn-tcases | rn/tcases | translation case corpus (LibreTranslate, Google api-key and service-account; switch, languages, translate, cancel, detect, overlaps) validated oracle against itself | running since 04:25 |
 
 Worktrees: `.worktrees/rn-<slug>` (self-ignoring `.worktrees/.gitignore`), all at c37fa58. Briefs and outputs: session scratchpad, `prompt-rn-<slug>.txt`, `rn-<slug>.*`. Launched 16:18; stall watcher `status.py --until-attention qw-rn-` in the background.
 
