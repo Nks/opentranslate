@@ -803,8 +803,11 @@ text = `'Something went wrong. See details for the underlying error.'`
     (`shared/schemas/settings.ts:21`); `CommandOrControl` therefore validates as `ctrl`
     structure. The stored string itself is untouched (no normalization, no trim persistence -
     trimming happens inside parse only, `quick-translate.ts:117-120`).
-20. No trimming anywhere on: secret values, history texts, `projectId`, `endpoint`, language
+20. No trimming anywhere on: secret values, history texts, `projectId`, language
     codes. `z.string().min(1)` passes `" "`. A Rust port using `.trim()` validators diverges.
+    Exception, `endpoint`: zod 4.6.7 `.url()` replaces the value with the trimmed text minus tabs
+    and newlines (`node_modules/zod/v4/core/schemas.js:268,292,318`), so the stored endpoint is
+    trimmed; the `http(s)` refine then runs on that output.
 21. `dialog.showOpenDialog`, `safeStorage` availability + cipher bytes, `app.getVersion()`,
     `process.platform`, SQLite `LIKE`/`LIMIT` semantics, better-sqlite3 binding errors,
     `JSON.parse`/`stringify` message text: all external dependencies, named and not

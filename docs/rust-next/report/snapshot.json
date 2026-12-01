@@ -1,303 +1,343 @@
 {
- "read_at": "2026-11-30T20:26:30-05:00",
- "sprints": [
-  {
-   "name": "Wave 0 - inventory and research",
-   "state": "closed"
+  "read_at": "2026-11-30T21:59:30-05:00",
+  "sprints": [
+    {
+      "name": "Wave 0 - inventory and research",
+      "state": "closed"
+    },
+    {
+      "name": "Wave 1 - proof infrastructure",
+      "state": "active"
+    },
+    {
+      "name": "Wave 2 - core",
+      "state": "active"
+    },
+    {
+      "name": "Wave 3 - macOS app",
+      "state": "future"
+    },
+    {
+      "name": "Wave 4 - Linux app",
+      "state": "future"
+    },
+    {
+      "name": "Wave 5 - parity and cutover",
+      "state": "future"
+    }
+  ],
+  "tickets": {
+    "RN-01": {
+      "status": "Done",
+      "estimate_h": 8,
+      "sprint": "Wave 0 - inventory and research"
+    },
+    "RN-02": {
+      "status": "Done",
+      "estimate_h": 4,
+      "sprint": "Wave 0 - inventory and research"
+    },
+    "RN-03": {
+      "status": "Done",
+      "estimate_h": 8,
+      "sprint": "Wave 0 - inventory and research"
+    },
+    "RN-04": {
+      "status": "Done",
+      "estimate_h": 4,
+      "sprint": "Wave 0 - inventory and research"
+    },
+    "RN-05": {
+      "status": "Done",
+      "estimate_h": 4,
+      "sprint": "Wave 0 - inventory and research"
+    },
+    "RN-06": {
+      "status": "In Progress",
+      "estimate_h": 12,
+      "sprint": "Wave 1 - proof infrastructure"
+    },
+    "RN-07": {
+      "status": "In Progress",
+      "estimate_h": 8,
+      "sprint": "Wave 1 - proof infrastructure"
+    },
+    "RN-08": {
+      "status": "In Progress",
+      "estimate_h": 8,
+      "sprint": "Wave 1 - proof infrastructure"
+    },
+    "RN-10": {
+      "status": "In Progress",
+      "estimate_h": 6,
+      "sprint": "Wave 2 - core"
+    },
+    "RN-11": {
+      "status": "In Progress",
+      "estimate_h": 6,
+      "sprint": "Wave 2 - core"
+    },
+    "RN-12": {
+      "status": "In Progress",
+      "estimate_h": 4,
+      "sprint": "Wave 2 - core"
+    },
+    "RN-13": {
+      "status": "Done",
+      "estimate_h": 6,
+      "sprint": "Wave 2 - core"
+    },
+    "RN-14": {
+      "status": "To Do",
+      "estimate_h": 8,
+      "sprint": "Wave 2 - core"
+    },
+    "RN-15": {
+      "status": "To Do",
+      "estimate_h": 6,
+      "sprint": "Wave 2 - core"
+    },
+    "RN-16": {
+      "status": "To Do",
+      "estimate_h": 6,
+      "sprint": "Wave 2 - core"
+    },
+    "RN-17": {
+      "status": "To Do",
+      "estimate_h": 6,
+      "sprint": "Wave 2 - core"
+    },
+    "RN-18": {
+      "status": "To Do",
+      "estimate_h": 10,
+      "sprint": "Wave 2 - core"
+    },
+    "RN-19": {
+      "status": "To Do",
+      "estimate_h": 6,
+      "sprint": "Wave 2 - core"
+    },
+    "RN-20": {
+      "status": "To Do",
+      "estimate_h": 6,
+      "sprint": "Wave 2 - core"
+    },
+    "RN-21": {
+      "status": "To Do",
+      "estimate_h": 8,
+      "sprint": "Wave 3 - macOS app"
+    },
+    "RN-22": {
+      "status": "To Do",
+      "estimate_h": 12,
+      "sprint": "Wave 3 - macOS app"
+    },
+    "RN-23": {
+      "status": "To Do",
+      "estimate_h": 12,
+      "sprint": "Wave 3 - macOS app"
+    },
+    "RN-24": {
+      "status": "To Do",
+      "estimate_h": 12,
+      "sprint": "Wave 3 - macOS app"
+    },
+    "RN-25": {
+      "status": "To Do",
+      "estimate_h": 10,
+      "sprint": "Wave 3 - macOS app"
+    },
+    "RN-26": {
+      "status": "To Do",
+      "estimate_h": 12,
+      "sprint": "Wave 4 - Linux app"
+    },
+    "RN-27": {
+      "status": "To Do",
+      "estimate_h": 12,
+      "sprint": "Wave 4 - Linux app"
+    },
+    "RN-28": {
+      "status": "To Do",
+      "estimate_h": 12,
+      "sprint": "Wave 4 - Linux app"
+    },
+    "RN-29": {
+      "status": "To Do",
+      "estimate_h": 10,
+      "sprint": "Wave 4 - Linux app"
+    },
+    "RN-30": {
+      "status": "To Do",
+      "estimate_h": 6,
+      "sprint": "Wave 5 - parity and cutover"
+    },
+    "RN-31": {
+      "status": "To Do",
+      "estimate_h": 4,
+      "sprint": "Wave 5 - parity and cutover"
+    },
+    "RN-32": {
+      "status": "To Do",
+      "estimate_h": 10,
+      "sprint": "Wave 5 - parity and cutover"
+    },
+    "RN-33": {
+      "status": "To Do",
+      "estimate_h": 6,
+      "sprint": "Wave 5 - parity and cutover"
+    },
+    "RN-34": {
+      "status": "To Do",
+      "estimate_h": 2,
+      "sprint": "Wave 5 - parity and cutover"
+    }
   },
-  {
-   "name": "Wave 1 - proof infrastructure",
-   "state": "active"
-  },
-  {
-   "name": "Wave 2 - core",
-   "state": "active"
-  },
-  {
-   "name": "Wave 3 - macOS app",
-   "state": "future"
-  },
-  {
-   "name": "Wave 4 - Linux app",
-   "state": "future"
-  },
-  {
-   "name": "Wave 5 - parity and cutover",
-   "state": "future"
+  "mrs": {
+    "https://github.com/Nks/opentranslate/commit/e51459666ec7e9231709443a613368dd72002e04": {
+      "state": "merged",
+      "target": "feature branch",
+      "merged_at": "2026-11-30T16:33:03-05:00"
+    },
+    "https://github.com/Nks/opentranslate/commit/23c71eac7f849cf313a10c92983d14aad3308fd9": {
+      "state": "merged",
+      "target": "feature branch",
+      "merged_at": "2026-11-30T16:29:49-05:00"
+    },
+    "https://github.com/Nks/opentranslate/commit/15b14605d02538c4d70b1c5b3af8e0b2d8c23c01": {
+      "state": "merged",
+      "target": "feature branch",
+      "merged_at": "2026-11-30T16:28:07-05:00"
+    },
+    "https://github.com/Nks/opentranslate/commit/17de1b3b5ff87992a41bc60b710b03675ea35565": {
+      "state": "merged",
+      "target": "feature branch",
+      "merged_at": "2026-11-30T16:41:06-05:00"
+    },
+    "https://github.com/Nks/opentranslate/commit/bf19ec0f8d420c036994d7022fcdd97071105615": {
+      "state": "merged",
+      "target": "feature branch",
+      "merged_at": "2026-11-30T17:13:25-05:00"
+    },
+    "https://github.com/Nks/opentranslate/commit/9395624c4ab1f3606025ce66e2990ff243cd079b": {
+      "state": "merged",
+      "target": "feature branch",
+      "merged_at": "2026-11-30T16:49:23-05:00"
+    },
+    "https://github.com/Nks/opentranslate/commit/e7aaa93a9c935173e16a30ec590e829e6e58a6b8": {
+      "state": "merged",
+      "target": "feature branch",
+      "merged_at": "2026-11-30T16:59:07-05:00"
+    },
+    "https://github.com/Nks/opentranslate/commit/e1a8598aafd09d19dad6095db80eddbcb08956d1": {
+      "state": "merged",
+      "target": "feature branch",
+      "merged_at": "2026-11-30T17:04:42-05:00"
+    },
+    "https://github.com/Nks/opentranslate/commit/d3f0682206f040b55fa4779666649d2199636706": {
+      "state": "merged",
+      "target": "feature branch",
+      "merged_at": "2026-11-30T17:12:20-05:00"
+    },
+    "https://github.com/Nks/opentranslate/commit/b776fa8dd207d22331d7bf70543698ad0b59fcd9": {
+      "state": "merged",
+      "target": "feature branch",
+      "merged_at": "2026-11-30T17:11:56-05:00"
+    },
+    "https://github.com/Nks/opentranslate/commit/37f568f87f6b9ac5265fc2a2e8b8e248496f8268": {
+      "state": "merged",
+      "target": "feature branch",
+      "merged_at": "2026-11-30T17:04:09-05:00"
+    },
+    "https://github.com/Nks/opentranslate/commit/c4da11718d83639d31380be803b12e19dd078217": {
+      "state": "merged",
+      "target": "feature branch",
+      "merged_at": "2026-11-30T17:06:09-05:00"
+    },
+    "https://github.com/Nks/opentranslate/commit/57c52912a065c82562975fc9aa182d1cf049ad02": {
+      "state": "merged",
+      "target": "feature branch",
+      "merged_at": "2026-11-30T17:35:11-05:00"
+    },
+    "https://github.com/Nks/opentranslate/commit/83ace1a07d549a4d072c123733450d644dbac14e": {
+      "state": "merged",
+      "target": "feature branch",
+      "merged_at": "2026-11-30T18:30:00-05:00"
+    },
+    "https://github.com/Nks/opentranslate/commit/349736f7c6ec4f73697c6b4395301d64a1a03e69": {
+      "state": "merged",
+      "target": "feature branch",
+      "merged_at": "2026-11-30T18:28:28-05:00"
+    },
+    "https://github.com/Nks/opentranslate/commit/69bfe1a4eb5445cccec2d83d40911825b64feec6": {
+      "state": "merged",
+      "target": "feature branch",
+      "merged_at": "2026-11-30T19:20:29-05:00"
+    },
+    "https://github.com/Nks/opentranslate/commit/5212a4d3a56f1a8c1df998995a6498b125f6684c": {
+      "state": "merged",
+      "target": "feature branch",
+      "merged_at": "2026-11-30T19:08:16-05:00"
+    },
+    "https://github.com/Nks/opentranslate/commit/57928b0c9743824e5cb5596b5d9da0ee7db8f73f": {
+      "state": "merged",
+      "target": "feature branch",
+      "merged_at": "2026-11-30T19:29:18-05:00"
+    },
+    "https://github.com/Nks/opentranslate/commit/4fd567b408609474b3ea549c812e2dafcdf675f0": {
+      "state": "merged",
+      "target": "feature branch",
+      "merged_at": "2026-11-30T19:56:32-05:00"
+    },
+    "https://github.com/Nks/opentranslate/commit/d1da7e8ed1bcdf58b9635faa9c9d6c94526b085e": {
+      "state": "merged",
+      "target": "feature branch",
+      "merged_at": "2026-11-30T19:40:13-05:00"
+    },
+    "https://github.com/Nks/opentranslate/commit/ad833445a022f5566fbb6e0b349533d5fae24212": {
+      "state": "merged",
+      "target": "feature branch",
+      "merged_at": "2026-11-30T20:22:23-05:00"
+    },
+    "https://github.com/Nks/opentranslate/commit/9e5060d231ffdfb43b94966569737801448255e1": {
+      "state": "merged",
+      "target": "feature branch",
+      "merged_at": "2026-11-30T21:41:51-05:00"
+    },
+    "https://github.com/Nks/opentranslate/commit/a6db10f5bae2124dcd2803320177106f62da075a": {
+      "state": "merged",
+      "target": "feature branch",
+      "merged_at": "2026-11-30T21:41:46-05:00"
+    },
+    "https://github.com/Nks/opentranslate/commit/ba81c656954646c11312ed87ccd485b1550f0968": {
+      "state": "merged",
+      "target": "feature branch",
+      "merged_at": "2026-11-30T21:26:48-05:00"
+    },
+    "https://github.com/Nks/opentranslate/commit/8b0c7e01d6e8cd365fedb29ecba30404e844f54a": {
+      "state": "merged",
+      "target": "feature branch",
+      "merged_at": "2026-11-30T21:26:48-05:00"
+    },
+    "https://github.com/Nks/opentranslate/commit/49fb222bf592bfea2396817c7f8ba1fef8288083": {
+      "state": "merged",
+      "target": "feature branch",
+      "merged_at": "2026-11-30T21:16:45-05:00"
+    },
+    "https://github.com/Nks/opentranslate/commit/e6e2c63545d13b66652b5e2c7d685790dfac25cc": {
+      "state": "merged",
+      "target": "feature branch",
+      "merged_at": "2026-11-30T21:16:20-05:00"
+    },
+    "https://github.com/Nks/opentranslate/commit/4cd7a7c46aec6354ccf42e65ab057ec74060653a": {
+      "state": "merged",
+      "target": "feature branch",
+      "merged_at": "2026-11-30T21:04:06-05:00"
+    },
+    "https://github.com/Nks/opentranslate/commit/2522d2deaa4433d906529e2f6a4575b4b82dba45": {
+      "state": "merged",
+      "target": "feature branch",
+      "merged_at": "2026-11-30T21:59:23-05:00"
+    }
   }
- ],
- "tickets": {
-  "RN-01": {
-   "status": "Done",
-   "estimate_h": 8,
-   "sprint": "Wave 0 - inventory and research"
-  },
-  "RN-02": {
-   "status": "Done",
-   "estimate_h": 4,
-   "sprint": "Wave 0 - inventory and research"
-  },
-  "RN-03": {
-   "status": "Done",
-   "estimate_h": 8,
-   "sprint": "Wave 0 - inventory and research"
-  },
-  "RN-04": {
-   "status": "Done",
-   "estimate_h": 4,
-   "sprint": "Wave 0 - inventory and research"
-  },
-  "RN-05": {
-   "status": "Done",
-   "estimate_h": 4,
-   "sprint": "Wave 0 - inventory and research"
-  },
-  "RN-06": {
-   "status": "In Progress",
-   "estimate_h": 12,
-   "sprint": "Wave 1 - proof infrastructure"
-  },
-  "RN-07": {
-   "status": "In Progress",
-   "estimate_h": 8,
-   "sprint": "Wave 1 - proof infrastructure"
-  },
-  "RN-08": {
-   "status": "In Progress",
-   "estimate_h": 8,
-   "sprint": "Wave 1 - proof infrastructure"
-  },
-  "RN-10": {
-   "status": "In Progress",
-   "estimate_h": 6,
-   "sprint": "Wave 2 - core"
-  },
-  "RN-11": {
-   "status": "Blocked",
-   "estimate_h": 6,
-   "sprint": "Wave 2 - core"
-  },
-  "RN-12": {
-   "status": "To Do",
-   "estimate_h": 4,
-   "sprint": "Wave 2 - core"
-  },
-  "RN-13": {
-   "status": "Done",
-   "estimate_h": 6,
-   "sprint": "Wave 2 - core"
-  },
-  "RN-14": {
-   "status": "To Do",
-   "estimate_h": 8,
-   "sprint": "Wave 2 - core"
-  },
-  "RN-15": {
-   "status": "To Do",
-   "estimate_h": 6,
-   "sprint": "Wave 2 - core"
-  },
-  "RN-16": {
-   "status": "To Do",
-   "estimate_h": 6,
-   "sprint": "Wave 2 - core"
-  },
-  "RN-17": {
-   "status": "To Do",
-   "estimate_h": 6,
-   "sprint": "Wave 2 - core"
-  },
-  "RN-18": {
-   "status": "To Do",
-   "estimate_h": 10,
-   "sprint": "Wave 2 - core"
-  },
-  "RN-19": {
-   "status": "To Do",
-   "estimate_h": 6,
-   "sprint": "Wave 2 - core"
-  },
-  "RN-20": {
-   "status": "To Do",
-   "estimate_h": 6,
-   "sprint": "Wave 2 - core"
-  },
-  "RN-21": {
-   "status": "To Do",
-   "estimate_h": 8,
-   "sprint": "Wave 3 - macOS app"
-  },
-  "RN-22": {
-   "status": "To Do",
-   "estimate_h": 12,
-   "sprint": "Wave 3 - macOS app"
-  },
-  "RN-23": {
-   "status": "To Do",
-   "estimate_h": 12,
-   "sprint": "Wave 3 - macOS app"
-  },
-  "RN-24": {
-   "status": "To Do",
-   "estimate_h": 12,
-   "sprint": "Wave 3 - macOS app"
-  },
-  "RN-25": {
-   "status": "To Do",
-   "estimate_h": 10,
-   "sprint": "Wave 3 - macOS app"
-  },
-  "RN-26": {
-   "status": "To Do",
-   "estimate_h": 12,
-   "sprint": "Wave 4 - Linux app"
-  },
-  "RN-27": {
-   "status": "To Do",
-   "estimate_h": 12,
-   "sprint": "Wave 4 - Linux app"
-  },
-  "RN-28": {
-   "status": "To Do",
-   "estimate_h": 12,
-   "sprint": "Wave 4 - Linux app"
-  },
-  "RN-29": {
-   "status": "To Do",
-   "estimate_h": 10,
-   "sprint": "Wave 4 - Linux app"
-  },
-  "RN-30": {
-   "status": "To Do",
-   "estimate_h": 6,
-   "sprint": "Wave 5 - parity and cutover"
-  },
-  "RN-31": {
-   "status": "To Do",
-   "estimate_h": 4,
-   "sprint": "Wave 5 - parity and cutover"
-  },
-  "RN-32": {
-   "status": "To Do",
-   "estimate_h": 10,
-   "sprint": "Wave 5 - parity and cutover"
-  },
-  "RN-33": {
-   "status": "To Do",
-   "estimate_h": 6,
-   "sprint": "Wave 5 - parity and cutover"
-  },
-  "RN-34": {
-   "status": "To Do",
-   "estimate_h": 2,
-   "sprint": "Wave 5 - parity and cutover"
-  }
- },
- "mrs": {
-  "https://github.com/Nks/opentranslate/commit/e51459666ec7e9231709443a613368dd72002e04": {
-   "state": "merged",
-   "target": "feature branch",
-   "merged_at": "2026-11-30T16:33:03-05:00"
-  },
-  "https://github.com/Nks/opentranslate/commit/23c71eac7f849cf313a10c92983d14aad3308fd9": {
-   "state": "merged",
-   "target": "feature branch",
-   "merged_at": "2026-11-30T16:29:49-05:00"
-  },
-  "https://github.com/Nks/opentranslate/commit/15b14605d02538c4d70b1c5b3af8e0b2d8c23c01": {
-   "state": "merged",
-   "target": "feature branch",
-   "merged_at": "2026-11-30T16:28:07-05:00"
-  },
-  "https://github.com/Nks/opentranslate/commit/17de1b3b5ff87992a41bc60b710b03675ea35565": {
-   "state": "merged",
-   "target": "feature branch",
-   "merged_at": "2026-11-30T16:41:06-05:00"
-  },
-  "https://github.com/Nks/opentranslate/commit/bf19ec0f8d420c036994d7022fcdd97071105615": {
-   "state": "merged",
-   "target": "feature branch",
-   "merged_at": "2026-11-30T17:13:25-05:00"
-  },
-  "https://github.com/Nks/opentranslate/commit/9395624c4ab1f3606025ce66e2990ff243cd079b": {
-   "state": "merged",
-   "target": "feature branch",
-   "merged_at": "2026-11-30T16:49:23-05:00"
-  },
-  "https://github.com/Nks/opentranslate/commit/e7aaa93a9c935173e16a30ec590e829e6e58a6b8": {
-   "state": "merged",
-   "target": "feature branch",
-   "merged_at": "2026-11-30T16:59:07-05:00"
-  },
-  "https://github.com/Nks/opentranslate/commit/e1a8598aafd09d19dad6095db80eddbcb08956d1": {
-   "state": "merged",
-   "target": "feature branch",
-   "merged_at": "2026-11-30T17:04:42-05:00"
-  },
-  "https://github.com/Nks/opentranslate/commit/d3f0682206f040b55fa4779666649d2199636706": {
-   "state": "merged",
-   "target": "feature branch",
-   "merged_at": "2026-11-30T17:12:20-05:00"
-  },
-  "https://github.com/Nks/opentranslate/commit/b776fa8dd207d22331d7bf70543698ad0b59fcd9": {
-   "state": "merged",
-   "target": "feature branch",
-   "merged_at": "2026-11-30T17:11:56-05:00"
-  },
-  "https://github.com/Nks/opentranslate/commit/37f568f87f6b9ac5265fc2a2e8b8e248496f8268": {
-   "state": "merged",
-   "target": "feature branch",
-   "merged_at": "2026-11-30T17:04:09-05:00"
-  },
-  "https://github.com/Nks/opentranslate/commit/c4da11718d83639d31380be803b12e19dd078217": {
-   "state": "merged",
-   "target": "feature branch",
-   "merged_at": "2026-11-30T17:06:09-05:00"
-  },
-  "https://github.com/Nks/opentranslate/commit/57c52912a065c82562975fc9aa182d1cf049ad02": {
-   "state": "merged",
-   "target": "feature branch",
-   "merged_at": "2026-11-30T17:35:11-05:00"
-  },
-  "https://github.com/Nks/opentranslate/commit/83ace1a07d549a4d072c123733450d644dbac14e": {
-   "state": "merged",
-   "target": "feature branch",
-   "merged_at": "2026-11-30T18:30:00-05:00"
-  },
-  "https://github.com/Nks/opentranslate/commit/349736f7c6ec4f73697c6b4395301d64a1a03e69": {
-   "state": "merged",
-   "target": "feature branch",
-   "merged_at": "2026-11-30T18:28:28-05:00"
-  },
-  "https://github.com/Nks/opentranslate/commit/69bfe1a4eb5445cccec2d83d40911825b64feec6": {
-   "state": "merged",
-   "target": "feature branch",
-   "merged_at": "2026-11-30T19:20:29-05:00"
-  },
-  "https://github.com/Nks/opentranslate/commit/5212a4d3a56f1a8c1df998995a6498b125f6684c": {
-   "state": "merged",
-   "target": "feature branch",
-   "merged_at": "2026-11-30T19:08:16-05:00"
-  },
-  "https://github.com/Nks/opentranslate/commit/57928b0c9743824e5cb5596b5d9da0ee7db8f73f": {
-   "state": "merged",
-   "target": "feature branch",
-   "merged_at": "2026-11-30T19:29:18-05:00"
-  },
-  "https://github.com/Nks/opentranslate/commit/4fd567b408609474b3ea549c812e2dafcdf675f0": {
-   "state": "merged",
-   "target": "feature branch",
-   "merged_at": "2026-11-30T19:56:32-05:00"
-  },
-  "https://github.com/Nks/opentranslate/commit/d1da7e8ed1bcdf58b9635faa9c9d6c94526b085e": {
-   "state": "merged",
-   "target": "feature branch",
-   "merged_at": "2026-11-30T19:40:13-05:00"
-  },
-  "https://github.com/Nks/opentranslate/commit/ad833445a022f5566fbb6e0b349533d5fae24212": {
-   "state": "merged",
-   "target": "feature branch",
-   "merged_at": "2026-11-30T20:22:23-05:00"
-  }
- }
 }

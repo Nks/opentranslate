@@ -95,6 +95,10 @@ Windows (ADR-002), OCR, speech, browser extension, sync, a third provider (AGENT
 
 ## Bugs to fix during the port (ADR-016; each fix a recorded difference in the proof)
 
+Settings store, review notes (2026-11-30): checked against zod 4.6.7 source, the port matches on endpoint trimming (`schemas.js:292,318`), `.int()` safe-integer bound (`checks.js:121-127`) and the discriminator issue path (`schemas.js:1455`). Known differences, unreachable from native UIs: a string `app` patch with astral characters (JS spreads UTF-16 units, emits lone-surrogate escapes; Rust writes U+FFFD, as S18); nested integer-like keys in a patch keep insertion order. Core wiring must emit the ApplyShortcuts/ApplyTray/ApplyCloseBehavior events after update/reset (CONTRACT section 3 note 1); the store has no seam for them yet.
+
+Settings store, final read (2026-11-30, MERGE): two more known differences from hand-crafted files only: `to_js_json` reorders integer-like keys first only at the top level of `app` (nested objects keep text order; fix in the writer for every object); `1e400` in settings.json is quarantined by Rust (serde_json "number out of range") where JS parses Infinity. Follow-up for core wiring: one `Clock` seam for history, settings and secrets (two identical traits today, history/deps.rs and settings/deps.rs).
+
 Settings store candidates (worker report, 2026-11-30; to triage once the store merges):
 
 1. `electron/main/pick-file.ts:61` - `ENOENT` maps to `permission-denied`; a missing file is reported as a permission problem.
