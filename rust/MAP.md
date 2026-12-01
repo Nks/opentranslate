@@ -78,6 +78,8 @@ States: `open`, `claimed by <session> <date>`, `done (<commit>)`.
 
 ## Open questions
 
+- At the lift: `rust/shortcuts-rs/src/port.rs:141` test alias `type_error as te` breaks the no-short-names rule; rename when the port moves into rust/app.
+
 - Port rule (from the types reviews): a request field that today's Electron handler does not validate is never stricter in Rust: type it `Option<serde_json::Value>` and convert in the service exactly as JavaScript would. Any JSON the core writes (store files, harness lines) goes through one JavaScript-style serializer, so `1.0` prints `1` and `1e21` prints `1e+21`.
 
 - Number output: `serde_json` writes `350.0` for an f64 where `JSON.stringify` writes `350`, and the replay compares `3` and `3.0` as different. Every number the core writes (settings file, harness lines) must be formatted as JavaScript does (integer types where the value is an integer, or JS-compatible float formatting). Applies to RN-11 and RN-20 (found by T1, 2026-11-30).

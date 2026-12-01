@@ -77,7 +77,7 @@ Decision: the port reproduces what ships, including:
 - The UI writes history (`history:add`) after a successful translation; `translation:translate` writes none.
 - A missing target language falls back to `en` (`app/composables/useTranslation.ts:52`).
 - Quick-translate brings the main window forward with the clipboard text, unless the owner decides otherwise (Q12).
-JavaScript object-prototype lookups (a key such as `toString` or `__proto__` resolving to an inherited member of a plain object) are not reproduced: no real input reaches them, since the values come from validated settings or the UI (CONTRACT.md open point 2; shortcuts review 2026-11-30).
+JavaScript object-prototype lookups (a key such as `toString` or `__proto__` resolving to an inherited member of a plain object; for example a shortcut modifier `"__proto__"` formats as `[object Object]` in JavaScript and as an empty segment in Rust) are not reproduced: no real input reaches them, since the values come from validated settings or the UI (CONTRACT.md open point 2; shortcuts review 2026-11-30).
 Consequences: each spec-versus-shipped gap is listed under "After cutover" in MAP.md, to fix one change at a time once parity holds.
 
 ## ADR-013: Fake provider wiring for the contract replay
