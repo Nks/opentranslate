@@ -633,7 +633,7 @@
       "id": "H5",
       "ticket": "RN-06",
       "title": "Rust harness: provider lines (in progress)",
-      "status": "done",
+      "status": "progress",
       "branch": "rn/hprov",
       "criteria": [
         0,
