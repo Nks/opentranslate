@@ -499,6 +499,30 @@
       ]
     },
     {
+      "id": "P1",
+      "ticket": "RN-20",
+      "title": "Harness parity follow-ups",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "mr": null,
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "P2",
+      "ticket": "RN-06",
+      "title": "Oracle follow-ups: anchored split, deterministic test",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "mr": null,
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
       "id": "M1",
       "ticket": "RN-22",
       "title": "macOS: project and main window",
