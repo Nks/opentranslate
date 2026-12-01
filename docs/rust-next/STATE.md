@@ -39,6 +39,7 @@
 - 2026-12-01: milestone: storage, provider and translation channels proven against today's app through the contract replay: 98 cases, 761 lines, 0 differing; 23 deliberate differences listed with their source and the exact Rust answer (b3753e0).
 - 2026-12-01: milestone: the document channels are proven against today's app too: the full replay over storage, providers, translation and documents is 139 cases, 1128 lines, 0 differing; 23 deliberate differences listed (bb89d0e). In the core as well: the first UniFFI surface (storage, providers, translation) and the pure quick-translate pieces.
 - 2026-12-01: the replay corpus is now 144 cases and 1146 lines, 0 differing (sequence-form requests, path normalization, Google token-first block order pinned).
+- 2026-12-01: owner S22/S23: native look on both platforms (rule R18); screens restyle as later work touches them; wording changes go in the table in rust/MAP.md.
 - Next: UniFFI round 2 (documents, quick-translate, the F4 follow-ups); quick-translate orchestration in the core (chord, clipboard, close behavior) and its replay lines; macOS and Linux apps; scenario runners; packaging; CI; cutover.
 
 ## Workers (wave 0, launched 2026-11-30)

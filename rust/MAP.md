@@ -193,6 +193,11 @@ UniFFI round 3, final read (2026-12-01, MERGE): follow-ups: (1) rust/app/src/cor
 
 Oracle quick-translate lines, final read (2026-12-01, MERGE): follow-ups: (1) the chord detector's 500 ms reset is a real-time timer in the oracle, so a stall over 500 ms between two key lines could break a chord under load (flake risk; consider a fake-timer mode tied to the pinned clock); (2) `resetQuickTranslate` drops the controller without stopping it, so a case that ends without `settle` could leak a pending read into the next case (stop it on reset).
 
+Native look (owner S22, S23, 2026-12-01; rule R18): both apps follow their platform's design (macOS SwiftUI conventions: toolbars, sidebars, Settings scene, menus, system alerts; Linux GNOME HIG with libadwaita 1.1: header bars, preference rows, toasts) instead of mirroring the Nuxt layout; behavior, states, error texts from the core and accessibility identifiers stay. Screens go native as later work touches them. Wording table (every app-text change from today's renderer, filled as screens change; the parity matrix reads it):
+
+| platform | screen | today's text | native text | why |
+|---|---|---|---|---|
+
 Flaky test (2026-12-01, my gate on b86126a): tests/unit/parity/oracle-bundle.test.ts "removes the boot userData directory on SIGTERM" failed once in the full `pnpm test` run (`SyntaxError: Unexpected end of JSON input` at tests/unit/parity/oracle-lines.ts:53 via oracle-bundle.test.ts:206: an empty stdout read), then passed 5 of 5 runs alone. Load-dependent: the test parses a line before the child wrote one. Fix later: wait for a complete line (or the data_dir side-channel line) before sending SIGTERM.
 
 Harness provider lines, final read (2026-12-01, MERGE, 2f28ed0): follow-ups: (1) Google service-account mode with no fake running: Rust blocks on the API host before the token request (rust/app/src/http/provider.rs:137 runs before the auth headers at :150), Node blocks on oauth2.googleapis.com first; no case covers it yet: add a case and align the block order. (2) `cargo build --workspace` unifies `parity-harness` into ffi: ship builds use `-p opentranslate-ffi` / `-p` per app (packaging note above).
