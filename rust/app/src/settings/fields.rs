@@ -1,6 +1,6 @@
 use serde_json::{Map, Value};
 
-use crate::settings::accelerator::validate_quick_translate_shortcut;
+use crate::settings::accelerator::{SettingsPlatform, validate_quick_translate_shortcut};
 use crate::settings::req::{
     push_issue, req_bool, req_nullable_string_min_one, req_number_int_positive, req_object,
     undefined_issue,
@@ -18,6 +18,7 @@ fn check_quick_translate(
     name: &str,
     path: &[String],
     issues: &mut Vec<ZodIssue>,
+    platform: SettingsPlatform,
 ) -> Option<String> {
     let key = sub_path(path, name);
     match map.get(name) {
@@ -29,7 +30,7 @@ fn check_quick_translate(
             if text.is_empty() {
                 push_issue(issues, &key, TOO_SMALL_STRING.to_owned());
             }
-            if !validate_quick_translate_shortcut(text).is_empty() {
+            if !validate_quick_translate_shortcut(text, platform).is_empty() {
                 push_issue(issues, &key, QUICK_TRANSLATE_REFINE_MESSAGE.to_owned());
             }
             Some(text.clone())
@@ -45,11 +46,12 @@ pub(crate) fn validate_shortcuts(
     map: &Map<String, Value>,
     path: &[String],
     issues: &mut Vec<ZodIssue>,
+    platform: SettingsPlatform,
 ) -> Option<Value> {
     let sub = req_object(map, "shortcuts", path, issues)?;
     let key = sub_path(path, "shortcuts");
     let before = issues.len();
-    let quick_translate = check_quick_translate(sub, "quickTranslate", &key, issues);
+    let quick_translate = check_quick_translate(sub, "quickTranslate", &key, issues, platform);
     let open_main = check_string_min_one_field(sub, "openMain", &key, issues);
     let enabled = req_bool(sub, "quickTranslateEnabled", &key, issues);
     if issues.len() != before {

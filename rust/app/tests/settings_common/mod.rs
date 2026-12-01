@@ -1,7 +1,9 @@
 #![allow(dead_code)]
 
 use opentranslate_core::error::{CoreError, ErrorParts};
-use opentranslate_core::settings::{Clock, PathDataDir, SettingsStore};
+use opentranslate_core::settings::{
+    Clock, PathDataDir, SettingsPlatform, SettingsStore, SettingsWriteBlock,
+};
 use opentranslate_core::types::settings::{SettingsPatch, SettingsSnapshot};
 use serde_json::Value;
 
@@ -76,9 +78,17 @@ pub struct Fixture {
 
 impl Fixture {
     pub fn new() -> Self {
+        Self::with_platform(SettingsPlatform::Linux)
+    }
+
+    pub fn with_platform(platform: SettingsPlatform) -> Self {
         let dir = tempfile::tempdir().expect("tempdir");
         let root = dir.path().to_path_buf();
-        let store = SettingsStore::new(Box::new(PathDataDir::new(&root)), Box::new(FixedClock));
+        let store = SettingsStore::new(
+            Box::new(PathDataDir::new(&root)),
+            Box::new(FixedClock),
+            platform,
+        );
         Self {
             _dir: dir,
             root,
@@ -88,6 +98,10 @@ impl Fixture {
 
     pub fn file_path(&self) -> std::path::PathBuf {
         self.root.join("settings.json")
+    }
+
+    pub fn file_path_text(&self) -> String {
+        self.file_path().to_string_lossy().into_owned()
     }
 
     pub fn seed(&self, value: &Value) {
@@ -102,12 +116,26 @@ impl Fixture {
         std::fs::read_to_string(self.file_path()).expect("file")
     }
 
+    pub fn set_file_mode(&self, mode: u32) {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(self.file_path(), std::fs::Permissions::from_mode(mode))
+            .expect("chmod");
+    }
+
     pub fn exists(&self) -> bool {
         self.file_path().exists()
     }
 
     pub fn quarantined(&self) -> bool {
         self.root.join(QUARANTINED_NAME).exists()
+    }
+
+    pub fn quarantine_named(&self, suffix: &str) -> std::path::PathBuf {
+        self.root.join(format!("{QUARANTINED_NAME}{suffix}"))
+    }
+
+    pub fn quarantine_text(&self, suffix: &str) -> String {
+        std::fs::read_to_string(self.quarantine_named(suffix)).expect("quarantine copy")
     }
 
     pub fn entries(&self) -> Vec<String> {
@@ -122,9 +150,17 @@ impl Fixture {
         self.store.settings_get().expect("get")
     }
 
+    pub fn block(&self) -> Option<SettingsWriteBlock> {
+        self.store.settings_write_block()
+    }
+
     pub fn update(&self, patch: Value) -> Result<SettingsSnapshot, CoreError> {
         let parsed: SettingsPatch = serde_json::from_value(patch).expect("patch");
         self.store.settings_update(&parsed)
+    }
+
+    pub fn reset(&self) -> Result<SettingsSnapshot, CoreError> {
+        self.store.settings_reset()
     }
 }
 
@@ -140,5 +176,12 @@ pub fn unknown_parts(error: CoreError) -> ErrorParts {
     match error {
         CoreError::Unknown(parts) => parts,
         other => panic!("expected unknown category, got {other:?}"),
+    }
+}
+
+pub fn internal_parts(error: CoreError) -> ErrorParts {
+    match error {
+        CoreError::InternalAppError(parts) => parts,
+        other => panic!("expected internal_app_error category, got {other:?}"),
     }
 }

@@ -16,11 +16,42 @@ const MODIFIER_ALIASES: [(&str, &str); 11] = [
 
 const COMMAND_OR_CONTROL: [&str; 2] = ["commandorcontrol", "cmdorctrl"];
 
-pub(crate) fn validate_quick_translate_shortcut(accelerator: &str) -> Vec<String> {
-    parse_shortcut(accelerator).err().into_iter().collect()
+/// Platform whose modifier rules the accelerator parser resolves against,
+/// carrying the `shared/shortcuts/` platform strings.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SettingsPlatform {
+    Linux,
+    Darwin,
 }
 
-fn parse_shortcut(accelerator: &str) -> Result<(), String> {
+impl SettingsPlatform {
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Linux => "linux",
+            Self::Darwin => "darwin",
+        }
+    }
+
+    fn command_or_control(self) -> &'static str {
+        match self {
+            Self::Linux => "ctrl",
+            Self::Darwin => "meta",
+        }
+    }
+}
+
+pub(crate) fn validate_quick_translate_shortcut(
+    accelerator: &str,
+    platform: SettingsPlatform,
+) -> Vec<String> {
+    parse_shortcut(accelerator, platform)
+        .err()
+        .into_iter()
+        .collect()
+}
+
+fn parse_shortcut(accelerator: &str, platform: SettingsPlatform) -> Result<(), String> {
     if js_trim(accelerator).is_empty() {
         return Err("Shortcut accelerator must be a non-empty string".to_owned());
     }
@@ -37,8 +68,9 @@ fn parse_shortcut(accelerator: &str) -> Result<(), String> {
     for token in tokens {
         let normalized = token.to_lowercase();
         if COMMAND_OR_CONTROL.contains(&normalized.as_str()) {
-            if !modifiers.contains(&"ctrl") {
-                modifiers.push("ctrl");
+            let mapped = platform.command_or_control();
+            if !modifiers.contains(&mapped) {
+                modifiers.push(mapped);
             }
         } else if let Some((_, modifier)) = MODIFIER_ALIASES
             .iter()
@@ -96,21 +128,32 @@ fn f_key_digits(first: char, rest: &str) -> Option<&str> {
 
 #[cfg(test)]
 mod tests {
-    use super::validate_quick_translate_shortcut;
+    use super::{SettingsPlatform, validate_quick_translate_shortcut};
+
+    const PLATFORMS: [SettingsPlatform; 2] = [SettingsPlatform::Linux, SettingsPlatform::Darwin];
+
+    #[test]
+    fn platform_values_are_the_ported_shortcut_strings() {
+        assert_eq!(SettingsPlatform::Linux.as_str(), "linux");
+        assert_eq!(SettingsPlatform::Darwin.as_str(), "darwin");
+    }
 
     #[test]
     fn valid_accelerators_have_no_issues() {
-        for accelerator in [
-            "CommandOrControl+C+C",
-            "Ctrl+Shift+X",
-            "CmdOrCtrl+F12+F12",
-            "ctrl+c+ c",
-            "CommandOrControl+Shift+T",
-        ] {
-            assert!(
-                validate_quick_translate_shortcut(accelerator).is_empty(),
-                "expected valid: {accelerator}"
-            );
+        for platform in PLATFORMS {
+            for accelerator in [
+                "CommandOrControl+C+C",
+                "Ctrl+Shift+X",
+                "CmdOrCtrl+F12+F12",
+                "ctrl+c+ c",
+                "CommandOrControl+Shift+T",
+            ] {
+                assert!(
+                    validate_quick_translate_shortcut(accelerator, platform).is_empty(),
+                    "expected valid on {}: {accelerator}",
+                    platform.as_str()
+                );
+            }
         }
     }
 
@@ -137,33 +180,39 @@ mod tests {
                 "Shortcut supports at most two trailing key presses",
             ),
         ];
-        for (accelerator, expected) in cases {
-            let issues = validate_quick_translate_shortcut(accelerator);
-            assert_eq!(issues, vec![expected.to_owned()], "case: {accelerator}");
+        for platform in PLATFORMS {
+            for (accelerator, expected) in cases {
+                let issues = validate_quick_translate_shortcut(accelerator, platform);
+                assert_eq!(issues, vec![expected.to_owned()], "case: {accelerator}");
+            }
         }
     }
 
     #[test]
     fn modifier_only_is_not_a_key() {
-        assert_eq!(
-            validate_quick_translate_shortcut("Ctrl+Shift"),
-            vec!["Shortcut must include a non-modifier key".to_owned()]
-        );
+        for platform in PLATFORMS {
+            assert_eq!(
+                validate_quick_translate_shortcut("Ctrl+Shift", platform),
+                vec!["Shortcut must include a non-modifier key".to_owned()]
+            );
+        }
     }
 
     #[test]
     fn key_names_are_normalized_before_the_repeat_check() {
-        assert_eq!(
-            validate_quick_translate_shortcut("Ctrl+c+C"),
-            Vec::<String>::new()
-        );
-        assert_eq!(
-            validate_quick_translate_shortcut("Ctrl+f12+F12"),
-            Vec::<String>::new()
-        );
-        assert_ne!(
-            validate_quick_translate_shortcut("Ctrl+f1+F2"),
-            Vec::<String>::new()
-        );
+        for platform in PLATFORMS {
+            assert_eq!(
+                validate_quick_translate_shortcut("Ctrl+c+C", platform),
+                Vec::<String>::new()
+            );
+            assert_eq!(
+                validate_quick_translate_shortcut("Ctrl+f12+F12", platform),
+                Vec::<String>::new()
+            );
+            assert_ne!(
+                validate_quick_translate_shortcut("Ctrl+f1+F2", platform),
+                Vec::<String>::new()
+            );
+        }
     }
 }

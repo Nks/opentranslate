@@ -79,7 +79,8 @@ fn validation_error(path: &str, err: &std::io::Error) -> PickFileResponse {
 
 fn pick_file_error_code(err: &std::io::Error) -> &'static str {
     match err.kind() {
-        ErrorKind::NotFound | ErrorKind::PermissionDenied => ERROR_PERMISSION_DENIED,
+        ErrorKind::NotFound => ERROR_UNREADABLE,
+        ErrorKind::PermissionDenied => ERROR_PERMISSION_DENIED,
         ErrorKind::IsADirectory => ERROR_NOT_A_FILE,
         _ if err.raw_os_error() == Some(EPERM) => ERROR_PERMISSION_DENIED,
         _ => ERROR_UNREADABLE,
@@ -245,7 +246,7 @@ mod tests {
     }
 
     #[test]
-    fn validated_pick_on_missing_file_reports_permission_denied() {
+    fn validated_pick_on_missing_file_reports_unreadable() {
         let dir = tempfile::tempdir().expect("tempdir");
         let missing = dir.path().join("gone.json");
         let response = pick_credentials_file(
@@ -255,7 +256,7 @@ mod tests {
         .expect("in-band");
         assert_eq!(
             response.validation.expect("validation").error.as_deref(),
-            Some("permission-denied")
+            Some("unreadable")
         );
     }
 }

@@ -1,5 +1,6 @@
 use serde_json::{Map, Value};
 
+use crate::settings::accelerator::SettingsPlatform;
 use crate::settings::fields::{
     validate_active_provider, validate_advanced, validate_shortcuts, validate_target_history,
 };
@@ -22,6 +23,7 @@ pub(crate) fn validate_app_value(
     value: &Value,
     path: &[String],
     issues: &mut Vec<ZodIssue>,
+    platform: SettingsPlatform,
 ) -> Option<Value> {
     let Value::Object(map) = value else {
         push_issue(issues, path, invalid_type("object", value));
@@ -72,7 +74,7 @@ pub(crate) fn validate_app_value(
     );
     out.insert(
         "shortcuts".to_owned(),
-        validate_shortcuts(map, path, issues).unwrap_or(Value::Null),
+        validate_shortcuts(map, path, issues, platform).unwrap_or(Value::Null),
     );
     out.insert(
         "advanced".to_owned(),
@@ -95,6 +97,7 @@ pub(crate) fn validate_app_value(
 pub(crate) fn validate_settings_file(
     value: &Value,
     issues: &mut Vec<ZodIssue>,
+    platform: SettingsPlatform,
 ) -> Option<ValidatedFile> {
     let Value::Object(root) = value else {
         push_issue(issues, &[], invalid_type("object", value));
@@ -108,7 +111,7 @@ pub(crate) fn validate_settings_file(
             push_issue(issues, &app_path, undefined_issue("object"));
             None
         }
-        Some(inner) => validate_app_value(inner, &app_path, issues),
+        Some(inner) => validate_app_value(inner, &app_path, issues, platform),
     };
     let providers_path = vec!["providers".to_owned()];
     let providers = match root.get("providers") {
@@ -134,11 +137,12 @@ pub(crate) fn validate_settings_file(
 #[cfg(test)]
 mod tests {
     use super::validate_app_value;
+    use crate::settings::accelerator::SettingsPlatform;
     use serde_json::{Value, json};
 
     fn first_failure(app: &Value) -> (String, String) {
         let mut issues = Vec::new();
-        assert!(validate_app_value(app, &[], &mut issues).is_none());
+        assert!(validate_app_value(app, &[], &mut issues, SettingsPlatform::Linux).is_none());
         let issue = issues.first().expect("issue");
         (issue.path.join("."), issue.message.clone())
     }
@@ -265,7 +269,8 @@ mod tests {
             map["activeProvider"] = json!({"targetLanguage": "fr", "sourceSelection": {"mode": "auto", "extra": 9}, "providerId": "google"});
         }
         let mut issues = Vec::new();
-        let parsed = validate_app_value(&shuffled, &[], &mut issues).expect("valid");
+        let parsed = validate_app_value(&shuffled, &[], &mut issues, SettingsPlatform::Linux)
+            .expect("valid");
         assert_eq!(issues, Vec::new());
         assert!(parsed.get("zzTop").is_none());
         assert_eq!(

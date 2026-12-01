@@ -72,7 +72,11 @@ pub struct SettingsSnapshot {
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct SettingsPatch {
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "crate::types::deserialize_present_value",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub app: Option<Value>,
     #[serde(
         default,

@@ -82,13 +82,20 @@ pub(crate) fn default_settings_file() -> Value {
 #[cfg(test)]
 mod tests {
     use super::{default_app_settings, default_settings_file};
+    use crate::settings::accelerator::SettingsPlatform;
     use crate::settings::schema::{validate_app_value, validate_settings_file};
     use crate::types::js_json::to_js_json_indented;
 
     #[test]
     fn default_app_passes_its_own_schema_in_schema_order() {
         let mut issues = Vec::new();
-        let parsed = validate_app_value(&default_app_settings(), &[], &mut issues).expect("valid");
+        let parsed = validate_app_value(
+            &default_app_settings(),
+            &[],
+            &mut issues,
+            SettingsPlatform::Linux,
+        )
+        .expect("valid");
         assert_eq!(issues, Vec::new());
         let keys: Vec<&str> = parsed
             .as_object()
@@ -118,7 +125,12 @@ mod tests {
     #[test]
     fn default_file_bytes_match_inventory_json() {
         let mut issues = Vec::new();
-        assert!(validate_settings_file(&default_settings_file(), &mut issues).is_some());
+        let valid = validate_settings_file(
+            &default_settings_file(),
+            &mut issues,
+            SettingsPlatform::Linux,
+        );
+        assert!(valid.is_some());
         let text = to_js_json_indented(&default_settings_file(), 2);
         assert!(text.starts_with(
             "{\n  \"schemaVersion\": 1,\n  \"app\": {\n    \"launchAtStartup\": false,"

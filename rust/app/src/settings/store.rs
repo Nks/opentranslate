@@ -1,37 +1,58 @@
 use std::fs;
 use std::io::ErrorKind;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde_json::{Map, Value};
 
 use crate::error::{CoreError, ErrorParts};
+use crate::settings::accelerator::SettingsPlatform;
 use crate::settings::defaults::{SETTINGS_FILE_NAME, default_settings_file, schema_version_value};
 use crate::settings::deps::{Clock, DataDir};
 use crate::settings::merge::{app_update_error, fs_error, merge_settings_file};
-use crate::settings::schema::validate_app_value;
-use crate::settings::schema::validate_settings_file;
+use crate::settings::migrate::migrate;
+use crate::settings::patch_gate::check_patch_shape;
+use crate::settings::schema::{validate_app_value, validate_settings_file};
 use crate::settings::slices;
+use crate::settings::write_block::{
+    SettingsWriteBlock, SettingsWriteReason, block_error, newer_version_block, unreadable_block,
+};
+use crate::settings::zod::number_value;
 use crate::types::js_json::{to_js_json, to_js_json_indented};
 use crate::types::settings::{SettingsPatch, SettingsSnapshot};
 
 const WRITE_INDENT: usize = 2;
 const QUARANTINE_SEPARATOR_REPLACEMENTS: [char; 2] = [':', '.'];
 const ROOT_ENTRY: &str = "";
+const CORRUPTED_BASE: &str = ".corrupted-";
+
+struct StoreState {
+    file: Value,
+    block: Option<SettingsWriteBlock>,
+}
 
 pub struct SettingsStore {
     data_dir: Box<dyn DataDir>,
     clock: Box<dyn Clock>,
-    state: Mutex<Value>,
+    platform: SettingsPlatform,
+    state: Mutex<StoreState>,
 }
 
 impl SettingsStore {
     #[must_use]
-    pub fn new(data_dir: Box<dyn DataDir>, clock: Box<dyn Clock>) -> Self {
+    pub fn new(
+        data_dir: Box<dyn DataDir>,
+        clock: Box<dyn Clock>,
+        platform: SettingsPlatform,
+    ) -> Self {
         Self {
             data_dir,
             clock,
-            state: Mutex::new(default_settings_file()),
+            platform,
+            state: Mutex::new(StoreState {
+                file: default_settings_file(),
+                block: None,
+            }),
         }
     }
 
@@ -40,28 +61,43 @@ impl SettingsStore {
     /// # Errors
     ///
     /// Never errors: every read, parse, or validation failure falls back to
-    /// defaults, matching the shipped store.
+    /// defaults for this run. A read failure other than a missing file, or a
+    /// `schemaVersion` above the current one, also puts the store in read-only
+    /// mode, reported by `settings_write_block`.
     pub fn settings_get(&self) -> Result<SettingsSnapshot, CoreError> {
         let mut state = self.lock_state();
         self.load_locked(&mut state);
-        snapshot_of(&state)
+        snapshot_of(&state.file)
     }
 
-    /// Reproduces the `settings:update` handler: merge, validate, atomic write.
+    /// Current read-only reason for the UIs to display; `None` while the store
+    /// can write.
+    #[must_use]
+    pub fn settings_write_block(&self) -> Option<SettingsWriteBlock> {
+        self.lock_state().block.clone()
+    }
+
+    /// Reproduces the `settings:update` handler: patch shape, merge, validate, atomic write.
     ///
     /// # Errors
     ///
-    /// `CoreError::Unknown` with the shipped text when a provider patch slice
-    /// is invalid (`Invalid settings patch for provider`), when the merged app
-    /// fails validation (`Invalid settings update at app.`), or when creating
-    /// the directory or writing the file fails.
+    /// `CoreError::Unknown` with the shipped text when a present patch value
+    /// is not an object (`Invalid settings update at app|providers.`), when a
+    /// provider patch slice is invalid (`Invalid settings patch for provider`),
+    /// when the merged app fails validation (`Invalid settings update at
+    /// app.`), or when creating the directory or writing the file fails.
+    /// `CoreError::InternalAppError` when the store is read-only; a read that
+    /// fails is retried once before that error.
     pub fn settings_update(&self, patch: &SettingsPatch) -> Result<SettingsSnapshot, CoreError> {
         let mut state = self.lock_state();
-        let merged = merge_settings_file(&state, patch.app.as_ref(), patch.providers.as_ref())?;
-        validate_merged_app(&merged)?;
+        self.ensure_writable_locked(&mut state)?;
+        check_patch_shape(patch)?;
+        let merged =
+            merge_settings_file(&state.file, patch.app.as_ref(), patch.providers.as_ref())?;
+        self.validate_merged_app(&merged)?;
         self.write_settings_file(&merged)?;
-        *state = merged;
-        snapshot_of(&state)
+        state.file = merged;
+        snapshot_of(&state.file)
     }
 
     /// Reproduces the `settings:reset` handler: defaults become current, then rewrite.
@@ -69,42 +105,63 @@ impl SettingsStore {
     /// # Errors
     ///
     /// `CoreError::Unknown` carrying the raw failure when creating the
-    /// directory or writing the file fails.
+    /// directory or writing the file fails. `CoreError::InternalAppError` when
+    /// the store is read-only; a read that fails is retried once before that
+    /// error.
     pub fn settings_reset(&self) -> Result<SettingsSnapshot, CoreError> {
         let mut state = self.lock_state();
+        self.ensure_writable_locked(&mut state)?;
         let defaults = default_settings_file();
-        *state = defaults.clone();
+        state.file = defaults.clone();
         self.write_settings_file(&defaults)?;
         snapshot_of(&defaults)
     }
 
-    fn lock_state(&self) -> MutexGuard<'_, Value> {
+    fn ensure_writable_locked(&self, state: &mut StoreState) -> Result<(), CoreError> {
+        let Some(block) = state.block.clone() else {
+            return Ok(());
+        };
+        if block.reason != SettingsWriteReason::Unreadable {
+            return Err(block_error(&block));
+        }
+        self.load_locked(state);
+        if let Some(retried) = &state.block {
+            return Err(block_error(retried));
+        }
+        Ok(())
+    }
+
+    fn lock_state(&self) -> MutexGuard<'_, StoreState> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn load_locked(&self, state: &mut Value) {
+    fn load_locked(&self, state: &mut StoreState) {
         let target = self.data_dir.resolve(SETTINGS_FILE_NAME);
         let raw = match fs::read(&target) {
             Ok(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
             Err(err) if err.kind() == ErrorKind::NotFound => {
-                *state = default_settings_file();
+                state.file = default_settings_file();
+                state.block = None;
                 return;
             }
-            Err(_) => {
-                *state = default_settings_file();
+            Err(err) => {
+                state.file = default_settings_file();
+                state.block = Some(unreadable_block(&target, &err));
                 return;
             }
         };
         let Ok(parsed) = serde_json::from_str::<Value>(&raw) else {
             self.quarantine(&target);
-            *state = default_settings_file();
+            state.file = default_settings_file();
+            state.block = None;
             return;
         };
         let migrated = migrate(&parsed);
         let mut issues = Vec::new();
-        let Some(file) = validate_settings_file(&migrated, &mut issues) else {
+        let Some(file) = validate_settings_file(&migrated, &mut issues, self.platform) else {
             self.quarantine(&target);
-            *state = default_settings_file();
+            state.file = default_settings_file();
+            state.block = None;
             return;
         };
         let mut current = Map::new();
@@ -114,10 +171,11 @@ impl SettingsStore {
             "providers".to_owned(),
             Value::Object(validated_loaded_providers(&file.providers)),
         );
-        *state = Value::Object(current);
+        state.file = Value::Object(current);
+        state.block = newer_version_state(&parsed, &target);
     }
 
-    fn quarantine(&self, target: &std::path::Path) {
+    fn quarantine(&self, target: &Path) {
         let stamp = self
             .clock
             .now_iso()
@@ -130,9 +188,21 @@ impl SettingsStore {
                 }
             })
             .collect::<String>();
-        let mut renamed = target.as_os_str().to_os_string();
-        renamed.push(format!(".corrupted-{stamp}"));
-        let _ = fs::rename(target, PathBuf::from(renamed));
+        let mut attempt = 0_u64;
+        let candidate = loop {
+            let mut renamed = target.as_os_str().to_os_string();
+            if attempt == 0 {
+                renamed.push(format!("{CORRUPTED_BASE}{stamp}"));
+            } else {
+                renamed.push(format!("{CORRUPTED_BASE}{stamp}-{attempt}"));
+            }
+            let renamed = PathBuf::from(renamed);
+            if renamed.symlink_metadata().is_err() {
+                break renamed;
+            }
+            attempt += 1;
+        };
+        let _ = fs::rename(target, candidate);
     }
 
     fn write_settings_file(&self, file: &Value) -> Result<(), CoreError> {
@@ -146,6 +216,25 @@ impl SettingsStore {
         fs::rename(&tmp, &target).map_err(|err| fs_error(&err))?;
         Ok(())
     }
+
+    fn validate_merged_app(&self, merged: &Value) -> Result<(), CoreError> {
+        let mut issues = Vec::new();
+        validate_app_value(
+            merged.get("app").unwrap_or(&Value::Null),
+            &[],
+            &mut issues,
+            self.platform,
+        );
+        if issues.is_empty() {
+            return Ok(());
+        }
+        Err(app_update_error(&issues))
+    }
+}
+
+fn newer_version_state(parsed: &Value, target: &Path) -> Option<SettingsWriteBlock> {
+    let version = parsed.get("schemaVersion").and_then(number_value)?;
+    (version > 1.0).then(|| newer_version_block(target, version))
 }
 
 fn validated_loaded_providers(providers: &Map<String, Value>) -> Map<String, Value> {
@@ -163,15 +252,6 @@ fn validated_loaded_providers(providers: &Map<String, Value>) -> Map<String, Val
         validated.insert(descriptor.id.to_owned(), slice);
     }
     validated
-}
-
-fn validate_merged_app(merged: &Value) -> Result<(), CoreError> {
-    let mut issues = Vec::new();
-    validate_app_value(merged.get("app").unwrap_or(&Value::Null), &[], &mut issues);
-    if issues.is_empty() {
-        return Ok(());
-    }
-    Err(app_update_error(&issues))
 }
 
 fn snapshot_of(file: &Value) -> Result<SettingsSnapshot, CoreError> {
@@ -192,108 +272,4 @@ fn snapshot_of(file: &Value) -> Result<SettingsSnapshot, CoreError> {
         let message = err.to_string();
         CoreError::Unknown(ErrorParts::with_detail("Error", &message, "", &message))
     })
-}
-
-fn migrate(raw: &Value) -> Value {
-    match raw {
-        Value::Object(map) => {
-            let mut next = map.clone();
-            if !next.contains_key("schemaVersion") {
-                next.insert("schemaVersion".to_owned(), schema_version_value());
-            }
-            if let Some(app @ Value::Object(_)) = next.get("app").cloned() {
-                next.insert("app".to_owned(), migrate_app(&app));
-            }
-            Value::Object(next)
-        }
-        Value::Array(items) => {
-            let mut next: Map<String, Value> = Map::new();
-            for (index, item) in items.iter().enumerate() {
-                next.insert(index.to_string(), item.clone());
-            }
-            next.insert("schemaVersion".to_owned(), schema_version_value());
-            Value::Object(next)
-        }
-        other => other.clone(),
-    }
-}
-
-fn migrate_app(app: &Value) -> Value {
-    let Value::Object(map) = app else {
-        return app.clone();
-    };
-    let mut next = map.clone();
-    if let Some(Value::String(raw)) = next.get("activeProvider") {
-        let structured = serde_json::json!({
-            "providerId": raw,
-            "sourceSelection": { "mode": "auto" },
-            "targetLanguage": null
-        });
-        next.insert("activeProvider".to_owned(), structured);
-    }
-    if !next.contains_key("showTray") {
-        next.insert("showTray".to_owned(), serde_json::json!(true));
-    }
-    if !next.contains_key("closeBehavior") {
-        next.insert("closeBehavior".to_owned(), serde_json::json!("ask"));
-    }
-    if !next.contains_key("targetHistory") {
-        next.insert("targetHistory".to_owned(), serde_json::json!([]));
-    }
-    Value::Object(next)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::migrate;
-    use crate::settings::defaults::CURRENT_SCHEMA_VERSION;
-    use serde_json::{Value, json};
-
-    #[test]
-    fn migrate_injects_schema_version_and_backfills_app_defaults() {
-        let migrated = migrate(&json!({
-            "app": {"launchAtStartup": false, "activeProvider": "google"}
-        }));
-        assert_eq!(migrated["schemaVersion"], json!(1));
-        assert_eq!(
-            migrated["app"]["activeProvider"]["providerId"],
-            json!("google")
-        );
-        assert_eq!(
-            migrated["app"]["activeProvider"]["sourceSelection"],
-            json!({"mode": "auto"})
-        );
-        assert_eq!(
-            migrated["app"]["activeProvider"]["targetLanguage"],
-            json!(null)
-        );
-        assert_eq!(migrated["app"]["showTray"], json!(true));
-        assert_eq!(migrated["app"]["closeBehavior"], json!("ask"));
-        assert_eq!(migrated["app"]["targetHistory"], json!([]));
-    }
-
-    #[test]
-    fn migrate_is_conservative_about_primitives_and_partial_objects() {
-        let null_version = migrate(&json!({"schemaVersion": null, "app": {}}));
-        assert!(null_version["schemaVersion"].is_null());
-        for primitive in [json!(null), json!(5), json!("x"), json!(true)] {
-            assert_eq!(migrate(&primitive), primitive);
-        }
-        let partial = migrate(&json!({"app": {"activeProvider": {"providerId": "google"}}}));
-        assert_eq!(
-            partial["app"]["activeProvider"],
-            json!({"providerId": "google"})
-        );
-    }
-
-    #[test]
-    fn migrate_turns_arrays_into_indexed_objects() {
-        let migrated = migrate(&json!(["a", "b"]));
-        let Value::Object(map) = &migrated else {
-            panic!("object expected");
-        };
-        assert_eq!(map["0"], json!("a"));
-        assert_eq!(map["1"], json!("b"));
-        assert_eq!(map["schemaVersion"], json!(CURRENT_SCHEMA_VERSION));
-    }
 }

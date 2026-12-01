@@ -1,6 +1,6 @@
 mod settings_common;
 
-use opentranslate_core::types::settings::Theme;
+use opentranslate_core::settings::SettingsPlatform;
 use serde_json::json;
 use settings_common::{DEFAULT_BYTES, Fixture, default_file, unknown_parts};
 
@@ -213,48 +213,86 @@ fn rejected_update_does_not_stall_the_writer() {
 }
 
 #[test]
-fn string_app_patch_spreads_indexed_keys_in_the_file() {
+fn string_app_patch_is_rejected_at_the_boundary_before_merging() {
     let fixture = Fixture::new();
-    fixture
-        .update(json!({"app": "xy"}))
-        .expect("merge artifact");
-    assert!(fixture.read_text().starts_with(
-        "{\n  \"schemaVersion\": 1,\n  \"app\": {\n    \"0\": \"x\",\n    \"1\": \"y\",\n    \"launchAtStartup\""
-    ));
-    assert!(!fixture.quarantined());
+    let parts = unknown_parts(
+        fixture
+            .update(json!({"app": "xy"}))
+            .expect_err("non-object app patch"),
+    );
+    assert_eq!(parts.app_text, "Invalid settings update at app: ");
+    assert_eq!(
+        parts.detail.as_deref(),
+        Some("Invalid input: expected object, received string")
+    );
+    assert_eq!(
+        parts.message,
+        "Invalid settings update at app: Invalid input: expected object, received string"
+    );
+    assert!(!fixture.exists());
+    assert_eq!(fixture.get().app.debounce_ms.value(), 350.0);
 }
 
 #[test]
-fn response_numbers_use_js_number_spelling() {
+fn non_object_providers_patch_is_rejected_and_leaves_the_file_untouched() {
     let fixture = Fixture::new();
-    let snapshot = fixture
-        .update(json!({
-            "app": {"debounceMs": 600.0},
-            "providers": {"libretranslate": {"requestTimeoutMs": 15000.0}}
-        }))
-        .expect("update");
-    let wire = serde_json::to_string(&snapshot).expect("serializable");
-    assert!(!wire.contains("600.0"));
-    assert!(!wire.contains("15000.0"));
-    assert!(wire.contains("\"debounceMs\":600"));
-    let text = fixture.read_text();
-    assert!(text.contains("\"debounceMs\": 600,"));
-    assert!(text.contains("\"requestTimeoutMs\": 15000,"));
-}
-
-#[test]
-fn unknown_positive_schema_version_loads_then_rewrites_as_one() {
-    let fixture = Fixture::new();
-    let mut file = default_file();
-    file["schemaVersion"] = json!(2);
-    file["app"]["theme"] = json!("dark");
-    fixture.seed(&file);
-    let snapshot = fixture.get();
-    assert!(!fixture.quarantined());
-    assert_eq!(snapshot.app.theme, Theme::Dark);
-    assert!(fixture.read_text().contains("\"schemaVersion\":2"));
     fixture
         .update(json!({"app": {"debounceMs": 400}}))
+        .expect("write first");
+    let before = fixture.read_text();
+    let parts = unknown_parts(
+        fixture
+            .update(json!({"providers": null}))
+            .expect_err("null is present"),
+    );
+    assert_eq!(parts.app_text, "Invalid settings update at providers: ");
+    assert_eq!(fixture.read_text(), before);
+}
+
+#[test]
+fn null_app_patch_is_rejected_at_the_boundary_before_merging() {
+    let fixture = Fixture::new();
+    let parts = unknown_parts(
+        fixture
+            .update(json!({"app": null}))
+            .expect_err("null is present"),
+    );
+    assert_eq!(parts.app_text, "Invalid settings update at app: ");
+    assert!(!fixture.exists());
+}
+
+#[test]
+fn darwin_store_validates_accelerator_patch() {
+    let fixture = Fixture::with_platform(SettingsPlatform::Darwin);
+    let snapshot = settings_common::snapshot_json(
+        &fixture
+            .update(json!({
+                "app": {
+                    "shortcuts": {
+                        "quickTranslate": "CommandOrControl+C+C",
+                        "openMain": "CommandOrControl+Shift+T",
+                        "quickTranslateEnabled": true
+                    }
+                }
+            }))
+            .expect("darwin validates for darwin"),
+    );
+    assert_eq!(
+        snapshot["app"]["shortcuts"]["quickTranslate"],
+        json!("CommandOrControl+C+C")
+    );
+}
+
+#[test]
+fn write_block_is_none_while_the_store_is_writable() {
+    let fixture = Fixture::new();
+    assert!(fixture.block().is_none());
+    fixture.get();
+    assert!(fixture.block().is_none());
+    fixture
+        .update(json!({"app": {"theme": "dark"}}))
         .expect("update");
-    assert!(fixture.read_text().contains("\"schemaVersion\": 1"));
+    assert!(fixture.block().is_none());
+    fixture.reset().expect("reset");
+    assert!(fixture.block().is_none());
 }
