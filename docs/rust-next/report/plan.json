@@ -474,6 +474,30 @@
       ]
     },
     {
+      "id": "L2",
+      "ticket": "RN-27",
+      "title": "Linux: Settings window (General, Providers)",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "mr": null,
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "F5",
+      "ticket": "RN-21",
+      "title": "UniFFI round 3: quick-translate, write block; core I/O off the executor",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "mr": null,
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
       "id": "M1",
       "ticket": "RN-22",
       "title": "macOS: project and main window",
