@@ -5,6 +5,11 @@ edition.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+opentranslate-core = { path = "../app" }
+rusqlite = { version = "0.43.0", default-features = false, features = ["bundled"] }
+serde = "1.0.229"
+serde_json = { version = "1.0.154", features = ["float_roundtrip", "preserve_order", "raw_value", "unbounded_depth"] }
+tempfile = "3.27.0"
 
 [lints]
 workspace = true

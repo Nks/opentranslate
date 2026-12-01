@@ -1,33 +1,47 @@
 use std::io::{BufRead, BufReader, Write};
+use std::process::ExitCode;
 
-const NOT_IMPLEMENTED: &str = r#"{"ok":false,"error":"not implemented"}"#;
+use opentranslate_harness::Session;
+use serde_json::json;
 
-fn handle_line(_line: &str) -> String {
-    NOT_IMPLEMENTED.to_string()
-}
-
-fn main() {
+fn main() -> ExitCode {
+    let Ok(mut session) = Session::new() else {
+        return ExitCode::FAILURE;
+    };
+    if announce_data_dir(&session).is_err() {
+        return ExitCode::FAILURE;
+    }
     let stdin = std::io::stdin();
     let stdout = std::io::stdout();
     let mut writer = stdout.lock();
     let reader = BufReader::new(stdin.lock());
     for line in reader.lines().map_while(Result::ok) {
-        let response = handle_line(&line);
-        if writeln!(writer, "{response}").is_err() {
+        let mut responses: Vec<String> = Vec::new();
+        if let Some(response) = session.handle_line(&line) {
+            responses.push(response);
+        }
+        responses.extend(session.take_loose_lines());
+        if responses.is_empty() {
+            continue;
+        }
+        let joined = responses.join("\n");
+        if writeln!(writer, "{joined}").is_err() {
+            break;
+        }
+        if writer.flush().is_err() {
             break;
         }
     }
+    ExitCode::SUCCESS
 }
 
-#[cfg(test)]
-mod tests {
-    use super::handle_line;
-
-    #[test]
-    fn handle_line_replies_not_implemented() {
-        assert_eq!(
-            handle_line(r#"{"channel":"app:get-version"}"#),
-            r#"{"ok":false,"error":"not implemented"}"#
-        );
-    }
+fn announce_data_dir(session: &Session) -> std::io::Result<()> {
+    let announcement = json!({
+        "t": "data_dir",
+        "path": session.data_root().to_string_lossy(),
+    });
+    let stderr = std::io::stderr();
+    let mut writer = stderr.lock();
+    writeln!(writer, "{announcement}")?;
+    writer.flush()
 }

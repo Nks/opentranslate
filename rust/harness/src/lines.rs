@@ -1,0 +1,133 @@
+use opentranslate_core::error::{CoreError, ErrorParts};
+use opentranslate_core::types::js_json::to_js_json;
+use serde_json::{Map, Value};
+
+pub(crate) const NOT_WIRED_MESSAGE: &str = "oracle: not wired yet";
+pub(crate) const NO_PINNED_CLOCK_MESSAGE: &str = "oracle: no pinned clock";
+pub(crate) const NO_PINNED_UUID_MESSAGE: &str = "oracle: no pinned uuid";
+pub(crate) const VAULT_AFTER_BOOT_MESSAGE: &str = "oracle: vault_encrypt_available after boot";
+pub(crate) const SEED_AFTER_BOOT_MESSAGE: &str = "oracle: seed after boot";
+pub(crate) const INVALID_LINE_MESSAGE: &str = "oracle: invalid request line";
+const VAULT_READ_FIELD: &str = "apiKey";
+
+pub(crate) fn field<'a>(source: &'a Value, key: &str) -> Option<&'a Value> {
+    match source {
+        Value::Object(map) => map.get(key),
+        _ => None,
+    }
+}
+
+pub(crate) fn read_string(value: Option<&Value>) -> Option<&str> {
+    value.and_then(Value::as_str)
+}
+
+pub(crate) fn read_number(value: Option<&Value>) -> Option<f64> {
+    value
+        .and_then(Value::as_f64)
+        .filter(|number| number.is_finite())
+}
+
+pub(crate) fn read_boolean(value: Option<&Value>) -> Option<bool> {
+    value.and_then(Value::as_bool)
+}
+
+pub(crate) fn normalized_id(value: Option<&Value>) -> Value {
+    read_number(value).map_or(Value::Null, Value::from)
+}
+
+const NEGATIVE_ZERO_BITS: u64 = 0x8000_0000_0000_0000;
+
+pub(crate) fn call_key(id: f64) -> u64 {
+    match id.to_bits() {
+        NEGATIVE_ZERO_BITS => 0,
+        bits => bits,
+    }
+}
+
+fn base_line(t: &str, id: Option<&Value>) -> Map<String, Value> {
+    let mut line = Map::new();
+    line.insert("t".to_owned(), Value::String(t.to_owned()));
+    line.insert("id".to_owned(), id.cloned().unwrap_or(Value::Null));
+    line
+}
+
+fn render_line(line: Map<String, Value>) -> String {
+    to_js_json(&Value::Object(line))
+}
+
+pub(crate) fn result_line(id: Option<&Value>, result: &Value) -> String {
+    let mut line = base_line("result", id);
+    line.insert("result".to_owned(), result.clone());
+    render_line(line)
+}
+
+pub(crate) fn error_line(id: Option<&Value>, error: &CoreError) -> String {
+    let parts = error.parts();
+    let mut line = base_line("error", id);
+    line.insert(
+        "category".to_owned(),
+        Value::String(error.category_id().to_owned()),
+    );
+    line.insert(
+        "name".to_owned(),
+        Value::String(error.error_name().to_owned()),
+    );
+    line.insert("message".to_owned(), Value::String(parts.message.clone()));
+    line.insert("app_text".to_owned(), Value::String(parts.app_text.clone()));
+    line.insert(
+        "detail".to_owned(),
+        parts
+            .detail
+            .as_ref()
+            .map_or(Value::Null, |text| Value::String(text.clone())),
+    );
+    line.insert("rendered".to_owned(), Value::String(error.rendered()));
+    render_line(line)
+}
+
+pub(crate) fn plain_error(id: Option<&Value>, message: &str) -> String {
+    let mut line = base_line("error", id);
+    line.insert("category".to_owned(), Value::String("unknown".to_owned()));
+    line.insert("name".to_owned(), Value::String("Error".to_owned()));
+    line.insert("message".to_owned(), Value::String(message.to_owned()));
+    line.insert("app_text".to_owned(), Value::String(message.to_owned()));
+    line.insert("detail".to_owned(), Value::Null);
+    line.insert(
+        "rendered".to_owned(),
+        Value::String(format!("[unknown] Error: {message}")),
+    );
+    render_line(line)
+}
+
+pub(crate) fn dump_line(id: Option<&Value>, what: &str, data: &Value) -> String {
+    let mut line = base_line("dump", id);
+    line.insert("what".to_owned(), Value::String(what.to_owned()));
+    line.insert("data".to_owned(), data.clone());
+    render_line(line)
+}
+
+pub(crate) fn vault_read_line(id: Option<&Value>, provider_id: &str) -> String {
+    let mut line = base_line("vault_read", id);
+    line.insert(
+        "provider_id".to_owned(),
+        Value::String(provider_id.to_owned()),
+    );
+    line.insert(
+        "field".to_owned(),
+        Value::String(VAULT_READ_FIELD.to_owned()),
+    );
+    render_line(line)
+}
+
+pub(crate) fn join_lines(lines: &[String]) -> String {
+    lines.join("\n")
+}
+
+pub(crate) fn serde_failure(error: &serde_json::Error) -> CoreError {
+    let message = error.to_string();
+    CoreError::Unknown(ErrorParts::with_detail("Error", &message, "", &message))
+}
+
+pub(crate) fn library_failure(name: &str, message: &str) -> CoreError {
+    CoreError::Unknown(ErrorParts::with_detail(name, message, "", message))
+}
