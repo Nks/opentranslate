@@ -1,9 +1,11 @@
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use serde_json::{Map, Value};
 
+use crate::Clock;
 use crate::error::{CoreError, ErrorParts};
 use crate::types::js_json::to_js_json_indented;
 use crate::types::js_template_string;
@@ -14,6 +16,7 @@ const METADATA_INDENT: usize = 2;
 
 pub(crate) struct MetadataFile {
     path: PathBuf,
+    clock: Arc<dyn Clock>,
 }
 
 /// A parsed `secrets.json` keeping today's raw-parse shape: property access
@@ -80,12 +83,17 @@ impl MetadataDocument {
 }
 
 impl MetadataFile {
-    pub(crate) fn new(data_dir: &Path) -> Self {
+    pub(crate) fn new(data_dir: &Path, clock: Arc<dyn Clock>) -> Self {
         Self {
             path: data_dir.join(SECRETS_FILE),
+            clock,
         }
     }
 
+    /// Reads the metadata file; a file that is not valid JSON is quarantined
+    /// under a stamped name and the read continues from empty metadata,
+    /// because the file holds only `lastUpdated` values while the keys live
+    /// in the OS keystore.
     pub(crate) fn load(&self) -> Result<MetadataDocument, CoreError> {
         match fs::read_to_string(&self.path) {
             Err(error) if error.kind() == ErrorKind::NotFound => {
@@ -95,7 +103,10 @@ impl MetadataFile {
             Ok(text) => match serde_json::from_str::<Value>(&text) {
                 Ok(Value::Object(entries)) => Ok(MetadataDocument::Entries(entries)),
                 Ok(other) => Ok(MetadataDocument::NonObject(other)),
-                Err(error) => Err(library_failure("SyntaxError", &error.to_string())),
+                Err(_) => {
+                    self.quarantine()?;
+                    Ok(MetadataDocument::Entries(Map::new()))
+                }
             },
         }
     }
@@ -112,6 +123,36 @@ impl MetadataFile {
         fs::rename(&temp_path, &self.path)
             .map_err(|error| library_failure("Error", &error.to_string()))
     }
+
+    fn quarantine(&self) -> Result<(), CoreError> {
+        let stamp = corruption_stamp(&self.clock.now_iso());
+        let target = quarantined_path(&self.path, &stamp);
+        fs::rename(&self.path, &target)
+            .map_err(|error| library_failure("Error", &error.to_string()))
+    }
+}
+
+fn corruption_stamp(now_iso: &str) -> String {
+    now_iso
+        .chars()
+        .map(|ch| if ch == ':' || ch == '.' { '-' } else { ch })
+        .collect()
+}
+
+fn quarantined_path(target: &Path, stamp: &str) -> PathBuf {
+    let mut candidate = corrupted_name(target, stamp);
+    let mut repeat = 1;
+    while candidate.exists() {
+        candidate = corrupted_name(target, &format!("{stamp}-{repeat}"));
+        repeat += 1;
+    }
+    candidate
+}
+
+fn corrupted_name(target: &Path, stamp: &str) -> PathBuf {
+    let mut name = target.as_os_str().to_os_string();
+    name.push(format!(".corrupted-{stamp}"));
+    PathBuf::from(name)
 }
 
 fn temp_path(target: &Path) -> PathBuf {
@@ -146,129 +187,5 @@ fn shape_kind(shape: &Value) -> &'static str {
         Value::String(_) => "string",
         Value::Array(_) => "array",
         Value::Object(_) | Value::Null => "object",
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{MetadataDocument, MetadataFile};
-    use serde_json::{Map, Value, json};
-    use std::path::PathBuf;
-
-    fn scratch(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "translator-rn-secrets-metadata-ut-{}-{}",
-            name,
-            std::process::id()
-        ));
-        let _ = std::fs::remove_dir_all(&dir);
-        dir
-    }
-
-    fn entries(pairs: &[(&str, Value)]) -> Map<String, Value> {
-        let mut map = Map::new();
-        for (key, value) in pairs {
-            map.insert((*key).to_owned(), value.clone());
-        }
-        map
-    }
-
-    #[test]
-    fn missing_file_reads_empty_and_creates_nothing() {
-        let dir = scratch("missing");
-        let file = MetadataFile::new(&dir);
-        assert!(matches!(
-            file.load().unwrap(),
-            MetadataDocument::Entries(map) if map.is_empty()
-        ));
-        assert!(!dir.exists());
-    }
-
-    #[test]
-    fn corrupt_file_reads_as_a_syntax_error_and_writes_nothing() {
-        let dir = scratch("corrupt");
-        std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join("secrets.json"), "{x").unwrap();
-        let file = MetadataFile::new(&dir);
-        let error = file.load().unwrap_err();
-        assert_eq!(error.category_id(), "unknown");
-        assert_eq!(error.error_name(), "SyntaxError");
-        assert_eq!(error.parts().app_text, "");
-        assert!(error.parts().detail.is_some());
-        assert_eq!(
-            std::fs::read_to_string(dir.join("secrets.json")).unwrap(),
-            "{x"
-        );
-        let written = entries(&[("google", json!({"lastUpdated": "t"}))]);
-        file.persist(&written).unwrap();
-        let reloaded = file.load().unwrap();
-        match reloaded {
-            MetadataDocument::Entries(loaded) => assert_eq!(loaded, written),
-            MetadataDocument::NonObject(_) => panic!("reloaded document lost its entries"),
-        }
-        std::fs::remove_dir_all(&dir).unwrap();
-    }
-
-    #[test]
-    fn non_object_documents_keep_their_shape() {
-        let dir = scratch("non-object");
-        std::fs::create_dir_all(&dir).unwrap();
-        for text in ["null", "5", "\"hi\"", "[1,2]", "true"] {
-            std::fs::write(dir.join("secrets.json"), text).unwrap();
-            let file = MetadataFile::new(&dir);
-            let expected: Value = serde_json::from_str(text).unwrap();
-            match file.load().unwrap() {
-                MetadataDocument::NonObject(shape) => {
-                    assert_eq!(shape, expected, "case: {text}");
-                }
-                MetadataDocument::Entries(_) => panic!("document lost its shape: {text}"),
-            }
-        }
-        std::fs::remove_dir_all(&dir).unwrap();
-    }
-
-    #[test]
-    fn persist_writes_stringify_indent_two_bytes_without_trailing_newline() {
-        let dir = scratch("bytes");
-        let file = MetadataFile::new(&dir);
-        let written = entries(&[
-            (
-                "google",
-                json!({"cipher": "blob", "lastUpdated": "2023-11-14T22:13:20.000Z"}),
-            ),
-            (
-                "libretranslate",
-                json!({"lastUpdated": "2023-11-14T22:13:21.000Z"}),
-            ),
-        ]);
-        file.persist(&written).unwrap();
-        let raw = std::fs::read_to_string(dir.join("secrets.json")).unwrap();
-        let expected = "{\n  \"google\": {\n    \"cipher\": \"blob\",\n    \"lastUpdated\": \"2023-11-14T22:13:20.000Z\"\n  },\n  \"libretranslate\": {\n    \"lastUpdated\": \"2023-11-14T22:13:21.000Z\"\n  }\n}";
-        assert_eq!(raw, expected);
-        assert!(!dir.join("secrets.json.tmp").exists());
-        std::fs::remove_dir_all(&dir).unwrap();
-    }
-
-    #[test]
-    fn persist_creates_missing_parent_directories() {
-        let base = scratch("nested");
-        let dir = base.join("deeper");
-        let file = MetadataFile::new(&dir);
-        file.persist(&Map::new()).unwrap();
-        assert!(dir.join("secrets.json").exists());
-        std::fs::remove_dir_all(&base).unwrap();
-    }
-
-    #[test]
-    fn unreadable_file_reports_an_error_named_failure() {
-        let dir = scratch("unreadable");
-        std::fs::create_dir_all(dir.join("secrets.json")).unwrap();
-        let file = MetadataFile::new(&dir);
-        let error = file.load().unwrap_err();
-        assert_eq!(error.category_id(), "unknown");
-        assert_eq!(error.error_name(), "Error");
-        assert_eq!(error.parts().app_text, "");
-        assert!(error.parts().detail.is_some());
-        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

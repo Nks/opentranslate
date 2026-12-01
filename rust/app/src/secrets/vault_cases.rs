@@ -82,8 +82,65 @@ impl SecretBackend for RefusingBackend {
         Ok(None)
     }
 
+    fn contains(&self, _provider_id: &str) -> Result<bool, CoreError> {
+        Ok(false)
+    }
+
     fn remove(&self, _provider_id: &str) -> Result<(), CoreError> {
         Err(keystore_refusal())
+    }
+}
+
+struct WatchingPresenceBackend {
+    present: bool,
+}
+
+impl SecretBackend for WatchingPresenceBackend {
+    fn store_available(&self) -> bool {
+        true
+    }
+
+    fn store(&self, _provider_id: &str, _secret: &str) -> Result<(), CoreError> {
+        Ok(())
+    }
+
+    fn fetch(&self, _provider_id: &str) -> Result<Option<String>, CoreError> {
+        Err(keystore_refusal())
+    }
+
+    fn contains(&self, _provider_id: &str) -> Result<bool, CoreError> {
+        Ok(self.present)
+    }
+
+    fn remove(&self, _provider_id: &str) -> Result<(), CoreError> {
+        Ok(())
+    }
+}
+
+#[test]
+fn presence_check_answers_from_attributes_without_reading_or_notifying() {
+    for present in [true, false] {
+        let dir = scratch(&format!("presence-{present}"));
+        let reads = Arc::new(Mutex::new(Vec::new()));
+        let reported = reads.clone();
+        let observer: SecretReadObserver = Arc::new(move |provider_id: &str| {
+            reported.lock().unwrap().push(provider_id.to_owned());
+        });
+        let vault = Vault::new(
+            Arc::new(WatchingPresenceBackend { present }),
+            &dir,
+            fixed_clock(),
+            Some(observer),
+        );
+        vault.set("google", "s").unwrap();
+        let expected = if present {
+            (true, Some("2023-11-14T22:13:20.000Z".to_owned()))
+        } else {
+            (false, None)
+        };
+        assert_eq!(vault.test("google").unwrap(), expected);
+        assert!(reads.lock().unwrap().is_empty());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
 

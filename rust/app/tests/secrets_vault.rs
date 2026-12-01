@@ -88,28 +88,6 @@ fn case28_unknown_provider_ids_are_stored_and_reported_present() {
 }
 
 #[test]
-fn case29_corrupt_file_throws_syntax_error_through_every_channel_call() {
-    let h = persisted_harness();
-    h.dir.write_file("{x");
-    let test_error = h
-        .service
-        .secrets_test(&test_input(json!({"providerId":"google"})))
-        .unwrap_err();
-    let set_error = h
-        .service
-        .secrets_set(&set_input(json!({"providerId":"google","secret":"s"})))
-        .unwrap_err();
-    for error in [test_error, set_error] {
-        let (name, category) = name_and_category(&error);
-        assert_eq!((name.as_str(), category), ("SyntaxError", "unknown"));
-        assert_eq!(error.parts().app_text, "");
-        assert!(error.parts().detail.is_some());
-    }
-    assert_eq!(h.dir.file_bytes(), "{x");
-    assert_eq!(h.dir.entries(), 1);
-}
-
-#[test]
 fn case30_no_response_and_no_file_ever_carries_the_secret() {
     let h = persisted_harness();
     let response = h

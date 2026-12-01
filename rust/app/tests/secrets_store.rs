@@ -7,7 +7,7 @@ use secrets_harness::{
     FixedClock, START_ISO, TempDir, build_harness, persisted_harness, read_log, set_input,
     test_input,
 };
-use serde_json::json;
+use serde_json::{Value, json};
 
 #[test]
 fn delete_clears_secret_and_metadata_and_rewrites_the_file() {
@@ -95,6 +95,25 @@ fn metadata_is_read_fresh_on_every_call() {
     assert!(presence.present);
     assert_eq!(presence.last_updated.as_deref(), Some("hand-edited"));
     assert_ne!(presence.last_updated.as_deref(), Some(START_ISO));
+}
+
+#[test]
+fn concurrent_sets_of_two_providers_keep_both_entries() {
+    let h = persisted_harness();
+    let handles: Vec<_> = ["google", "libretranslate"]
+        .iter()
+        .map(|provider_id| {
+            let vault = h.vault.clone();
+            std::thread::spawn(move || vault.set(provider_id, "s"))
+        })
+        .collect();
+    for handle in handles {
+        handle.join().unwrap().unwrap();
+    }
+    let parsed: Value = serde_json::from_str(&h.dir.file_bytes()).unwrap();
+    let entries = parsed.as_object().unwrap();
+    assert!(entries.contains_key("google"), "file: {parsed}");
+    assert!(entries.contains_key("libretranslate"), "file: {parsed}");
 }
 
 #[test]

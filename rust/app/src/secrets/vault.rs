@@ -31,6 +31,7 @@ pub(crate) struct Vault {
     #[allow(dead_code)]
     on_read: Option<SecretReadObserver>,
     ephemeral: Mutex<HashMap<String, EphemeralEntry>>,
+    write_lock: Mutex<()>,
 }
 
 impl Vault {
@@ -43,13 +44,15 @@ impl Vault {
         on_read: Option<SecretReadObserver>,
     ) -> Self {
         let available = backend.store_available();
+        let metadata = MetadataFile::new(data_dir, clock.clone());
         Self {
             backend,
             available,
             clock,
-            metadata: MetadataFile::new(data_dir),
+            metadata,
             on_read,
             ephemeral: Mutex::new(HashMap::new()),
+            write_lock: Mutex::new(()),
         }
     }
 
@@ -57,6 +60,12 @@ impl Vault {
         self.ephemeral
             .lock()
             .map_err(|_| poisoned("ephemeral secret map"))
+    }
+
+    fn write_gate(&self) -> Result<MutexGuard<'_, ()>, CoreError> {
+        self.write_lock
+            .lock()
+            .map_err(|_| poisoned("metadata write"))
     }
 
     #[allow(dead_code)]
@@ -73,6 +82,7 @@ impl SecretStore for Vault {
     }
 
     fn set(&self, provider_id: &str, secret: &str) -> Result<(), CoreError> {
+        let _write = self.write_gate()?;
         let last_updated = self.clock.now_iso();
         if !self.available {
             self.ephemeral_lock()?.insert(
@@ -98,15 +108,19 @@ impl SecretStore for Vault {
                 Some(entry) => (true, Some(entry.last_updated)),
             });
         }
-        let document = self.metadata.load()?;
-        let entry = document.read_property(provider_id)?;
-        if self.backend.fetch(provider_id)?.is_none() {
+        let last_updated = {
+            let _load = self.write_gate()?;
+            let document = self.metadata.load()?;
+            entry_last_updated(document.read_property(provider_id)?)
+        };
+        if !self.backend.contains(provider_id)? {
             return Ok((false, None));
         }
-        Ok((true, entry_last_updated(entry)))
+        Ok((true, last_updated))
     }
 
     fn delete(&self, provider_id: &str) -> Result<(), CoreError> {
+        let _write = self.write_gate()?;
         if !self.available {
             self.ephemeral_lock()?.remove(provider_id);
             return Ok(());
@@ -129,8 +143,11 @@ impl SecretRead for Vault {
                 .get(provider_id)
                 .map(|entry| entry.secret.clone()));
         }
-        let document = self.metadata.load()?;
-        document.read_property(provider_id)?;
+        {
+            let _load = self.write_gate()?;
+            let document = self.metadata.load()?;
+            document.read_property(provider_id)?;
+        }
         self.backend.fetch(provider_id)
     }
 }
@@ -217,37 +234,6 @@ mod tests {
     }
 
     #[test]
-    fn metadata_entry_is_replaced_without_the_secret_field() {
-        let (vault, dir, _clock) = vault("entry-shape");
-        std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(
-            dir.join("secrets.json"),
-            "{\"google\":{\"cipher\":\"blob\",\"lastUpdated\":\"old\"},\"libretranslate\":{\"lastUpdated\":\"keep\"}}",
-        )
-        .unwrap();
-        vault.set("google", "s").unwrap();
-        let raw = std::fs::read_to_string(dir.join("secrets.json")).unwrap();
-        assert_eq!(
-            raw,
-            "{\n  \"google\": {\n    \"lastUpdated\": \"2023-11-14T22:13:20.000Z\"\n  },\n  \"libretranslate\": {\n    \"lastUpdated\": \"keep\"\n  }\n}"
-        );
-        std::fs::remove_dir_all(dir).unwrap();
-    }
-
-    #[test]
-    fn foreign_blob_entry_reports_absent() {
-        let (vault, dir, _clock) = vault("foreign");
-        std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(
-            dir.join("secrets.json"),
-            r#"{"google":{"cipher":"electron-safe-storage","lastUpdated":"2024-01-01T00:00:00.000Z"}}"#,
-        )
-        .unwrap();
-        assert_eq!(vault.test("google").unwrap(), (false, None));
-        std::fs::remove_dir_all(dir).unwrap();
-    }
-
-    #[test]
     fn read_secret_returns_plaintext_in_both_modes() {
         let (vault, dir, _clock) = vault("read");
         assert_eq!(vault.read_secret("google").unwrap(), None);
@@ -262,35 +248,42 @@ mod tests {
     }
 
     #[test]
-    fn corrupt_metadata_throws_before_any_answer() {
+    fn corrupt_metadata_is_quarantined_and_the_call_succeeds() {
         let (vault, dir, _clock) = vault("corrupt");
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("secrets.json"), "{x").unwrap();
-        for error in [
-            vault.test("google").unwrap_err(),
-            vault.set("google", "s").unwrap_err(),
-            vault.delete("google").unwrap_err(),
-        ] {
-            assert_eq!(error.category_id(), "unknown");
-            assert_eq!(error.error_name(), "SyntaxError");
-            assert_eq!(error.parts().app_text, "");
-        }
+        vault.set("google", "s").unwrap();
+        vault.delete("google").unwrap();
+        vault.test("google").unwrap();
+        let quarantined = dir.join("secrets.json.corrupted-2023-11-14T22-13-20-000Z");
+        assert_eq!(std::fs::read_to_string(&quarantined).unwrap(), "{x");
+        assert_eq!(
+            std::fs::read_to_string(dir.join("secrets.json")).unwrap(),
+            "{}"
+        );
         std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
-    fn metadata_is_reread_on_every_call() {
-        let (vault, dir, _clock) = vault("fresh-read");
-        vault.set("google", "s").unwrap();
-        std::fs::write(
-            dir.join("secrets.json"),
-            r#"{"google":{"lastUpdated":"hand-edited"}}"#,
-        )
-        .unwrap();
-        assert_eq!(
-            vault.test("google").unwrap(),
-            (true, Some("hand-edited".to_owned()))
-        );
+    fn concurrent_sets_keep_both_provider_entries() {
+        let (vault, dir, _clock) = vault("concurrent");
+        let vault = std::sync::Arc::new(vault);
+        let handles: Vec<_> = ["google", "libretranslate"]
+            .iter()
+            .map(|provider_id| {
+                let vault = vault.clone();
+                std::thread::spawn(move || vault.set(provider_id, "s"))
+            })
+            .collect();
+        for handle in handles {
+            handle.join().unwrap().unwrap();
+        }
+        let document: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(dir.join("secrets.json")).unwrap())
+                .unwrap();
+        let entries = document.as_object().unwrap();
+        assert!(entries.contains_key("google"));
+        assert!(entries.contains_key("libretranslate"));
         std::fs::remove_dir_all(dir).unwrap();
     }
 }

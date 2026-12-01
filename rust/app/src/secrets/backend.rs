@@ -21,6 +21,13 @@ pub(crate) trait SecretBackend: Send + Sync {
     /// Unknown-category errors carrying the keystore's own failure text.
     fn fetch(&self, provider_id: &str) -> Result<Option<String>, CoreError>;
 
+    /// Whether the keystore holds a secret for the provider, without
+    /// retrieving any secret data.
+    ///
+    /// # Errors
+    /// Unknown-category errors carrying the keystore's own failure text.
+    fn contains(&self, provider_id: &str) -> Result<bool, CoreError>;
+
     /// Forgets the provider's secret; an unknown provider is a no-op.
     ///
     /// # Errors
@@ -74,6 +81,10 @@ impl SecretBackend for InMemoryBackend {
         Ok(self.lock()?.get(provider_id).cloned())
     }
 
+    fn contains(&self, provider_id: &str) -> Result<bool, CoreError> {
+        Ok(self.lock()?.contains_key(provider_id))
+    }
+
     fn remove(&self, provider_id: &str) -> Result<(), CoreError> {
         self.lock()?.remove(provider_id);
         Ok(())
@@ -89,7 +100,9 @@ mod tests {
     fn accepting_keystore_round_trips_and_removes() {
         let backend = InMemoryBackend::accepting();
         assert!(backend.store_available());
+        assert!(!backend.contains("google").unwrap());
         backend.store("google", "s3cr3t").unwrap();
+        assert!(backend.contains("google").unwrap());
         assert_eq!(backend.fetch("google").unwrap().as_deref(), Some("s3cr3t"));
         backend.store("google", "replaced").unwrap();
         assert_eq!(
@@ -98,6 +111,7 @@ mod tests {
         );
         backend.remove("google").unwrap();
         assert_eq!(backend.fetch("google").unwrap(), None);
+        assert!(!backend.contains("google").unwrap());
     }
 
     #[test]
@@ -105,6 +119,7 @@ mod tests {
         let backend = InMemoryBackend::unavailable();
         assert!(!backend.store_available());
         assert_eq!(backend.fetch("google").unwrap(), None);
+        assert!(!backend.contains("google").unwrap());
     }
 
     #[test]
