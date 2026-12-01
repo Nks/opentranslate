@@ -197,6 +197,27 @@ async fn post_form_body_sets_urlencoded_content_type_and_wire_shape_kernel_3_0()
 }
 
 #[tokio::test]
+async fn form_body_keeps_a_caller_content_type_above_the_plain_default() {
+    let server = fake_server(vec![ScriptedResponse::status(200).json("{}")]).await;
+    let kernel = kernel_for(&server, None, test_mapper());
+    let mut request = post_request(
+        "/token",
+        RequestBody::Form(vec![("grant_type".to_owned(), "jwt-bearer".to_owned())]),
+    );
+    request.extra_headers = vec![(
+        "content-type".to_owned(),
+        "application/x-www-form-urlencoded;charset=UTF-8".to_owned(),
+    )];
+    kernel.execute(request).await.unwrap();
+    let captured = &server.requests()[0];
+    assert_eq!(
+        captured.header("content-type"),
+        Some("application/x-www-form-urlencoded;charset=UTF-8")
+    );
+    assert_eq!(captured.body_text(), "grant_type=jwt-bearer");
+}
+
+#[tokio::test]
 async fn form_body_percent_encodes_every_other_byte_like_urlsearchparams_tostring() {
     let server = fake_server(vec![ScriptedResponse::status(200).json("{}")]).await;
     let kernel = kernel_for(&server, None, test_mapper());

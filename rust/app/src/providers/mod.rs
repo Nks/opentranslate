@@ -9,6 +9,7 @@
 
 mod contract;
 mod descriptor;
+mod google;
 mod libretranslate;
 mod normalize_language;
 mod registry;

@@ -155,8 +155,7 @@ impl ProviderHttp {
         if let Some(body) = request.body {
             match body {
                 RequestBody::Form(pairs) => {
-                    headers.insert(
-                        reqwest::header::CONTENT_TYPE,
+                    headers.entry(reqwest::header::CONTENT_TYPE).or_insert(
                         HeaderValue::from_static("application/x-www-form-urlencoded"),
                     );
                     builder = builder.body(form_body(&pairs));
