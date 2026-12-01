@@ -197,6 +197,7 @@ Native look (owner S22, S23, 2026-12-01; rule R18): both apps follow their platf
 
 | platform | screen | today's text | native text | why |
 |---|---|---|---|---|
+| Linux | Failure toast (main window + Settings) | title "Error" with a description body carrying the message | the message itself as the single toast title | AdwToast (libadwaita 1.1) has no description property; GNOME toasts show one title line; error context stays in the Settings header note and the main-window error row |
 | macOS  Shortcuts | `Click the field, then press the key combo you want. The chord pattern (same key pressed twice) is fixed.` | `Click the field, then press the key combination you want. The shortcut is always the same key pressed twice.` | "combo" and "chord pattern" are vendor/web wording; macOS says key combination and states the double press |
 | macOS  Shortcuts | `(not set — click to record)` | `Click to record` | macOS hints are short; no parenthetical sentence |
 | macOS  Shortcuts | `Press shortcut… (Esc to cancel)` | `Type the shortcut… (Esc to cancel)` | recorder fields invite typing (Record Shortcut / Type shortcut) |
@@ -218,6 +219,8 @@ Settings windows are non-modal on both platforms (2026-12-01, Linux final read):
 FFI follow-up (2026-12-01, macOS settings tabs): the exported SettingsWriteBlock record carries reason, path and detail but not the composed message, so the macOS app keeps one copy of the two core texts pinned by a test; export the message (or the app text) in the next ffi round so the core stays the only author.
 
 macOS Settings tabs, final read (2026-12-01): rule clarified: accessibility identifiers stay today's values on every platform (the cross-platform scenario keys); accessibility labels may follow native wording like visible text, each listed in the wording table. Deliberate difference (ADR-016 class): the macOS recorder accepts Option+letter, which today's Electron recorder ignores because Chromium reports the composed character (for example å). Follow-ups: a failed reset closes the native alert where today's dialog stays open; the note test pins Swift literals that match write_block.rs:8-10 today (export the message, FFI follow-up above).
+
+Per-key settings saves (2026-12-01, Linux Settings final read; macOS gets the same in qw-rn-macqt): a save refused while settings are blocked (S21: unreadable or newer file) is reported but not sent again; today's renderer resends the whole slice, so its next save after the file is fixed carries the earlier change. Here the earlier key stays unsaved while the window still shows it. Open, fix before the parity run on both platforms: keep the refused keys and resend them with the next save (or reload from the core when the block clears).
 
 Flaky test (2026-12-01, my gate on b86126a): tests/unit/parity/oracle-bundle.test.ts "removes the boot userData directory on SIGTERM" failed once in the full `pnpm test` run (`SyntaxError: Unexpected end of JSON input` at tests/unit/parity/oracle-lines.ts:53 via oracle-bundle.test.ts:206: an empty stdout read), then passed 5 of 5 runs alone. Load-dependent: the test parses a line before the child wrote one. Fix later: wait for a complete line (or the data_dir side-channel line) before sending SIGTERM.
 

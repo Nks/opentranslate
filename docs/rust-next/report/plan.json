@@ -92,6 +92,7 @@
     "F5",
     "O8",
     "M4",
+    "L2",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -485,9 +486,9 @@
       "title": "Linux: Settings window (General, Providers)",
       "status": "progress",
       "branch": "feature/rust-next",
-      "mr": null,
+      "mr": "https://github.com/Nks/opentranslate/commit/3418c9c732be37bf391153304c136245f75a18cd",
       "criteria": [
-        0,
+        1,
         1
       ]
     },
