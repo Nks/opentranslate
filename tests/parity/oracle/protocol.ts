@@ -51,6 +51,7 @@ export const PARITY_CALL_FIELD: string = 'call'
 export const PARITY_HOST_HEADER: string = 'x-parity-host'
 export const PARITY_HOST_FIELD: string = 'host'
 
+const APP_ERROR_NAME: string = 'AppError'
 const APP_TEXT_TEMPLATES: readonly string[] = [
   'Invalid settings update at ',
   'Invalid settings patch for provider ',
@@ -58,6 +59,18 @@ const APP_TEXT_TEMPLATES: readonly string[] = [
 const HISTORY_INIT_PREFIX: string =
   'History store is unavailable. better-sqlite3 failed to initialise: '
 const HISTORY_INIT_TAIL: string = '. Reinstall (pnpm install)'
+const EM_DASH_SEPARATOR: string = ' \u2014 '
+const APP_ERROR_DETAIL_MARKERS: readonly string[] = [
+  `: network error${EM_DASH_SEPARATOR}`,
+  `: response interrupted${EM_DASH_SEPARATOR}`,
+  `: download interrupted${EM_DASH_SEPARATOR}`,
+  `: failed to obtain access token${EM_DASH_SEPARATOR}`,
+  `: failed to read project id${EM_DASH_SEPARATOR}`,
+]
+const DOCUMENT_OUTPUT_WRITE_PREFIX: string =
+  'document: could not save the translated file ('
+const DOCUMENT_OUTPUT_WRITE_SUFFIX: string =
+  `)${EM_DASH_SEPARATOR}Check that the folder is writable and has free space.`
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -91,7 +104,35 @@ export function renderError(category: string, name: string, message: string): st
   return `[${category}] ${name}: ${message}`
 }
 
-function splitMessageParts(message: string): MessageParts {
+function splitAppErrorDetail(message: string): MessageParts | null {
+  for (const marker of APP_ERROR_DETAIL_MARKERS) {
+    const markerIndex: number = message.indexOf(marker)
+
+    if (markerIndex !== -1) {
+      const splitPoint: number = markerIndex + marker.length
+
+      return {
+        appText: message.slice(0, splitPoint),
+        detail: message.slice(splitPoint),
+      }
+    }
+  }
+
+  const suffixStart: number = message.length - DOCUMENT_OUTPUT_WRITE_SUFFIX.length
+
+  if (message.startsWith(DOCUMENT_OUTPUT_WRITE_PREFIX) &&
+    message.endsWith(DOCUMENT_OUTPUT_WRITE_SUFFIX) &&
+    suffixStart >= DOCUMENT_OUTPUT_WRITE_PREFIX.length) {
+    return {
+      appText: `${DOCUMENT_OUTPUT_WRITE_PREFIX}${DOCUMENT_OUTPUT_WRITE_SUFFIX}`,
+      detail: message.slice(DOCUMENT_OUTPUT_WRITE_PREFIX.length, suffixStart),
+    }
+  }
+
+  return null
+}
+
+function splitMessageParts(name: string, message: string): MessageParts {
   for (const template of APP_TEXT_TEMPLATES) {
     if (message.startsWith(template)) {
       const separatorIndex = message.indexOf(': ')
@@ -119,6 +160,19 @@ function splitMessageParts(message: string): MessageParts {
     }
   }
 
+  if (name === APP_ERROR_NAME) {
+    const detailSplit: MessageParts | null = splitAppErrorDetail(message)
+
+    if (detailSplit !== null) {
+      return detailSplit
+    }
+
+    return {
+      appText: message,
+      detail: null,
+    }
+  }
+
   return {
     appText: '',
     detail: message,
@@ -133,7 +187,7 @@ export function parseRendered(rendered: string): RenderedError {
       category: 'unknown',
       name: 'Error',
       message: rendered,
-      ...splitMessageParts(rendered),
+      ...splitMessageParts('Error', rendered),
     }
   }
 
@@ -146,7 +200,7 @@ export function parseRendered(rendered: string): RenderedError {
     category: bracket[1] ?? 'unknown',
     name,
     message,
-    ...splitMessageParts(message),
+    ...splitMessageParts(name, message),
   }
 }
 
