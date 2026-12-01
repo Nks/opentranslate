@@ -306,7 +306,7 @@
       "ticket": "RN-04",
       "title": "Test host image and baseline gates",
       "status": "progress",
-      "mr": "https://github.com/Nks/opentranslate/commit/c4da11718d83639d31380be803b12e19dd078217",
+      "mr": "https://github.com/Nks/opentranslate/commit/4fe8b89ab9381bb92e1eb5d33452af54826fc135",
       "criteria": [
         1,
         1
