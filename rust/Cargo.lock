@@ -1827,6 +1827,7 @@ dependencies = [
  "base64",
  "jsonwebtoken",
  "keyring",
+ "libc",
  "opentranslate-core",
  "reqwest",
  "rusqlite",

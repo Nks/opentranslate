@@ -1,5 +1,7 @@
 pub mod core;
 pub mod deps;
+#[path = "documents/mod.rs"]
+mod document_layer;
 pub mod error;
 pub mod history;
 mod http;
