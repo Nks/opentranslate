@@ -1,0 +1,21 @@
+//! Settings store and its channels: `settings:get`, `settings:update`,
+//! `settings:reset`, and the post-dialog half of `settings:pick-file`.
+
+#![allow(clippy::module_name_repetitions)]
+
+mod accelerator;
+mod defaults;
+mod deps;
+mod fields;
+mod merge;
+mod pick_file;
+mod req;
+mod schema;
+mod slices;
+mod store;
+mod url;
+mod zod;
+
+pub use deps::{Clock, DataDir, PathDataDir};
+pub use pick_file::pick_credentials_file;
+pub use store::SettingsStore;

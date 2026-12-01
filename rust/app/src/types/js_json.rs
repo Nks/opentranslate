@@ -14,6 +14,54 @@ pub fn to_js_json(value: &Value) -> String {
     out
 }
 
+/// Indented JSON exactly as JavaScript `JSON.stringify(value, null, indent)` writes it.
+#[must_use]
+pub fn to_js_json_indented(value: &Value, indent: usize) -> String {
+    let mut out = String::new();
+    write_indented(&mut out, value, 0, indent);
+    out
+}
+
+fn write_indented(out: &mut String, value: &Value, level: usize, indent: usize) {
+    match value {
+        Value::Object(map) if !map.is_empty() => {
+            out.push_str("{\n");
+            for (index, (key, item)) in map.iter().enumerate() {
+                if index > 0 {
+                    out.push_str(",\n");
+                }
+                push_pad(out, level + 1, indent);
+                write_string(out, key);
+                out.push_str(": ");
+                write_indented(out, item, level + 1, indent);
+            }
+            out.push('\n');
+            push_pad(out, level, indent);
+            out.push('}');
+        }
+        Value::Array(values) if !values.is_empty() => {
+            out.push_str("[\n");
+            for (index, item) in values.iter().enumerate() {
+                if index > 0 {
+                    out.push_str(",\n");
+                }
+                push_pad(out, level + 1, indent);
+                write_indented(out, item, level + 1, indent);
+            }
+            out.push('\n');
+            push_pad(out, level, indent);
+            out.push(']');
+        }
+        other => write_value(out, other),
+    }
+}
+
+fn push_pad(out: &mut String, level: usize, indent: usize) {
+    for _ in 0..level * indent {
+        out.push(' ');
+    }
+}
+
 fn write_value(out: &mut String, value: &Value) {
     match value {
         Value::Null => out.push_str("null"),
@@ -78,7 +126,7 @@ fn write_string(out: &mut String, text: &str) {
 
 #[cfg(test)]
 mod tests {
-    use super::to_js_json;
+    use super::{to_js_json, to_js_json_indented};
     use serde_json::{Value, json};
 
     fn parsed(text: &str) -> Value {
@@ -131,6 +179,24 @@ mod tests {
         assert_eq!(
             to_js_json(&json!("a\u{2028}b\u{2029}c")),
             "\"a\u{2028}b\u{2029}c\""
+        );
+    }
+
+    #[test]
+    fn indented_two_space_matches_stringify_shape() {
+        assert_eq!(
+            to_js_json_indented(&json!({"a":{"b":1},"c":[1.0,{}],"d":[],"e":[]}), 2),
+            "{\n  \"a\": {\n    \"b\": 1\n  },\n  \"c\": [\n    1,\n    {}\n  ],\n  \"d\": [],\n  \"e\": []\n}"
+        );
+    }
+
+    #[test]
+    fn indented_top_level_scalars_and_numbers() {
+        assert_eq!(to_js_json_indented(&json!(5), 2), "5");
+        assert_eq!(to_js_json_indented(&json!("a\nb"), 2), "\"a\\nb\"");
+        assert_eq!(
+            to_js_json_indented(&json!([2.0, 1e21]), 2),
+            "[\n  2,\n  1e+21\n]"
         );
     }
 
