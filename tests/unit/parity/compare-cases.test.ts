@@ -14,6 +14,7 @@ import type { CaseFile } from '@tests/parity/compare/cases'
 import { parseKnownDifferences } from '@tests/parity/compare/known'
 import type { KnownDifference } from '@tests/parity/compare/known'
 import { isRecord } from '@tests/parity/oracle/protocol'
+import { assertRequestLine } from './compare-cases-request-line'
 
 const casesRoot: string = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -21,23 +22,6 @@ const casesRoot: string = join(
 )
 
 const invalidLinesAllowedCase: string = 'storage/oracle-errors-invalid-request-lines'
-
-const protocolLineTypes: Set<string> = new Set([
-  'clock',
-  'uuid',
-  'endpoint_override',
-  'dialog',
-  'vault_encrypt_available',
-  'seed',
-  'service_account',
-  'call',
-  'dump',
-  'key',
-  'close_response',
-  'fake',
-  'start',
-  'wait',
-])
 
 interface CaseGroup {
   prefix: string
@@ -56,35 +40,12 @@ const caseGroups: readonly CaseGroup[] = [
     minCases: 20,
     maxCases: 60,
   },
+  {
+    prefix: 'documents/',
+    minCases: 25,
+    maxCases: 60,
+  },
 ]
-
-const seedableFileNames: Set<string> = new Set([
-  'settings.json',
-  'secrets.json',
-])
-
-const wiredChannels: Set<string> = new Set([
-  'app:get-version',
-  'app:get-platform',
-  'providers:list',
-  'provider:switch',
-  'settings:get',
-  'settings:update',
-  'settings:reset',
-  'settings:pick-file',
-  'secrets:set',
-  'secrets:test',
-  'translation:translate',
-  'translation:cancel',
-  'translation:detect',
-  'language:list',
-  'history:add',
-  'history:list',
-  'history:search',
-  'history:delete',
-  'history:clear',
-  'history:toggle',
-])
 
 function caseLines(text: string): string[] {
   return text.split('\n').filter((line: string): boolean => line.trim() !== '')
@@ -95,82 +56,6 @@ function parseLine(line: string): unknown {
     return JSON.parse(line)
   } catch (_err: unknown) {
     return line
-  }
-}
-
-function assertCallShape(caseName: string, index: number, request: Record<string, unknown>): void {
-  const id: unknown = request['id']
-
-  expect(
-    typeof id === 'number' && Number.isFinite(id),
-    `${caseName} line ${String(index + 1)}: call needs a finite numeric id`,
-  ).toBe(true)
-
-  const channel: unknown = request['channel']
-
-  expect(
-    typeof channel === 'string' && wiredChannels.has(channel),
-    `${caseName} line ${String(index + 1)}: unknown channel ${String(channel)}`,
-  ).toBe(true)
-
-  const args: unknown = request['args']
-
-  expect(
-    args === null || isRecord(args),
-    `${caseName} line ${String(index + 1)}: call args must be an object or null`,
-  ).toBe(true)
-}
-
-function assertSeedShape(caseName: string, index: number, request: Record<string, unknown>): void {
-  const name: unknown = request['name']
-
-  expect(
-    typeof name === 'string' && seedableFileNames.has(name),
-    `${caseName} line ${String(index + 1)}: seed name ${String(name)}`,
-  ).toBe(true)
-
-  const text: unknown = request['text']
-
-  expect(
-    typeof text === 'string',
-    `${caseName} line ${String(index + 1)}: seed text must be a string`,
-  ).toBe(true)
-}
-
-function assertRequestLine(caseName: string, index: number, parsed: unknown): void {
-  if (!isRecord(parsed)) {
-    throw new Error(`${caseName} line ${String(index + 1)}: not a JSON object`)
-  }
-
-  const type: unknown = parsed['t']
-
-  expect(
-    typeof type === 'string' && protocolLineTypes.has(type),
-    `${caseName} line ${String(index + 1)}: unknown request type ${String(type)}`,
-  ).toBe(true)
-
-  if (type === 'call' || type === 'start') {
-    assertCallShape(caseName, index, parsed)
-  }
-
-  if (type === 'seed') {
-    assertSeedShape(caseName, index, parsed)
-  }
-
-  if (type === 'service_account') {
-    const name: unknown = parsed['name']
-    const nameUsable: boolean = typeof name === 'string' && name.endsWith('.json') &&
-      !name.includes('/') && !name.includes('\\')
-    const clientEmail: unknown = parsed['client_email']
-
-    expect(
-      nameUsable,
-      `${caseName} line ${String(index + 1)}: service_account name ${String(name)}`,
-    ).toBe(true)
-    expect(
-      typeof clientEmail === 'string' && clientEmail !== '',
-      `${caseName} line ${String(index + 1)}: service_account client_email ${String(clientEmail)}`,
-    ).toBe(true)
   }
 }
 

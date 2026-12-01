@@ -1,0 +1,10 @@
+{"t":"clock","ms":1700000000000}
+{"t":"fake","routes":[{"match":"GET /languages","status":200,"headers":{},"body":[{"code":"en","name":"English"}]},{"match":"GET /frontend/settings","status":200,"headers":{},"body":{"filesTranslation":true,"supportedFilesFormat":[".txt"]}},{"match":"POST /translate_file","status":200,"headers":{},"body":{"translatedFileUrl":"<fake>/download_file/stale-1"},"times":1},{"match":"POST /translate_file","status":429,"headers":{},"raw":true,"body":"Too many requests","times":1},{"match":"GET /download_file/stale-1","status":200,"headers":{},"raw":true,"body":"FirstOutput"}]}
+{"t":"file","path":"docs/notes.txt","text":"Hello"}
+{"t":"uuid","value":"5f7f0d2a-0000-4000-8000-0000000000e5"}
+{"t":"call","id":1,"channel":"provider:switch","args":{"providerId":"libretranslate"}}
+{"t":"call","id":2,"channel":"document:drop","args":{"filePath":"<data>/docs/notes.txt"}}
+{"t":"call","id":3,"channel":"document:translate","args":{"filePath":"<data>/docs/notes.txt","sourceLanguage":{"mode":"auto"},"targetLanguage":"ru"}}
+{"t":"call","id":4,"channel":"document:translate","args":{"filePath":"<data>/docs/notes.txt","sourceLanguage":{"mode":"auto"},"targetLanguage":"de"}}
+{"t":"call","id":5,"channel":"document:reveal","args":null}
+{"t":"dump","id":6,"what":"documents"}

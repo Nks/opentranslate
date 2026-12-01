@@ -1,7 +1,9 @@
 import { app } from './electron-stub'
+import { collectDocumentEntries } from './documents-tree'
 import {
+  documentsDumpLine,
   dumpLine,
-  isRecord,
+  isEnoent,
   NOT_WIRED_MESSAGE,
   plainError,
   readString,
@@ -17,10 +19,6 @@ const HISTORY_DUMP_SQL: string = 'SELECT id AS id, source_text AS sourceText, ' 
   'translated_text AS translatedText, source_lang AS sourceLanguageCode, ' +
   'target_lang AS targetLanguageCode, provider AS provider, created_at AS createdAt ' +
   'FROM history ORDER BY created_at DESC, rowid DESC'
-
-function isEnoent(err: unknown): boolean {
-  return isRecord(err) && err.code === 'ENOENT'
-}
 
 async function dumpJsonFile(name: string): Promise<unknown> {
   const targetPath = join(app.getPath('userData'), name)
@@ -61,6 +59,10 @@ export async function handleDump(id: number | null, what: unknown): Promise<stri
 
   if (target === 'history') {
     return dumpLine(id, target, dumpHistoryRows())
+  }
+
+  if (target === 'documents') {
+    return documentsDumpLine(id, await collectDocumentEntries())
   }
 
   return plainError(id, NOT_WIRED_MESSAGE)

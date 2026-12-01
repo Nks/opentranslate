@@ -1,0 +1,5 @@
+{"t":"clock","ms":1700000000000}
+{"t":"fake","routes":[{"match":"GET /languages","status":200,"headers":{},"body":[{"code":"en","name":"English"}]},{"match":"GET /frontend/settings","status":503,"headers":{},"raw":true,"body":"maintenance"}]}
+{"t":"call","id":1,"channel":"provider:switch","args":{"providerId":"libretranslate"}}
+{"t":"call","id":2,"channel":"document:status","args":null}
+{"t":"dump","id":3,"what":"documents"}

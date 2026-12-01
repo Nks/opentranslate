@@ -1,0 +1,7 @@
+{"t":"clock","ms":1700000000000}
+{"t":"fake","routes":[{"match":"GET /languages","status":200,"headers":{},"body":[{"code":"en","name":"English"}]},{"match":"GET /frontend/settings","status":200,"headers":{},"body":{"filesTranslation":true,"supportedFilesFormat":[".txt"]}}]}
+{"t":"file","path":"docs/notes","text":"Body bytes"}
+{"t":"file","path":"docs/notes.pdf","symlink":"docs/notes"}
+{"t":"call","id":1,"channel":"provider:switch","args":{"providerId":"libretranslate"}}
+{"t":"call","id":2,"channel":"document:drop","args":{"filePath":"<data>/docs/notes.pdf"}}
+{"t":"dump","id":3,"what":"documents"}

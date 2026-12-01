@@ -1,0 +1,8 @@
+{"t":"clock","ms":1700000000000}
+{"t":"fake","routes":[{"match":"GET /languages","status":200,"headers":{},"body":[{"code":"en","name":"English"}]},{"match":"GET /frontend/settings","status":200,"headers":{},"body":{"filesTranslation":true,"supportedFilesFormat":[".txt",".odt"]}}]}
+{"t":"file","path":"docs/report.pdf","text":"PDFBYTES"}
+{"t":"dialog","path":"<data>/docs/report.pdf"}
+{"t":"call","id":1,"channel":"provider:switch","args":{"providerId":"libretranslate"}}
+{"t":"call","id":2,"channel":"document:pick","args":null}
+{"t":"call","id":3,"channel":"document:translate","args":{"filePath":"<data>/docs/report.pdf","sourceLanguage":{"mode":"auto"},"targetLanguage":"ru"}}
+{"t":"dump","id":4,"what":"documents"}

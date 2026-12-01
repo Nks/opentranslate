@@ -32,6 +32,8 @@ export type RoutesParseResult = FakeRoute[] | string
 export type RoutesScriptParseResult = FakeRoutesScript | string
 export type JwtKeyParseResult = { jwtPublicKey: string } | string
 
+export const FAKE_ORIGIN_TOKEN: string = '<fake>'
+
 const invalidRoute: string = 'fake: invalid route'
 const invalidRoutesBody: string = 'fake: invalid routes body'
 const invalidJwtPublicKey: string = 'fake: invalid jwt public key'
@@ -224,12 +226,24 @@ export class FakeRouteStore {
   }
 }
 
-export function respondWithRoute(res: ServerResponse, route: FakeResponseRoute): void {
+function withFakeOrigin(bytes: Buffer, fakeOrigin: string): Buffer {
+  if (fakeOrigin === '' || !bytes.includes(FAKE_ORIGIN_TOKEN)) {
+    return bytes
+  }
+
+  return Buffer.from(bytes.toString('utf8').split(FAKE_ORIGIN_TOKEN).join(fakeOrigin), 'utf8')
+}
+
+export function respondWithRoute(
+  res: ServerResponse,
+  route: FakeResponseRoute,
+  fakeOrigin: string,
+): void {
   const headers: Record<string, string> = { ...route.headers }
   const isTextBody: boolean = route.raw === true || typeof route.body === 'string'
-  let bytes: Buffer = isTextBody
+  let bytes: Buffer = withFakeOrigin(isTextBody
     ? Buffer.from(String(route.body), 'utf8')
-    : Buffer.from(JSON.stringify(route.body), 'utf8')
+    : Buffer.from(JSON.stringify(route.body), 'utf8'), fakeOrigin)
 
   if (!isTextBody && !Object.keys(headers).some(
     (name: string): boolean => name.toLowerCase() === 'content-type',

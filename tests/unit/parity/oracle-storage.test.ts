@@ -237,15 +237,15 @@ describe('node oracle storage slice', () => {
   it('answers unwired channels and lines with a not-wired error', async () => {
     resetOracle()
 
-    const documentStatus = await call(1, 'document:status', null)
+    const unwired = await call(1, 'window:close-request', null)
 
-    expect(stringField(documentStatus, 't')).toBe('error')
-    expect(stringField(documentStatus, 'category')).toBe('unknown')
-    expect(stringField(documentStatus, 'name')).toBe('Error')
-    expect(stringField(documentStatus, 'message')).toBe(NOT_WIRED)
-    expect(stringField(documentStatus, 'app_text')).toBe(NOT_WIRED)
-    expect(documentStatus.detail).toBeNull()
-    expect(stringField(documentStatus, 'rendered')).toBe(`[unknown] Error: ${NOT_WIRED}`)
+    expect(stringField(unwired, 't')).toBe('error')
+    expect(stringField(unwired, 'category')).toBe('unknown')
+    expect(stringField(unwired, 'name')).toBe('Error')
+    expect(stringField(unwired, 'message')).toBe(NOT_WIRED)
+    expect(stringField(unwired, 'app_text')).toBe(NOT_WIRED)
+    expect(unwired.detail).toBeNull()
+    expect(stringField(unwired, 'rendered')).toBe(`[unknown] Error: ${NOT_WIRED}`)
 
     const endpointOverride = await send({
       t: 'endpoint_override',

@@ -22,6 +22,7 @@ const routeStore: FakeRouteStore = new FakeRouteStore()
 const requestLog: FakeRequestLog = new FakeRequestLog()
 
 let jwtPublicKey: string | null = null
+let ownOrigin: string = ''
 
 const stop: () => void = (): void => {
   process.exit(0)
@@ -160,7 +161,7 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise
     await sleep(route.delay_ms)
   }
 
-  respondWithRoute(res, route)
+  respondWithRoute(res, route, ownOrigin)
 }
 
 const server: Server = createServer((req: IncomingMessage, res: ServerResponse): void => {
@@ -177,6 +178,10 @@ await new Promise<void>((resolve: () => void): void => {
   server.listen(0, '127.0.0.1', resolve)
 })
 
-const port: number = (server.address() as AddressInfo).port
+const address: AddressInfo = server.address() as AddressInfo
+
+ownOrigin = `http://${address.address}:${String(address.port)}`
+
+const port: number = address.port
 
 process.stdout.write(`${JSON.stringify({ port })}\n`)

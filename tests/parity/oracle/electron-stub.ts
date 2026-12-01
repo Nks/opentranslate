@@ -1,3 +1,4 @@
+import { reportRevealedPath } from './reveal-effects'
 import {
   mkdtempSync, rmSync,
 } from 'node:fs'
@@ -43,7 +44,6 @@ interface StubSafeStorage {
 export const ORACLE_APP_VERSION: string = '0.1.1'
 
 export const ipcHandlers: Map<string, IpcHandler> = new Map()
-export const revealedPaths: string[] = []
 
 const dialogQueue: DialogResult[] = []
 const cipherKey: Buffer = createHash('sha256')
@@ -89,7 +89,6 @@ export function setVaultEncryptionAvailable(value: boolean): void {
 
 export function resetElectronStub(): void {
   ipcHandlers.clear()
-  revealedPaths.length = 0
   dialogQueue.length = 0
   vaultEncryptionAvailable = true
   userDataDir = ''
@@ -119,7 +118,7 @@ export const dialog: StubDialog = {
 
 export const shell: StubShell = {
   showItemInFolder: (fullPath: string): void => {
-    revealedPaths.push(fullPath)
+    reportRevealedPath(fullPath)
   },
 }
 

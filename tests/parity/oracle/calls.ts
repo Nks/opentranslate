@@ -3,10 +3,10 @@ import {
 } from './call-context'
 import {
   runWithCallEffects,
-} from './vault-effects'
+} from './call-effects'
 import type {
   CallEffects,
-} from './vault-effects'
+} from './call-effects'
 import {
   takeHttpEffectLines,
 } from './fake-client'

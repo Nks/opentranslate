@@ -46,6 +46,11 @@ const wiredChannels: Set<string> = new Set<string>([
   channels['history:delete'],
   channels['history:clear'],
   channels['history:toggle'],
+  channels['document:status'],
+  channels['document:pick'],
+  channels['document:drop'],
+  channels['document:translate'],
+  channels['document:reveal'],
 ])
 
 export interface OracleBoot {

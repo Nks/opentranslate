@@ -32,6 +32,13 @@ export interface DumpLine {
   data: unknown
 }
 
+export interface DocumentsDumpLine {
+  t: 'dump'
+  id: number | null
+  documents: unknown[]
+}
+
+export const INVALID_REQUEST_LINE_MESSAGE: string = 'oracle: invalid request line'
 export const NOT_WIRED_MESSAGE: string = 'oracle: not wired yet'
 export const NO_PINNED_CLOCK_MESSAGE: string = 'oracle: no pinned clock'
 export const NO_PINNED_UUID_MESSAGE: string = 'oracle: no pinned uuid'
@@ -50,6 +57,10 @@ export const PARITY_HOST_FIELD: string = 'host'
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+export function isEnoent(err: unknown): boolean {
+  return isRecord(err) && err.code === 'ENOENT'
 }
 
 export function field(source: unknown, key: string): unknown {
@@ -160,6 +171,16 @@ export function dumpLine(id: number | null, what: string, data: unknown): string
     id,
     what,
     data,
+  }
+
+  return JSON.stringify(line)
+}
+
+export function documentsDumpLine(id: number | null, documents: unknown[]): string {
+  const line: DocumentsDumpLine = {
+    t: 'dump',
+    id,
+    documents,
   }
 
   return JSON.stringify(line)

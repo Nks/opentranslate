@@ -28,8 +28,10 @@ import {
 import {
   hasStartedCall, resetCalls, runCall, startCall, waitCall,
 } from './calls'
+import { handleDocumentFileLine } from './document-files'
 import {
   field,
+  INVALID_REQUEST_LINE_MESSAGE,
   NOT_WIRED_MESSAGE,
   oracleErrorLine,
   plainError,
@@ -42,7 +44,6 @@ import {
 import { resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 
-const INVALID_LINE_MESSAGE: string = 'oracle: invalid request line'
 const DATA_DIR_TOKEN: string = '<data>'
 
 export function resetOracle(): void {
@@ -59,14 +60,14 @@ async function dispatch(request: unknown, id: number | null): Promise<string | n
   const type: string | null = readString(field(request, 't'))
 
   if (type === null) {
-    return plainError(id, INVALID_LINE_MESSAGE)
+    return plainError(id, INVALID_REQUEST_LINE_MESSAGE)
   }
 
   if (type === 'clock') {
     const ms: number | null = readNumber(field(request, 'ms'))
 
     if (ms === null) {
-      return plainError(id, INVALID_LINE_MESSAGE)
+      return plainError(id, INVALID_REQUEST_LINE_MESSAGE)
     }
 
     pinClock(ms)
@@ -78,7 +79,7 @@ async function dispatch(request: unknown, id: number | null): Promise<string | n
     const value: string | null = readString(field(request, 'value'))
 
     if (value === null) {
-      return plainError(id, INVALID_LINE_MESSAGE)
+      return plainError(id, INVALID_REQUEST_LINE_MESSAGE)
     }
 
     queueId(value)
@@ -101,7 +102,7 @@ async function dispatch(request: unknown, id: number | null): Promise<string | n
         filePaths: [],
       })
     } else {
-      return plainError(id, INVALID_LINE_MESSAGE)
+      return plainError(id, INVALID_REQUEST_LINE_MESSAGE)
     }
 
     return null
@@ -115,7 +116,7 @@ async function dispatch(request: unknown, id: number | null): Promise<string | n
     const value: boolean | null = readBoolean(field(request, 'value'))
 
     if (value === null) {
-      return plainError(id, INVALID_LINE_MESSAGE)
+      return plainError(id, INVALID_REQUEST_LINE_MESSAGE)
     }
 
     setVaultEncryptionAvailable(value)
@@ -132,7 +133,7 @@ async function dispatch(request: unknown, id: number | null): Promise<string | n
     const text: string | null = readString(field(request, 'text'))
 
     if (name === null || text === null || !isSeedableName(name)) {
-      return plainError(id, INVALID_LINE_MESSAGE)
+      return plainError(id, INVALID_REQUEST_LINE_MESSAGE)
     }
 
     await seedDataFile(name, text)
@@ -140,12 +141,16 @@ async function dispatch(request: unknown, id: number | null): Promise<string | n
     return null
   }
 
+  if (type === 'file') {
+    return handleDocumentFileLine(request, id)
+  }
+
   if (type === 'service_account') {
     const name: string | null = readString(field(request, 'name'))
     const clientEmail: string | null = readString(field(request, 'client_email'))
 
     if (name === null || clientEmail === null || !isServiceAccountFileName(name)) {
-      return plainError(id, INVALID_LINE_MESSAGE)
+      return plainError(id, INVALID_REQUEST_LINE_MESSAGE)
     }
 
     await writeServiceAccountCredentials(name, clientEmail)
@@ -172,7 +177,7 @@ async function dispatch(request: unknown, id: number | null): Promise<string | n
 
   if (type === 'start') {
     if (id === null || hasStartedCall(id)) {
-      return plainError(id, INVALID_LINE_MESSAGE)
+      return plainError(id, INVALID_REQUEST_LINE_MESSAGE)
     }
 
     startCall(id, request)
@@ -182,12 +187,12 @@ async function dispatch(request: unknown, id: number | null): Promise<string | n
 
   if (type === 'wait') {
     if (id === null) {
-      return plainError(id, INVALID_LINE_MESSAGE)
+      return plainError(id, INVALID_REQUEST_LINE_MESSAGE)
     }
 
     const lines: string | null = await waitCall(id)
 
-    return lines ?? plainError(id, INVALID_LINE_MESSAGE)
+    return lines ?? plainError(id, INVALID_REQUEST_LINE_MESSAGE)
   }
 
   return plainError(id, NOT_WIRED_MESSAGE)
@@ -208,7 +213,7 @@ export async function handleLine(line: string): Promise<string | null> {
   try {
     request = JSON.parse(expanded)
   } catch (_err: unknown) {
-    return plainError(null, INVALID_LINE_MESSAGE)
+    return plainError(null, INVALID_REQUEST_LINE_MESSAGE)
   }
 
   const id: number | null = readNumber(field(request, 'id'))
