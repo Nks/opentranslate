@@ -14,7 +14,7 @@ fn case29_corrupt_file_is_quarantined_and_calls_succeed() {
     h.dir.write_file("{x");
     let presence = h
         .service
-        .secrets_test(&test_input(json!({"providerId":"google"})))
+        .secrets_test(&test_input(json!({"providerId":"libretranslate"})))
         .unwrap();
     assert!(!presence.present);
     let first = h
@@ -24,11 +24,13 @@ fn case29_corrupt_file_is_quarantined_and_calls_succeed() {
     assert_eq!(fs::read_to_string(&first).unwrap(), "{x");
     assert!(!h.dir.has_file());
     h.service
-        .secrets_set(&set_input(json!({"providerId":"google","secret":"s"})))
+        .secrets_set(&set_input(
+            json!({"providerId":"libretranslate","secret":"s"}),
+        ))
         .unwrap();
     assert_eq!(
         h.dir.file_bytes(),
-        format!("{{\n  \"google\": {{\n    \"lastUpdated\": \"{START_ISO}\"\n  }}\n}}")
+        format!("{{\n  \"libretranslate\": {{\n    \"lastUpdated\": \"{START_ISO}\"\n  }}\n}}")
     );
     h.dir.write_file("{y");
     h.service
@@ -53,12 +55,14 @@ fn case31_empty_secret_removes_the_stored_key_and_reports_stored_false() {
     let h = persisted_harness();
     h.service
         .secrets_set(&set_input(
-            json!({"providerId":"google","secret":"hunter2"}),
+            json!({"providerId":"libretranslate","secret":"hunter2"}),
         ))
         .unwrap();
     let response = h
         .service
-        .secrets_set(&set_input(json!({"providerId":"google","secret":"   "})))
+        .secrets_set(&set_input(
+            json!({"providerId":"libretranslate","secret":"   "}),
+        ))
         .unwrap();
     assert_eq!(
         serde_json::to_value(&response).unwrap(),
@@ -66,7 +70,7 @@ fn case31_empty_secret_removes_the_stored_key_and_reports_stored_false() {
     );
     let presence = h
         .service
-        .secrets_test(&test_input(json!({"providerId":"google"})))
+        .secrets_test(&test_input(json!({"providerId":"libretranslate"})))
         .unwrap();
     assert_eq!(
         serde_json::to_value(&presence).unwrap(),
@@ -84,11 +88,15 @@ fn case31_empty_secret_removes_the_stored_key_and_reports_stored_false() {
 fn case32_ephemeral_empty_secret_removes_from_memory_and_touches_no_disk() {
     let h = build_harness(true);
     h.service
-        .secrets_set(&set_input(json!({"providerId":"google","secret":"s"})))
+        .secrets_set(&set_input(
+            json!({"providerId":"libretranslate","secret":"s"}),
+        ))
         .unwrap();
     let response = h
         .service
-        .secrets_set(&set_input(json!({"providerId":"google","secret":""})))
+        .secrets_set(&set_input(
+            json!({"providerId":"libretranslate","secret":""}),
+        ))
         .unwrap();
     assert_eq!(
         serde_json::to_value(&response).unwrap(),
@@ -96,7 +104,7 @@ fn case32_ephemeral_empty_secret_removes_from_memory_and_touches_no_disk() {
     );
     let presence = h
         .service
-        .secrets_test(&test_input(json!({"providerId":"google"})))
+        .secrets_test(&test_input(json!({"providerId":"libretranslate"})))
         .unwrap();
     assert!(!presence.present);
     assert_eq!(h.dir.entries(), 0);

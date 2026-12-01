@@ -100,35 +100,75 @@ impl SecretStore for ThrowingVault {
 }
 
 #[test]
-fn provider_ids_become_javascript_property_keys() {
+fn set_rejects_ids_outside_the_registry_as_javascript_property_keys() {
     for (payload, expected) in [
-        (r#"{"providerId":"google","secret":"s"}"#, "google"),
-        (r#"{"providerId":42,"secret":"s"}"#, "42"),
-        (r#"{"providerId":null,"secret":"s"}"#, "null"),
-        (r#"{"providerId":true,"secret":"s"}"#, "true"),
-        (r#"{"providerId":[1,2],"secret":"s"}"#, "1,2"),
-        (r#"{"providerId":{"a":1},"secret":"s"}"#, "[object Object]"),
-        (r#"{"secret":"s"}"#, "undefined"),
+        (
+            r#"{"providerId":"bogus","secret":"s"}"#,
+            "Unknown provider: bogus",
+        ),
+        (r#"{"providerId":"","secret":"s"}"#, "Unknown provider: "),
+        (r#"{"providerId":42,"secret":"s"}"#, "Unknown provider: 42"),
+        (
+            r#"{"providerId":null,"secret":"s"}"#,
+            "Unknown provider: null",
+        ),
+        (
+            r#"{"providerId":true,"secret":"s"}"#,
+            "Unknown provider: true",
+        ),
+        (
+            r#"{"providerId":[1,2],"secret":"s"}"#,
+            "Unknown provider: 1,2",
+        ),
+        (
+            r#"{"providerId":{"a":1},"secret":"s"}"#,
+            "Unknown provider: [object Object]",
+        ),
+        (r#"{"secret":"s"}"#, "Unknown provider: undefined"),
+        (
+            r#"{"providerId":"bogus","secret":"  "}"#,
+            "Unknown provider: bogus",
+        ),
     ] {
         let (service, vault) = service_with_spy(true);
         let request: SecretsSetRequest = serde_json::from_str(payload).unwrap();
-        let response = service.secrets_set(&request).unwrap();
-        assert_eq!((response.stored, response.ephemeral), (true, false));
-        let (_, provider_id, _) = first_call(&vault);
-        assert_eq!(provider_id, expected, "case: {payload}");
+        let error = service.secrets_set(&request).unwrap_err();
+        assert_eq!(error.category_id(), "unknown", "case: {payload}");
+        assert_eq!(error.error_name(), "Error", "case: {payload}");
+        assert_eq!(error.parts().app_text, expected, "case: {payload}");
+        assert_eq!(error.parts().detail, None, "case: {payload}");
+        assert!(vault.calls().is_empty(), "case: {payload}");
+    }
+}
+
+#[test]
+fn test_rejects_ids_outside_the_registry_without_vault_access() {
+    for (payload, expected) in [
+        (r#"{"providerId":"bogus"}"#, "Unknown provider: bogus"),
+        (r#"{"providerId":""}"#, "Unknown provider: "),
+        (r#"{"providerId":42}"#, "Unknown provider: 42"),
+        (r"{}", "Unknown provider: undefined"),
+    ] {
+        let (service, vault) = service_with_spy(true);
+        let request: SecretsTestRequest = serde_json::from_str(payload).unwrap();
+        let error = service.secrets_test(&request).unwrap_err();
+        assert_eq!(error.category_id(), "unknown", "case: {payload}");
+        assert_eq!(error.error_name(), "Error", "case: {payload}");
+        assert_eq!(error.parts().app_text, expected, "case: {payload}");
+        assert!(vault.calls().is_empty(), "case: {payload}");
     }
 }
 
 #[test]
 fn string_secrets_reach_the_vault_unchanged() {
     let (service, vault) = service_with_spy(true);
-    let spaced = set_request(json!({"providerId":"g","secret":"  spaced  "}));
+    let spaced = set_request(json!({"providerId":"libretranslate","secret":"  spaced  "}));
     service.secrets_set(&spaced).unwrap();
     assert_eq!(
         first_call(&vault),
         (
             "set".to_owned(),
-            "g".to_owned(),
+            "libretranslate".to_owned(),
             Some("  spaced  ".to_owned())
         )
     );
@@ -138,7 +178,7 @@ fn string_secrets_reach_the_vault_unchanged() {
 fn empty_or_whitespace_secrets_delete_instead_of_storing() {
     for secret in ["", "  ", "\t\n"] {
         let (service, vault) = service_with_spy(true);
-        let request = set_request(json!({"providerId":"google","secret":secret}));
+        let request = set_request(json!({"providerId":"libretranslate","secret":secret}));
         let response = service.secrets_set(&request).unwrap();
         assert_eq!(
             (response.stored, response.ephemeral),
@@ -147,7 +187,7 @@ fn empty_or_whitespace_secrets_delete_instead_of_storing() {
         );
         assert_eq!(
             vault.calls().as_slice(),
-            [("delete".to_owned(), "google".to_owned(), None)],
+            [("delete".to_owned(), "libretranslate".to_owned(), None)],
             "case: {secret:?}"
         );
     }
@@ -156,24 +196,24 @@ fn empty_or_whitespace_secrets_delete_instead_of_storing() {
 #[test]
 fn ephemeral_empty_secret_deletes_from_memory_and_reports_ephemeral() {
     let (service, vault) = service_with_spy(false);
-    let request = set_request(json!({"providerId":"google","secret":"   "}));
+    let request = set_request(json!({"providerId":"libretranslate","secret":"   "}));
     let response = service.secrets_set(&request).unwrap();
     assert_eq!((response.stored, response.ephemeral), (false, true));
     assert_eq!(
         vault.calls().as_slice(),
-        [("delete".to_owned(), "google".to_owned(), None)]
+        [("delete".to_owned(), "libretranslate".to_owned(), None)]
     );
 }
 
 #[test]
 fn non_string_secret_rejects_like_the_encrypt_binding_when_persisted() {
     for payload in [
-        r#"{"providerId":"g","secret":7}"#,
-        r#"{"providerId":"g","secret":true}"#,
-        r#"{"providerId":"g","secret":{"a":1}}"#,
-        r#"{"providerId":"g","secret":[1]}"#,
-        r#"{"providerId":"g"}"#,
-        r#"{"providerId":"g","secret":null}"#,
+        r#"{"providerId":"libretranslate","secret":7}"#,
+        r#"{"providerId":"libretranslate","secret":true}"#,
+        r#"{"providerId":"libretranslate","secret":{"a":1}}"#,
+        r#"{"providerId":"libretranslate","secret":[1]}"#,
+        r#"{"providerId":"libretranslate"}"#,
+        r#"{"providerId":"libretranslate","secret":null}"#,
     ] {
         let (service, vault) = service_with_spy(true);
         let request: SecretsSetRequest = serde_json::from_str(payload).unwrap();
@@ -190,22 +230,27 @@ fn non_string_secret_rejects_like_the_encrypt_binding_when_persisted() {
 fn ephemeral_vault_stores_anything_and_reports_ephemeral() {
     let (service, vault) = service_with_spy(false);
     let request: SecretsSetRequest =
-        serde_json::from_str(r#"{"providerId":"g","secret":7}"#).unwrap();
+        serde_json::from_str(r#"{"providerId":"libretranslate","secret":7}"#).unwrap();
     let response = service.secrets_set(&request).unwrap();
     assert_eq!((response.stored, response.ephemeral), (true, true));
     assert_eq!(
         first_call(&vault),
-        ("set".to_owned(), "g".to_owned(), Some("7".to_owned()))
+        (
+            "set".to_owned(),
+            "libretranslate".to_owned(),
+            Some("7".to_owned())
+        )
     );
 }
 
 #[test]
-fn secrets_test_passes_the_converted_key_and_returns_the_vault_answer() {
+fn secrets_test_passes_the_registry_id_and_returns_the_vault_answer() {
     let (service, vault) = service_with_spy(true);
-    let request: SecretsTestRequest = serde_json::from_value(json!({"providerId": 42})).unwrap();
+    let request: SecretsTestRequest =
+        serde_json::from_value(json!({"providerId": "libretranslate"})).unwrap();
     let response = service.secrets_test(&request).unwrap();
     let (_, provider_id, _) = first_call(&vault);
-    assert_eq!(provider_id, "42");
+    assert_eq!(provider_id, "libretranslate");
     assert!(response.present);
     assert_eq!(
         response.last_updated.as_deref(),
@@ -217,26 +262,23 @@ fn secrets_test_passes_the_converted_key_and_returns_the_vault_answer() {
 fn vault_errors_surface_unchanged_through_the_channels() {
     let service = SecretsService::new(Arc::new(ThrowingVault));
     let set_request: SecretsSetRequest =
-        serde_json::from_value(json!({"providerId":"g","secret":"s"})).unwrap();
+        serde_json::from_value(json!({"providerId":"libretranslate","secret":"s"})).unwrap();
     assert_eq!(
         service.secrets_set(&set_request).unwrap_err().error_name(),
         "SyntaxError"
     );
-    let test_request: SecretsTestRequest = serde_json::from_value(json!({})).unwrap();
-    assert_eq!(
-        service
-            .secrets_test(&test_request)
-            .unwrap_err()
-            .category_id(),
-        "unknown"
-    );
+    let test_request: SecretsTestRequest =
+        serde_json::from_value(json!({"providerId":"libretranslate"})).unwrap();
+    let test_error = service.secrets_test(&test_request).unwrap_err();
+    assert_eq!(test_error.error_name(), "SyntaxError");
+    assert_eq!(test_error.category_id(), "unknown");
 }
 
 #[test]
 fn empty_secret_delete_failure_surfaces_unchanged_through_the_channel() {
     let service = SecretsService::new(Arc::new(ThrowingVault));
     let request: SecretsSetRequest =
-        serde_json::from_value(json!({"providerId":"g","secret":""})).unwrap();
+        serde_json::from_value(json!({"providerId":"libretranslate","secret":""})).unwrap();
     let error = service.secrets_set(&request).unwrap_err();
     assert_eq!(error.category_id(), "unknown");
     assert_eq!(error.error_name(), "SyntaxError");

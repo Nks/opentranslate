@@ -13,13 +13,15 @@ use serde_json::{Value, json};
 fn delete_clears_secret_and_metadata_and_rewrites_the_file() {
     let h = persisted_harness();
     h.service
-        .secrets_set(&set_input(json!({"providerId":"google","secret":"s"})))
+        .secrets_set(&set_input(
+            json!({"providerId":"libretranslate","secret":"s"}),
+        ))
         .unwrap();
-    h.vault.delete("google").unwrap();
+    h.vault.delete("libretranslate").unwrap();
     assert_eq!(h.dir.file_bytes(), "{}");
     let presence = h
         .service
-        .secrets_test(&test_input(json!({"providerId":"google"})))
+        .secrets_test(&test_input(json!({"providerId":"libretranslate"})))
         .unwrap();
     assert!(!presence.present);
     h.vault.delete("ghost").unwrap();
@@ -32,7 +34,7 @@ fn delete_on_a_fresh_vault_creates_an_empty_metadata_file() {
     let dir = TempDir::new();
     let clock = Arc::new(FixedClock::new(1_700_000_000_000));
     let vault = SecretsVault::in_memory(dir.path(), clock, None);
-    vault.delete("google").unwrap();
+    vault.delete("libretranslate").unwrap();
     assert_eq!(dir.file_bytes(), "{}");
 }
 
@@ -40,15 +42,17 @@ fn delete_on_a_fresh_vault_creates_an_empty_metadata_file() {
 fn every_public_operation_reads_no_plaintext() {
     let h = persisted_harness();
     h.service
-        .secrets_set(&set_input(json!({"providerId":"google","secret":"plain"})))
+        .secrets_set(&set_input(
+            json!({"providerId":"libretranslate","secret":"plain"}),
+        ))
         .unwrap();
     let presence = h
         .service
-        .secrets_test(&test_input(json!({"providerId":"google"})))
+        .secrets_test(&test_input(json!({"providerId":"libretranslate"})))
         .unwrap();
     assert!(presence.present);
     assert_eq!(presence.last_updated.as_deref(), Some(START_ISO));
-    h.vault.delete("google").unwrap();
+    h.vault.delete("libretranslate").unwrap();
     assert_eq!(read_log(&h.reads), Vec::<String>::new());
 }
 
@@ -56,11 +60,13 @@ fn every_public_operation_reads_no_plaintext() {
 fn an_ephemeral_vault_stores_in_memory_and_never_reads_or_writes_a_file() {
     let h = build_harness(true);
     h.service
-        .secrets_set(&set_input(json!({"providerId":"google","secret":"memory"})))
+        .secrets_set(&set_input(
+            json!({"providerId":"libretranslate","secret":"memory"}),
+        ))
         .unwrap();
     let presence = h
         .service
-        .secrets_test(&test_input(json!({"providerId":"google"})))
+        .secrets_test(&test_input(json!({"providerId":"libretranslate"})))
         .unwrap();
     assert!(presence.present);
     assert_eq!(h.dir.entries(), 0);
@@ -75,7 +81,9 @@ fn first_set_creates_a_missing_data_directory() {
     let vault = Arc::new(SecretsVault::in_memory(&nested, clock, None));
     let service = SecretsService::new(vault);
     service
-        .secrets_set(&set_input(json!({"providerId":"google","secret":"s"})))
+        .secrets_set(&set_input(
+            json!({"providerId":"libretranslate","secret":"s"}),
+        ))
         .unwrap();
     assert!(nested.join("secrets.json").exists());
 }
@@ -84,13 +92,15 @@ fn first_set_creates_a_missing_data_directory() {
 fn metadata_is_read_fresh_on_every_call() {
     let h = persisted_harness();
     h.service
-        .secrets_set(&set_input(json!({"providerId":"google","secret":"s"})))
+        .secrets_set(&set_input(
+            json!({"providerId":"libretranslate","secret":"s"}),
+        ))
         .unwrap();
     h.dir
-        .write_file(r#"{"google":{"lastUpdated":"hand-edited"}}"#);
+        .write_file(r#"{"libretranslate":{"lastUpdated":"hand-edited"}}"#);
     let presence = h
         .service
-        .secrets_test(&test_input(json!({"providerId":"google"})))
+        .secrets_test(&test_input(json!({"providerId":"libretranslate"})))
         .unwrap();
     assert!(presence.present);
     assert_eq!(presence.last_updated.as_deref(), Some("hand-edited"));
@@ -120,11 +130,13 @@ fn concurrent_sets_of_two_providers_keep_both_entries() {
 fn persisted_secret_survives_a_new_service_over_the_same_vault() {
     let h = persisted_harness();
     h.service
-        .secrets_set(&set_input(json!({"providerId":"google","secret":"s"})))
+        .secrets_set(&set_input(
+            json!({"providerId":"libretranslate","secret":"s"}),
+        ))
         .unwrap();
     let second = SecretsService::new(h.vault.clone());
     let presence = second
-        .secrets_test(&test_input(json!({"providerId":"google"})))
+        .secrets_test(&test_input(json!({"providerId":"libretranslate"})))
         .unwrap();
     assert!(presence.present);
     assert_eq!(presence.last_updated.as_deref(), Some(START_ISO));
