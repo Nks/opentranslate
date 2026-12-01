@@ -36,6 +36,9 @@ export interface DumpLine {
 }
 
 export const NOT_WIRED_MESSAGE: string = 'oracle: not wired yet'
+export const NO_PINNED_CLOCK_MESSAGE: string = 'oracle: no pinned clock'
+export const NO_PINNED_UUID_MESSAGE: string = 'oracle: no pinned uuid'
+export const VAULT_AFTER_BOOT_MESSAGE: string = 'oracle: vault_encrypt_available after boot'
 
 const APP_TEXT_TEMPLATES: readonly string[] = [
   'Invalid settings update at ',

@@ -16,7 +16,7 @@ const HISTORY_DB_FILE: string = 'history.db'
 const HISTORY_DUMP_SQL: string = 'SELECT id AS id, source_text AS sourceText, ' +
   'translated_text AS translatedText, source_lang AS sourceLanguageCode, ' +
   'target_lang AS targetLanguageCode, provider AS provider, created_at AS createdAt ' +
-  'FROM history ORDER BY created_at DESC'
+  'FROM history ORDER BY created_at DESC, rowid DESC'
 
 function isEnoent(err: unknown): boolean {
   return isRecord(err) && err.code === 'ENOENT'

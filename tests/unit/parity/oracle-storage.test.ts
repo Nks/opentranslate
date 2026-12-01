@@ -2,6 +2,7 @@ import {
   afterAll, afterEach, describe, expect, it, vi,
 } from 'vitest'
 import { resetOracle } from '@tests/parity/oracle/entry'
+import { resetClock } from '@tests/parity/oracle/clock'
 import { field } from '@tests/parity/oracle/protocol'
 import {
   addRow,
@@ -51,6 +52,7 @@ describe('node oracle storage slice', () => {
 
   afterAll((): void => {
     terminateOracleChildren()
+    resetClock()
   })
 
   it('round trips settings through the handlers and dumps the file', async () => {

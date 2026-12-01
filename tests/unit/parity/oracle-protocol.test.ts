@@ -1,10 +1,11 @@
 import {
-  afterEach, describe, expect, it, vi,
+  afterAll, afterEach, describe, expect, it, vi,
 } from 'vitest'
 import { existsSync } from 'node:fs'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { resetOracle } from '@tests/parity/oracle/entry'
+import { resetClock } from '@tests/parity/oracle/clock'
 import { app } from '@tests/parity/oracle/electron-stub'
 import { field } from '@tests/parity/oracle/protocol'
 import {
@@ -35,6 +36,10 @@ const HISTORY_DB_FILE: string = 'history.db'
 describe('oracle protocol fixes', () => {
   afterEach((): void => {
     resetOracle()
+  })
+
+  afterAll((): void => {
+    resetClock()
   })
 
   it('returns a queued dialog path to the settings pick-file caller', async () => {

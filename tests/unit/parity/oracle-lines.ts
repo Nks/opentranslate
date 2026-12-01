@@ -13,6 +13,11 @@ import {
   readString,
 } from '@tests/parity/oracle/protocol'
 import { handleLine } from '@tests/parity/oracle/entry'
+import { acquireDirectoryLock } from '@tests/unit/parity/oracle-lock'
+import type { LockRelease } from '@tests/unit/parity/oracle-lock'
+import {
+  buildTimeoutMs, runTimeoutMs,
+} from '@tests/unit/parity/oracle-timeouts'
 
 export const buildScript: string = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -23,8 +28,11 @@ export const oracleBundle: string = join(
   '../../parity/oracle/dist/oracle.cjs',
 )
 
-export const buildTimeoutMs: number = 180_000
-export const runTimeoutMs: number = 120_000
+export {
+  buildTimeoutMs, runTimeoutMs,
+}
+
+const buildLockDir: string = join(dirname(oracleBundle), '.build-lock')
 
 export interface JsonLine {
   [key: string]: unknown
@@ -164,15 +172,32 @@ export function terminateOracleChildren(): void {
 }
 
 export function buildBundle(): void {
-  execFileSync(process.execPath, [buildScript], {
-    stdio: 'pipe',
-    timeout: buildTimeoutMs,
-  })
+  const releaseLock: LockRelease = acquireDirectoryLock(buildLockDir)
+
+  try {
+    execFileSync(process.execPath, [buildScript], {
+      stdio: 'pipe',
+      timeout: buildTimeoutMs,
+    })
+  } finally {
+    releaseLock()
+  }
 }
 
 export function startBundleRun(transcript: string, options: BundleRunOptions = {}): BundleRun {
   const timeoutMs: number = options.timeoutMs ?? runTimeoutMs
   let endInput: () => void = (): void => undefined
+  const releaseLock: LockRelease = acquireDirectoryLock(buildLockDir)
+  let lockHeld: boolean = true
+
+  function release(): void {
+    if (!lockHeld) {
+      return
+    }
+
+    lockHeld = false
+    releaseLock()
+  }
 
   const output: Promise<string> = new Promise<string>(
     (resolveOutput, rejectOutput): void => {
@@ -204,6 +229,7 @@ export function startBundleRun(transcript: string, options: BundleRunOptions = {
       function retire(): void {
         clearTimeout(watchdog)
         liveChildren.delete(child)
+        release()
       }
 
       child.stdin.on('error', (err: Error): void => {

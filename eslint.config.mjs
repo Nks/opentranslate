@@ -120,6 +120,7 @@ export default [
       'coverage/**',
       'playwright-report/**',
       'tests/parity/oracle/dist/**',
+      '.worktrees/**',
       '.claude/**',
       '.claude-flow/**',
       '.swarm/**',

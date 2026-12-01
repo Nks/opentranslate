@@ -4,7 +4,7 @@ import {
 } from './electron-stub'
 import type { IpcHandler } from './electron-stub'
 import {
-  pinClock, resetClock,
+  pinClock, requirePinnedClock,
 } from './clock'
 import {
   queueId, resetIds,
@@ -14,6 +14,8 @@ import { setVaultReadCallId } from './vault-effects'
 import {
   errorLine,
   field,
+  NO_PINNED_CLOCK_MESSAGE,
+  NO_PINNED_UUID_MESSAGE,
   NOT_WIRED_MESSAGE,
   oracleErrorLine,
   parseRendered,
@@ -23,6 +25,7 @@ import {
   readString,
   resultLine,
   thrownText,
+  VAULT_AFTER_BOOT_MESSAGE,
 } from './protocol'
 import { resolve } from 'node:path'
 import { createInterface } from 'node:readline'
@@ -71,7 +74,7 @@ function boot(): Map<string, IpcHandler> {
 export function resetOracle(): void {
   removeUserDataDirectory()
   resetElectronStub()
-  resetClock()
+  requirePinnedClock()
   resetIds()
   handlersFromBoot = null
 }
@@ -99,8 +102,13 @@ async function handleCall(
     return resultLine(id, await handler({}, args === null ? undefined : args))
   } catch (err: unknown) {
     const rendered = thrownText(err)
+    const parts = parseRendered(rendered)
 
-    return errorLine(id, parseRendered(rendered), rendered)
+    if (parts.message === NO_PINNED_UUID_MESSAGE || parts.message === NO_PINNED_CLOCK_MESSAGE) {
+      return plainError(id, parts.message)
+    }
+
+    return errorLine(id, parts, rendered)
   } finally {
     setVaultReadCallId(null)
   }
@@ -155,6 +163,10 @@ async function dispatch(request: unknown, id: number | null): Promise<string | n
   }
 
   if (type === 'vault_encrypt_available') {
+    if (handlersFromBoot !== null) {
+      return plainError(id, VAULT_AFTER_BOOT_MESSAGE)
+    }
+
     const value = readBoolean(field(request, 'value'))
 
     if (value === null) {
@@ -220,6 +232,7 @@ async function runStdinLines(): Promise<void> {
 }
 
 export function startStdinLoop(): void {
+  requirePinnedClock()
   process.on('SIGTERM', (): void => {
     removeUserDataDirectory()
     process.exit(0)

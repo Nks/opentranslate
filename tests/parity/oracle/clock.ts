@@ -1,5 +1,6 @@
+import { NO_PINNED_CLOCK_MESSAGE } from './protocol'
+
 const RealDate: DateConstructor = Date
-const realNow: () => number = Date.now
 
 let pinnedMs: number | null = null
 
@@ -7,17 +8,25 @@ function hasNoArguments(args: unknown[]): boolean {
   return args.length === 0
 }
 
+function pinnedMsOrThrow(): number {
+  if (pinnedMs === null) {
+    throw new Error(NO_PINNED_CLOCK_MESSAGE)
+  }
+
+  return pinnedMs
+}
+
 class OraclePinnedDate extends Date {
   constructor(...args: ConstructorParameters<typeof Date>) {
     if (hasNoArguments(args)) {
-      super(pinnedMs ?? realNow())
+      super(pinnedMsOrThrow())
     } else {
       super(...args)
     }
   }
 
   static now(): number {
-    return pinnedMs ?? realNow()
+    return pinnedMsOrThrow()
   }
 }
 
@@ -31,6 +40,11 @@ function installDate(clockDate: unknown): void {
 
 export function pinClock(ms: number): void {
   pinnedMs = ms
+  installDate(OraclePinnedDate)
+}
+
+export function requirePinnedClock(): void {
+  pinnedMs = null
   installDate(OraclePinnedDate)
 }
 
