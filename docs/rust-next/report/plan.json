@@ -60,6 +60,7 @@
     "O3b",
     "C7",
     "C6",
+    "C8",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -494,6 +495,29 @@
         1
       ],
       "mr": "https://github.com/Nks/opentranslate/commit/355e64352caf97391852ec730b6054bc04ec7c76"
+    },
+    {
+      "id": "C8",
+      "ticket": "RN-12",
+      "title": "Secrets fixes: empty key, presence, quarantine, one writer",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "mr": "https://github.com/Nks/opentranslate/commit/880b2fcb745c2b2ad9363f17d3320c1c06f5aa06",
+      "criteria": [
+        1,
+        1
+      ]
+    },
+    {
+      "id": "C9",
+      "ticket": "RN-14",
+      "title": "Provider contract, registry, LibreTranslate adapter",
+      "status": "progress",
+      "branch": "rn/libre",
+      "criteria": [
+        0,
+        1
+      ]
     },
     {
       "id": "RN-06",

@@ -125,6 +125,8 @@ Secrets fixes (2026-12-01): providerId validation at the boundary waits for the 
 
 HTTP kernel, final reads (2026-12-01): first read HOLD (reqwest Error Display appends the full URL, reqwest-0.13.5/src/error.rs:301, so a Google ?key= reached error details at 5 sites); fixed with without_url() everywhere, second read MERGE. The interrupted-body and interrupted-download key-leak tests likely pass even without without_url() (reqwest builds body errors without a URL); they stay as guards; connect and timeout tests do fail without the fix.
 
+Secrets fixes, final read (2026-12-01): open check for Wave 3: the macOS branch of rust/app/src/secrets/keyring_store.rs (`#[cfg(target_os = "macos")]`) has never been compiled, because every gate runs in the Linux container; the first macOS core build (cargo for aarch64/x86_64-apple-darwin on this Mac, S6 note) must compile and test it. Known difference: Rust `trim()` keeps U+FEFF where JavaScript `trim()` removes it, so a secret that is only U+FEFF is stored, not removed. metadata.rs checks the quarantine name then renames (another process could race it).
+
 Settings store candidates (worker report, 2026-11-30; to triage once the store merges):
 
 1. `electron/main/pick-file.ts:61` - `ENOENT` maps to `permission-denied`; a missing file is reported as a permission problem.
