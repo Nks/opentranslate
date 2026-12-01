@@ -197,28 +197,28 @@ Native look (owner S22, S23, 2026-12-01; rule R18): both apps follow their platf
 
 | platform | screen | today's text | native text | why |
 |---|---|---|---|---|
-| macOS  Menu bar icon | `trayTemplate@2x.png` custom template image | SF Symbol `character.bubble`, label "OpenTranslate Desktop" | no asset pipeline in macos/; native symbol; today's tooltip text kept as the accessibility label |
-| macOS  Tray click | click/double-click → focus main window | click opens the menu | macOS menu bar items open their menu on click |
-| macOS  Close ask title | "Hide to tray or quit?" | "Hide to menu bar or quit?" | platform wording |
-| macOS  Close ask body | "…system-tray icon…running in the tray…" | "…menu bar icon…running in the menu bar…" | platform wording |
-| macOS  Close ask buttons | "Hide to tray", "Quit"; Esc/backdrop dismiss | "Hide to Menu Bar", "Quit", "Cancel" (Esc) | native alert has no backdrop; today's cancel semantics kept via explicit Cancel |
-| macOS  Alert button aria-labels | separate ("Hide window to tray", "Quit OpenTranslate") | NSAlert uses button titles as accessibility names | AppKit behavior |
+| macOS | Menu bar icon | `trayTemplate@2x.png` custom template image | SF Symbol `character.bubble`, label "OpenTranslate Desktop" | no asset pipeline in macos/; native symbol; today's tooltip text kept as the accessibility label |
+| macOS | Tray click | click/double-click → focus main window | click opens the menu | macOS menu bar items open their menu on click |
+| macOS | Close ask title | "Hide to tray or quit?" | "Hide to menu bar or quit?" | platform wording |
+| macOS | Close ask body | "…system-tray icon…running in the tray…" | "…menu bar icon…running in the menu bar…" | platform wording |
+| macOS | Close ask buttons | "Hide to tray", "Quit"; Esc/backdrop dismiss | "Hide to Menu Bar", "Quit", "Cancel" (Esc) | native alert has no backdrop; today's cancel semantics kept via explicit Cancel |
+| macOS | Alert button aria-labels | separate ("Hide window to tray", "Quit OpenTranslate") | NSAlert uses button titles as accessibility names | AppKit behavior |
 | Linux | Failure toast (main window + Settings) | title "Error" with a description body carrying the message | the message itself as the single toast title | AdwToast (libadwaita 1.1) has no description property; GNOME toasts show one title line; error context stays in the Settings header note and the main-window error row |
-| macOS  Shortcuts | `Click the field, then press the key combo you want. The chord pattern (same key pressed twice) is fixed.` | `Click the field, then press the key combination you want. The shortcut is always the same key pressed twice.` | "combo" and "chord pattern" are vendor/web wording; macOS says key combination and states the double press |
-| macOS  Shortcuts | `(not set — click to record)` | `Click to record` | macOS hints are short; no parenthetical sentence |
-| macOS  Shortcuts | `Press shortcut… (Esc to cancel)` | `Type the shortcut… (Esc to cancel)` | recorder fields invite typing (Record Shortcut / Type shortcut) |
-| macOS  Shortcuts | `Shortcut must include at least one modifier (Ctrl/⌘/Alt/Shift)` | `Shortcut must include at least one modifier (⌘, ⌃, ⌥, or ⇧).` | app copy, not core: macOS names modifiers by glyph, Command first |
-| macOS  Shortcuts | `Shortcut cannot be empty. Record a new combo or keep the current one.` | `Shortcut can't be empty. Record a new shortcut or keep the current one.` | contraction; "shortcut" not "combo" |
-| macOS  Advanced | `Reset Local Data` | `Reset Settings…` | "local data" is not a Mac concept; only settings are erased; ellipsis marks the confirmation |
-| macOS  Advanced | `Clears stored settings and the renderer cache. Translation history and credentials in the OS keychain are not affected.` | `Erases saved settings. Translation history and keys in the Keychain are kept.` | no renderer cache in the native app; Keychain is the macOS name; helper text terse |
-| macOS  Advanced | `Reset all local data?` | `Reset settings?` | same naming |
-| macOS  Advanced | `This will erase stored settings and the renderer cache (cached languages, last-used provider). Translation history and provider credentials in the OS keychain are not affected.` | `This erases the settings saved on this Mac, including cached languages and the last-used provider. Translation history and keys in the Keychain are not affected.` | no renderer cache; Keychain wording |
-| macOS  Advanced | `Confirm` | `Reset Settings` | macOS destructive alerts name the action |
-| macOS  Advanced | `Local data reset` | `Settings reset` | coherence with the renamed action |
-| macOS  Advanced | `Stored settings cleared. History and keychain credentials were not affected.` | `Settings cleared. History and Keychain keys were not affected.` | same |
-| macOS  About | (no version line; `ui-screens.md` BC-3) | `Version` row with the core version | native About convention, allowed by review finding 4 |
-| macOS  About | `License: MIT` | `License` label with value `MIT` | macOS label/value rows |
-| macOS  About | `Built with Electron, Nuxt 4, and Nuxt UI.` | `Built with Swift, SwiftUI, and the OpenTranslate Rust core.` | `ui-screens.md:205` requires the replacement (carried from the prior round) |
+| macOS | Shortcuts | `Click the field, then press the key combo you want. The chord pattern (same key pressed twice) is fixed.` | `Click the field, then press the key combination you want. The shortcut is always the same key pressed twice.` | "combo" and "chord pattern" are vendor/web wording; macOS says key combination and states the double press |
+| macOS | Shortcuts | `(not set — click to record)` | `Click to record` | macOS hints are short; no parenthetical sentence |
+| macOS | Shortcuts | `Press shortcut… (Esc to cancel)` | `Type the shortcut… (Esc to cancel)` | recorder fields invite typing (Record Shortcut / Type shortcut) |
+| macOS | Shortcuts | `Shortcut must include at least one modifier (Ctrl/⌘/Alt/Shift)` | `Shortcut must include at least one modifier (⌘, ⌃, ⌥, or ⇧).` | app copy, not core: macOS names modifiers by glyph, Command first |
+| macOS | Shortcuts | `Shortcut cannot be empty. Record a new combo or keep the current one.` | `Shortcut can't be empty. Record a new shortcut or keep the current one.` | contraction; "shortcut" not "combo" |
+| macOS | Advanced | `Reset Local Data` | `Reset Settings…` | "local data" is not a Mac concept; only settings are erased; ellipsis marks the confirmation |
+| macOS | Advanced | `Clears stored settings and the renderer cache. Translation history and credentials in the OS keychain are not affected.` | `Erases saved settings. Translation history and keys in the Keychain are kept.` | no renderer cache in the native app; Keychain is the macOS name; helper text terse |
+| macOS | Advanced | `Reset all local data?` | `Reset settings?` | same naming |
+| macOS | Advanced | `This will erase stored settings and the renderer cache (cached languages, last-used provider). Translation history and provider credentials in the OS keychain are not affected.` | `This erases the settings saved on this Mac, including cached languages and the last-used provider. Translation history and keys in the Keychain are not affected.` | no renderer cache; Keychain wording |
+| macOS | Advanced | `Confirm` | `Reset Settings` | macOS destructive alerts name the action |
+| macOS | Advanced | `Local data reset` | `Settings reset` | coherence with the renamed action |
+| macOS | Advanced | `Stored settings cleared. History and keychain credentials were not affected.` | `Settings cleared. History and Keychain keys were not affected.` | same |
+| macOS | About | (no version line; `ui-screens.md` BC-3) | `Version` row with the core version | native About convention, allowed by review finding 4 |
+| macOS | About | `License: MIT` | `License` label with value `MIT` | macOS label/value rows |
+| macOS | About | `Built with Electron, Nuxt 4, and Nuxt UI.` | `Built with Swift, SwiftUI, and the OpenTranslate Rust core.` | `ui-screens.md:205` requires the replacement (carried from the prior round) |
 
 Settings windows are non-modal on both platforms (2026-12-01, Linux final read): a Settings save that sends the whole app slice from the snapshot taken at open writes stale values over a selection the main window changed meanwhile. Linux: fixing in qw-rn-gtkset2 round 2 (patch only the changed key). macOS has the same pattern (macos/OpenTranslate/ViewModel/SettingsDataBridge.swift:77-82 `saveAppSlice` sends `SettingsSliceJSON.appSliceJSON(app)`): fix in the next macOS round (patch only the changed key; the shared provider session keeps the selection). In today's app the settings page and the main page never coexist (one page app), so this is new with native windows. Also: Linux toasts set an AdwToast `description` property that does not exist (panic on first toast, merged main window included): fixing in the same Linux round.
 
