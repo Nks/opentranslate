@@ -392,6 +392,8 @@ pub trait CoreEvents: Send + Sync {
 pub trait Clipboard: Send + Sync { fn read_text(&self) -> String; } // core calls ONLY after an explicit chord (ADR-010)
 ```
 
+Callback rule (2026-12-01): the core invokes `CoreEvents` methods while it holds the lock that keeps settings writes and their events in one order (rust/app/src/core/settings.rs). A UI implementation returns at once and never calls back into `Core` from inside a callback: the macOS app hops to its main actor and the GTK app to its main context asynchronously (`DispatchQueue.main.async` / `glib::idle_add_once`), then reads whatever it needs. A callback that waits on a `Core` call deadlocks.
+
 Note: no `document:cancel` and no document-progress percent/stage exist; the shipped documents UI shows an indeterminate spinner + one status line only, so the core emits no progress events (`ipc-documents.md:36-37`, `ui-screens.md:328,456`).
 
 UI -> core (methods on `Core`):
