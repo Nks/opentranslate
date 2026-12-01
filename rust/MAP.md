@@ -197,6 +197,12 @@ Native look (owner S22, S23, 2026-12-01; rule R18): both apps follow their platf
 
 | platform | screen | today's text | native text | why |
 |---|---|---|---|---|
+| macOS  Menu bar icon | `trayTemplate@2x.png` custom template image | SF Symbol `character.bubble`, label "OpenTranslate Desktop" | no asset pipeline in macos/; native symbol; today's tooltip text kept as the accessibility label |
+| macOS  Tray click | click/double-click → focus main window | click opens the menu | macOS menu bar items open their menu on click |
+| macOS  Close ask title | "Hide to tray or quit?" | "Hide to menu bar or quit?" | platform wording |
+| macOS  Close ask body | "…system-tray icon…running in the tray…" | "…menu bar icon…running in the menu bar…" | platform wording |
+| macOS  Close ask buttons | "Hide to tray", "Quit"; Esc/backdrop dismiss | "Hide to Menu Bar", "Quit", "Cancel" (Esc) | native alert has no backdrop; today's cancel semantics kept via explicit Cancel |
+| macOS  Alert button aria-labels | separate ("Hide window to tray", "Quit OpenTranslate") | NSAlert uses button titles as accessibility names | AppKit behavior |
 | Linux | Failure toast (main window + Settings) | title "Error" with a description body carrying the message | the message itself as the single toast title | AdwToast (libadwaita 1.1) has no description property; GNOME toasts show one title line; error context stays in the Settings header note and the main-window error row |
 | macOS  Shortcuts | `Click the field, then press the key combo you want. The chord pattern (same key pressed twice) is fixed.` | `Click the field, then press the key combination you want. The shortcut is always the same key pressed twice.` | "combo" and "chord pattern" are vendor/web wording; macOS says key combination and states the double press |
 | macOS  Shortcuts | `(not set — click to record)` | `Click to record` | macOS hints are short; no parenthetical sentence |
