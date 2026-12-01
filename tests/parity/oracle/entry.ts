@@ -30,6 +30,10 @@ import {
 } from './calls'
 import { handleDocumentFileLine } from './document-files'
 import {
+  handleQuickTranslateLine,
+  resetQuickTranslate,
+} from './quick-translate'
+import {
   field,
   INVALID_REQUEST_LINE_MESSAGE,
   NOT_WIRED_MESSAGE,
@@ -54,6 +58,7 @@ export function resetOracle(): void {
   resetCalls()
   stopFake()
   resetBootState()
+  resetQuickTranslate()
 }
 
 async function dispatch(request: unknown, id: number | null): Promise<string | null> {
@@ -193,6 +198,16 @@ async function dispatch(request: unknown, id: number | null): Promise<string | n
     const lines: string | null = await waitCall(id)
 
     return lines ?? plainError(id, INVALID_REQUEST_LINE_MESSAGE)
+  }
+
+  if (
+    type === 'shortcut' ||
+    type === 'clipboard' ||
+    type === 'key' ||
+    type === 'tray_quick_translate' ||
+    type === 'settle'
+  ) {
+    return handleQuickTranslateLine(type, request, id)
   }
 
   return plainError(id, NOT_WIRED_MESSAGE)

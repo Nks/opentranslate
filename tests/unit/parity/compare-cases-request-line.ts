@@ -22,6 +22,10 @@ const protocolLineTypes: Set<string> = new Set([
   'fake',
   'start',
   'wait',
+  'shortcut',
+  'clipboard',
+  'tray_quick_translate',
+  'settle',
 ])
 
 const wiredChannels: Set<string> = new Set([
@@ -70,8 +74,8 @@ function assertCallShape(caseName: string, index: number, request: Record<string
   const args: unknown = request['args']
 
   expect(
-    args === null || isRecord(args),
-    `${caseName} line ${String(index + 1)}: call args must be an object or null`,
+    args === null || isRecord(args) || Array.isArray(args) || typeof args === 'string',
+    `${caseName} line ${String(index + 1)}: call args must be an object, null, sequence array or string`,
   ).toBe(true)
 }
 
@@ -129,6 +133,46 @@ function assertServiceAccountShape(
   ).toBe(true)
 }
 
+function assertShortcutShape(
+  caseName: string,
+  index: number,
+  request: Record<string, unknown>,
+): void {
+  const accelerator: unknown = request['accelerator']
+
+  expect(
+    typeof accelerator === 'string' && accelerator.trim() !== '',
+    `${caseName} line ${String(index + 1)}: shortcut accelerator ${String(accelerator)}`,
+  ).toBe(true)
+
+  expect(
+    typeof request['enabled'] === 'boolean',
+    `${caseName} line ${String(index + 1)}: shortcut enabled must be a boolean`,
+  ).toBe(true)
+}
+
+function assertClipboardShape(
+  caseName: string,
+  index: number,
+  request: Record<string, unknown>,
+): void {
+  const givenShapes: number = ['text', 'fail'].filter(
+    (shape: string): boolean => request[shape] !== undefined,
+  ).length
+
+  expect(
+    givenShapes,
+    `${caseName} line ${String(index + 1)}: clipboard must give exactly one of text or fail`,
+  ).toBe(1)
+}
+
+function assertKeyShape(caseName: string, index: number, request: Record<string, unknown>): void {
+  expect(
+    typeof request['key'] === 'string' && request['key'] !== '',
+    `${caseName} line ${String(index + 1)}: key line needs a key name`,
+  ).toBe(true)
+}
+
 export function assertRequestLine(caseName: string, index: number, parsed: unknown): void {
   if (!isRecord(parsed)) {
     throw new Error(`${caseName} line ${String(index + 1)}: not a JSON object`)
@@ -155,5 +199,17 @@ export function assertRequestLine(caseName: string, index: number, parsed: unkno
 
   if (type === 'service_account') {
     assertServiceAccountShape(caseName, index, parsed)
+  }
+
+  if (type === 'shortcut') {
+    assertShortcutShape(caseName, index, parsed)
+  }
+
+  if (type === 'clipboard') {
+    assertClipboardShape(caseName, index, parsed)
+  }
+
+  if (type === 'key') {
+    assertKeyShape(caseName, index, parsed)
   }
 }

@@ -77,6 +77,19 @@ const vaultEffectsPlugin = {
   },
 }
 
+const uiohookStubPath = resolve(rootDir, 'tests/parity/oracle/uiohook-stub.ts')
+
+const uiohookStubPlugin = {
+  name: 'oracle-uiohook',
+  setup(buildOptions) {
+    buildOptions.onResolve({
+      filter: /^uiohook-napi$/,
+    }, () => ({
+      path: uiohookStubPath,
+    }))
+  },
+}
+
 const oracleOptions = {
   bundle: true,
   platform: 'node',
@@ -97,7 +110,7 @@ const oracleOptions = {
     '@shared': resolve(rootDir, 'shared'),
     '@electron': resolve(rootDir, 'electron'),
   },
-  plugins: [cryptoIdsPlugin, vaultEffectsPlugin],
+  plugins: [cryptoIdsPlugin, vaultEffectsPlugin, uiohookStubPlugin],
   logLevel: 'info',
 }
 

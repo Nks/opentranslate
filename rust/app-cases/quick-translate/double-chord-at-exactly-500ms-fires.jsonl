@@ -1,0 +1,7 @@
+{"t":"clock","ms":1000}
+{"t":"shortcut","id":1,"accelerator":"Cmd+C+C","enabled":true,"platform":"darwin"}
+{"t":"clipboard","text":"Hola mundo"}
+{"t":"key","id":2,"key":"C","meta":true,"ctrl":false,"alt":false,"shift":false}
+{"t":"clock","ms":1500}
+{"t":"key","id":3,"key":"C","meta":true,"ctrl":false,"alt":false,"shift":false}
+{"t":"settle"}

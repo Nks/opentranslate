@@ -45,6 +45,11 @@ const caseGroups: readonly CaseGroup[] = [
     minCases: 25,
     maxCases: 60,
   },
+  {
+    prefix: 'quick-translate/',
+    minCases: 20,
+    maxCases: 60,
+  },
 ]
 
 function caseLines(text: string): string[] {
