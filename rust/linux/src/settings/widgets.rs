@@ -65,6 +65,24 @@ pub struct GeneralControls {
     pub retention_combo: ComboRow,
 }
 
+pub struct ShortcutsControls {
+    pub page: PreferencesPage,
+    pub read_only_label: Label,
+    pub save_error_label: Label,
+    pub recorder_button: Button,
+    pub cancel_button: Button,
+    pub clear_button: Button,
+    pub enabled_switch: gtk::Switch,
+}
+
+pub struct AdvancedControls {
+    pub page: PreferencesPage,
+    pub read_only_label: Label,
+    pub save_error_label: Label,
+    pub timeout_spin: gtk::SpinButton,
+    pub reset_button: Button,
+}
+
 pub struct SettingsWidgets {
     pub window: PreferencesWindow,
     pub general: GeneralControls,
@@ -73,4 +91,6 @@ pub struct SettingsWidgets {
     pub providers_save_error: Label,
     pub providers_empty_group: PreferencesGroup,
     pub providers: Vec<ProviderControls>,
+    pub shortcuts: ShortcutsControls,
+    pub advanced: AdvancedControls,
 }

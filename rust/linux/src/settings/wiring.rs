@@ -113,7 +113,7 @@ fn wire_field(window: &Rc<SettingsWindow>, provider_id: &str, field: &FieldEntry
                     session.change_provider_field(
                         &provider_id,
                         &field_key,
-                        Value::String(value.clone()),
+                        &Value::String(value.clone()),
                     );
                 }
             });
@@ -131,7 +131,7 @@ fn wire_field(window: &Rc<SettingsWindow>, provider_id: &str, field: &FieldEntry
                 session.change_provider_field(
                     &provider_id,
                     &field_key,
-                    serde_json::json!(spin_widget.value()),
+                    &serde_json::json!(spin_widget.value()),
                 );
             });
         }
@@ -148,7 +148,7 @@ fn wire_field(window: &Rc<SettingsWindow>, provider_id: &str, field: &FieldEntry
                 session.change_provider_field(
                     &provider_id,
                     &field_key,
-                    Value::String(entry_widget.text().to_string()),
+                    &Value::String(entry_widget.text().to_string()),
                 );
             });
         }
@@ -222,7 +222,7 @@ fn provider_switch_state_set(
     if syncing.get() {
         return glib::Propagation::Proceed;
     }
-    session.change_provider_field(provider_id, field_key, Value::Bool(desired));
+    session.change_provider_field(provider_id, field_key, &Value::Bool(desired));
     glib::Propagation::Proceed
 }
 

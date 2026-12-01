@@ -6,6 +6,8 @@ use libadwaita::{ActionRow, PreferencesGroup, PreferencesPage, PreferencesWindow
 use crate::a11y::{named_combo_row, named_spin_button, named_switch};
 use crate::settings::copy;
 use crate::settings::form::build_provider_form;
+use crate::settings::pages::{build_about_page, build_advanced_page, build_shortcuts_page};
+use crate::settings::recorder::RecorderModel;
 use crate::settings::widgets::{GeneralControls, SettingsWidgets};
 use opentranslate_core::types::providers::ProviderDescriptorDto;
 
@@ -15,6 +17,7 @@ const SPIN_UNBOUNDED: f64 = f64::MAX;
 pub fn build_settings_window(
     transient: &impl IsA<gtk::Window>,
     descriptors: &[ProviderDescriptorDto],
+    recorder: &RecorderModel,
 ) -> SettingsWidgets {
     let window = PreferencesWindow::new();
     window.set_title(Some(copy::SETTINGS_TITLE));
@@ -31,15 +34,11 @@ pub fn build_settings_window(
         providers,
     ) = build_providers_page(descriptors);
     window.add(&providers_page);
-    window.add(&placeholder_page(
-        copy::TAB_SHORTCUTS,
-        copy::SHORTCUTS_PLACEHOLDER,
-    ));
-    window.add(&placeholder_page(
-        copy::TAB_ADVANCED,
-        copy::ADVANCED_PLACEHOLDER,
-    ));
-    window.add(&placeholder_page(copy::TAB_ABOUT, copy::ABOUT_PLACEHOLDER));
+    let shortcuts = build_shortcuts_page(recorder);
+    window.add(&shortcuts.page);
+    let advanced = build_advanced_page();
+    window.add(&advanced.page);
+    window.add(&build_about_page());
 
     SettingsWidgets {
         window,
@@ -49,6 +48,8 @@ pub fn build_settings_window(
         providers_save_error,
         providers_empty_group,
         providers,
+        shortcuts,
+        advanced,
     }
 }
 
@@ -163,18 +164,6 @@ fn build_providers_page(
         empty_group,
         providers,
     )
-}
-
-fn placeholder_page(title: &str, message: &str) -> PreferencesPage {
-    let page = PreferencesPage::new();
-    page.set_title(title);
-    let group = PreferencesGroup::new();
-    let label = status_label();
-    label.add_css_class("dim-label");
-    label.set_label(message);
-    group.add(&label);
-    page.add(&group);
-    page
 }
 
 fn status_label() -> Label {

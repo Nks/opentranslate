@@ -5,11 +5,11 @@ use opentranslate_core::types::settings::{CredentialProfile, PickFileValidation,
 use serde_json::{Map, Value};
 
 use super::copy;
-use super::flow::SettingsSession;
+use super::flow::{SaveItems, SettingsSession, app_patch_for, push_unique};
 use super::state::SettingsState;
 
 impl SettingsSession {
-    pub fn change_provider_field(self: &Rc<Self>, provider_id: &str, key: &str, value: Value) {
+    pub fn change_provider_field(self: &Rc<Self>, provider_id: &str, key: &str, value: &Value) {
         let posts_change = {
             let mut state = self.state.borrow_mut();
             let mut slice = state.slice(provider_id);
@@ -26,15 +26,36 @@ impl SettingsSession {
             .active_provider_id()
             .is_some_and(|active| active == provider_id)
             .then(|| provider_id.to_owned());
-        let mut field_patch = Map::new();
-        field_patch.insert(key.to_owned(), value);
-        let mut provider_patch = Map::new();
-        provider_patch.insert(provider_id.to_owned(), Value::Object(field_patch));
-        let patch = SettingsPatch {
-            app: None,
-            providers: Some(Value::Object(provider_patch)),
+        let riding = self.is_pending_provider(provider_id);
+        let app_keys = self.current_pending_app_keys();
+        let mut provider_ids = self.current_pending_provider_ids();
+        push_unique(&mut provider_ids, provider_id);
+        let (app_patch, providers_patch) = {
+            let state = self.state.borrow();
+            let app_patch = app_patch_for(&state.app, &app_keys);
+            let mut providers = Map::new();
+            for id in &provider_ids {
+                let slice = if *id == provider_id && !riding {
+                    let mut field = Map::new();
+                    field.insert(key.to_owned(), value.clone());
+                    field
+                } else {
+                    state.slice(id)
+                };
+
+                providers.insert(id.clone(), Value::Object(slice));
+            }
+            (app_patch, Value::Object(providers))
         };
-        self.submit_update(patch, posts_change, reapply);
+        let patch = SettingsPatch {
+            app: app_patch,
+            providers: Some(providers_patch),
+        };
+        let sent = SaveItems {
+            app_keys,
+            provider_ids,
+        };
+        self.submit_update(patch, posts_change, reapply, sent);
     }
 
     pub fn change_secret(self: &Rc<Self>, provider_id: &str, field_key: &str, text: &str) {
@@ -155,7 +176,7 @@ impl SettingsSession {
             self.state
                 .borrow_mut()
                 .set_file_error(provider_id, field_key, None);
-            self.change_provider_field(provider_id, field_key, Value::String(file_path));
+            self.change_provider_field(provider_id, field_key, &Value::String(file_path));
         }
     }
 

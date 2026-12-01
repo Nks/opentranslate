@@ -10,12 +10,16 @@ use opentranslate_core::Core;
 use super::build::build_settings_window;
 use super::copy;
 use super::flow::SettingsSession;
+use super::pages_wiring;
 use super::ports::{CorePort, SettingsHost, SettingsPort};
+use super::recorder::RecorderModel;
 use super::render::render_all;
+use super::reset::ResetFlow;
 use super::state::SettingsState;
 use super::view;
 use super::widgets::SettingsWidgets;
 use super::wiring;
+use super::{advanced, shortcuts};
 use crate::bridge::AsyncBridge;
 use crate::controller::TranslatorApp;
 use crate::model::notice::failure_toast;
@@ -47,6 +51,12 @@ impl SettingsHost for ControllerHost {
         });
     }
 
+    fn toast(&self, text: &str) {
+        self.with_window(|window| {
+            window.widgets.window.add_toast(Toast::new(text));
+        });
+    }
+
     fn toast_failure(&self, description: &str) {
         self.with_window(|window| {
             window.widgets.window.add_toast(failure_toast(description));
@@ -64,6 +74,11 @@ pub struct SettingsWindow {
     main: Rc<TranslatorApp>,
     pub(super) syncing: Rc<Cell<bool>>,
     pub(super) picking_native: Rc<RefCell<Option<gtk::FileChooserNative>>>,
+    pub(super) self_weak: Weak<SettingsWindow>,
+    pub(super) recorder: RefCell<RecorderModel>,
+    pub(super) recorder_controller: RefCell<Option<gtk::EventControllerKey>>,
+    pub(super) reset_dialog: RefCell<Option<gtk::MessageDialog>>,
+    pub(super) reset_flow: RefCell<ResetFlow>,
 }
 
 impl SettingsWindow {
@@ -71,21 +86,30 @@ impl SettingsWindow {
     pub fn new(core: Arc<Core>, bridge: Rc<AsyncBridge>, main: Rc<TranslatorApp>) -> Rc<Self> {
         let port: Rc<dyn SettingsPort> = Rc::new(CorePort::new(core, bridge));
         let descriptors = port.providers_list();
-        let widgets = build_settings_window(&main.widgets.window, &descriptors);
+        let recorder = RecorderModel::new(
+            copy::PLATFORM_LINUX,
+            &SettingsState::initial().app.shortcuts.quick_translate,
+        );
+        let widgets = build_settings_window(&main.widgets.window, &descriptors, &recorder);
         let mut state = SettingsState::initial();
         state.descriptors = descriptors;
-        Rc::new_cyclic(|weak| {
-            let host: Rc<dyn SettingsHost> = Rc::new(ControllerHost {
-                window: weak.clone(),
-            });
-            let session = SettingsSession::new(port, Rc::new(RefCell::new(state)), host);
-            Self {
-                widgets,
-                session,
-                main,
-                syncing: Rc::new(Cell::new(false)),
-                picking_native: Rc::new(RefCell::new(None)),
-            }
+        Rc::new_cyclic(|weak| Self {
+            widgets,
+            session: SettingsSession::new(
+                port,
+                Rc::new(RefCell::new(state)),
+                Rc::new(ControllerHost {
+                    window: weak.clone(),
+                }) as Rc<dyn SettingsHost>,
+            ),
+            main,
+            syncing: Rc::new(Cell::new(false)),
+            picking_native: Rc::new(RefCell::new(None)),
+            self_weak: weak.clone(),
+            recorder: RefCell::new(recorder),
+            recorder_controller: RefCell::new(None),
+            reset_dialog: RefCell::new(None),
+            reset_flow: RefCell::new(ResetFlow::default()),
         })
     }
 
@@ -105,23 +129,66 @@ impl SettingsWindow {
         });
         wiring::wire_general(self);
         wiring::wire_providers(self);
+        pages_wiring::wire_shortcuts(self);
+        pages_wiring::wire_advanced(self);
     }
 
     pub(super) fn render(&self) {
-        let (general, providers) = {
+        let accelerators = self
+            .session
+            .state
+            .borrow()
+            .app
+            .shortcuts
+            .quick_translate
+            .clone();
+        self.recorder.borrow_mut().set_accelerator(&accelerators);
+        let (general, providers, shortcuts_snapshot, advanced_snapshot) = {
             let state = self.session.state.borrow();
+            let recorder = self.recorder.borrow();
             (
                 view::general_snapshot(&state),
                 view::providers_snapshot(&state),
+                shortcuts::shortcuts_snapshot(&state, &recorder),
+                advanced::advanced_snapshot(&state),
             )
         };
         self.syncing.set(true);
-        render_all(&self.widgets, &general, &providers);
+        render_all(
+            &self.widgets,
+            &general,
+            &providers,
+            &shortcuts_snapshot,
+            &advanced_snapshot,
+        );
         self.syncing.set(false);
+        self.sync_recorder_controller();
+    }
+
+    fn sync_recorder_controller(&self) {
+        let recording = self.recorder.borrow().is_recording();
+        let existing = self.recorder_controller.borrow_mut().take();
+        match (existing, recording) {
+            (None, true) => {
+                if let Some(window) = self.self_weak.upgrade() {
+                    let controller = pages_wiring::build_key_controller(&window);
+                    self.widgets.window.add_controller(controller.clone());
+                    *self.recorder_controller.borrow_mut() = Some(controller);
+                }
+            }
+            (Some(controller), false) => {
+                self.widgets.window.remove_controller(&controller);
+            }
+            (Some(controller), true) => {
+                *self.recorder_controller.borrow_mut() = Some(controller);
+            }
+            (None, false) => {}
+        }
     }
 
     fn hide_window(self: &Rc<Self>) {
         self.session.state.borrow_mut().set_stale();
+        self.recorder.borrow_mut().cancel();
         self.widgets.window.set_visible(false);
         self.render();
     }

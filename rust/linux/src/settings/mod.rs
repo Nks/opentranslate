@@ -1,12 +1,20 @@
+mod about;
+mod advanced;
 mod build;
 mod controller;
 mod copy;
 mod flow;
 mod flow_providers;
+mod flow_shortcuts;
 mod form;
+mod pages;
+mod pages_wiring;
 mod ports;
+mod recorder;
 mod render;
+mod reset;
 mod serial;
+mod shortcuts;
 mod slices;
 mod state;
 mod view;
@@ -15,6 +23,8 @@ mod wiring;
 
 #[cfg(test)]
 mod smoke;
+#[cfg(test)]
+mod test_ports;
 #[cfg(test)]
 mod test_support;
 

@@ -135,6 +135,8 @@ mod display_smoke {
                 "smoke failure toast",
             )));
         build_and_destroy_filechooser_native(&settings.widgets.window);
+        check_recorder_controller_floor(log, &settings);
+        check_reset_dialog_floor(log, &settings.widgets.window);
         {
             let log = Rc::clone(log);
             let settings = Rc::clone(&settings);
@@ -146,6 +148,7 @@ mod display_smoke {
                 );
                 let loaded = settings.session.state.borrow().loaded;
                 log.check(loaded, "settings load landed before the checks");
+                check_recorder_roundtrip(&log, &settings);
                 let history_kept_off = core
                     .settings_get()
                     .is_ok_and(|snapshot| !snapshot.app.history_enabled);
@@ -189,5 +192,50 @@ mod display_smoke {
         native.set_modal(true);
         native.add_filter(&filter);
         native.destroy();
+    }
+
+    fn check_recorder_roundtrip(log: &Rc<SmokeLog>, settings: &SettingsWindow) {
+        log.check(
+            settings.recorder.borrow().button_text() == "Ctrl+C+C",
+            "recorder shows the platform-formatted default",
+        );
+        settings.recorder.borrow_mut().toggle();
+        settings.render();
+        log.check(
+            settings.recorder_controller.borrow().is_some(),
+            "recording attaches the key controller",
+        );
+        settings.recorder.borrow_mut().cancel();
+        settings.render();
+        log.check(
+            settings.recorder_controller.borrow().is_none(),
+            "cancelling removes the key controller",
+        );
+    }
+
+    fn check_recorder_controller_floor(log: &Rc<SmokeLog>, settings: &SettingsWindow) {
+        let controller = gtk::EventControllerKey::new();
+        controller.set_propagation_phase(gtk::PropagationPhase::Capture);
+        settings.widgets.window.add_controller(controller.clone());
+        settings.widgets.window.remove_controller(&controller);
+        log.check(
+            settings
+                .widgets
+                .shortcuts
+                .recorder_button
+                .is::<gtk::Button>(),
+            "recorder control builds",
+        );
+    }
+
+    fn check_reset_dialog_floor(log: &Rc<SmokeLog>, parent: &libadwaita::PreferencesWindow) {
+        let (dialog, cancel) = crate::settings::pages::build_reset_dialog(parent);
+        cancel.set_sensitive(false);
+        dialog.connect_close_request(|_dialog| glib::Propagation::Stop);
+        log.check(
+            dialog.secondary_text().as_deref() == Some(crate::settings::copy::RESET_DIALOG_BODY),
+            "reset dialog carries the body text",
+        );
+        dialog.destroy();
     }
 }

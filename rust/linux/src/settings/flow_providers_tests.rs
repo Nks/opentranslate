@@ -23,7 +23,7 @@ fn active_provider_field_change_replaces_slice_and_reapplies_the_adapter() {
     let _ignored = harness.host.take();
     harness
         .session
-        .change_provider_field("google", "projectId", string("proj"));
+        .change_provider_field("google", "projectId", &string("proj"));
     let patches = harness.port.update_patches.borrow();
     let Value::Object(providers) = patches[0].providers.as_ref().expect("providers patch") else {
         panic!("providers object");
@@ -51,12 +51,12 @@ fn inactive_provider_edit_never_reapplies_nor_reloads_but_enabled_reloads() {
     let harness = harness(port);
     harness
         .session
-        .change_provider_field("libretranslate", "endpoint", string("https://x"));
+        .change_provider_field("libretranslate", "endpoint", &string("https://x"));
     assert!(harness.port.switch_requests.borrow().is_empty());
     assert!(!harness.host.take().contains(&"reload".to_owned()));
     harness
         .session
-        .change_provider_field("libretranslate", "enabled", Value::Bool(true));
+        .change_provider_field("libretranslate", "enabled", &Value::Bool(true));
     assert!(harness.port.switch_requests.borrow().is_empty());
     assert!(harness.host.take().contains(&"reload".to_owned()));
 }
@@ -282,7 +282,7 @@ fn reapply_failure_after_an_ok_save_surfaces_a_toast() {
     let _ignored = harness.host.take();
     harness
         .session
-        .change_provider_field("google", "projectId", string("p"));
+        .change_provider_field("google", "projectId", &string("p"));
     let events = harness.host.take();
     assert!(
         events

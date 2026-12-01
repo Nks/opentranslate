@@ -25,6 +25,7 @@ use crate::bridge::AsyncBridge;
 
 pub type GetDone = Box<dyn FnOnce(Result<SettingsSnapshot, CoreError>)>;
 pub type UpdateDone = Box<dyn FnOnce(Result<SettingsSnapshot, CoreError>)>;
+pub type ResetDone = Box<dyn FnOnce(Result<SettingsSnapshot, CoreError>)>;
 pub type SwitchDone = Box<dyn FnOnce(Result<ProviderSwitchResponse, CoreError>)>;
 pub type SecretSetDone = Box<dyn FnOnce(Result<SecretsSetResponse, CoreError>)>;
 pub type SecretTestDone = Box<dyn FnOnce(Result<SecretsTestResponse, CoreError>)>;
@@ -34,6 +35,7 @@ pub trait SettingsPort {
     fn providers_list(&self) -> Vec<ProviderDescriptorDto>;
     fn settings_get(&self, done: GetDone);
     fn settings_update(&self, patch: SettingsPatch, done: UpdateDone);
+    fn settings_reset(&self, done: ResetDone);
     fn provider_switch(&self, provider_id: String, done: SwitchDone);
     fn secrets_set(&self, provider_id: String, secret: String, done: SecretSetDone);
     fn secrets_test(&self, provider_id: String, done: SecretTestDone);
@@ -99,6 +101,18 @@ impl SettingsPort for CorePort {
         });
     }
 
+    fn settings_reset(&self, done: ResetDone) {
+        let queue = Rc::clone(&self.settings_writes);
+        let core = Arc::clone(&self.core);
+        let bridge = Rc::clone(&self.bridge);
+        queue.submit(move |queue| {
+            bridge.submit(async move { core.settings_reset() }, move |outcome| {
+                done(outcome);
+                queue.finished();
+            });
+        });
+    }
+
     fn provider_switch(&self, provider_id: String, done: SwitchDone) {
         let core = Arc::clone(&self.core);
         let request = ProviderSwitchRequest {
@@ -150,6 +164,7 @@ impl SettingsPort for CorePort {
 pub trait SettingsHost {
     fn render(&self);
     fn toast_saved(&self);
+    fn toast(&self, text: &str);
     fn toast_failure(&self, description: &str);
     fn reload_main_window(&self);
 }
@@ -161,17 +176,23 @@ pub struct OutcomeQueue<T> {
 }
 
 #[cfg(test)]
-impl<T> OutcomeQueue<T> {
-    #[must_use]
-    pub fn new(outcomes: Vec<Result<T, CoreError>>) -> Self {
+impl<T> Default for OutcomeQueue<T> {
+    fn default() -> Self {
         Self {
-            outcomes: RefCell::new(outcomes.into()),
+            outcomes: RefCell::new(VecDeque::new()),
         }
     }
 }
 
 #[cfg(test)]
 impl<T: Clone> OutcomeQueue<T> {
+    #[must_use]
+    pub fn new(outcomes: Vec<Result<T, CoreError>>) -> Self {
+        Self {
+            outcomes: RefCell::new(outcomes.into()),
+        }
+    }
+
     pub fn next(&self, exhausted: &str) -> Result<T, CoreError> {
         let mut queue = self.outcomes.borrow_mut();
         match queue.pop_front() {
@@ -184,39 +205,22 @@ impl<T: Clone> OutcomeQueue<T> {
 }
 
 #[cfg(test)]
+#[derive(Default)]
 pub struct FakePort {
     pub descriptors: Vec<ProviderDescriptorDto>,
     pub get_outcome: OutcomeQueue<SettingsSnapshot>,
     pub update_outcomes: OutcomeQueue<SettingsSnapshot>,
+    pub reset_outcomes: OutcomeQueue<SettingsSnapshot>,
     pub switch_outcomes: OutcomeQueue<ProviderSwitchResponse>,
     pub secret_set_outcomes: OutcomeQueue<SecretsSetResponse>,
     pub secret_test_outcomes: OutcomeQueue<SecretsTestResponse>,
     pub pick_outcomes: OutcomeQueue<PickFileResponse>,
     pub update_patches: RefCell<Vec<SettingsPatch>>,
+    pub reset_calls: RefCell<usize>,
     pub switch_requests: RefCell<Vec<String>>,
     pub secret_set_requests: RefCell<Vec<(String, String)>>,
     pub secret_test_requests: RefCell<Vec<String>>,
     pub pick_requests: RefCell<Vec<(Option<String>, Option<CredentialProfile>)>>,
-}
-
-#[cfg(test)]
-impl Default for FakePort {
-    fn default() -> Self {
-        Self {
-            descriptors: Vec::new(),
-            get_outcome: OutcomeQueue::new(Vec::new()),
-            update_outcomes: OutcomeQueue::new(Vec::new()),
-            switch_outcomes: OutcomeQueue::new(Vec::new()),
-            secret_set_outcomes: OutcomeQueue::new(Vec::new()),
-            secret_test_outcomes: OutcomeQueue::new(Vec::new()),
-            pick_outcomes: OutcomeQueue::new(Vec::new()),
-            update_patches: RefCell::new(Vec::new()),
-            switch_requests: RefCell::new(Vec::new()),
-            secret_set_requests: RefCell::new(Vec::new()),
-            secret_test_requests: RefCell::new(Vec::new()),
-            pick_requests: RefCell::new(Vec::new()),
-        }
-    }
 }
 
 #[cfg(test)]
@@ -232,6 +236,11 @@ impl SettingsPort for FakePort {
     fn settings_update(&self, patch: SettingsPatch, done: UpdateDone) {
         self.update_patches.borrow_mut().push(patch);
         done(self.update_outcomes.next("fake settings_update exhausted"));
+    }
+
+    fn settings_reset(&self, done: ResetDone) {
+        *self.reset_calls.borrow_mut() += 1;
+        done(self.reset_outcomes.next("fake settings_reset exhausted"));
     }
 
     fn provider_switch(&self, provider_id: String, done: SwitchDone) {
@@ -263,16 +272,4 @@ impl SettingsPort for FakePort {
         self.pick_requests.borrow_mut().push((file_path, validate));
         done(self.pick_outcomes.next("fake pick exhausted"));
     }
-}
-
-#[cfg(test)]
-#[must_use]
-pub fn app_error(message: &str) -> CoreError {
-    CoreError::InternalAppError(ErrorParts::app("AppError", message))
-}
-
-#[cfg(test)]
-#[must_use]
-pub fn unknown_error(message: &str) -> CoreError {
-    CoreError::Unknown(ErrorParts::app("Error", message))
 }

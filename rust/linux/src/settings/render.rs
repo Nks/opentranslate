@@ -1,6 +1,8 @@
 use gtk::prelude::*;
 use libadwaita::prelude::*;
 
+use super::advanced::AdvancedSnapshot;
+use super::shortcuts::ShortcutsSnapshot;
 use super::view::{
     ControlSnapshot, FieldSnapshot, GeneralSnapshot, ProviderSnapshot, ProvidersSnapshot,
     SecretSnapshot,
@@ -13,6 +15,8 @@ pub fn render_all(
     widgets: &SettingsWidgets,
     general: &GeneralSnapshot,
     providers: &ProvidersSnapshot,
+    shortcuts: &ShortcutsSnapshot,
+    advanced: &AdvancedSnapshot,
 ) {
     widgets.general.page.set_sensitive(general.controls_enabled);
     widgets
@@ -36,6 +40,46 @@ pub fn render_all(
     );
     render_general(widgets, general);
     render_providers(widgets, providers);
+    render_shortcuts(widgets, shortcuts);
+    render_advanced(widgets, advanced);
+}
+
+fn render_shortcuts(widgets: &SettingsWidgets, snapshot: &ShortcutsSnapshot) {
+    use super::shortcuts::RecorderSide;
+    let controls = &widgets.shortcuts;
+    controls.page.set_sensitive(snapshot.controls_enabled);
+    render_note(
+        &controls.read_only_label,
+        snapshot.read_only_note.as_deref(),
+    );
+    render_note(&controls.save_error_label, snapshot.save_error.as_deref());
+    if controls
+        .recorder_button
+        .label()
+        .is_none_or(|label| label.as_str() != snapshot.button_text)
+    {
+        controls.recorder_button.set_label(&snapshot.button_text);
+    }
+    controls
+        .cancel_button
+        .set_visible(snapshot.side_button == RecorderSide::Cancel);
+    controls
+        .clear_button
+        .set_visible(snapshot.side_button == RecorderSide::Clear);
+    controls.enabled_switch.set_active(snapshot.enabled);
+}
+
+fn render_advanced(widgets: &SettingsWidgets, snapshot: &AdvancedSnapshot) {
+    let controls = &widgets.advanced;
+    controls.page.set_sensitive(snapshot.controls_enabled);
+    render_note(
+        &controls.read_only_label,
+        snapshot.read_only_note.as_deref(),
+    );
+    render_note(&controls.save_error_label, snapshot.save_error.as_deref());
+    if snapshot.timeout.is_finite() {
+        controls.timeout_spin.set_value(snapshot.timeout);
+    }
 }
 
 fn render_general(widgets: &SettingsWidgets, snapshot: &GeneralSnapshot) {
