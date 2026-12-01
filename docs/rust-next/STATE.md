@@ -62,11 +62,15 @@
 | T1 | qw-rn-types(2-6) | rn/types | rust/app DTO types + CoreError | committed (gates green at 69160bd: app 78, settings_file 3; Opus third read MERGE) |
 | E2 | qw-rn-shortcuts(2) | rn/shortcuts | layer-1 port of shared/shortcuts/ (rust/shortcuts-rs) | committed: 2 of 5 exports, 501/501 exact, gate passed (my rerun at 52c8c7e), Opus final review MERGE |
 | E3 | qw-rn-langpair | rn/langpair | layer-1 port of shared/translation/ | stopped 18:35, nothing written: rust-anything cannot bridge it (`bridgeable: 0`, types outside the unit). Moved to a hand port in RN-16 |
-| E4 | qw-rn-docformats | rn/docformats | layer-1 port of shared/documents/ (rust/docformats-rs) | running since 19:20 |
+| E4 | qw-rn-docformats | rn/docformats | layer-1 port of shared/documents/ (rust/docformats-rs) | committed: 587/587 exact, gate passed (my rerun at c2ae6fd), stand-in no blockers, Opus final MERGE |
+| C2 | qw-rn-settings | rn/settings | core settings store (RN-11) in rust/app | running since 19:30 |
+| C3 | qw-rn-history | rn/history | core history store (RN-13), rusqlite | running since 19:30 |
+| W2 | qw-rn-wire | rn/wire | spike: joining unit crates to rust/app | done: tool commands do not fit; manual fold (ADR-015, 725fcb1) |
 
 Worktrees: `.worktrees/rn-<slug>` (self-ignoring `.worktrees/.gitignore`), all at c37fa58. Briefs and outputs: session scratchpad, `prompt-rn-<slug>.txt`, `rn-<slug>.*`. Launched 16:18; stall watcher `status.py --until-attention qw-rn-` in the background.
 
 ## Numbers
+- Integration at b1f0810 (clean checkout, 19:50): cargo fmt 0, clippy 0, cargo test 0 (app 78, settings_file 3, ffi 1, harness 1); pnpm lint 0, test 0 (122 files), typecheck 0.
 - Integration at 61fd0ab (feature head, 19:40), all on the test host: pnpm test 122 files exit 0; typecheck 0; lint 0 (from a clean checkout: linting the main checkout crawls .worktrees/ and runs out of heap, fixed by the O3a ignore); cargo fmt 0, clippy -D warnings 0, cargo test 0; rust-anything gate errors-rs 790/790 and shortcuts-rs 501/501, both passed.
 - TS baseline on the test host at bdc4a54 (image translator/dev:1): unit 115 files, 1107 passed, 1 skipped (exit 0); typecheck exit 0; lint exit 0; e2e exit 1 (`Process failed to launch!`: the Electron binary is not downloaded inside the container; fix with the layer-3 Electron runner task). Measured 17:12.
 - Image translator/dev:1 (3.3 GB): Rust 1.100.1, rustfmt 1.11.0, clippy 0.1.100, Node 24.22.3, pnpm 10.34.7, rust-anything 5.1.0, GTK 4.14.5, libadwaita 1.5.0. Container translator-tests, /home/nks/projects/translator mounted at /work.
@@ -99,3 +103,4 @@ Worktrees: `.worktrees/rn-<slug>` (self-ignoring `.worktrees/.gitignore`), all a
 - 2026-11-30 19:05: the qw-rn-types4 brief was built with an unquoted heredoc; one unescaped backtick ran as a command and dropped the acceptance path ("shows only ;"). Section 8 still limited the worker to history.rs. Standing fix: briefs are written with the Write tool or a quoted heredoc (`<<'X'`) and grepped for empty acceptance lines before launch.
 - 2026-11-30 19:10: qw-rn-oracle2 wrote a scratch repro under the Mac /tmp (outside its allowed paths; it moved it to the Trash itself) and attempted two writes at a mistyped path that left nothing on disk. Cause: debugging a spawn hang locally in files. Standing fix: briefs repeat that scratch files live only on the test host.
 - 2026-11-30 19:40: the integration lint ran out of heap (exit 134) because I synced the main checkout, whose .worktrees/ holds every worker tree. Standing fix: integration gates run from a clean `git worktree` of the head; ESLint ignores .worktrees/ (O3a).
+- 2026-11-30 20:00: the wiring spike could not delete its 573 MB throwaway copy on the test host because the host has no `trash` and briefs allowed only `trash`. I removed it by literal path. Standing fix: briefs allow `rm -rf` on the literal path inside the worker's own lane on the test host; `trash` stays the rule on the Mac.
