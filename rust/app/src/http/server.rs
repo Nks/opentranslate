@@ -31,11 +31,16 @@ impl CapturedRequest {
 
 pub(crate) struct FakeServer {
     pub(crate) base_url: String,
+    queue: Arc<Mutex<VecDeque<ScriptedResponse>>>,
     log: Arc<Mutex<Vec<CapturedRequest>>>,
     accept_task: JoinHandle<()>,
 }
 
 impl FakeServer {
+    pub(crate) fn push_response(&self, response: ScriptedResponse) {
+        self.queue.lock().unwrap().push_back(response);
+    }
+
     pub(crate) fn requests(&self) -> Vec<CapturedRequest> {
         self.log.lock().unwrap().clone()
     }
@@ -81,6 +86,7 @@ pub(crate) async fn fake_server(responses: Vec<ScriptedResponse>) -> FakeServer 
     });
     FakeServer {
         base_url: format!("http://127.0.0.1:{port}"),
+        queue,
         log,
         accept_task,
     }

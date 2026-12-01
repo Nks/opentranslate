@@ -3,6 +3,7 @@ pub mod history;
 mod http;
 #[doc(hidden)]
 pub mod ported;
+mod providers;
 pub mod secrets;
 pub mod settings;
 pub mod types;
@@ -13,9 +14,7 @@ pub use error::{
 };
 pub use history::{Clock, HistoryService, IdSource, SettingsStore};
 pub use secrets::{SecretReadObserver, SecretStore, SecretsService, SecretsVault};
-pub use types::{
-    documents, js_json, js_number, languages, providers, quick_translate, translation,
-};
+pub use types::{documents, js_json, js_number, languages, quick_translate, translation};
 
 #[must_use]
 pub fn version() -> &'static str {

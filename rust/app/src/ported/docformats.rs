@@ -4,6 +4,8 @@
 
 use serde_json::Value;
 
+use super::js::js_trim;
+
 const MAX_DOCUMENT_FORMATS: usize = 64;
 
 /// Port of `normalizeDocumentExtension` (`shared/documents/formats.ts:13`).
@@ -61,18 +63,6 @@ fn is_document_extension(dotted: &str) -> bool {
         && body
             .bytes()
             .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
-}
-
-fn js_trim(value: &str) -> &str {
-    value.trim_matches(is_js_whitespace)
-}
-
-fn is_js_whitespace(character: char) -> bool {
-    matches!(
-        u32::from(character),
-        0x9..=0xD | 0x20 | 0xA0 | 0x1680 | 0x2000..=0x200A | 0x2028..=0x2029 | 0x202F | 0x205F | 0x3000
-            | 0xFEFF
-    )
 }
 
 #[cfg(test)]

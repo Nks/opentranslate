@@ -43,6 +43,23 @@ pub fn string_units(value: &serde_json::Value) -> Option<Vec<u16>> {
     }
 }
 
+/// JS `String.prototype.trim()`: removes edge `WhiteSpace` and `LineTerminator` code points.
+#[must_use]
+pub(crate) fn js_trim(text: &str) -> &str {
+    text.trim_matches(is_js_whitespace)
+}
+
+/// The ECMAScript `WhiteSpace` and `LineTerminator` code points that `trim` removes.
+#[must_use]
+pub(crate) fn is_js_whitespace(character: char) -> bool {
+    matches!(
+        u32::from(character),
+        0x9..=0xD | 0x20 | 0xA0 | 0x1680 | 0x2000..=0x200A | 0x2028..=0x2029 | 0x202F | 0x205F
+            | 0x3000
+            | 0xFEFF
+    )
+}
+
 /// A JS number inside a structured value. JSON has no NaN, Infinity or -0: those cross as
 /// `{"$num": "NaN"}` and friends, which `index.cjs` turns back into numbers.
 #[must_use]

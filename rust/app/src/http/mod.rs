@@ -16,9 +16,9 @@ mod gzip;
 #[cfg(test)]
 mod gzip_fixtures;
 #[cfg(test)]
-mod server;
+pub(crate) mod server;
 #[cfg(test)]
-mod server_script;
+pub(crate) mod server_script;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
@@ -31,6 +31,11 @@ mod tests_error_mapping;
 mod tests_key_leak;
 
 use crate::error::{CoreError, ErrorCategory, ErrorParts};
+
+pub(crate) use provider::{
+    BoxFuture, ExecuteRequest, HttpMethod, ProviderErrorMapper, ProviderHttp, ProviderHttpConfig,
+    RequestBody, document_request_timeout, strip_trailing_slash,
+};
 
 pub(crate) const MESSAGE_SEPARATOR: &str = "\u{2014}";
 

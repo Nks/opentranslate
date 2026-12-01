@@ -1,5 +1,7 @@
 use serde_json::Value;
 
+pub(crate) use crate::ported::js::js_trim;
+
 pub(crate) const TOO_SMALL_STRING: &str = "Too small: expected string to have >=1 characters";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -233,32 +235,6 @@ fn check_number_inner(
 
 pub(crate) fn number_value(value: &Value) -> Option<f64> {
     value.as_number().and_then(serde_json::Number::as_f64)
-}
-
-pub(crate) fn js_trim(text: &str) -> &str {
-    let start = text
-        .char_indices()
-        .find(|(_, ch)| !js_is_whitespace(*ch))
-        .map_or(text.len(), |(index, _)| index);
-    let end = text
-        .char_indices()
-        .rfind(|(_, ch)| !js_is_whitespace(*ch))
-        .map_or(start, |(index, ch)| index + ch.len_utf8());
-    &text[start..end]
-}
-
-fn js_is_whitespace(ch: char) -> bool {
-    matches!(
-        ch,
-        '\u{0009}' | '\u{000B}' | '\u{000C}' | '\u{0020}' | '\u{00A0}' | '\u{1680}' | '\u{2000}'
-            ..='\u{200A}'
-                | '\u{2028}'
-                | '\u{2029}'
-                | '\u{202F}'
-                | '\u{205F}'
-                | '\u{3000}'
-                | '\u{FEFF}'
-    )
 }
 
 pub(crate) fn strip_tabs_and_newlines(text: &str) -> String {

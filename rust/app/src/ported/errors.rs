@@ -2,6 +2,7 @@
 
 #![forbid(unsafe_code)]
 
+use super::js::{is_js_whitespace, js_trim};
 use super::utf16;
 
 const IPC_WRAPPER_HEAD: &str = "Error invoking remote method ";
@@ -114,7 +115,7 @@ fn find_hint(message: &str) -> Option<String> {
 }
 
 fn hint_after_dash(chars: &[char], dash: usize) -> Option<String> {
-    if !is_js_space(chars[dash - 1]) || chars[dash] != '\u{2014}' {
+    if !is_js_whitespace(chars[dash - 1]) || chars[dash] != '\u{2014}' {
         return None;
     }
     let end = chars.len();
@@ -131,32 +132,14 @@ fn hint_after_dash(chars: &[char], dash: usize) -> Option<String> {
 
 pub(crate) fn space_run(chars: &[char], at: usize) -> usize {
     let mut pos = at;
-    while matches!(chars.get(pos), Some(space) if is_js_space(*space)) {
+    while matches!(chars.get(pos), Some(space) if is_js_whitespace(*space)) {
         pos += 1;
     }
     pos - at
 }
 
-pub(crate) fn is_js_space(character: char) -> bool {
-    matches!(
-        character,
-        '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'
-            ..='\u{200a}'
-                | '\u{2028}'
-                | '\u{2029}'
-                | '\u{202f}'
-                | '\u{205f}'
-                | '\u{3000}'
-                | '\u{feff}'
-    )
-}
-
 fn is_line_terminator(character: char) -> bool {
     matches!(character, '\n' | '\r' | '\u{2028}' | '\u{2029}')
-}
-
-fn js_trim(text: &str) -> &str {
-    text.trim_matches(is_js_space)
 }
 
 fn truncate_units(detail: &str) -> String {
