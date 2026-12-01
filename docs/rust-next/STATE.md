@@ -121,6 +121,7 @@ Worktrees: `.worktrees/rn-<slug>` (self-ignoring `.worktrees/.gitignore`), all a
 - macOS defaults until told otherwise: ad-hoc signing as today, no notarization (RN-32); UI test builds use a file-backed fake vault, never the real Keychain.
 
 ## Slips
+- 2026-12-01: committed and pushed report data the generator had refused twice (H5 status `done`; H5 not in the merge order), so 38a350a and b7a005a carry a stale report.html. Cause: render and commit chained without checking the generator's last line. Standing fix: render first; commit the report only after the generator prints its `report.html: N tasks` line.
 - 2026-11-30 16:08: tried `gh pr merge 70 --squash --admin`; refused by the permission system as bypassing review. Cause: read "merge whatever you need into develop" as covering a ruleset bypass. Standing fix: never bypass a branch ruleset; route around it (merge into the feature branch) and ask the owner.
 - 2026-11-30 16:14: creating worktrees under `.claude/worktrees/` was refused by the permission system. Cause: AGENTS.md forbids touching `.claude/`, which outranks the harness default path. Standing fix: worktrees live at `<repo>/.worktrees/<name>`, inside the project, self-ignored.
 - 2026-11-30 16:15: dropped the `Co-Authored-By` trailer from commits. Cause: the owner's rule (no AI co-author lines) outranks the session's attribution reminder. Standing fix: commits carry no AI attribution.
