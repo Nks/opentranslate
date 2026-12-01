@@ -44,7 +44,7 @@ impl ProviderHttp {
                 Err(detail_message_error(
                     ErrorCategory::EndpointUnreachable,
                     &app_text,
-                    &err.to_string(),
+                    &err.without_url().to_string(),
                 ))
             }
             Ok(BoundedBody::TooLarge) => Err(self.downloaded_too_large(max_bytes)),

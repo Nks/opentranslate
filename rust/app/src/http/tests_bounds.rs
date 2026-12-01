@@ -1,3 +1,4 @@
+use std::sync::Arc;
 use std::time::Duration;
 
 use serde_json::Value;
@@ -155,6 +156,32 @@ async fn config_default_timeout_applies_without_override_provider_http_161() {
         &error,
         ErrorCategory::EndpointUnreachable,
         &format!("testprovider: network error {MESSAGE_SEPARATOR} "),
+    );
+}
+
+#[tokio::test]
+async fn bom_prefixed_json_body_parses_response_body_11() {
+    let server = fake_server(vec![
+        ScriptedResponse::status(200).bytes_body(b"\xEF\xBB\xBF{\"ok\":true}"),
+    ])
+    .await;
+    let kernel = kernel_for(&server, None, test_mapper());
+    let value = kernel.execute(get_request("/a")).await.unwrap();
+    assert_eq!(value, serde_json::json!({"ok": true}));
+}
+
+#[tokio::test]
+async fn bom_prefixed_error_body_reaches_mapper_parsed_response_body_11() {
+    let server = fake_server(vec![
+        ScriptedResponse::status(500).bytes_body(b"\xEF\xBB\xBF{\"error\":\"boom\"}"),
+    ])
+    .await;
+    let mapper = test_mapper();
+    let kernel = kernel_for(&server, None, Arc::clone(&mapper));
+    kernel.execute(get_request("/a")).await.unwrap_err();
+    assert_eq!(
+        mapper.seen(),
+        Some((500, Some(serde_json::json!({"error": "boom"}))))
     );
 }
 

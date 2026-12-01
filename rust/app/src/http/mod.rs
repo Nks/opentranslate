@@ -27,6 +27,8 @@ mod tests_bounds;
 mod tests_download;
 #[cfg(test)]
 mod tests_error_mapping;
+#[cfg(test)]
+mod tests_key_leak;
 
 use crate::error::{CoreError, ErrorCategory, ErrorParts};
 

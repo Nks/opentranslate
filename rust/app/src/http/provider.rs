@@ -94,7 +94,11 @@ impl ProviderHttp {
                     "{}: http client setup failed {MESSAGE_SEPARATOR} ",
                     config.provider_id
                 );
-                detail_message_error(ErrorCategory::InternalAppError, &app_text, &err.to_string())
+                detail_message_error(
+                    ErrorCategory::InternalAppError,
+                    &app_text,
+                    &err.without_url().to_string(),
+                )
             })?;
         Ok(Self {
             provider_id: config.provider_id,
@@ -175,7 +179,7 @@ impl ProviderHttp {
             .timeout(timeout)
             .send()
             .await
-            .map_err(|err| self.network_error(&err))
+            .map_err(|err| self.network_error(err))
     }
 
     pub(super) async fn reject_response(&self, mut response: Response) -> CoreError {
@@ -187,8 +191,9 @@ impl ProviderHttp {
         self.error_mapper.map_error(status.as_u16(), body)
     }
 
-    fn network_error(&self, err: &reqwest::Error) -> CoreError {
-        self.network_wrap(send_error_category(err), &err.to_string())
+    fn network_error(&self, err: reqwest::Error) -> CoreError {
+        let err = err.without_url();
+        self.network_wrap(send_error_category(&err), &err.to_string())
     }
 
     fn network_wrap(&self, category: ErrorCategory, detail: &str) -> CoreError {

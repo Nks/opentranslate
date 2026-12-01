@@ -27,11 +27,17 @@ pub(crate) async fn read_bounded(
     Ok(BoundedBody::Complete(collected))
 }
 
+fn decoded_without_bom(bytes: &[u8]) -> String {
+    let decoded = String::from_utf8_lossy(bytes);
+    decoded
+        .strip_prefix('\u{FEFF}')
+        .unwrap_or(&decoded)
+        .to_owned()
+}
+
 pub(crate) async fn read_error_body(response: &mut Response) -> Option<Value> {
     match read_bounded(response, MAX_ERROR_BODY_BYTES).await {
-        Ok(BoundedBody::Complete(bytes)) => {
-            parse_json_or_text(String::from_utf8_lossy(&bytes).into_owned())
-        }
+        Ok(BoundedBody::Complete(bytes)) => parse_json_or_text(decoded_without_bom(&bytes)),
         Err(_) | Ok(BoundedBody::TooLarge) => None,
     }
 }
@@ -54,7 +60,7 @@ pub(crate) async fn read_json_body(
             return Err(detail_message_error(
                 ErrorCategory::EndpointUnreachable,
                 &app_text,
-                &err.to_string(),
+                &err.without_url().to_string(),
             ));
         }
         Ok(bounded) => bounded,
@@ -64,13 +70,12 @@ pub(crate) async fn read_json_body(
             ErrorCategory::InvalidProviderResponse,
             &format!("{provider_id}: response body exceeds {MAX_JSON_BODY_BYTES} bytes"),
         )),
-        BoundedBody::Complete(bytes) => {
-            serde_json::from_str::<Value>(&String::from_utf8_lossy(&bytes)).map_err(|_| {
+        BoundedBody::Complete(bytes) => serde_json::from_str::<Value>(&decoded_without_bom(&bytes))
+            .map_err(|_| {
                 app_message_error(
                     ErrorCategory::InvalidProviderResponse,
                     &format!("{provider_id}: response body is not valid JSON"),
                 )
-            })
-        }
+            }),
     }
 }
