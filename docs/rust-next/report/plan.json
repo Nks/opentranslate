@@ -85,6 +85,7 @@
     "F4",
     "M1",
     "M2",
+    "L1",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -466,9 +467,9 @@
       "title": "Linux: main window",
       "status": "progress",
       "branch": "feature/rust-next",
-      "mr": null,
+      "mr": "https://github.com/Nks/opentranslate/commit/29fc5b1899fabd5665c12f40e16a5d197274eb05",
       "criteria": [
-        0,
+        1,
         1
       ]
     },
