@@ -128,6 +128,22 @@ pub(crate) fn vault_read_line(id: Option<&Value>, provider_id: &str) -> String {
     render_line(line)
 }
 
+pub(crate) fn reveal_line(id: Option<&Value>, revealed: &str) -> String {
+    let mut line = base_line("reveal", id);
+    line.insert("path".to_owned(), Value::String(revealed.to_owned()));
+    render_line(line)
+}
+
+pub(crate) fn documents_dump_line(id: Option<&Value>, documents: &[Value]) -> String {
+    let mut line = base_line("dump", id);
+    line.insert("documents".to_owned(), Value::Array(documents.to_vec()));
+    render_line(line)
+}
+
+pub(crate) fn app_message_failure(message: &str) -> CoreError {
+    CoreError::InternalAppError(ErrorParts::app("AppError", message))
+}
+
 pub(crate) fn http_effect_line(fallback_id: Option<&Value>, entry: &Value) -> Option<String> {
     let entry = entry.as_object()?;
     let call = entry

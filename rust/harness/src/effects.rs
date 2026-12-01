@@ -3,9 +3,10 @@ use std::mem;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use opentranslate_core::SecretReadObserver;
+use serde_json::Value;
 
 use crate::call_context::current_call;
-use crate::lines::vault_read_line;
+use crate::lines::{reveal_line, vault_read_line};
 
 #[derive(Default)]
 struct EffectSink {
@@ -15,13 +16,20 @@ struct EffectSink {
 
 impl EffectSink {
     fn record_read(&mut self, provider_id: &str) {
+        self.record(|id| vault_read_line(id, provider_id));
+    }
+
+    fn record_reveal(&mut self, revealed: &str) {
+        self.record(|id| reveal_line(id, revealed));
+    }
+
+    fn record(&mut self, build: impl Fn(Option<&Value>) -> String) {
         match current_call().filter(|call| !call.id.is_null()) {
-            Some(call) => self
-                .by_call
-                .entry(call.key)
-                .or_default()
-                .push(vault_read_line(Some(&call.id), provider_id)),
-            None => self.loose.push(vault_read_line(None, provider_id)),
+            Some(call) => {
+                let line = build(Some(&call.id));
+                self.by_call.entry(call.key).or_default().push(line);
+            }
+            None => self.loose.push(build(None)),
         }
     }
 }
@@ -41,6 +49,10 @@ impl SharedEffects {
 
     pub(crate) fn record_read(&self, provider_id: &str) {
         self.lock().record_read(provider_id);
+    }
+
+    pub(crate) fn record_reveal(&self, revealed: &str) {
+        self.lock().record_reveal(revealed);
     }
 
     pub(crate) fn take_call_lines(&self, call: Option<u64>) -> Vec<String> {

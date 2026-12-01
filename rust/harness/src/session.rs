@@ -13,6 +13,7 @@ use opentranslate_core::{Clock, IdSource, NoopCoreEvents, SecretsVault};
 use serde_json::Value;
 
 use crate::calls::{StartedCall, key_of};
+use crate::documents_tree;
 use crate::dumps::{self, SECRETS_FILE_NAME, SETTINGS_FILE_NAME};
 use crate::effects::SharedEffects;
 use crate::fake::{FakeOrigin, FakeProvider};
@@ -137,6 +138,7 @@ impl Session {
             "dialog" => self.handle_dialog(id, field(request, "path"), field(request, "cancel")),
             "vault_encrypt_available" => self.handle_vault_available(id, field(request, "value")),
             "seed" => self.handle_seed(id, field(request, "name"), field(request, "text")),
+            "file" => self.handle_document_file(id, request),
             "service_account" => {
                 self.handle_service_account(
                     id,
@@ -233,6 +235,7 @@ impl Session {
                 Ok(data) => dump_line(id, "history", &data),
                 Err(error) => error_line(id, &error),
             },
+            Some("documents") => documents_tree::dump_line_for(&self.data_root, id),
             _ => plain_error(id, NOT_WIRED_MESSAGE),
         }
     }

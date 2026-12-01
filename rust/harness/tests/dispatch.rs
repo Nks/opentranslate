@@ -179,7 +179,7 @@ fn non_wired_call_does_not_boot() {
     assert_eq!(
         ask(
             &mut session,
-            r#"{"t":"call","id":1,"channel":"document:pick","args":null}"#
+            r#"{"t":"call","id":1,"channel":"window:close-response","args":null}"#
         ),
         Some(not_wired("1"))
     );
@@ -280,7 +280,7 @@ fn start_of_unknown_channel_defers_not_wired_to_wait_and_does_not_boot() {
     assert_eq!(
         ask(
             &mut session,
-            r#"{"t":"start","id":3,"channel":"document:reveal","args":null}"#
+            r#"{"t":"start","id":3,"channel":"window:close-response","args":null}"#
         ),
         None
     );

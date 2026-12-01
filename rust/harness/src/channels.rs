@@ -15,13 +15,15 @@ use opentranslate_core::types::settings::SettingsPatch;
 use opentranslate_core::types::translation::TranslationInput;
 use serde_json::Value;
 
+use crate::document_requests::{drop_file_path, translate_request};
+use crate::effects::SharedEffects;
 use crate::lines::{
     NO_PINNED_CLOCK_MESSAGE, NO_PINNED_UUID_MESSAGE, detect_text, json_of, parse_request,
     validated_profile,
 };
 use crate::seams::{PinnedClock, PinnedIds};
 
-pub(crate) const ORACLE_WIRED_CHANNELS: [&str; 20] = [
+pub(crate) const ORACLE_WIRED_CHANNELS: [&str; 25] = [
     "app:get-version",
     "app:get-platform",
     "providers:list",
@@ -42,6 +44,11 @@ pub(crate) const ORACLE_WIRED_CHANNELS: [&str; 20] = [
     "history:delete",
     "history:clear",
     "history:toggle",
+    "document:status",
+    "document:pick",
+    "document:drop",
+    "document:translate",
+    "document:reveal",
 ];
 
 #[derive(Clone, Copy)]
@@ -64,6 +71,11 @@ pub(crate) enum Channel {
     Translate,
     TranslateCancel,
     Detect,
+    DocumentStatus,
+    DocumentPick,
+    DocumentDrop,
+    DocumentTranslate,
+    DocumentReveal,
 }
 
 pub(crate) type DialogQueue = Arc<Mutex<VecDeque<Option<String>>>>;
@@ -123,6 +135,11 @@ pub(crate) fn harness_channel(name: Option<&str>) -> Option<Channel> {
         "translation:translate" => Some(Channel::Translate),
         "translation:cancel" => Some(Channel::TranslateCancel),
         "translation:detect" => Some(Channel::Detect),
+        "document:status" => Some(Channel::DocumentStatus),
+        "document:pick" => Some(Channel::DocumentPick),
+        "document:drop" => Some(Channel::DocumentDrop),
+        "document:translate" => Some(Channel::DocumentTranslate),
+        "document:reveal" => Some(Channel::DocumentReveal),
         _ => None,
     }
 }
@@ -147,6 +164,7 @@ fn history_enabled(core: &Core) -> bool {
 pub(crate) async fn run_channel(
     core: &Core,
     dialog_queue: &DialogQueue,
+    effects: &SharedEffects,
     channel: Channel,
     args: Option<Value>,
 ) -> Result<Value, CoreError> {
@@ -214,6 +232,29 @@ pub(crate) async fn run_channel(
             Ok(Value::Null)
         }
         Channel::Detect => json_of(core.detect(detect_text(args.as_ref())).await?),
+        Channel::DocumentStatus => json_of(core.document_status().await?),
+        Channel::DocumentPick => pick_document(core, dialog_queue).await,
+        Channel::DocumentDrop => {
+            let file_path = drop_file_path(args.as_ref())?;
+            json_of(core.document_drop(file_path).await?)
+        }
+        Channel::DocumentTranslate => {
+            let request = translate_request(args.as_ref())?;
+            json_of(core.document_translate(&request).await?)
+        }
+        Channel::DocumentReveal => {
+            let revealed = core.document_reveal_target()?;
+            effects.record_reveal(&revealed);
+            Ok(Value::Null)
+        }
+    }
+}
+
+async fn pick_document(core: &Core, dialog_queue: &DialogQueue) -> Result<Value, CoreError> {
+    core.document_status().await?;
+    match pop_dialog(dialog_queue) {
+        Some(file_path) => json_of(core.document_select(file_path).await?),
+        None => Ok(Value::Null),
     }
 }
 

@@ -74,10 +74,16 @@ impl StartedCall {
                     {
                         Ok(plain_error(id.as_ref(), message))
                     } else {
-                        run_channel(&context.core, &context.dialog_queue, channel, args)
-                            .await
-                            .map(|value| result_line(id.as_ref(), &value))
-                            .map_err(|error| error_line(id.as_ref(), &error))
+                        run_channel(
+                            &context.core,
+                            &context.dialog_queue,
+                            &context.effects,
+                            channel,
+                            args,
+                        )
+                        .await
+                        .map(|value| result_line(id.as_ref(), &value))
+                        .map_err(|error| error_line(id.as_ref(), &error))
                     };
                     let terminal = match (context.violations.take(key), outcome) {
                         (Some(message), _) => plain_error(id.as_ref(), message),
