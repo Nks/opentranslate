@@ -4,5 +4,11 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 
+[dependencies]
+ryu-js = "1.0.4"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = { version = "1.0.154", features = ["preserve_order", "raw_value"] }
+thiserror = "2.0.21"
+
 [lints]
 workspace = true
