@@ -18,6 +18,8 @@ import type { LockRelease } from '@tests/unit/parity/oracle-lock'
 import {
   buildTimeoutMs, runTimeoutMs,
 } from '@tests/unit/parity/oracle-timeouts'
+import { createStdoutLines } from '@tests/unit/parity/oracle-stdout-lines'
+import type { StdoutLines } from '@tests/unit/parity/oracle-stdout-lines'
 
 export const buildScript: string = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -45,6 +47,7 @@ export interface BundleRunOptions {
 
 export interface BundleRun {
   output: Promise<string>
+  firstStdoutLine: () => Promise<string>
   endInput: () => void
   stderrText: () => string
 }
@@ -191,6 +194,7 @@ export function startBundleRun(transcript: string, options: BundleRunOptions = {
   let readStderr: () => string = (): string => ''
   const releaseLock: LockRelease = acquireDirectoryLock(buildLockDir)
   let lockHeld: boolean = true
+  const stdoutLines: StdoutLines = createStdoutLines()
 
   function release(): void {
     if (!lockHeld) {
@@ -210,14 +214,13 @@ export function startBundleRun(transcript: string, options: BundleRunOptions = {
           env: bundleEnv(options.env),
         },
       )
-      const chunks: Buffer[] = []
       const problem: Buffer[] = []
       let timedOut: boolean = false
 
       readStderr = (): string => Buffer.concat(problem).toString('utf8')
 
       child.stdout.on('data', (chunk: Buffer): void => {
-        chunks.push(chunk)
+        stdoutLines.noteChunk(chunk)
       })
       child.stderr.on('data', (chunk: Buffer): void => {
         problem.push(chunk)
@@ -241,12 +244,14 @@ export function startBundleRun(transcript: string, options: BundleRunOptions = {
       })
       child.on('error', (err: Error): void => {
         retire()
+        stdoutLines.failPending(err)
         rejectOutput(err)
       })
       child.on('close', (code: number | null): void => {
         retire()
 
-        const stdout: string = Buffer.concat(chunks).toString('utf8')
+        const stdout: string = stdoutLines.text()
+        stdoutLines.failPending(new Error(`oracle bundle closed before a stdout line: ${stdout}`))
 
         if (timedOut) {
           rejectOutput(new Error(`oracle bundle timed out after ${timeoutMs}ms`))
@@ -275,6 +280,7 @@ export function startBundleRun(transcript: string, options: BundleRunOptions = {
 
   return {
     output,
+    firstStdoutLine: stdoutLines.firstLine,
     endInput: (): void => {
       endInput()
     },

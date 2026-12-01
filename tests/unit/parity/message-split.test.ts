@@ -65,6 +65,24 @@ describe('shared message split, section 6.4 app-authored plain Errors', () => {
       `google${NETWORK_MARKER}error sending request`,
     )
   })
+
+  it('splits a token message whose caught text carries a network marker at the first marker', (): void => {
+    const caughtTokenMessage: string =
+      `google${TOKEN_MARKER}request to https://oauth2.googleapis.com/token failed${NETWORK_MARKER}retry later`
+
+    expectParts(
+      splitMessageParts('AppError', caughtTokenMessage),
+      `google${TOKEN_MARKER}`,
+      `request to https://oauth2.googleapis.com/token failed${NETWORK_MARKER}retry later`,
+    )
+  })
+
+  it('does not split a LibreTranslate body that contains a detail marker', (): void => {
+    const bodyMessage: string =
+      `libretranslate: invalid response body${EM_DASH}{"error":"upstream${NETWORK_MARKER}down"}`
+
+    expectParts(splitMessageParts('AppError', bodyMessage), bodyMessage, null)
+  })
 })
 
 describe('shared message split, provider:switch error strings', () => {

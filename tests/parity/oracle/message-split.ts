@@ -20,6 +20,7 @@ const APP_ERROR_DETAIL_MARKERS: readonly string[] = [
   `: failed to obtain access token${EM_DASH_SEPARATOR}`,
   `: failed to read project id${EM_DASH_SEPARATOR}`,
 ]
+const DETAIL_MARKER_ANCHOR: string = ': '
 const DOCUMENT_OUTPUT_WRITE_PREFIX: string =
   'document: could not save the translated file ('
 const DOCUMENT_OUTPUT_WRITE_SUFFIX: string =
@@ -47,13 +48,18 @@ export function isAppAuthoredPlainErrorMessage(message: string): boolean {
 }
 
 function firstDetailMarkerSplit(message: string): MessageParts | null {
+  const anchorIndex: number = message.indexOf(DETAIL_MARKER_ANCHOR)
   let markerIndex: number = -1
   let splitPoint: number = 0
 
   for (const marker of APP_ERROR_DETAIL_MARKERS) {
     const candidate: number = message.indexOf(marker)
 
-    if (candidate !== -1 && (markerIndex === -1 || candidate < markerIndex)) {
+    if (candidate === -1 || candidate !== anchorIndex) {
+      continue
+    }
+
+    if (markerIndex === -1 || candidate < markerIndex) {
       markerIndex = candidate
       splitPoint = candidate + marker.length
     }

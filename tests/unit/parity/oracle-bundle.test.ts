@@ -195,6 +195,8 @@ describe('oracle bundle child process', () => {
         },
       })
 
+      await run.firstStdoutLine()
+
       const dirs: string[] = await waitForUserDataDirs(root)
 
       expect(dirs.length).toBe(1)
