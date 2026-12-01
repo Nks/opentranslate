@@ -44,6 +44,7 @@
     "S1b",
     "S1a",
     "D1",
+    "O7",
     "W1",
     "E1",
     "O2",
@@ -312,6 +313,18 @@
         1
       ],
       "branch": "feature/rust-next"
+    },
+    {
+      "id": "D2",
+      "ticket": "RN-18",
+      "title": "Core: document service",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "mr": null,
+      "criteria": [
+        0,
+        1
+      ]
     },
     {
       "id": "W1",
@@ -673,9 +686,9 @@
       "title": "Oracle document lines and document corpus",
       "status": "progress",
       "branch": "feature/rust-next",
-      "mr": null,
+      "mr": "https://github.com/Nks/opentranslate/commit/85d3c9ee01053ad7499e374ce97af21ab9695ed7",
       "criteria": [
-        0,
+        1,
         1
       ]
     },
