@@ -79,6 +79,8 @@
     "O5",
     "H5",
     "O6",
+    "Q1",
+    "H6",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -334,9 +336,9 @@
       "title": "Core: quick-translate pure pieces",
       "status": "progress",
       "branch": "feature/rust-next",
-      "mr": null,
+      "mr": "https://github.com/Nks/opentranslate/commit/6255f3b519265e281440ec271f5f99ca2f22fb1b",
       "criteria": [
-        0,
+        1,
         1
       ]
     },
@@ -346,9 +348,9 @@
       "title": "Harness: document channels and lines",
       "status": "progress",
       "branch": "feature/rust-next",
-      "mr": null,
+      "mr": "https://github.com/Nks/opentranslate/commit/bb89d0e2027a8bbc9ff4692d2b9c88f5a67bcab6",
       "criteria": [
-        0,
+        1,
         1
       ]
     },
@@ -427,7 +429,7 @@
         1,
         1
       ],
-      "mr": "https://github.com/Nks/opentranslate/commit/57928b0c9743824e5cb5596b5d9da0ee7db8f73f",
+      "mr": "https://github.com/Nks/opentranslate/commit/b90bb36801f5357b37ef33938d73b57ed4c9ec60",
       "branch": "feature/rust-next"
     },
     {
