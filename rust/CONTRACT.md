@@ -417,6 +417,7 @@ impl Core {
 ```
 
 Quick-translate in the core (2026-12-01), settling the sketch above:
+- The quick-translate text event is its own callback trait, `QuickTranslateEvents::on_quick_translate_text(text)`, registered once through `Core::set_quick_translate_events`, not a `CoreEvents` method (2026-12-01, from the implementation: UniFFI 0.33 rejects a default method body on an exported callback trait, and a required one would change every existing `CoreEvents` implementer). The callback rule above applies to it too.
 - `Core::set_clipboard(Arc<dyn Clipboard>)` registers the clipboard once at start (no `CoreDeps` field, so the harness and the apps add it without changing their deps); without one, a chord reads nothing and emits nothing.
 - `set_shortcut(accelerator, enabled)` checks the accelerator with the registrar's constraints and, on success, becomes the accelerator `chord_key_down` matches; on failure it returns the registrar's reason and the previous accelerator stays active (quick-translate-controller.ts:169-180). Disabled means `chord_key_down` ignores every key. The OS key hook, the Accessibility gate and the failure dialogs stay in the apps.
 - `chord_key_down(KeyEvent)` stamps the injected clock, runs the chord detector, and on a chord waits 100 ms through the injected `Sleeper`, reads the clipboard, trims, skips empty, else emits `on_quick_translate_text`. A newer chord's read supersedes nothing: each chord reads once, as the TypeScript's timers do. `quick_translate_now()` (tray entry) reads at once, no delay.
