@@ -81,6 +81,7 @@
     "O6",
     "Q1",
     "H6",
+    "Q2",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -450,9 +451,9 @@
       "title": "Core: quick-translate orchestration",
       "status": "progress",
       "branch": "feature/rust-next",
-      "mr": null,
+      "mr": "https://github.com/Nks/opentranslate/commit/6ab0cf171bb6ad0092c050d26387b4d4002d5204",
       "criteria": [
-        0,
+        1,
         1
       ]
     },
