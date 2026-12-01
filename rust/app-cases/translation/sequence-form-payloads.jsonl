@@ -1,0 +1,4 @@
+{"t":"clock","ms":1700000000000}
+{"t":"call","id":1,"channel":"translation:translate","args":["Hi",{"mode":"auto"},"es"]}
+{"t":"call","id":2,"channel":"translation:detect","args":["Bonjour"]}
+{"t":"call","id":3,"channel":"provider:switch","args":["libretranslate"]}

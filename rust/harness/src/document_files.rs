@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
@@ -32,7 +32,7 @@ impl Session {
             return Some(plain_error(id, INVALID_LINE_MESSAGE));
         };
         let data_root = self.data_root();
-        let target = data_root.join(path);
+        let target = join_data_relative(data_root, path);
         match write_shape(data_root, &target, &shape) {
             Ok(()) => None,
             Err(failure) => Some(plain_error(
@@ -94,10 +94,20 @@ fn write_shape(data_root: &Path, target: &Path, shape: &FileShape) -> Result<(),
         }
         FileShape::Symlink(link_target) => {
             prepare_parent(target)?;
-            std::os::unix::fs::symlink(data_root.join(link_target), target)
+            std::os::unix::fs::symlink(join_data_relative(data_root, link_target), target)
                 .map_err(|error| error.to_string())
         }
     }
+}
+
+fn join_data_relative(data_root: &Path, candidate: &str) -> PathBuf {
+    let mut path = data_root.to_path_buf();
+    for segment in candidate.split('/') {
+        if !segment.is_empty() && segment != "." {
+            path.push(segment);
+        }
+    }
+    path
 }
 
 fn prepare_parent(target: &Path) -> Result<(), String> {

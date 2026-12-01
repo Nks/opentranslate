@@ -107,9 +107,10 @@ fn drop_hands_the_core_the_file_path_string_rules() {
 fn translate_refuses_payloads_outside_the_request_schema() {
     let mut session = Session::new().unwrap();
     ask(&mut session, CLOCK);
-    let payloads: [&str; 8] = [
+    let payloads: [&str; 9] = [
         "null",
         "{}",
+        r#"["/a.txt",{"mode":"auto"},"ru"]"#,
         r#"{"filePath":"/a.txt"}"#,
         r#"{"filePath":"/a.txt","sourceLanguage":{"mode":"auto"},"targetLanguage":"ru","outputPath":"/tmp/stolen"}"#,
         r#"{"filePath":5,"sourceLanguage":{"mode":"auto"},"targetLanguage":"ru"}"#,

@@ -174,7 +174,7 @@ where
     T: DeserializeOwned,
 {
     let payload = match args {
-        Some(value) if !value.is_null() => value.clone(),
+        Some(value) if value.is_object() => value.clone(),
         _ => Value::Object(Map::new()),
     };
     serde_json::from_value(payload).map_err(|error| serde_failure(&error))

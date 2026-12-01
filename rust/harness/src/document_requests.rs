@@ -22,6 +22,9 @@ pub(crate) fn drop_file_path(args: Option<&Value>) -> Result<String, CoreError> 
 pub(crate) fn translate_request(
     args: Option<&Value>,
 ) -> Result<DocumentTranslateRequest, CoreError> {
-    let payload = args.cloned().unwrap_or(Value::Null);
-    serde_json::from_value(payload).map_err(|_| app_message_failure(INVALID_TRANSLATE_PAYLOAD))
+    let Some(value) = args.filter(|payload| payload.is_object()) else {
+        return Err(app_message_failure(INVALID_TRANSLATE_PAYLOAD));
+    };
+    serde_json::from_value(value.clone())
+        .map_err(|_| app_message_failure(INVALID_TRANSLATE_PAYLOAD))
 }
