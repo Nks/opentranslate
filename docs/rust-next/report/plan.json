@@ -69,6 +69,7 @@
     "H2",
     "C14",
     "C13",
+    "H1",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -593,11 +594,12 @@
       "ticket": "RN-06",
       "title": "Rust harness: storage channels",
       "status": "progress",
-      "branch": "rn/harness",
+      "branch": "feature/rust-next",
       "criteria": [
-        0,
+        1,
         1
-      ]
+      ],
+      "mr": "https://github.com/Nks/opentranslate/commit/cf70012f2005d3a55d40fd92de86b614066411e9"
     },
     {
       "id": "C13",

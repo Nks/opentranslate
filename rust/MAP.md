@@ -141,6 +141,8 @@ History absent/null fields, final read (2026-12-01, MERGE): follow-ups: rust/app
 
 Google adapter, final read (2026-12-01, MERGE): follow-ups: providers/descriptor.rs:6-7 imports `Sleeper` from the concrete google module (move the seam to http or providers); google/mod.rs:1-4 module comment (no-comments rule); no test feeds a bearer-token sentinel through the translation client's errors; the vault read observer can only be checked once the translation service wires the real reader. Known difference: a truthy non-string `detectedSourceLanguage` is dropped (TS passes it through; Google sends strings).
 
+Rust harness, final read (2026-12-01, MERGE): follow-ups: no SIGTERM handler (a killed harness leaves its temp dir; the oracle cleans up); tests/temp_dir_cleanup.rs uses /dev/full (Linux only); a non-UTF-8 input line ends the loop where the oracle replaces bytes with U+FFFD; the dialog answer is taken before the core validates `filters`; a failing settings_get makes the seam precheck treat history as disabled.
+
 Settings store candidates (worker report, 2026-11-30; to triage once the store merges):
 
 1. `electron/main/pick-file.ts:61` - `ENOENT` maps to `permission-denied`; a missing file is reported as a permission problem.
