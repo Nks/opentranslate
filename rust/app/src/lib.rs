@@ -1,5 +1,6 @@
 pub mod error;
 pub mod history;
+mod http;
 #[doc(hidden)]
 pub mod ported;
 pub mod secrets;
