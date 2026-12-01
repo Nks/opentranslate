@@ -28,10 +28,34 @@ with the right path cannot compare equal.
 
 For `POST /token` the fake verifies the RS256 `assertion=` form pair against the
 public key carried by the routes post (`jwt_public_key`, sent when the `fake`
-line carries one) and logs `sig_ok: true|false` on the entry. Without a key it
-logs `sig_ok: null`. Normalization masks the signature segment of the assertion
-but leaves `sig_ok` untouched, so a wrong or empty signature surfaces as
-`sig_ok: false` instead of comparing equal.
+line carries one, or registered late through `/__jwt_key` by the
+`service_account` line) and logs `sig_ok: true|false` on the entry. Without a
+key it logs `sig_ok: null`. Normalization masks the signature segment of the
+assertion but leaves `sig_ok` untouched, so a wrong or empty signature surfaces
+as `sig_ok: false` instead of comparing equal.
+
+## Service-account line and the `<data>` token
+
+`{"t":"service_account","name":"<file>.json","client_email":"<email>"}`
+generates an RSA key pair at run time (`node:crypto`), writes a Google
+service-account credentials JSON (private key + given email) under that name
+into the data directory, and registers the public key with the fake. The key
+pair is never committed and never written outside the run's data directory
+(which `removeUserDataDirectory` deletes on exit). Registration is immediate
+when the fake already runs (POST `/__jwt_key`); when it does not, the oracle
+keeps the public key and sends it with the next `/__routes` post.
+
+A case line containing `<data>` has it replaced with the run's data directory
+before the line is parsed (mirroring the `<data>` normalization placeholder),
+so a case can point `credentialsJsonPath` at a file the `service_account` line
+wrote: `"credentialsJsonPath":"<data>/parity-sa.json"`.
+
+## Reset routes
+
+A fake route may answer `{"reset":true}` instead of a status: the fake logs the
+request and destroys the connection before any response, which both sides see
+as a network failure. Use it for unreachable endpoints; the egress gate's
+block text is oracle-only and cannot be ported to the core.
 
 ## Attribution strictness
 

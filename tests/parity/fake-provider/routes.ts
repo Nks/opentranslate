@@ -4,7 +4,7 @@ import {
   isParseableJwtPublicKey,
 } from './jwt-verify.ts'
 
-export interface FakeRoute {
+export interface FakeResponseRoute {
   match: string
   status: number
   headers: Record<string, string>
@@ -15,6 +15,14 @@ export interface FakeRoute {
   remaining: number | null
 }
 
+export interface FakeResetRoute {
+  match: string
+  reset: true
+  remaining: number | null
+}
+
+export type FakeRoute = FakeResponseRoute | FakeResetRoute
+
 export interface FakeRoutesScript {
   routes: FakeRoute[]
   jwtPublicKey: string | null
@@ -22,6 +30,7 @@ export interface FakeRoutesScript {
 
 export type RoutesParseResult = FakeRoute[] | string
 export type RoutesScriptParseResult = FakeRoutesScript | string
+export type JwtKeyParseResult = { jwtPublicKey: string } | string
 
 const invalidRoute: string = 'fake: invalid route'
 const invalidRoutesBody: string = 'fake: invalid routes body'
@@ -43,10 +52,23 @@ function fieldOf(source: unknown, name: string): unknown {
   return undefined
 }
 
+function parseRemaining(candidate: unknown): number | null | string {
+  const times: unknown = fieldOf(candidate, 'times')
+
+  if (times === undefined) {
+    return null
+  }
+
+  if (typeof times !== 'number' || !Number.isInteger(times) || times < 1) {
+    return invalidRoute
+  }
+
+  return times
+}
+
 function parseRoute(candidate: unknown): FakeRoute | string {
   const match: unknown = fieldOf(candidate, 'match')
   const status: unknown = fieldOf(candidate, 'status')
-  const times: unknown = fieldOf(candidate, 'times')
   const headers: unknown = fieldOf(candidate, 'headers')
   const body: unknown = fieldOf(candidate, 'body')
   const delayMs: unknown = fieldOf(candidate, 'delay_ms')
@@ -57,16 +79,25 @@ function parseRoute(candidate: unknown): FakeRoute | string {
     return invalidRoute
   }
 
+  const remaining: number | null | string = parseRemaining(candidate)
+
+  if (typeof remaining === 'string') {
+    return remaining
+  }
+
+  if (fieldOf(candidate, 'reset') === true) {
+    return {
+      match,
+      reset: true,
+      remaining,
+    }
+  }
+
   if (typeof status !== 'number' || !Number.isInteger(status) || status < 100 || status > 599) {
     return invalidRoute
   }
 
   if (raw !== true && body === undefined) {
-    return invalidRoute
-  }
-
-  if (times !== undefined &&
-    (typeof times !== 'number' || !Number.isInteger(times) || times < 1)) {
     return invalidRoute
   }
 
@@ -88,8 +119,12 @@ function parseRoute(candidate: unknown): FakeRoute | string {
     ...(typeof delayMs === 'number' ? { delay_ms: delayMs } : {}),
     ...(typeof gzip === 'boolean' ? { gzip } : {}),
     ...(typeof raw === 'boolean' ? { raw } : {}),
-    remaining: times ?? null,
+    remaining,
   }
+}
+
+export function isResetRoute(route: FakeRoute): route is FakeResetRoute {
+  return 'reset' in route
 }
 
 export function parseRoutes(bodyBytes: Buffer): RoutesParseResult {
@@ -141,6 +176,19 @@ export function parseRoutesScript(bodyBytes: Buffer): RoutesScriptParseResult {
   }
 }
 
+export function parseJwtKeyScript(bodyBytes: Buffer): JwtKeyParseResult {
+  const parsed: Record<string, unknown> | null = parseJsonBody(bodyBytes.toString('utf8'))
+  const key: unknown = parsed?.jwt_public_key
+
+  if (typeof key !== 'string' || key === '' || !isParseableJwtPublicKey(key)) {
+    return invalidJwtPublicKey
+  }
+
+  return {
+    jwtPublicKey: key,
+  }
+}
+
 export class FakeRouteStore {
   private routes: FakeRoute[] = []
 
@@ -176,7 +224,7 @@ export class FakeRouteStore {
   }
 }
 
-export function respondWithRoute(res: ServerResponse, route: FakeRoute): void {
+export function respondWithRoute(res: ServerResponse, route: FakeResponseRoute): void {
   const headers: Record<string, string> = { ...route.headers }
   const isTextBody: boolean = route.raw === true || typeof route.body === 'string'
   let bytes: Buffer = isTextBody

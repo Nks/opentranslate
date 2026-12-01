@@ -29,6 +29,7 @@ const protocolLineTypes: Set<string> = new Set([
   'dialog',
   'vault_encrypt_available',
   'seed',
+  'service_account',
   'call',
   'dump',
   'key',
@@ -37,6 +38,25 @@ const protocolLineTypes: Set<string> = new Set([
   'start',
   'wait',
 ])
+
+interface CaseGroup {
+  prefix: string
+  minCases: number
+  maxCases: number
+}
+
+const caseGroups: readonly CaseGroup[] = [
+  {
+    prefix: 'storage/',
+    minCases: 20,
+    maxCases: 60,
+  },
+  {
+    prefix: 'translation/',
+    minCases: 20,
+    maxCases: 60,
+  },
+]
 
 const seedableFileNames: Set<string> = new Set([
   'settings.json',
@@ -136,18 +156,42 @@ function assertRequestLine(caseName: string, index: number, parsed: unknown): vo
   if (type === 'seed') {
     assertSeedShape(caseName, index, parsed)
   }
+
+  if (type === 'service_account') {
+    const name: unknown = parsed['name']
+    const nameUsable: boolean = typeof name === 'string' && name.endsWith('.json') &&
+      !name.includes('/') && !name.includes('\\')
+    const clientEmail: unknown = parsed['client_email']
+
+    expect(
+      nameUsable,
+      `${caseName} line ${String(index + 1)}: service_account name ${String(name)}`,
+    ).toBe(true)
+    expect(
+      typeof clientEmail === 'string' && clientEmail !== '',
+      `${caseName} line ${String(index + 1)}: service_account client_email ${String(clientEmail)}`,
+    ).toBe(true)
+  }
 }
 
 describe('app cases corpus', () => {
-  it('holds between twenty and sixty storage cases with unique sorted names', async () => {
+  it('holds between twenty and sixty cases per group with unique sorted names', async () => {
     const caseFiles: CaseFile[] = await discoverCaseFiles(casesRoot)
     const names: string[] = caseFiles.map((entry: CaseFile): string => entry.name)
 
-    expect(caseFiles.length).toBeGreaterThanOrEqual(20)
-    expect(caseFiles.length).toBeLessThanOrEqual(60)
-    expect(names).toEqual([...names].sort())
-    expect(new Set(names).size).toBe(names.length)
-    expect(names.every((name: string): boolean => name.startsWith('storage/'))).toBe(true)
+    expect(names.every((name: string): boolean => caseGroups.some(
+      (group: CaseGroup): boolean => name.startsWith(group.prefix),
+    ))).toBe(true)
+
+    for (const group of caseGroups) {
+      const groupNames: string[] = names.filter(
+        (name: string): boolean => name.startsWith(group.prefix),
+      )
+      expect(groupNames.length, group.prefix).toBeGreaterThanOrEqual(group.minCases)
+      expect(groupNames.length, group.prefix).toBeLessThanOrEqual(group.maxCases)
+      expect(groupNames, group.prefix).toEqual([...groupNames].sort())
+      expect(new Set(groupNames).size, group.prefix).toBe(groupNames.length)
+    }
   })
 
   it('gives every request line a protocol type and wired channel', async () => {

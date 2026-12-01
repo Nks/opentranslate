@@ -48,6 +48,7 @@ const fakeHost: string = '127.0.0.1'
 let fakeChild: ChildProcessWithoutNullStreams | null = null
 let fakeBaseUrl: string = ''
 let logCursor: number = 0
+let registeredJwtPublicKey: string = ''
 
 function envPositiveNumber(name: string, fallback: number): number {
   const raw: string | undefined = process.env[name]
@@ -197,16 +198,36 @@ function routesBodyOf(routes: unknown, jwtPublicKey: unknown): string {
     throw new Error(FAKE_ROUTES_MESSAGE)
   }
 
-  const key: string | null = readString(jwtPublicKey)
+  const explicit: string | null = readString(jwtPublicKey)
+  const effective: string = explicit === null || explicit === ''
+    ? registeredJwtPublicKey
+    : explicit
 
   return JSON.stringify({
     routes,
-    ...(key === null || key === ''
+    ...(effective === ''
       ? {}
       : {
-          jwt_public_key: key,
+          jwt_public_key: effective,
         }),
   })
+}
+
+export async function registerFakeJwtPublicKey(publicKeyPem: string): Promise<void> {
+  registeredJwtPublicKey = publicKeyPem
+
+  if (fakeChild === null) {
+    return
+  }
+
+  const response: Response = await directFetch(`${fakeBaseUrl}/__jwt_key`, {
+    method: 'POST',
+    body: JSON.stringify({ jwt_public_key: publicKeyPem }),
+  })
+
+  if (!response.ok) {
+    throw new Error(`${FAKE_ROUTES_MESSAGE}: jwt key ${await response.text()}`)
+  }
 }
 
 export async function applyFakeRoutes(routes: unknown, jwtPublicKey?: unknown): Promise<string> {
@@ -266,6 +287,7 @@ export function stopFake(): void {
   fakeChild = null
   fakeBaseUrl = ''
   logCursor = 0
+  registeredJwtPublicKey = ''
   clearAttribution()
   clearFakeOrigin()
 

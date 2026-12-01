@@ -1,0 +1,10 @@
+{"t":"clock","ms":1700000000000}
+{"t":"fake","routes":[{"match":"GET /languages","status":200,"headers":{},"body":[{"code":"en","name":"English"}]},{"match":"GET /frontend/settings","status":200,"headers":{},"body":{"filesTranslation":false,"supportedFilesFormat":[]}},{"match":"POST /detect","status":200,"headers":{},"body":[{"language":"fr","confidence":0.9}],"delay_ms":250,"times":1},{"match":"POST /detect","status":200,"headers":{},"body":[{"language":"es","confidence":0.8}]}]}
+{"t":"call","id":1,"channel":"provider:switch","args":{"providerId":"libretranslate"}}
+{"t":"start","id":2,"channel":"translation:detect","args":{"text":"Bonjour"}}
+{"t":"call","id":3,"channel":"translation:cancel","args":null}
+{"t":"wait","id":2}
+{"t":"start","id":4,"channel":"translation:detect","args":{"text":"Uno"}}
+{"t":"start","id":5,"channel":"translation:detect","args":{"text":"Dos"}}
+{"t":"wait","id":4}
+{"t":"wait","id":5}

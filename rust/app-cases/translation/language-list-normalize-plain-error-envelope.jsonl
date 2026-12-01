@@ -1,0 +1,7 @@
+{"t":"clock","ms":1700000000000}
+{"t":"fake","routes":[{"match":"GET /language/translate/v2/languages","status":200,"headers":{},"body":{"data":{"languages":[{"language":"","name":"X"}]}},"times":2},{"match":"GET /language/translate/v2/languages","status":200,"headers":{},"body":{"data":{"languages":[{"language":"en","name":"English"}]}}}]}
+{"t":"call","id":1,"channel":"settings:update","args":{"providers":{"google":{"authMode":"api-key","projectId":"fake-project"}}}}
+{"t":"call","id":2,"channel":"secrets:set","args":{"providerId":"google","secret":"AIzaHarnessKeyNotASecret"}}
+{"t":"call","id":3,"channel":"provider:switch","args":{"providerId":"google"}}
+{"t":"call","id":4,"channel":"language:list","args":{"providerId":"google"}}
+{"t":"call","id":5,"channel":"language:list","args":{"providerId":"google"}}

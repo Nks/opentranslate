@@ -1,0 +1,8 @@
+{"t":"clock","ms":1700000000000}
+{"t":"fake","routes":[{"match":"GET /languages","status":200,"headers":{},"body":[{"code":"en","name":"English"}]},{"match":"GET /frontend/settings","status":200,"headers":{},"body":{"filesTranslation":false,"supportedFilesFormat":[]}},{"match":"POST /translate","status":200,"headers":{},"body":{"translatedText":"Nunca"},"delay_ms":250,"times":1},{"match":"GET /language/translate/v2/languages","status":200,"headers":{},"body":{"data":{"languages":[{"language":"en","name":"English"}]}}},{"match":"POST /language/translate/v2","status":200,"headers":{},"body":{"data":{"translations":[{"translatedText":"Adios"}]}}}]}
+{"t":"call","id":1,"channel":"settings:update","args":{"providers":{"google":{"authMode":"api-key","projectId":"fake-project"}}}}
+{"t":"call","id":2,"channel":"provider:switch","args":{"providerId":"libretranslate"}}
+{"t":"start","id":3,"channel":"translation:translate","args":{"text":"Leaving","source":{"mode":"auto"},"targetLanguage":"es"}}
+{"t":"call","id":4,"channel":"provider:switch","args":{"providerId":"google"}}
+{"t":"wait","id":3}
+{"t":"call","id":5,"channel":"translation:translate","args":{"text":"Hi","source":{"mode":"auto"},"targetLanguage":"es"}}

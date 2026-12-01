@@ -10,13 +10,13 @@ import type {
   LogSnapshot, LogToken,
 } from './log.ts'
 import {
-  FakeRouteStore, parseRoutesScript, respondWithRoute,
+  FakeRouteStore, isResetRoute, parseJwtKeyScript, parseRoutesScript, respondWithRoute,
 } from './routes.ts'
 import type {
-  FakeRoute, RoutesScriptParseResult,
+  FakeRoute, JwtKeyParseResult, RoutesScriptParseResult,
 } from './routes.ts'
 
-const controlPaths: string[] = ['/__routes', '/__log', '/__reset']
+const controlPaths: string[] = ['/__routes', '/__log', '/__reset', '/__jwt_key']
 
 const routeStore: FakeRouteStore = new FakeRouteStore()
 const requestLog: FakeRequestLog = new FakeRequestLog()
@@ -56,6 +56,19 @@ function handleRoutesRequest(bodyBytes: Buffer, res: ServerResponse): void {
   }
 
   routeStore.replace(parsed.routes)
+  jwtPublicKey = parsed.jwtPublicKey
+  sendJson(res, 200, { ok: true })
+}
+
+function handleJwtKeyRequest(bodyBytes: Buffer, res: ServerResponse): void {
+  const parsed: JwtKeyParseResult = parseJwtKeyScript(bodyBytes)
+
+  if (typeof parsed === 'string') {
+    sendJson(res, 400, { error: parsed })
+
+    return
+  }
+
   jwtPublicKey = parsed.jwtPublicKey
   sendJson(res, 200, { ok: true })
 }
@@ -107,6 +120,12 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise
     return
   }
 
+  if (url.pathname === '/__jwt_key') {
+    handleJwtKeyRequest(bodyBytes, res)
+
+    return
+  }
+
   if (url.pathname === '/__reset') {
     routeStore.clear()
     requestLog.clear()
@@ -127,6 +146,12 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise
 
   if (route === null) {
     sendJson(res, 404, { error: 'fake: no route' })
+
+    return
+  }
+
+  if (isResetRoute(route)) {
+    res.destroy()
 
     return
   }

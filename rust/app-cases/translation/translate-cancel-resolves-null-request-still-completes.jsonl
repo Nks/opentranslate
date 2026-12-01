@@ -1,0 +1,7 @@
+{"t":"clock","ms":1700000000000}
+{"t":"fake","routes":[{"match":"GET /languages","status":200,"headers":{},"body":[{"code":"en","name":"English"}]},{"match":"GET /frontend/settings","status":200,"headers":{},"body":{"filesTranslation":false,"supportedFilesFormat":[]}},{"match":"POST /translate","status":200,"headers":{},"body":{"translatedText":"Hola mundo"},"delay_ms":250,"times":1},{"match":"POST /translate","status":200,"headers":{},"body":{"translatedText":"De nuevo"}}]}
+{"t":"call","id":1,"channel":"provider:switch","args":{"providerId":"libretranslate"}}
+{"t":"start","id":2,"channel":"translation:translate","args":{"text":"Hello world","source":{"mode":"auto"},"targetLanguage":"es"}}
+{"t":"call","id":3,"channel":"translation:cancel","args":null}
+{"t":"wait","id":2}
+{"t":"call","id":4,"channel":"translation:translate","args":{"text":"Again","source":{"mode":"auto"},"targetLanguage":"es"}}

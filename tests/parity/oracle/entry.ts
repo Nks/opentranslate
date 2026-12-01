@@ -15,6 +15,9 @@ import {
 import {
   isSeedableName, seedDataFile,
 } from './seed'
+import {
+  isServiceAccountFileName, writeServiceAccountCredentials,
+} from './service-account'
 import { announceDataDir } from './side-channel'
 import {
   installNetworkRewrite,
@@ -40,6 +43,7 @@ import { resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 
 const INVALID_LINE_MESSAGE: string = 'oracle: invalid request line'
+const DATA_DIR_TOKEN: string = '<data>'
 
 export function resetOracle(): void {
   removeUserDataDirectory()
@@ -136,6 +140,19 @@ async function dispatch(request: unknown, id: number | null): Promise<string | n
     return null
   }
 
+  if (type === 'service_account') {
+    const name: string | null = readString(field(request, 'name'))
+    const clientEmail: string | null = readString(field(request, 'client_email'))
+
+    if (name === null || clientEmail === null || !isServiceAccountFileName(name)) {
+      return plainError(id, INVALID_LINE_MESSAGE)
+    }
+
+    await writeServiceAccountCredentials(name, clientEmail)
+
+    return null
+  }
+
   if (type === 'fake') {
     await pointLibretranslateAt(await applyFakeRoutes(
       field(request, 'routes'),
@@ -176,11 +193,16 @@ async function dispatch(request: unknown, id: number | null): Promise<string | n
   return plainError(id, NOT_WIRED_MESSAGE)
 }
 
+function dataTokenExpanded(line: string): string {
+  return line.split(DATA_DIR_TOKEN).join(userDataDirectory())
+}
+
 export async function handleLine(line: string): Promise<string | null> {
+  const expanded: string = dataTokenExpanded(line)
   let request: unknown
 
   try {
-    request = JSON.parse(line)
+    request = JSON.parse(expanded)
   } catch (_err: unknown) {
     return plainError(null, INVALID_LINE_MESSAGE)
   }

@@ -1,0 +1,7 @@
+{"t":"clock","ms":1700000000000}
+{"t":"fake","routes":[{"match":"GET /languages","status":200,"headers":{},"body":[{"code":"en","name":"English"},{"code":"es","name":"Spanish"}]},{"match":"GET /frontend/settings","status":200,"headers":{},"body":{"filesTranslation":false,"supportedFilesFormat":[]}},{"match":"POST /translate","status":200,"headers":{},"body":{"translatedText":"Hola mundo","detectedLanguage":{"language":"en"}},"times":1},{"match":"POST /translate","status":200,"headers":{},"body":{"translatedText":"Nichts"}},{"match":"POST /detect","status":200,"headers":{},"body":[{"language":"fr","confidence":0.9}]}]}
+{"t":"call","id":1,"channel":"secrets:set","args":{"providerId":"libretranslate","secret":"LibreHarnessKey"}}
+{"t":"call","id":2,"channel":"provider:switch","args":{"providerId":"libretranslate"}}
+{"t":"call","id":3,"channel":"translation:translate","args":{"text":"Hello world","source":{"mode":"explicit","code":"en"},"targetLanguage":"es"}}
+{"t":"call","id":4,"channel":"translation:translate","args":{"text":"","source":{"mode":"auto"},"targetLanguage":"de"}}
+{"t":"call","id":5,"channel":"translation:detect","args":{"text":"Bonjour"}}
