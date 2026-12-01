@@ -12,6 +12,7 @@ use crate::error::{CoreError, ErrorParts};
 
 pub use handle::SecretsVault;
 pub use service::SecretsService;
+pub(crate) use store::SecretRead;
 pub use store::{SecretReadObserver, SecretStore};
 
 pub(crate) fn poisoned(what: &str) -> CoreError {

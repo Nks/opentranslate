@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
-use core_support::{FixedClock, START_MS, SeqIds, TempDir, patch};
+use core_support::{FixedClock, NoopSleeper, START_MS, SeqIds, TempDir, patch};
 use opentranslate_core::core::{Core, CoreDeps};
 use opentranslate_core::deps::{CoreEvents, PathDataDir};
 use opentranslate_core::secrets::SecretsVault;
@@ -77,14 +77,20 @@ fn concurrent_settings_writes_emit_events_in_disk_write_order() {
     let dir = TempDir::new();
     let clock = Arc::new(FixedClock::new(START_MS));
     let events = Arc::new(SleepingEvents::default());
-    let core = Arc::new(Core::new(CoreDeps {
-        clock: clock.clone(),
-        ids: Arc::new(SeqIds::default()),
-        data_dir: Arc::new(PathDataDir::new(dir.path())),
-        vault: SecretsVault::in_memory(dir.path(), clock, None),
-        platform: SettingsPlatform::Linux,
-        events: events.clone(),
-    }));
+    let core = Arc::new(
+        Core::new(CoreDeps {
+            clock: clock.clone(),
+            ids: Arc::new(SeqIds::default()),
+            data_dir: Arc::new(PathDataDir::new(dir.path())),
+            vault: SecretsVault::in_memory(dir.path(), clock, None),
+            platform: SettingsPlatform::Linux,
+            events: events.clone(),
+            sleeper: Arc::new(NoopSleeper),
+            api_base_url_override: None,
+            token_url_override: None,
+        })
+        .unwrap(),
+    );
     for round in 0..ROUNDS {
         let left_core = Arc::clone(&core);
         let left_patch = writer_patch(CLOSE_BEHAVIORS[round % 3], true, true);

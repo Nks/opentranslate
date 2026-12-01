@@ -1,5 +1,10 @@
 #![allow(dead_code)]
 
+pub mod fake_provider;
+pub mod provider;
+
+pub use provider::*;
+
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
@@ -138,13 +143,22 @@ pub struct CoreHarness {
     pub core: Core,
     pub clock: Arc<FixedClock>,
     pub events: Arc<Recorded>,
+    pub vault_reads: Arc<Mutex<Vec<String>>>,
 }
 
 pub fn core_harness() -> CoreHarness {
     let dir = TempDir::new();
     let clock = Arc::new(FixedClock::new(START_MS));
     let events = Arc::new(Recorded::default());
-    let vault = SecretsVault::in_memory(dir.path(), clock.clone(), None);
+    let vault_reads = Arc::new(Mutex::new(Vec::new()));
+    let reads = vault_reads.clone();
+    let vault = SecretsVault::in_memory(
+        dir.path(),
+        clock.clone(),
+        Some(Arc::new(move |provider_id| {
+            reads.lock().unwrap().push(provider_id.to_owned());
+        })),
+    );
     let core = Core::new(CoreDeps {
         clock: clock.clone(),
         ids: Arc::new(SeqIds::default()),
@@ -152,12 +166,17 @@ pub fn core_harness() -> CoreHarness {
         vault,
         platform: SettingsPlatform::Linux,
         events: events.clone(),
-    });
+        sleeper: Arc::new(NoopSleeper),
+        api_base_url_override: None,
+        token_url_override: None,
+    })
+    .unwrap();
     CoreHarness {
         dir,
         core,
         clock,
         events,
+        vault_reads,
     }
 }
 

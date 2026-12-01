@@ -18,8 +18,11 @@ mod registry;
 mod test_support;
 
 use crate::error::CoreError;
-use crate::providers::descriptor::ProviderDescriptor;
-use crate::providers::registry::ProviderRegistry;
+
+pub(crate) use contract::{ProviderTranslationInput, TranslationProvider};
+pub(crate) use descriptor::{AdapterDeps, ProviderDescriptor, SecretReader};
+pub(crate) use google::Sleeper;
+pub(crate) use registry::ProviderRegistry;
 
 /// The shipped order is the `providers:list` order (CONTRACT.md 3.4), matching
 /// `electron/providers/index.ts`: `google` then `libretranslate`.

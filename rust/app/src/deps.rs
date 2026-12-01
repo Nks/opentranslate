@@ -1,4 +1,7 @@
+use std::future::Future;
 use std::path::{Path, PathBuf};
+use std::pin::Pin;
+use std::time::Duration;
 
 /// Wall-clock seam; the harness pins it so `createdAt`, `lastUpdated` and
 /// quarantine stamps stay reproducible across every service (CONTRACT
@@ -11,6 +14,22 @@ pub trait Clock: Send + Sync {
 /// Id seam; the harness pins it so history row ids are reproducible.
 pub trait IdSource: Send + Sync {
     fn uuid_v4(&self) -> String;
+}
+
+/// Retry-sleep seam the Google token client backs off with; the harness and
+/// tests pin it so a token retry costs no wall time (CONTRACT section 8).
+pub trait Sleeper: Send + Sync {
+    fn sleep(&self, duration: Duration) -> Pin<Box<dyn Future<Output = ()> + Send + '_>>;
+}
+
+/// The production `Sleeper`: a tokio timer sleep.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct TokioSleeper;
+
+impl Sleeper for TokioSleeper {
+    fn sleep(&self, duration: Duration) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
+        Box::pin(tokio::time::sleep(duration))
+    }
 }
 
 /// Root directory for the files the core reads and writes (CONTRACT

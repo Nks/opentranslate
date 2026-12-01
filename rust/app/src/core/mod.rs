@@ -1,43 +1,73 @@
-//! The single `Core` entry point for the storage channels of CONTRACT
-//! section 3, built once from the injected dependencies of section 8.
+//! The single `Core` entry point for the channels of CONTRACT section 3,
+//! built once from the injected dependencies of section 8: the storage
+//! channels plus the provider, language and translation channels, with the
+//! orchestrator sequencing, the per-provider language cache and the main-side
+//! selection living as this object's state.
 
 #![allow(clippy::module_name_repetitions)]
 
+mod catalog;
 mod deps;
 mod events;
 mod history;
+mod providers;
 mod secrets;
 mod settings;
+mod translation;
 
 pub use deps::CoreDeps;
 
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::Mutex;
+use std::sync::atomic::AtomicU64;
 
-use crate::deps::CoreEvents;
+use crate::deps::{Clock, CoreEvents, Sleeper};
+use crate::error::CoreError;
 use crate::history::{HistoryService, SettingsStore as HistorySettings};
-use crate::secrets::SecretsService;
+use crate::providers::{ProviderRegistry, TranslationProvider};
+use crate::secrets::{SecretRead, SecretStore, SecretsService};
 use crate::settings::SettingsStore;
+use crate::types::languages::Language;
+use crate::types::providers::Selection;
+use crate::types::translation::SourceLanguageSelection;
 
 use deps::{SharedClock, SharedDataDir};
 
 /// One object owning one settings store, one history service, one secrets
-/// service and the settings-side event sink; every storage channel is one
-/// method on it.
+/// service, the provider registry with its active adapter, the language
+/// cache, the main-side selection and the settings-side event sink; every
+/// channel is one method on it.
 pub struct Core {
     settings: Arc<SettingsStore>,
     history: HistoryService,
     secrets: SecretsService,
     events: Arc<dyn CoreEvents>,
     settings_write_order: Mutex<()>,
+    registry: ProviderRegistry,
+    vault_read: Arc<dyn SecretRead>,
+    clock: Arc<dyn Clock>,
+    sleeper: Arc<dyn Sleeper>,
+    api_base_url_override: Option<String>,
+    token_url_override: Option<String>,
+    active_adapter: Mutex<Option<Arc<dyn TranslationProvider>>>,
+    translate_sequence: AtomicU64,
+    current_controller: Mutex<Option<translation::Controller>>,
+    language_cache: Mutex<HashMap<String, Vec<Language>>>,
+    current_selection: Mutex<Selection>,
 }
 
 impl Core {
     /// Builds the services over the injected set: the settings store and the
-    /// history service share the caller's clock and data directory, and the
-    /// history service reads settings through the core's own store.
-    #[must_use]
-    pub fn new(deps: CoreDeps) -> Self {
+    /// history service share the caller's clock and data directory, the
+    /// history service reads settings through the core's own store, and the
+    /// provider channels read secrets through the same vault the secrets
+    /// channels write.
+    ///
+    /// # Errors
+    /// A provider registry that cannot hold the shipped descriptors; the
+    /// builtin set always can.
+    pub fn new(deps: CoreDeps) -> Result<Self, CoreError> {
         let CoreDeps {
             clock,
             ids,
@@ -45,6 +75,9 @@ impl Core {
             vault,
             platform,
             events,
+            sleeper,
+            api_base_url_override,
+            token_url_override,
         } = deps;
         let data_root = data_dir.root();
         let settings = Arc::new(SettingsStore::new(
@@ -53,13 +86,32 @@ impl Core {
             platform,
         ));
         let settings_seam: Arc<dyn HistorySettings> = settings.clone();
-        let history = HistoryService::new(&data_root, settings_seam, clock, ids);
-        Self {
-            settings,
+        let history = HistoryService::new(&data_root, settings_seam, Arc::clone(&clock), ids);
+        let vault = Arc::new(vault);
+        Ok(Self {
+            settings: Arc::clone(&settings),
             history,
-            secrets: SecretsService::new(Arc::new(vault)),
+            secrets: SecretsService::new(Arc::clone(&vault) as Arc<dyn SecretStore>),
             events,
             settings_write_order: Mutex::new(()),
-        }
+            registry: crate::providers::builtin_provider_registry()?,
+            vault_read: vault as Arc<dyn SecretRead>,
+            clock,
+            sleeper,
+            api_base_url_override,
+            token_url_override,
+            active_adapter: Mutex::new(None),
+            translate_sequence: AtomicU64::new(0),
+            current_controller: Mutex::new(None),
+            language_cache: Mutex::new(HashMap::new()),
+            current_selection: Mutex::new(initial_selection()),
+        })
+    }
+}
+
+fn initial_selection() -> Selection {
+    Selection {
+        source: SourceLanguageSelection::Auto,
+        target: None,
     }
 }
