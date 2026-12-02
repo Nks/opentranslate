@@ -290,7 +290,7 @@ Harness provider lines, final read (2026-12-01, MERGE, 2f28ed0): follow-ups: (1)
 
 Oracle error split, final read (2026-12-01, MERGE): follow-up: tests/parity/oracle/protocol.ts `splitAppErrorDetail` (marker loop, about line 108) is not anchored: accept a marker only when its index equals `message.indexOf(': ')` (provider ids have no colon), so a caught text or a scripted provider body containing a marker cannot be split inside the detail. Only false failures, never a false pass; no current case triggers it.
 
-Linux debounce fix, worker finding (2026-12-02): follow-up: the Linux display smokes (settings, history, documents) call `application.run()`, which reads the test harness argv; under a filtered `cargo test <name>` their activate step never runs and they pass without checking anything. Use `run_with_args` as controller_smoke.rs does, and give smokes neutral temp and app-id names instead of worker lane names.
+Linux debounce fix, worker finding (2026-12-02): follow-up: the Linux display smokes (settings, history, documents) call `application.run()`, which reads the test harness argv; under a filtered `cargo test <name>` their activate step never runs and they pass without checking anything. Use `run_with_args` as controller_smoke.rs does, and give smokes neutral temp and app-id names instead of worker lane names. Run a smoke by its exact test name: the History debounce test (history/flow_tests.rs) iterates the default main context from a test thread and panics ("already acquired by another thread") when a GTK smoke in the same process owns it; giving that test its own MainContext as thread default would remove the clash (final read 2026-12-02, MERGE).
 
 Settings store candidates (worker report, 2026-11-30; to triage once the store merges):
 

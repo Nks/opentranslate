@@ -106,6 +106,7 @@
     "L5",
     "M9",
     "M10",
+    "L6",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -738,7 +739,7 @@
       "title": "Linux: debounce timer crash fix (found by the scenario runner)",
       "status": "progress",
       "branch": "feature/rust-next",
-      "mr": null,
+      "mr": "https://github.com/Nks/opentranslate/commit/2a6a6b14344b16e576bacfa4edeb725ab94638e4",
       "criteria": [
         1,
         1
