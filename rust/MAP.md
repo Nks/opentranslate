@@ -315,6 +315,8 @@ Flaky under load (2026-12-02): rust/app/src/providers/google/auth/tests.rs concu
 
 Linux row and dialog names, final read (2026-12-02, MERGE): follow-ups: rust/linux/src/settings/smoke_rows.rs records a problem on every transient AT-SPI read failure (retry before failing); the smoke checks combo rows and dialogs only, not action-row names or that the hidden labelled-by label stays out of the AT-SPI tree.
 
+Linux return-to-translator reload, final read (2026-12-02, MERGE): follow-ups: rust/linux/src/documents/smoke.rs line 64 calls bare run(), so a test-name filter makes it pass without its checks (the history smoke had the same, fixed); no smoke covers the return from Documents; pre-existing difference: after Reopen in editor, Electron's remount restores the persisted language pair over the reopened one, while the Linux app persists the reopened pair (rust/linux/src/controller.rs about line 256).
+
 Linux runner history and settings slice, final read (2026-12-02, MERGE): follow-up: configure_provider (rust/scenario-linux/src/exec.rs) applies a settings patch through a full Core (opening the scenario's history database) while the app may still be running, then restarts it; stop the app first, patch, then start it.
 
 Settings store candidates (worker report, 2026-11-30; to triage once the store merges):
