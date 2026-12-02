@@ -698,7 +698,7 @@
       "id": "M9",
       "ticket": "RN-23",
       "title": "macOS: polish pass (Apple HIG), screenshots",
-      "status": "todo",
+      "status": "progress",
       "branch": "feature/rust-next",
       "mr": null,
       "criteria": [
@@ -758,7 +758,7 @@
       "id": "S3",
       "ticket": "RN-29",
       "title": "Layer 3: Linux AT-SPI scenario runner",
-      "status": "todo",
+      "status": "progress",
       "branch": "feature/rust-next",
       "mr": null,
       "criteria": [
