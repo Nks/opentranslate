@@ -226,12 +226,10 @@ Native look (owner S22, S23, 2026-12-01; rule R18): both apps follow their platf
 | Linux | Documents | (none: today's reveal stub never fails visibly) | `translated file has no containing folder` (reveal failure text when the output path has no parent) | new native failure path for Show in folder; app text, not a core error |
 | Linux | History + Documents | back button `Translate`, name `Back to translate` | none; the header close control hides the window | screens are their own windows (macOS 34ca031 made the same call); GNOME closes windows, does not navigate back |
 | Linux | History | `No translation history yet` / `No results for "<q>"` as plain dimmed text | same strings as AdwStatusPage titles | native GNOME empty state; text unchanged |
-| Linux | History | `Clear All`, red ghost | same text, `flat` + `destructive-action` | GNOME destructive styling |
 | Linux | History + Documents | error text carries the preload prefix (`[history:list] ...`) | core message without a channel prefix | no IPC layer exists; same difference already recorded in MAP.md for the merged main window/Settings |
 | Linux | Documents | `Show in folder` calls Electron `showItemInFolder` | same button text; opens the containing folder via `gio::AppInfo::launch_default_for_uri` on the folder URI | the GTK/GIO equivalent at the GTK 4.6 floor |
 | Linux | Documents | reveal failures beyond "no output yet" not observable (Electron stub) | a launcher failure shows the error panel with category `Unknown error` and the launcher text | honest native failure path; core texts unchanged |
 | Linux | Documents | capability message + format badges inline | supported: same message + badges; unsupported: same message as an AdwStatusPage title | R18 native look; no text changed |
-| Linux | Main header | nav links `History`, `Documents`, `Settings` (routes) | same labels as header-bar buttons | same window decision as macOS; Settings also reachable when providers are configured |
 | macOS | Menu bar icon | `trayTemplate@2x.png` custom template image | SF Symbol `character.bubble`, label "OpenTranslate Desktop" | no asset pipeline in macos/; native symbol; today's tooltip text kept as the accessibility label |
 | macOS | Tray click | click/double-click → focus main window | click opens the menu | macOS menu bar items open their menu on click |
 | macOS | Close ask title | "Hide to tray or quit?" | "Hide to menu bar or quit?" | platform wording |
@@ -276,6 +274,8 @@ Flaky test (2026-12-01, my Mac gate on bcd0919): macos/OpenTranslateTests/Pendin
 Linux Settings tabs, final re-read (2026-12-01, MERGE): follow-up for the Linux polish pass: during a reset the reset dialog's title-bar close button is visible but does nothing (the close is refused); today's modal hides its close control while loading, so hide it (set_deletable(false) while resetting, restored after) for the same honest state.
 
 macOS Accessibility alert, final re-read (2026-12-01, MERGE): notes for the macOS polish pass: `nonisolated(unsafe)` on the `let defaults` in QuickTranslateSystemServices.swift (~105) is redundant; the prompt-store protocol changed from `@MainActor` to `Sendable` (fine, recorded).
+
+Linux polish, final re-read (2026-12-01, MERGE): follow-ups for a later polish round: the main window card footers ("26 characters" and the icons) sit flush with the card edge (inner margins cover the text only); `Reset Settings…` is indented relative to its group; the credentials clear test runs only under OPENTRANSLATE_SMOKE_DISPLAY.
 
 Flaky test (2026-12-01, my gate on b86126a): tests/unit/parity/oracle-bundle.test.ts "removes the boot userData directory on SIGTERM" failed once in the full `pnpm test` run (`SyntaxError: Unexpected end of JSON input` at tests/unit/parity/oracle-lines.ts:53 via oracle-bundle.test.ts:206: an empty stdout read), then passed 5 of 5 runs alone. Load-dependent: the test parses a line before the child wrote one. Fix later: wait for a complete line (or the data_dir side-channel line) before sending SIGTERM.
 
