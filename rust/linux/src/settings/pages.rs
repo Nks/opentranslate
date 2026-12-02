@@ -61,9 +61,11 @@ pub fn build_shortcuts_page(recorder: &RecorderModel) -> ShortcutsControls {
         page,
         read_only_label,
         save_error_label,
+        recorder_row,
         recorder_button,
         cancel_button,
         clear_button,
+        enable_row,
         enabled_switch,
     }
 }

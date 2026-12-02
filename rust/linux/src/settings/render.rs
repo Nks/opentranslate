@@ -68,6 +68,15 @@ fn render_shortcuts(widgets: &SettingsWidgets, snapshot: &ShortcutsSnapshot) {
         .clear_button
         .set_visible(snapshot.side_button == RecorderSide::Clear);
     controls.enabled_switch.set_active(snapshot.enabled);
+    if let Some(note) = snapshot.unavailable_reason.as_deref() {
+        controls.recorder_row.set_sensitive(false);
+        controls.enable_row.set_sensitive(false);
+        controls.recorder_row.set_subtitle(note);
+    } else {
+        controls.recorder_row.set_sensitive(true);
+        controls.enable_row.set_sensitive(true);
+        controls.recorder_row.set_subtitle(copy::RECORDER_HELP);
+    }
 }
 
 fn render_advanced(widgets: &SettingsWidgets, snapshot: &AdvancedSnapshot) {

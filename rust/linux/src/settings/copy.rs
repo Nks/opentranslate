@@ -49,6 +49,22 @@ pub const RECORDER_MISSING_MODIFIER: &str =
 pub const SHORTCUT_EMPTY: &str =
     "Shortcut can't be empty. Record a new shortcut or keep the current one.";
 
+#[must_use]
+pub fn chord_unavailable_session_note(session: &str) -> String {
+    if session == "unknown" {
+        return "Quick translate is unavailable in this session. The shortcut needs to observe keys on an X server, which is not available in this session."
+            .to_owned();
+    }
+    format!(
+        "Quick translate is unavailable in this {session} session. The shortcut needs to observe keys on an X server, which is not available in this session."
+    )
+}
+
+#[must_use]
+pub fn chord_unavailable_record_note() -> String {
+    "Quick translate is unavailable. This X server does not support the RECORD extension, which the shortcut needs to observe keys system wide.".to_owned()
+}
+
 pub const TIMEOUT_LABEL: &str = "Request timeout (ms)";
 pub const TIMEOUT_ACCESSIBLE: &str = "Request timeout";
 pub const RESET_GROUP: &str = "Reset";

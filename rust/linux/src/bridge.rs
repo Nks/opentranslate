@@ -21,6 +21,11 @@ impl AsyncBridge {
         })
     }
 
+    #[must_use]
+    pub fn runtime_handle(&self) -> tokio::runtime::Handle {
+        self.runtime.handle().clone()
+    }
+
     pub fn submit<R, F, C>(&self, work: F, on_main_thread: C)
     where
         R: Send + 'static,

@@ -16,10 +16,15 @@ pub struct ShortcutsSnapshot {
     pub controls_enabled: bool,
     pub read_only_note: Option<String>,
     pub save_error: Option<String>,
+    pub unavailable_reason: Option<String>,
 }
 
 #[must_use]
-pub fn shortcuts_snapshot(state: &SettingsState, recorder: &RecorderModel) -> ShortcutsSnapshot {
+pub fn shortcuts_snapshot(
+    state: &SettingsState,
+    recorder: &RecorderModel,
+    unavailable_reason: Option<&str>,
+) -> ShortcutsSnapshot {
     let side_button = if recorder.shows_cancel() {
         RecorderSide::Cancel
     } else if recorder.shows_clear() {
@@ -34,6 +39,7 @@ pub fn shortcuts_snapshot(state: &SettingsState, recorder: &RecorderModel) -> Sh
         controls_enabled: state.loaded,
         read_only_note: state.read_only_note.clone(),
         save_error: state.save_error.clone(),
+        unavailable_reason: unavailable_reason.map(str::to_owned),
     }
 }
 

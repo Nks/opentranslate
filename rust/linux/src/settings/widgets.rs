@@ -68,9 +68,11 @@ pub struct ShortcutsControls {
     pub page: PreferencesPage,
     pub read_only_label: Label,
     pub save_error_label: Label,
+    pub recorder_row: ActionRow,
     pub recorder_button: Button,
     pub cancel_button: Button,
     pub clear_button: Button,
+    pub enable_row: ActionRow,
     pub enabled_switch: gtk::Switch,
 }
 

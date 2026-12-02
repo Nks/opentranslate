@@ -2,7 +2,7 @@ mod about;
 mod advanced;
 mod build;
 mod controller;
-mod copy;
+pub(crate) mod copy;
 mod flow;
 mod flow_providers;
 mod flow_shortcuts;

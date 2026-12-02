@@ -79,11 +79,17 @@ pub struct SettingsWindow {
     pub(super) recorder_controller: RefCell<Option<gtk::EventControllerKey>>,
     pub(super) reset_dialog: RefCell<Option<gtk::MessageDialog>>,
     pub(super) reset_flow: RefCell<ResetFlow>,
+    pub(super) chord_unavailable: Option<String>,
 }
 
 impl SettingsWindow {
     #[must_use]
-    pub fn new(core: Arc<Core>, bridge: Rc<AsyncBridge>, main: Rc<TranslatorApp>) -> Rc<Self> {
+    pub fn new(
+        core: Arc<Core>,
+        bridge: Rc<AsyncBridge>,
+        main: Rc<TranslatorApp>,
+        chord_unavailable: Option<String>,
+    ) -> Rc<Self> {
         let port: Rc<dyn SettingsPort> = Rc::new(CorePort::new(core, bridge));
         let descriptors = port.providers_list();
         let recorder = RecorderModel::new(
@@ -110,6 +116,7 @@ impl SettingsWindow {
             recorder_controller: RefCell::new(None),
             reset_dialog: RefCell::new(None),
             reset_flow: RefCell::new(ResetFlow::default()),
+            chord_unavailable,
         })
     }
 
@@ -154,7 +161,7 @@ impl SettingsWindow {
             (
                 view::general_snapshot(&state),
                 view::providers_snapshot(&state),
-                shortcuts::shortcuts_snapshot(&state, &recorder),
+                shortcuts::shortcuts_snapshot(&state, &recorder, self.chord_unavailable.as_deref()),
                 advanced::advanced_snapshot(&state),
             )
         };

@@ -15,6 +15,7 @@ mod history;
 mod model;
 mod picker;
 mod provider;
+mod quick_translate;
 mod render;
 mod settings;
 mod shortcuts;

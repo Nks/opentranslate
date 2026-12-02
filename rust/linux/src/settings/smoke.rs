@@ -66,7 +66,7 @@ mod display_smoke {
                 run_steps(app, &log, &data_dir);
             });
         }
-        let _ignored = application.run();
+        let _ignored = application.run_with_args(&["opentranslate-linux-smoke"]);
         let problems = log.problems.take();
         let _ignored = std::fs::remove_dir_all(&data_dir);
         assert!(problems.is_empty(), "smoke problems: {problems:?}");
@@ -125,7 +125,7 @@ mod display_smoke {
         };
         let translator = TranslatorApp::new(Arc::clone(&core), Rc::clone(&bridge), app);
         translator.boot();
-        let settings = SettingsWindow::new(Arc::clone(&core), Rc::clone(&bridge), translator);
+        let settings = SettingsWindow::new(Arc::clone(&core), Rc::clone(&bridge), translator, None);
         settings.wire_signals();
         settings.show();
         settings
