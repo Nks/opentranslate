@@ -7,7 +7,10 @@ final class AccessibilityIdentifierTests: XCTestCase {
     private struct ElementProbe {
         let identifier: String
         let role: String?
+        let subrole: String?
         let label: String?
+        let depth: Int
+        let ancestors: String
     }
 
     private func hostedProbes(core: FakeCore) async -> [ElementProbe] {
@@ -41,7 +44,7 @@ final class AccessibilityIdentifierTests: XCTestCase {
         try? await Task.sleep(nanoseconds: 200_000_000)
         var probes: [ElementProbe] = []
         if let frameView = hosting.superview {
-            collectProbes(from: frameView, depth: 0, into: &probes)
+            collectProbes(from: frameView, depth: 0, ancestors: "", into: &probes)
         }
         NSApp.accessibilitySetValue(
             false,
@@ -68,31 +71,53 @@ final class AccessibilityIdentifierTests: XCTestCase {
     private func collectProbes(
         from element: Any,
         depth: Int,
+        ancestors: String,
         into probes: inout [ElementProbe]
     ) {
         guard depth < 40, let object = element as? NSObject else {
             return
         }
+        let role = stringAttribute(of: object, key: "accessibilityRole")
         if let identifier = stringAttribute(of: object, key: "accessibilityIdentifier"),
            !identifier.isEmpty {
             probes.append(
                 ElementProbe(
                     identifier: identifier,
-                    role: stringAttribute(of: object, key: "accessibilityRole"),
-                    label: stringAttribute(of: object, key: "accessibilityLabel")
+                    role: role,
+                    subrole: stringAttribute(of: object, key: "accessibilitySubrole"),
+                    label: stringAttribute(of: object, key: "accessibilityLabel"),
+                    depth: depth,
+                    ancestors: ancestors
                 )
             )
         }
+        let childAncestors = ancestors.isEmpty ? (role ?? "none") : "\(ancestors)>\(role ?? "none")"
         for child in children(of: object) {
-            collectProbes(from: child, depth: depth + 1, into: &probes)
+            collectProbes(
+                from: child,
+                depth: depth + 1,
+                ancestors: childAncestors,
+                into: &probes
+            )
+        }
+    }
+
+    private func printProbes(_ probes: [ElementProbe], identifier: String) {
+        for probe in probes where probe.identifier == identifier {
+            print(
+                "AXPROBE identifier=\(probe.identifier) role=\(probe.role ?? "nil") "
+                    + "subrole=\(probe.subrole ?? "nil") label=\(probe.label ?? "nil") "
+                    + "depth=\(probe.depth) ancestors=\(probe.ancestors)"
+            )
         }
     }
 
     func testSearchFieldCarriesIdentifierLabelAndTextRole() async {
         let probes = await hostedProbes(core: FakeCore())
+        printProbes(probes, identifier: "Search history")
         let searchProbes = probes.filter { probe in probe.identifier == "Search history" }
         let diagnosis = searchProbes.map { probe in
-            "\(probe.role ?? "nil")|\(probe.label ?? "nil")"
+            "\(probe.role ?? "nil")|\(probe.label ?? "nil")|\(probe.ancestors)"
         }
         XCTAssertEqual(
             searchProbes.count,
@@ -113,6 +138,7 @@ final class AccessibilityIdentifierTests: XCTestCase {
 
     func testEmptyStateIdentifierStaysOnItsOwnElement() async {
         let probes = await hostedProbes(core: FakeCore())
+        printProbes(probes, identifier: "History empty")
         XCTAssertTrue(
             probes.contains { probe in probe.identifier == "History empty" },
             "History empty identifier not found in the tree"
@@ -123,6 +149,7 @@ final class AccessibilityIdentifierTests: XCTestCase {
         let core = FakeCore()
         core.historyOps.listError = makeCoreError(message: "History store is unavailable.")
         let probes = await hostedProbes(core: core)
+        printProbes(probes, identifier: "History error")
         XCTAssertTrue(
             probes.contains { probe in probe.identifier == "History error" },
             "History error identifier not found in the tree"
@@ -133,16 +160,30 @@ final class AccessibilityIdentifierTests: XCTestCase {
         let core = FakeCore()
         core.historyOps.entries = [makeHistoryEntry()]
         let probes = await hostedProbes(core: core)
+        printProbes(probes, identifier: "Clear all history")
+        printProbes(probes, identifier: "Search history")
         let clearProbes = probes.filter { probe in probe.identifier == "Clear all history" }
+        let clearDiagnosis = clearProbes.map { probe in
+            "\(probe.role ?? "nil")|\(probe.label ?? "nil")|\(probe.ancestors)"
+        }
+        let clearButtons = clearProbes.filter { probe in
+            probe.role == NSAccessibility.Role.button.rawValue
+        }
         XCTAssertEqual(
-            clearProbes.count,
+            clearButtons.count,
             1,
-            "expected exactly one Clear all history element"
+            "expected exactly one Clear all history button, got \(clearDiagnosis)"
         )
         XCTAssertEqual(
-            clearProbes.first?.role,
-            NSAccessibility.Role.button.rawValue,
-            "Clear all history identifier is not on a button"
+            clearButtons.first?.label,
+            "Clear all history",
+            "Clear all history button lacks its accessible name: \(clearDiagnosis)"
+        )
+        XCTAssertFalse(
+            clearProbes.contains { probe in
+                !probe.ancestors.contains("AXToolbar")
+            },
+            "Clear all history identifier found outside the toolbar: \(clearDiagnosis)"
         )
         XCTAssertFalse(
             probes.contains { probe in
