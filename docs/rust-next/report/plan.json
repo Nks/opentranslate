@@ -117,6 +117,7 @@
     "K2",
     "L9",
     "S5",
+    "L10",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -809,7 +810,7 @@
       "title": "Linux: combo row and dialog names, reset toast",
       "status": "progress",
       "branch": "feature/rust-next",
-      "mr": null,
+      "mr": "https://github.com/Nks/opentranslate/commit/c82c5e4f722a35ee56fa1edd595c65dd977e9ef8",
       "criteria": [
         1,
         1
