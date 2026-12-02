@@ -103,6 +103,7 @@
     "M7",
     "S1",
     "CI1",
+    "L5",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -711,9 +712,9 @@
       "title": "Linux: polish pass (GNOME HIG), screenshots",
       "status": "progress",
       "branch": "feature/rust-next",
-      "mr": null,
+      "mr": "https://github.com/Nks/opentranslate/commit/8d8961f767a9c27adbd2a06c33463e683f6cf3ea",
       "criteria": [
-        0,
+        1,
         1
       ]
     },
