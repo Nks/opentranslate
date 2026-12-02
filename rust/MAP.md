@@ -311,6 +311,8 @@ Linux accessible-name fix, final read (2026-12-02, MERGE): follow-up: smoke_bus.
 
 Flaky in CI (2026-12-02): Electron scenario baseline documents-01 step 1 (press) timed out once in run 46899164984 (Electron unchanged in that push) and passed in the next run 46900140744.
 
+Linux runner history and settings slice, final read (2026-12-02, MERGE): follow-up: configure_provider (rust/scenario-linux/src/exec.rs) applies a settings patch through a full Core (opening the scenario's history database) while the app may still be running, then restarts it; stop the app first, patch, then start it.
+
 Settings store candidates (worker report, 2026-11-30; to triage once the store merges):
 
 1. `electron/main/pick-file.ts:61` - `ENOENT` maps to `permission-denied`; a missing file is reported as a permission problem.
