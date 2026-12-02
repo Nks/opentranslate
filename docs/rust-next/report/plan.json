@@ -803,6 +803,18 @@
       ]
     },
     {
+      "id": "L10",
+      "ticket": "RN-28",
+      "title": "Linux: combo row and dialog names, reset toast",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "mr": null,
+      "criteria": [
+        1,
+        1
+      ]
+    },
+    {
       "id": "K1",
       "ticket": "RN-32",
       "title": "Linux: deb package on Ubuntu 22.04",
