@@ -114,7 +114,7 @@ footer { padding: 8px 20px 32px; }
 <header class="top"><div class="wrap top-row"><div>
 <p class="eyebrow">Rust core, Swift macOS app, GTK4 Linux app - proven against the Electron app</p>
 <h1>OpenTranslate rust-next</h1>
-<p class="muted">Updated Wed 02 Dec 2026, 04:39 EST. Tracker and merge requests read <span class="">Wed 02 Dec 03:57</span>.</p></div>
+<p class="muted">Updated Wed 02 Dec 2026, 04:41 EST. Tracker and merge requests read <span class="">Wed 02 Dec 03:57</span>.</p></div>
 <button type="button" id="theme" class="theme-btn">Theme: auto</button></div></header>
 <main class="wrap">
 <section class="card" id="questions">
@@ -134,22 +134,22 @@ footer { padding: 8px 20px 32px; }
 </section>
 <section class="tiles" aria-label="Key figures">
 <div class="tile hero"><p class="tile-value">65%</p><p class="tile-label">built, weighted by estimate</p></div>
-<div class="tile"><p class="tile-value">86 / 114</p><p class="tile-label">tasks merged</p></div>
-<div class="tile"><p class="tile-value">0</p><p class="tile-label">open tasks partly built</p></div>
-<div class="tile"><p class="tile-value">0</p><p class="tile-label">in review or in progress</p></div>
+<div class="tile"><p class="tile-value">86 / 116</p><p class="tile-label">tasks merged</p></div>
+<div class="tile"><p class="tile-value">1</p><p class="tile-label">open tasks partly built</p></div>
+<div class="tile"><p class="tile-value">2</p><p class="tile-label">in review or in progress</p></div>
 <div class="tile"><p class="tile-value">254 h</p><p class="tile-label">estimated in total</p></div>
 </section>
 <section class="card" id="completion">
 <h2>Completion</h2>
-<div class="bar" role="img" aria-label="65% merged, 0% built, not merged yet, 0% in review, 0% in progress, 35% to do"><span class="seg done" style="width:64.57%" title="Merged: 86 tasks, 65% of the estimate"></span></div>
+<div class="bar" role="img" aria-label="63% merged, 2% built, not merged yet, 0% in review, 1% in progress, 34% to do"><span class="seg done" style="width:63.13%" title="Merged: 86 tasks, 63% of the estimate"></span><span class="seg built" style="width:1.57%" title="Built, not merged yet: 1 tasks, 2% of the estimate"></span><span class="seg progress" style="width:0.98%" title="In progress: 2 tasks, 1% of the estimate"></span></div>
 <ul class="legend">
-<li><span class="key done"></span>Merged <strong>65%</strong> <span class="muted">(86 tasks)</span></li>
-<li><span class="key built"></span>Built, not merged yet <strong>0%</strong> <span class="muted">(0 tasks)</span></li>
+<li><span class="key done"></span>Merged <strong>63%</strong> <span class="muted">(86 tasks)</span></li>
+<li><span class="key built"></span>Built, not merged yet <strong>2%</strong> <span class="muted">(1 task)</span></li>
 <li><span class="key review"></span>In review <strong>0%</strong> <span class="muted">(0 tasks)</span></li>
-<li><span class="key progress"></span>In progress <strong>0%</strong> <span class="muted">(0 tasks)</span></li>
-<li><span class="key todo"></span>To do <strong>35%</strong> <span class="muted">(28 tasks)</span></li>
+<li><span class="key progress"></span>In progress <strong>1%</strong> <span class="muted">(2 tasks)</span></li>
+<li><span class="key todo"></span>To do <strong>34%</strong> <span class="muted">(28 tasks)</span></li>
 </ul>
-<p class="muted small">Across 114 tasks; dropped tasks are left out. Weighted by estimate: a merged task counts in full, an open one by the share of its acceptance criteria verified met.</p>
+<p class="muted small">Across 116 tasks; dropped tasks are left out. Weighted by estimate: a merged task counts in full, an open one by the share of its acceptance criteria verified met.</p>
 </section>
 <section class="card" id="where">
 <h2>Where we are</h2>
@@ -225,7 +225,7 @@ footer { padding: 8px 20px 32px; }
 <tr><td>Wave 1 - proof infrastructure (now)</td><td>23</td><td>28</td><td><span class="mini" title="85% of the hours built"><span style="width:85.03%"></span></span>85%</td></tr>
 <tr><td>Wave 2 - core (now)</td><td>32</td><td>70</td><td><span class="mini" title="62% of the hours built"><span style="width:62.33%"></span></span>62%</td></tr>
 <tr><td>Wave 3 - macOS app</td><td>21</td><td>54</td><td><span class="mini" title="59% of the hours built"><span style="width:59.07%"></span></span>59%</td></tr>
-<tr><td>Wave 4 - Linux app</td><td>13</td><td>46</td><td><span class="mini" title="62% of the hours built"><span style="width:62.32%"></span></span>62%</td></tr>
+<tr><td>Wave 4 - Linux app</td><td>15</td><td>46</td><td><span class="mini" title="63% of the hours built"><span style="width:63.04%"></span></span>63%</td></tr>
 <tr><td>Wave 5 - parity and cutover</td><td>7</td><td>28</td><td><span class="mini" title="29% of the hours built"><span style="width:28.57%"></span></span>29%</td></tr>
 </tbody>
 </table></div>
@@ -354,7 +354,7 @@ footer { padding: 8px 20px 32px; }
 </tbody>
 </table></div>
 </details>
-<details><summary>Wave 4 - Linux app <span class="muted">(13)</span></summary>
+<details><summary>Wave 4 - Linux app <span class="muted">(15)</span></summary>
 <div class="table-scroll"><table>
 <thead><tr><th scope="col">Task</th><th scope="col">Ticket</th><th scope="col">What</th><th scope="col">MR</th><th scope="col">Status</th><th scope="col">Estimate</th><th scope="col">After</th></tr></thead>
 <tbody>
@@ -364,13 +364,15 @@ footer { padding: 8px 20px 32px; }
 <tr><td class="tid">L4</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-27">RN-27</a></td><td>Linux: Settings Shortcuts, Advanced and About pages</td><td><a href="https://github.com/Nks/opentranslate/commit/2e34f33ac40a264428fe30d4c4c90a273798c4ad">!2e34f33ac40a264428fe30d4c4c90a273798c4ad</a></td><td><span class="pill done">merged</span></td><td>2h</td><td class="mono">-</td></tr>
 <tr><td class="tid">L5</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-27">RN-27</a></td><td>Linux: polish pass (GNOME HIG), screenshots</td><td><a href="https://github.com/Nks/opentranslate/commit/8d8961f767a9c27adbd2a06c33463e683f6cf3ea">!8d8961f767a9c27adbd2a06c33463e683f6cf3ea</a></td><td><span class="pill done">merged</span></td><td>2h</td><td class="mono">-</td></tr>
 <tr><td class="tid">L6</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-27">RN-27</a></td><td>Linux: debounce timer crash fix (found by the scenario runner)</td><td><a href="https://github.com/Nks/opentranslate/commit/2a6a6b14344b16e576bacfa4edeb725ab94638e4">!2a6a6b14344b16e576bacfa4edeb725ab94638e4</a></td><td><span class="pill done">merged</span></td><td>2h</td><td class="mono">-</td></tr>
-<tr><td class="tid">L7</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-28">RN-28</a></td><td>Linux: quick translate (X11 chord, clipboard, main-window hand-off)</td><td><a href="https://github.com/Nks/opentranslate/commit/089959b11553f567e371fd76dd35db324845e00c">!089959b11553f567e371fd76dd35db324845e00c</a></td><td><span class="pill done">merged</span></td><td>6h</td><td class="mono">-</td></tr>
-<tr><td class="tid">S3</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-29">RN-29</a></td><td>Layer 3: Linux AT-SPI scenario runner</td><td><a href="https://github.com/Nks/opentranslate/commit/e72fab1697de866014be8939b6aa6f5297760c8b">!e72fab1697de866014be8939b6aa6f5297760c8b</a></td><td><span class="pill done">merged</span></td><td>3.3h</td><td class="mono">-</td></tr>
-<tr><td class="tid">S4</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-29">RN-29</a></td><td>Layer 3: Linux runner slice 2 (main-28, recorded differences)</td><td><a href="https://github.com/Nks/opentranslate/commit/dabfa51f1fd6b74f23b4401a94e6fa783f03c6cd">!dabfa51f1fd6b74f23b4401a94e6fa783f03c6cd</a></td><td><span class="pill done">merged</span></td><td>3.3h</td><td class="mono">-</td></tr>
+<tr><td class="tid">L7</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-28">RN-28</a></td><td>Linux: quick translate (X11 chord, clipboard, main-window hand-off)</td><td><a href="https://github.com/Nks/opentranslate/commit/089959b11553f567e371fd76dd35db324845e00c">!089959b11553f567e371fd76dd35db324845e00c</a></td><td><span class="pill done">merged</span></td><td>4h</td><td class="mono">-</td></tr>
+<tr><td class="tid">L8</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-28">RN-28</a></td><td>Linux: tray and main-window close behavior</td><td><span class="mono muted">feature/rust-next</span></td><td><span class="pill progress">in progress</span></td><td>4h</td><td class="mono">-</td></tr>
+<tr><td class="tid">S3</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-29">RN-29</a></td><td>Layer 3: Linux AT-SPI scenario runner</td><td><a href="https://github.com/Nks/opentranslate/commit/e72fab1697de866014be8939b6aa6f5297760c8b">!e72fab1697de866014be8939b6aa6f5297760c8b</a></td><td><span class="pill done">merged</span></td><td>2.5h</td><td class="mono">-</td></tr>
+<tr><td class="tid">S4</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-29">RN-29</a></td><td>Layer 3: Linux runner slice 2 (main-28, recorded differences)</td><td><a href="https://github.com/Nks/opentranslate/commit/dabfa51f1fd6b74f23b4401a94e6fa783f03c6cd">!dabfa51f1fd6b74f23b4401a94e6fa783f03c6cd</a></td><td><span class="pill done">merged</span></td><td>2.5h</td><td class="mono">-</td></tr>
+<tr><td class="tid">S5</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-29">RN-29</a></td><td>Layer 3: Linux runner slice 3 (history and settings groups)</td><td><span class="mono muted">feature/rust-next</span></td><td><span class="pill progress">in progress</span></td><td>2.5h</td><td class="mono">-</td></tr>
 <tr><td class="tid">RN-26</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-26">RN-26</a></td><td>Linux: main window</td><td><span class="muted">-</span></td><td><span class="pill todo">to do</span></td><td>6h</td><td class="mono">-</td></tr>
 <tr><td class="tid">RN-27</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-27">RN-27</a></td><td>Linux: history, settings, documents</td><td><span class="muted">-</span></td><td><span class="pill todo">to do</span></td><td>2h</td><td class="mono">-</td></tr>
-<tr><td class="tid">RN-28</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-28">RN-28</a></td><td>Linux: overlay, shortcut, tray</td><td><span class="muted">-</span></td><td><span class="pill todo">to do</span></td><td>6h</td><td class="mono">-</td></tr>
-<tr><td class="tid">RN-29</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-29">RN-29</a></td><td>Linux: AT-SPI scenarios</td><td><span class="muted">-</span></td><td><span class="pill todo">to do</span></td><td>3.3h</td><td class="mono">-</td></tr>
+<tr><td class="tid">RN-28</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-28">RN-28</a></td><td>Linux: overlay, shortcut, tray</td><td><span class="muted">-</span></td><td><span class="pill todo">to do</span></td><td>4h</td><td class="mono">-</td></tr>
+<tr><td class="tid">RN-29</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-29">RN-29</a></td><td>Linux: AT-SPI scenarios</td><td><span class="muted">-</span></td><td><span class="pill todo">to do</span></td><td>2.5h</td><td class="mono">-</td></tr>
 </tbody>
 </table></div>
 </details>

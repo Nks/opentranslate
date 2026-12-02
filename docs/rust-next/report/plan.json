@@ -774,6 +774,18 @@
       ]
     },
     {
+      "id": "L8",
+      "ticket": "RN-28",
+      "title": "Linux: tray and main-window close behavior",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "mr": null,
+      "criteria": [
+        1,
+        1
+      ]
+    },
+    {
       "id": "S1",
       "ticket": "RN-30",
       "title": "Layer 3: Electron scenario runner and baseline",
@@ -828,6 +840,18 @@
       "status": "progress",
       "branch": "feature/rust-next",
       "mr": "https://github.com/Nks/opentranslate/commit/dabfa51f1fd6b74f23b4401a94e6fa783f03c6cd",
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "S5",
+      "ticket": "RN-29",
+      "title": "Layer 3: Linux runner slice 3 (history and settings groups)",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "mr": null,
       "criteria": [
         0,
         1
