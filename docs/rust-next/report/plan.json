@@ -708,6 +708,18 @@
       ]
     },
     {
+      "id": "M10",
+      "ticket": "RN-23",
+      "title": "macOS: CI fix for the toolbar identifier test on macos-15",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "mr": null,
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
       "id": "L5",
       "ticket": "RN-27",
       "title": "Linux: polish pass (GNOME HIG), screenshots",
