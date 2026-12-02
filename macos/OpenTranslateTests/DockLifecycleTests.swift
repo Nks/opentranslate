@@ -14,7 +14,7 @@ final class DockLifecycleTests: XCTestCase {
         let core = FakeCore()
         core.quickTranslate.closeDecisionValue = .hide
         let trayVisibility = TrayVisibility()
-        trayVisibility.visible = true
+        trayVisibility.setVisible(true)
         let coordinator = MainWindowCloseCoordinator(
             core: core,
             trayVisibility: trayVisibility,

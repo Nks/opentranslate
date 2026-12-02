@@ -68,7 +68,7 @@ struct OpenTranslateApp: App {
         MenuBarExtra(
             "OpenTranslate Desktop",
             systemImage: "character.bubble",
-            isInserted: trayInsertion
+            isInserted: trayVisibility.insertionBinding
         ) {
             TrayMenuContent(controller: menuController)
         }
@@ -90,13 +90,6 @@ struct OpenTranslateApp: App {
         }
     }
 
-    private var trayInsertion: Binding<Bool> {
-        Binding(
-            get: { trayVisibility.visible },
-            set: { trayVisibility.visible = $0 }
-        )
-    }
-
     private func start() async {
         guard viewModel == nil, startupFailure == nil else {
             return
@@ -108,7 +101,7 @@ struct OpenTranslateApp: App {
             session = madeSession
             let madeMain = MainViewModel(session: madeSession)
             let startupSnapshot = try? await madeHost.core.settingsGet()
-            trayVisibility.visible = startupSnapshot?.app.showTray ?? true
+            trayVisibility.setVisible(startupSnapshot?.app.showTray ?? true)
             let startupShortcuts = startupSnapshot?.app.shortcuts
                 ?? SettingsSliceJSON.defaultAppSettings().shortcuts
             let madeController = QuickTranslateController(
@@ -141,7 +134,7 @@ struct OpenTranslateApp: App {
                 madeController?.applyFromSettings(accelerator: accelerator, enabled: enabled)
             }
             madeHost.events.onTrayVisibilityChange = { [weak trayVisibility] visible in
-                trayVisibility?.visible = visible
+                trayVisibility?.setVisible(visible)
             }
             documentsViewModel = DocumentsViewModel(
                 session: madeSession,

@@ -50,7 +50,7 @@ final class MainWindowCloseCoordinatorTests: XCTestCase {
         let core = FakeCore()
         core.quickTranslate.closeDecisionValue = decision
         let trayVisibility = TrayVisibility()
-        trayVisibility.visible = trayVisible
+        trayVisibility.setVisible(trayVisible)
         let hider = StubWindowHider()
         let alerts = StubCloseChoicePresenter()
         let persister = StubCloseBehaviorPersister()
@@ -98,7 +98,7 @@ final class MainWindowCloseCoordinatorTests: XCTestCase {
             makeSetup(decision: .ask, trayVisible: false)
         coordinator.markQuitting()
         XCTAssertTrue(coordinator.decideClose())
-        trayVisibility.visible = true
+        trayVisibility.setVisible(true)
         coordinator.markQuitting()
         XCTAssertTrue(coordinator.decideClose())
         XCTAssertEqual(core.quickTranslate.windowCloseQueries, [
@@ -168,7 +168,7 @@ final class MainWindowCloseCoordinatorTests: XCTestCase {
             session: ProviderSessionModel(core: core)
         )
         let trayVisibility = TrayVisibility()
-        trayVisibility.visible = true
+        trayVisibility.setVisible(true)
         let hider = StubWindowHider()
         let alerts = StubCloseChoicePresenter()
         let terminator = StubTerminator()

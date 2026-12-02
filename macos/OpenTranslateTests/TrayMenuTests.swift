@@ -122,7 +122,7 @@ final class TrayMenuTests: XCTestCase {
         let sink = CoreEventsSink(recorder: recorder)
         let visibility = TrayVisibility()
         sink.onTrayVisibilityChange = { [weak visibility] visible in
-            visibility?.visible = visible
+            visibility?.setVisible(visible)
         }
         sink.applyTray(showTray: true)
         await waitForPendingWork(nanoseconds: 60_000_000)
