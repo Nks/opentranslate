@@ -841,6 +841,17 @@
       ]
     },
     {
+      "id": "L13",
+      "ticket": "RN-28",
+      "title": "Linux: names on labels, boxes and status groups reach AT-SPI (documents findings A1, A2)",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
       "id": "K1",
       "ticket": "RN-32",
       "title": "Linux: deb package on Ubuntu 22.04",
