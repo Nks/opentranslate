@@ -161,6 +161,7 @@ Worktrees: `.worktrees/rn-<slug>` (self-ignoring `.worktrees/.gitignore`), all a
 - macOS defaults until told otherwise: ad-hoc signing as today, no notarization (RN-32); UI test builds use a file-backed fake vault, never the real Keychain.
 
 ## Slips
+- 2026-12-02 00:51: homelab free space fell to 126 GB (rule: keep 100 GB) because I removed local worktrees at the L6 merge but left its homelab lanes (rn-gtkdebounce, gate-merge-gtkdebounce, 22 GB each) and the superseded rn-scenlinux lane (25 GB). Removed them; 193 GB free. Fix: every merge also removes the task's homelab worker and gate lanes the same turn; rn-scenel stays (its .electron-runtime is borrowed).
 - 2026-12-02: the round-2 briefs for qw-rn-scenlinux2 (and qw-rn-gtkdebounce, qw-rn-macaxci) kept the template's opening "Your job" line from round 1 ("first slice", "polish pass"); section 5 carries the real task. Cause: only section 5 was replaced. Fix: replace the opening job line with section 5 on every template reuse.
 - 2026-12-02: the S3 review brief cited MEMORY rules R8/R9 for "no network" and "no real Secret Service"; those are brief rules, R8/R9 are flow and data. Cause: rule numbers written from memory. Fix: quote rule text, or grep MEMORY.md for the number before citing it.
 - 21:51 2026-12-01: I pushed the CI path tweak and told the owner the run "only re-checks the green state" without watching it; run 46793930581 failed on the macOS job (a timing-dependent test). Standing fix: every push that starts a CI run gets a watcher, and a run is reported only from its result.
