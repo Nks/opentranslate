@@ -102,6 +102,7 @@
     "M8",
     "M7",
     "S1",
+    "CI1",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -734,9 +735,9 @@
       "title": "CI: GitHub Actions workflow for the rewrite",
       "status": "progress",
       "branch": "feature/rust-next",
-      "mr": null,
+      "mr": "https://github.com/Nks/opentranslate/commit/4328618592769329c69718f948a9e623ef9a82f2",
       "criteria": [
-        0,
+        1,
         1
       ]
     },
