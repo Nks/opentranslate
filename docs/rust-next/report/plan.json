@@ -119,6 +119,7 @@
     "S5",
     "L10",
     "L11",
+    "L12",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -838,7 +839,8 @@
       "criteria": [
         0,
         1
-      ]
+      ],
+      "mr": "https://github.com/Nks/opentranslate/commit/0aa9c234b69cdc2db45863ec0b63b344d5b8c1e7"
     },
     {
       "id": "L13",
