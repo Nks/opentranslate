@@ -1,0 +1,14 @@
+[package]
+name = "opentranslate-scenario-linux"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+opentranslate-core = { path = "../app" }
+atspi = { version = "0.30", features = ["zbus"] }
+serde_json = { version = "1.0.154", features = ["float_roundtrip", "preserve_order"] }
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "time", "process", "signal", "io-util", "macros"] }
+
+[lints]
+workspace = true

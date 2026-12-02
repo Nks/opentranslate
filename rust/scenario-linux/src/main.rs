@@ -1,0 +1,182 @@
+mod actionable;
+mod appctl;
+mod binding;
+mod coreconfig;
+mod delegation;
+mod events;
+mod exec;
+mod fake;
+mod gating;
+mod keyboard;
+mod node;
+mod procctl;
+mod results;
+mod run;
+mod rundir;
+mod scenario;
+mod scenario_load;
+#[cfg(test)]
+mod scenario_tests;
+mod spec;
+mod step_load;
+mod supervise;
+mod teardown;
+mod timeouts;
+mod tree;
+mod tree_walk;
+mod verbs;
+mod verbs_select;
+
+use std::path::PathBuf;
+
+use tokio::runtime::Builder;
+
+use crate::results::{default_results_path, run_id_from_env};
+use crate::run::RunOptions;
+
+pub struct Args {
+    pub command: String,
+    pub flags: Vec<(String, String)>,
+    pub rest: Vec<String>,
+}
+
+fn parse_args() -> Args {
+    let mut argv = std::env::args().skip(1);
+    let command = argv.next().unwrap_or_default();
+    let mut flags = Vec::new();
+    let mut rest = Vec::new();
+    while let Some(arg) = argv.next() {
+        if let Some(name) = arg.strip_prefix("--") {
+            let value = argv.next().unwrap_or_default();
+            flags.push((name.to_owned(), value));
+        } else {
+            rest.push(arg);
+        }
+    }
+    Args {
+        command,
+        flags,
+        rest,
+    }
+}
+
+fn flag(flags: &[(String, String)], name: &str) -> Option<String> {
+    flags
+        .iter()
+        .find(|(key, _)| key == name)
+        .map(|(_, value)| value.clone())
+}
+
+fn main() -> std::process::ExitCode {
+    let args = parse_args();
+    let runtime = match Builder::new_multi_thread().enable_all().build() {
+        Ok(runtime) => runtime,
+        Err(error) => {
+            eprintln!("scenario-linux: runtime setup failed: {error}");
+            return std::process::ExitCode::FAILURE;
+        }
+    };
+    match args.command.as_str() {
+        "run" => match runtime.block_on(main_run(args)) {
+            Ok(()) => std::process::ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("scenario-linux: {error}");
+                std::process::ExitCode::FAILURE
+            }
+        },
+        "supervise" => match runtime.block_on(main_supervise(args)) {
+            Ok(()) => std::process::ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("scenario-linux supervisor: {error}");
+                std::process::ExitCode::FAILURE
+            }
+        },
+        other => {
+            eprintln!(
+                "usage: opentranslate-scenario-linux run --root <dir> [--group main] [--include a,b] [--app <bin>] | supervise --spec <file> [--watch <pid>]"
+            );
+            let _ = other;
+            std::process::ExitCode::FAILURE
+        }
+    }
+}
+
+async fn main_run(args: Args) -> Result<(), String> {
+    let root = PathBuf::from(
+        flag(&args.flags, "root").ok_or_else(|| "run needs --root <repo directory>".to_owned())?,
+    );
+    let group = flag(&args.flags, "group").unwrap_or_else(|| "main".to_owned());
+    let include = flag(&args.flags, "include").map_or_default(|value| {
+        value
+            .split(',')
+            .filter(|entry| !entry.is_empty())
+            .map(str::to_owned)
+            .collect::<Vec<String>>()
+    });
+    let group_file = flag(&args.flags, "scenario-file").map_or_else(
+        || {
+            root.join("tests/parity/scenarios")
+                .join(format!("{group}.json"))
+        },
+        PathBuf::from,
+    );
+    let options = RunOptions {
+        group_file,
+        include,
+        app_bin: flag(&args.flags, "app").map_or_else(
+            || root.join("rust/target/release/opentranslate-linux"),
+            PathBuf::from,
+        ),
+        node_binary: flag(&args.flags, "node").unwrap_or_else(|| "node".to_owned()),
+        server_file: root.join("tests/parity/fake-provider/server.ts"),
+        bindings_file: root
+            .join("tests/parity/scenario-runner/bindings")
+            .join("linux.json"),
+        results_path: resolve_results_path(&args.flags, &root),
+        dbus_binary: flag(&args.flags, "dbus").unwrap_or_else(|| "dbus-run-session".to_owned()),
+        dump_steps: flag(&args.flags, "dump-steps").is_some_and(|value| value == "true"),
+    };
+    run::run(options).await
+}
+
+fn resolve_results_path(flags: &[(String, String)], root: &std::path::Path) -> PathBuf {
+    if let Some(explicit) = flag(flags, "results") {
+        return PathBuf::from(explicit);
+    }
+    if let Some(explicit) = std::env::var("SCENARIO_RESULTS_FILE")
+        .ok()
+        .filter(|value| !value.is_empty())
+    {
+        return PathBuf::from(explicit);
+    }
+    let run_id = flag(flags, "run-id")
+        .or_else(|| std::env::var("SCENARIO_RUN_ID").ok())
+        .filter(|value| !value.is_empty());
+    default_results_path(root, &run_id_from_env(run_id, results::now_ms()))
+}
+
+async fn main_supervise(args: Args) -> Result<(), String> {
+    let spec = if let Some(path) = flag(&args.flags, "spec") {
+        path
+    } else {
+        args.rest
+            .first()
+            .cloned()
+            .ok_or_else(|| "supervise needs --spec <file>".to_owned())?
+    };
+    let watch = flag(&args.flags, "watch")
+        .filter(|value| !value.is_empty())
+        .map(|value| {
+            value
+                .parse::<u32>()
+                .map_err(|error| format!("supervise: bad --watch {value}: {error}"))
+        })
+        .transpose()?;
+    let sweeps: Vec<u32> = args
+        .flags
+        .iter()
+        .filter(|(key, _)| key == "sweep")
+        .filter_map(|(_, value)| value.parse::<u32>().ok())
+        .collect();
+    supervise::supervise(&spec, watch, sweeps).await
+}

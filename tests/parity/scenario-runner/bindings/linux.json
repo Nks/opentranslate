@@ -1,0 +1,61 @@
+{
+  "targets": {
+    "combobox|Translation provider": {
+      "role": "toggle button",
+      "name": "Translation provider"
+    },
+    "combobox|Source language": {
+      "role": "toggle button",
+      "name": "Source language"
+    },
+    "combobox|Target language": {
+      "role": "toggle button",
+      "name": "Target language"
+    },
+    "textbox|Source text": {
+      "role": "text",
+      "name": "Source text"
+    },
+    "textbox|Translated text": {
+      "role": "text",
+      "name": "Translated text"
+    },
+    "textbox|Search languages...": {
+      "role": "text",
+      "name": ""
+    },
+    "button|Open provider settings": {
+      "role": "button",
+      "name": "Open Settings"
+    },
+    "button|Reopen in editor": {
+      "role": "button",
+      "name": "Open"
+    },
+    "button|Dismiss error": {
+      "role": "button",
+      "name": "Dismiss"
+    },
+    "button|Retry translation": {
+      "role": "button",
+      "name": "Retry"
+    },
+    "button|Show error details": {
+      "role": "button",
+      "name": "Show details"
+    },
+    "button|Hide error details": {
+      "role": "button",
+      "name": "Hide details"
+    },
+    "button|Copy error detail": {
+      "role": "button",
+      "name": "Copy"
+    },
+    "heading|Configure a provider to start translating": {
+      "role": "label",
+      "name": "Configure a provider to start translating"
+    }
+  },
+  "texts": {}
+}
