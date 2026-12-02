@@ -31,10 +31,10 @@ install_if_changed() {
 (
   cd "$RUST_DIR"
   if [[ "$MODE" == "test-vault" ]]; then
-    cargo build --release -p opentranslate-ffi --lib --target "$TARGET_TRIPLE" \
+    cargo build --release --locked -p opentranslate-ffi --lib --target "$TARGET_TRIPLE" \
       --features test-vault
   else
-    cargo build --release -p opentranslate-ffi --lib --target "$TARGET_TRIPLE"
+    cargo build --release --locked -p opentranslate-ffi --lib --target "$TARGET_TRIPLE"
   fi
 )
 
@@ -50,7 +50,7 @@ mkdir -p "$GEN_TMP"
 
 (
   cd "$RUST_DIR"
-  cargo run --release -p opentranslate-ffi --bin uniffi-bindgen -- generate \
+  cargo run --release --locked -p opentranslate-ffi --bin uniffi-bindgen -- generate \
     --library "$DESTINED_LIB" --language swift --out-dir "$GEN_TMP"
 )
 
