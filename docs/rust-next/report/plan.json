@@ -97,6 +97,7 @@
     "M6",
     "L3",
     "H7",
+    "F6",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -658,9 +659,9 @@
       "title": "UniFFI: write-block message, document join error",
       "status": "progress",
       "branch": "feature/rust-next",
-      "mr": null,
+      "mr": "https://github.com/Nks/opentranslate/commit/759f42148d918421f834116382e09555ecafc9f2",
       "criteria": [
-        0,
+        1,
         1
       ]
     },
