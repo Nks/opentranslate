@@ -24,7 +24,7 @@ mod display_smoke {
             .unwrap_or_default()
             .as_nanos();
         std::path::PathBuf::from(format!(
-            "/tmp/translator-rn-gtkhistdocs-smoke-history-{}-{nanos}",
+            "/tmp/translator-smoke-history-{}-{nanos}",
             std::process::id()
         ))
     }
@@ -51,7 +51,7 @@ mod display_smoke {
         let data_dir = smoke_data_dir();
         let log = Rc::new(SmokeLog::default());
         let application = libadwaita::Application::new(
-            Some("com.opentranslate.desktop.smoke.translator.rn.gtkhistdocs.history"),
+            Some("com.opentranslate.desktop.smoke.history"),
             gtk::gio::ApplicationFlags::NON_UNIQUE,
         );
         {

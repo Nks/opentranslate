@@ -29,7 +29,9 @@ mod reset_smoke;
 #[cfg(test)]
 mod smoke;
 #[cfg(test)]
-mod smoke_endpoint;
+pub(crate) mod smoke_endpoint;
+#[cfg(test)]
+mod smoke_field_visibility;
 #[cfg(test)]
 mod smoke_names;
 #[cfg(test)]

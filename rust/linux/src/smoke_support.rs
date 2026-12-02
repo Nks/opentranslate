@@ -43,7 +43,7 @@ pub(crate) fn smoke_data_dir(tag: &str) -> PathBuf {
         .unwrap_or_default()
         .as_nanos();
     PathBuf::from(format!(
-        "/tmp/translator-rn-gtkfind4-{tag}-smoke-{}-{nanos}",
+        "/tmp/translator-smoke-{tag}-{}-{nanos}",
         std::process::id()
     ))
 }
@@ -84,6 +84,34 @@ pub(crate) fn history_count(core: &Core) -> Option<usize> {
     core.history_list(&HistoryListRequest::default())
         .ok()
         .map(|entries| entries.len())
+}
+
+pub(crate) fn translate_first_row(
+    context: &glib::MainContext,
+    log: &Rc<SmokeLog>,
+    translator: &Rc<crate::controller::TranslatorApp>,
+    core: &Arc<Core>,
+    text: &str,
+    expected: &str,
+) -> bool {
+    let step = Duration::from_secs(20);
+    let ready = settle(context, step, || {
+        let state = translator.state.borrow();
+        state.can_translate() && !state.provider_loading
+    });
+    if !ready {
+        log.check(false, "the provider session never became ready");
+        return false;
+    }
+    translator.widgets.input.view.buffer().set_text(text);
+    let translated = settle(context, step, || {
+        let state = translator.state.borrow();
+        state.translated_text == expected && !state.translate_loading
+    });
+    log.check(translated, "the typed text produced its translation");
+    let stored = settle(context, step, || history_count(core) == Some(1));
+    log.check(stored, "the one typed translation stored one history row");
+    translated && stored
 }
 
 pub(crate) fn settle(

@@ -13,6 +13,8 @@ mod wiring;
 #[cfg(test)]
 mod smoke;
 #[cfg(test)]
+mod smoke_return_rows;
+#[cfg(test)]
 mod test_support;
 
 pub use controller::DocumentsWindow;

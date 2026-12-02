@@ -9,12 +9,13 @@ mod return_rows_smoke {
     use gtk::prelude::*;
     use opentranslate_core::Core;
 
-    use crate::controller::TranslatorApp;
     use crate::history::{CoreHistoryPort, HistoryPort, HistoryWindow};
     use crate::settings::SettingsWindow;
     use crate::settings::smoke_endpoint::{FakeEndpoint, build_session};
     use crate::smoke_bus;
-    use crate::smoke_support::{SmokeLog, history_count, pump_for, settle, smoke_data_dir};
+    use crate::smoke_support::{
+        SmokeLog, history_count, pump_for, settle, smoke_data_dir, translate_first_row,
+    };
 
     const SMOKE_ENV: &str = "OPENTRANSLATE_SMOKE_DISPLAY";
     const GIVE_UP_BOUND: Duration = Duration::from_secs(100);
@@ -107,7 +108,14 @@ mod return_rows_smoke {
             app_deadline.quit();
         });
         let context = glib::MainContext::default();
-        if !translate_once(&context, log, &translator, &core) {
+        if !translate_first_row(
+            &context,
+            log,
+            &translator,
+            &core,
+            SCENARIO_TEXT,
+            EXPECTED_TRANSLATED,
+        ) {
             app.quit();
             return;
         }
@@ -166,7 +174,14 @@ mod return_rows_smoke {
             app_deadline.quit();
         });
         let context = glib::MainContext::default();
-        if !translate_once(&context, log, &translator, &core) {
+        if !translate_first_row(
+            &context,
+            log,
+            &translator,
+            &core,
+            SCENARIO_TEXT,
+            EXPECTED_TRANSLATED,
+        ) {
             app.quit();
             return;
         }
@@ -192,36 +207,6 @@ mod return_rows_smoke {
         pump_for(&context, RETURN_SETTLE_WAIT);
         check_second_translation_on_return(log, &core, &endpoint, 2);
         app.quit();
-    }
-
-    fn translate_once(
-        context: &glib::MainContext,
-        log: &Rc<SmokeLog>,
-        translator: &Rc<TranslatorApp>,
-        core: &Arc<Core>,
-    ) -> bool {
-        let ready = settle(context, STEP_BOUND, || {
-            let state = translator.state.borrow();
-            state.can_translate() && !state.provider_loading
-        });
-        if !ready {
-            log.check(false, "the provider session never became ready");
-            return false;
-        }
-        translator
-            .widgets
-            .input
-            .view
-            .buffer()
-            .set_text(SCENARIO_TEXT);
-        let translated = settle(context, STEP_BOUND, || {
-            let state = translator.state.borrow();
-            state.translated_text == EXPECTED_TRANSLATED && !state.translate_loading
-        });
-        log.check(translated, "the typed text produced its translation");
-        let stored = settle(context, STEP_BOUND, || history_count(core) == Some(1));
-        log.check(stored, "the one typed translation stored one history row");
-        translated && stored
     }
 
     fn check_second_translation_on_return(
