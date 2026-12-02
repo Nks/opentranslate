@@ -817,6 +817,17 @@
       ]
     },
     {
+      "id": "L11",
+      "ticket": "RN-28",
+      "title": "Linux: one history entry per translation in the settings reset sequence",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
       "id": "K1",
       "ticket": "RN-32",
       "title": "Linux: deb package on Ubuntu 22.04",
