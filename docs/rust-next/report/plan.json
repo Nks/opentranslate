@@ -113,6 +113,7 @@
     "L7",
     "L8",
     "K1",
+    "K3",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -829,7 +830,7 @@
       "title": "macOS: dmg, ad-hoc signed",
       "status": "progress",
       "branch": "feature/rust-next",
-      "mr": null,
+      "mr": "https://github.com/Nks/opentranslate/commit/5e71731dab185e3be7b6f65817e931af80b8801e",
       "criteria": [
         1,
         1

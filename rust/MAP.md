@@ -302,6 +302,8 @@ Linux tray, final read (2026-12-02): cutover follow-up: the tray icon is `includ
 
 Linux deb, final read (2026-12-02, MERGE): follow-ups for rust/packaging/linux/build-deb.sh: ship DEBIAN/md5sums as dh_md5sums does; fail when a crate's source directory is not found instead of globbing from the filesystem root; the notices also list proc-macro-only dependencies (syn, quote, proc-macro2) that are not linked; the changelog date from `date -R` makes builds non-reproducible (use SOURCE_DATE_EPOCH). AppImage is the next packaging slice.
 
+macOS dmg, final read (2026-12-02, MERGE): differences from today's dmg: no background picture or fixed icon positions (they need a Finder-written .DS_Store), arm64 only (a universal build needs an x86_64 core build, lipo and project changes). Follow-ups: print the source location for every MPL-licensed crate, not only those without a license file (build-dmg.sh line 161); the deb script needs the same missing-source guard (see the Linux deb entry).
+
 Settings store candidates (worker report, 2026-11-30; to triage once the store merges):
 
 1. `electron/main/pick-file.ts:61` - `ENOENT` maps to `permission-denied`; a missing file is reported as a permission problem.
