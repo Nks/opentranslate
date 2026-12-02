@@ -730,6 +730,30 @@
       ]
     },
     {
+      "id": "S2",
+      "ticket": "RN-35",
+      "title": "Layer 3: macOS XCUITest scenario runner (CI only)",
+      "status": "todo",
+      "branch": "feature/rust-next",
+      "mr": null,
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "S3",
+      "ticket": "RN-36",
+      "title": "Layer 3: Linux AT-SPI scenario runner",
+      "status": "todo",
+      "branch": "feature/rust-next",
+      "mr": null,
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
       "id": "O3a",
       "ticket": "RN-06",
       "title": "Oracle follow-ups (pinned inputs, lock)",
