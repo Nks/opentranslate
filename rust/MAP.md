@@ -197,6 +197,11 @@ Native look (owner S22, S23, 2026-12-01; rule R18): both apps follow their platf
 
 | platform | screen | today's text | native text | why |
 |---|---|---|---|---|
+| macOS | Main window toolbar | "History" / "Documents" / "Settings" as text buttons in the top bar | same words as SF Symbol toolbar items; new help tags "Show translation history", "Translate a document", "Open settings" | HIG: window commands belong in the toolbar; labels become tooltips, accessibility labels unchanged |
+| macOS | History window | in-content "← Translate" back link (name "Back to translate") + large "History" title | none; window title bar carries "History" | secondary window: title lives in title bar, close button replaces back link; same call as Linux MAP row "History + Documents back button … none; the header close control hides the window" |
+| macOS | History window | "Clear All" text button in content row | "Clear All" toolbar item, same text/identifier/accessible name, no confirm | header actions move to the toolbar (R21) |
+| macOS | Documents window | in-content "← Translate" back link + large "Documents" title | none; window title bar carries "Documents"; picker/language row stays under title bar | Linux MAP row: "the same pickers in a toolbar row under the header ... keeps the header to the window title" |
+| macOS | Main window toolbar | provider picker + language selectors in content top bar | same controls in window toolbar (navigation placement) | HIG toolbar; content = editors + footers (brief item 3) |
 | Linux | Main header nav | "History" / "Documents" / "Settings" label+icon (`TopBar.vue:21-23`) | icon-only, tooltip keeps the words, same accessible names | GNOME HeaderBar: flat icon buttons, words in tooltip/a11y (round 1, kept) |
 | Linux | History header | "Clear All" text button, aria "Clear all history" | trash icon only + tooltip "Clear All" | header actions icon-only (rounds 1-2); round 3: now visible + `edit-clear-all-symbolic`→`user-trash-symbolic` (the old glyph is a stacked-documents shape, reads as Copy) |
 | Linux | History rows | "Open" / "Delete" text buttons, aria "Reopen in editor"/"Delete entry" | unchanged text, same positions | text matches today; round 3 only fixed invisible white label (dropped destructive from flat) |
