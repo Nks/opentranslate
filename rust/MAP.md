@@ -197,6 +197,9 @@ Native look (owner S22, S23, 2026-12-01; rule R18): both apps follow their platf
 
 | platform | screen | today's text | native text | why |
 |---|---|---|---|---|
+| macOS | Settings > Shortcuts, permission note | (none) | Quick translate needs Accessibility permission to watch its shortcut. Grant it in System Settings, then return to this app. | R20: permission state visible in Settings while enabled and missing; replaces dialog spam |
+| macOS | Settings > Shortcuts, button | (none) | Open System Settings… | Same action as the alert button (prompt option + open pane); ellipsis per macOS convention for opening another app |
+| macOS | Accessibility alert, detail tail | … enable OpenTranslate Desktop, then relaunch the app. | … enable OpenTranslate Desktop. Quick translate turns on as soon as permission is granted. | Relaunch no longer needed: recheck on become-active/registration starts it |
 | Linux | Shortcuts | `...key combo you want. The chord pattern (same key pressed twice) is fixed.` | `...key combination you want. The shortcut is always the same key pressed twice.` | vendor/web wording; matches the macOS row |
 | Linux | Shortcuts | `(not set - click to record)` | `Click to record` | short native hint; matches macOS |
 | Linux | Shortcuts | `...(Ctrl/⌘/Alt/Shift)` | `Shortcut must include at least one modifier (Win, Ctrl, Alt, or Shift).` | no ⌘ on Linux; uses this app's own Linux display labels |
