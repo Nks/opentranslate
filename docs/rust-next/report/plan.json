@@ -1028,6 +1028,28 @@
       ]
     },
     {
+      "id": "S8",
+      "ticket": "RN-29",
+      "title": "Layer 3: Linux runner and smokes on the GTK 4.6 floor runtime (visibility rule)",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "S9",
+      "ticket": "RN-29",
+      "title": "Layer 3: Linux runner slice 5 (quick-translate and window groups)",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
       "id": "O3a",
       "ticket": "RN-06",
       "title": "Oracle follow-ups (pinned inputs, lock)",
