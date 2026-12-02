@@ -936,6 +936,17 @@
       ]
     },
     {
+      "id": "S6",
+      "ticket": "RN-29",
+      "title": "Layer 3: Linux runner slice 4 (documents group)",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
       "id": "O3a",
       "ticket": "RN-06",
       "title": "Oracle follow-ups (pinned inputs, lock)",
