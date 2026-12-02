@@ -197,6 +197,7 @@ Native look (owner S22, S23, 2026-12-01; rule R18): both apps follow their platf
 
 | platform | screen | today's text | native text | why |
 |---|---|---|---|---|
+| Linux | Settings > Shortcuts, quick-translate shortcut row subtitle, Wayland session without an X11 display | none (today's app has no chord there and says nothing) | "Quick translate is unavailable in a Wayland session. The shortcut needs global key observation, which the app can only do on X11." | normal Wayland clients observe no keys and the portal cannot express the double tap (research/desktop-integration.md b); a disabled control names its reason |
 | macOS | Main window toolbar | "History" / "Documents" / "Settings" as text buttons in the top bar | same words as SF Symbol toolbar items; new help tags "Show translation history", "Translate a document", "Open settings" | HIG: window commands belong in the toolbar; labels become tooltips, accessibility labels unchanged |
 | macOS | History window | in-content "← Translate" back link (name "Back to translate") + large "History" title | none; window title bar carries "History" | secondary window: title lives in title bar, close button replaces back link; same call as Linux MAP row "History + Documents back button … none; the header close control hides the window" |
 | macOS | History window | "Clear All" text button in content row | "Clear All" toolbar item, same text/identifier/accessible name, no confirm | header actions move to the toolbar (R21) |
