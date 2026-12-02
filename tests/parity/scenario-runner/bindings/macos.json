@@ -1,0 +1,119 @@
+{
+  "targets": {
+    "combobox|Translation provider": {
+      "role": "popup",
+      "name": "Translation provider"
+    },
+    "combobox|Source language": {
+      "role": "selector",
+      "name": "Source language"
+    },
+    "combobox|Target language": {
+      "role": "selector",
+      "name": "Target language"
+    },
+    "textbox|Source text": {
+      "role": "textbox",
+      "name": "Source text"
+    },
+    "textbox|Translated text": {
+      "role": "text",
+      "name": "Translated text"
+    },
+    "textbox|Search languages...": {
+      "role": "textbox",
+      "name": "Search languages..."
+    },
+    "option|Auto Detect": {
+      "role": "option",
+      "name": "Auto Detect"
+    },
+    "button|Open provider settings": {
+      "role": "button",
+      "name": "Open provider settings"
+    },
+    "button|Clear input": {
+      "role": "button",
+      "name": "Clear input"
+    },
+    "button|Swap languages": {
+      "role": "button",
+      "name": "Swap languages"
+    },
+    "button|Copy translation": {
+      "role": "button",
+      "name": "Copy translation"
+    },
+    "button|Translation copied": {
+      "role": "button",
+      "name": "Copy translation"
+    },
+    "button|Dismiss error": {
+      "role": "button",
+      "name": "Dismiss error"
+    },
+    "button|Retry translation": {
+      "role": "button",
+      "name": "Retry translation"
+    },
+    "button|Show error details": {
+      "role": "button",
+      "name": "Show error details"
+    },
+    "button|Hide error details": {
+      "role": "button",
+      "name": "Show error details"
+    },
+    "button|Copy error detail": {
+      "role": "button",
+      "name": "Copy error detail"
+    },
+    "button|History": {
+      "role": "button",
+      "name": "History"
+    },
+    "button|Settings": {
+      "role": "button",
+      "name": "Settings"
+    },
+    "heading|Configure a provider to start translating": {
+      "role": "text",
+      "name": "Configure a provider to start translating"
+    },
+    "text|Ready": {
+      "role": "text",
+      "name": "Ready"
+    },
+    "dialog|Hide to tray or quit?": {
+      "role": "dialog",
+      "name": "Hide to menu bar or quit?"
+    },
+    "button|Hide window to tray": {
+      "role": "button",
+      "name": "Hide to Menu Bar"
+    },
+    "button|Quit OpenTranslate": {
+      "role": "button",
+      "name": "Quit"
+    }
+  },
+  "texts": {
+    "Built with Electron, Nuxt 4, and Nuxt UI.": "Built with Swift, SwiftUI, and the OpenTranslate Rust core.",
+    "Click the field, then press the key combo you want. The chord pattern (same key pressed twice) is fixed.": "Click the field, then press the key combination you want. The shortcut is always the same key pressed twice.",
+    "(not set — click to record)": "Click to record",
+    "Press shortcut… (Esc to cancel)": "Type the shortcut… (Esc to cancel)",
+    "Shortcut must include at least one modifier (Ctrl/⌘/Alt/Shift)": "Shortcut must include at least one modifier (⌘, ⌃, ⌥, or ⇧).",
+    "Shortcut cannot be empty. Record a new combo or keep the current one.": "Shortcut can't be empty. Record a new shortcut or keep the current one.",
+    "Reset all local data": "Reset Settings…",
+    "Clears stored settings and the renderer cache. Translation history and credentials in the OS keychain are not affected.": "Erases saved settings. Translation history and keys in the Keychain are kept.",
+    "Reset all local data?": "Reset settings?",
+    "This will erase stored settings and the renderer cache (cached languages, last-used provider). Translation history and provider credentials in the OS keychain are not affected.": "This erases the settings saved on this Mac, including cached languages and the last-used provider. Translation history and keys in the Keychain are not affected.",
+    "Confirm": "Reset Settings",
+    "Local data reset": "Settings reset",
+    "Stored settings cleared. History and keychain credentials were not affected.": "Settings cleared. History and Keychain keys were not affected.",
+    "Hide to tray or quit?": "Hide to menu bar or quit?",
+    "OpenTranslate keeps a system-tray icon for quick access. Closing the window can either keep the app running in the tray or quit entirely.": "OpenTranslate keeps a menu bar icon for quick access. Closing the window can either keep the app running in the menu bar or quit entirely.",
+    "Hide to tray": "Hide to Menu Bar"
+  },
+  "differences": []
+}

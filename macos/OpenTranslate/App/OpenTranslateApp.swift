@@ -102,7 +102,7 @@ struct OpenTranslateApp: App {
             return
         }
         do {
-            let madeHost = try CoreHost.makeProduction()
+            let madeHost = try CoreHost.makeDefault()
             host = madeHost
             let madeSession = ProviderSessionModel(core: madeHost.core)
             session = madeSession

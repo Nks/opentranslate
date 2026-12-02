@@ -169,3 +169,148 @@ jobs:
 
       - name: Unit tests (hostless OpenTranslateTests)
         run: xcodebuild test -project macos/OpenTranslate.xcodeproj -scheme OpenTranslate -only-testing:OpenTranslateTests -destination 'platform=macOS'
+
+  scenarios-macos:
+    name: macOS scenario runner (XCUITest)
+    runs-on: macos-15
+    timeout-minutes: 75
+    # continue-on-error: round 1 of the macOS scenario runner. The first
+    # scenarios are not yet proven on the GitHub runner; flip this to absent
+    # once the job is green across repeated runs. See docs/rust-next/STATE.md.
+    continue-on-error: true
+    env:
+      RESULTS_RUN_DIR: tests/parity/results/macos-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Select the pinned toolchain and add the Apple target
+        working-directory: rust
+        run: |
+          rustup show
+          rustup target add aarch64-apple-darwin
+
+      - name: Bootstrap the generated project and Rust core
+        run: bash macos/Scripts/bootstrap.sh
+
+      - name: Set up Node for the fake provider
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+
+      - name: Start the fake LibreTranslate provider
+        run: |
+          mkdir -p /tmp/ot-fake
+          mkfifo /tmp/ot-fake/stdin.fifo
+          node tests/parity/fake-provider/server.ts \
+            < /tmp/ot-fake/stdin.fifo \
+            > /tmp/ot-fake/hello.json \
+            2> /tmp/ot-fake/error.log &
+          echo "$!" > /tmp/ot-fake/provider.pid
+          sleep 100000000 > /tmp/ot-fake/stdin.fifo &
+          echo "$!" > /tmp/ot-fake/stdin-holder.pid
+          port=""
+          for attempt in $(seq 1 30); do
+            if [[ -s /tmp/ot-fake/hello.json ]]; then
+              port="$(grep -oE '"port":[0-9]+' /tmp/ot-fake/hello.json | grep -oE '[0-9]+')"
+              [[ -n "$port" ]] && break
+            fi
+            sleep 1
+          done
+          if [[ -z "$port" ]]; then
+            echo 'fake provider did not announce a port' >&2
+            cat /tmp/ot-fake/error.log >&2
+            exit 1
+          fi
+          echo "OPENTRANSLATE_FAKE_ORIGIN=http://127.0.0.1:${port}" >> "$GITHUB_ENV"
+
+      - name: Run the macOS scenario runner
+        run: >
+          xcodebuild test
+          -project macos/OpenTranslate.xcodeproj
+          -scheme OpenTranslateUITests
+          -destination 'platform=macOS'
+          -derivedDataPath build/dd-scenarios
+          -resultBundlePath build/scenario-macos.xcresult
+          -test-timeouts-enabled YES
+          -default-test-execution-time-allowance 600
+          -maximum-test-execution-time-allowance 1800
+        env:
+          TEST_RUNNER_OPENTRANSLATE_FAKE_ORIGIN: ${{ env.OPENTRANSLATE_FAKE_ORIGIN }}
+          TEST_RUNNER_OPENTRANSLATE_SCENARIO_RESULTS: ${{ github.workspace }}/${{ env.RESULTS_RUN_DIR }}/macos.json
+          TEST_RUNNER_GITHUB_ACTIONS: 'true'
+        timeout-minutes: 50
+
+      - name: Export the scenario results attachment
+        if: always()
+        run: |
+          mkdir -p "$RESULTS_RUN_DIR/attachments"
+          if [[ ! -d build/scenario-macos.xcresult ]]; then
+            echo 'no xcresult bundle was produced' >&2
+            exit 1
+          fi
+          xcrun xcresulttool export attachments \
+            --path build/scenario-macos.xcresult \
+            --output-path "$RESULTS_RUN_DIR/attachments"
+          manifest="$RESULTS_RUN_DIR/attachments/manifest.json"
+          if [[ ! -f "$manifest" ]]; then
+            echo 'xcresulttool wrote no attachment manifest' >&2
+            exit 1
+          fi
+          exported="$(jq -r '[(if type == "array" then . else .results end)[]
+            | .attachments[]?
+            | select((.suggestedHumanReadableName // "") | contains("macos-scenarios"))]
+            | last | .exportedFileName // empty' "$manifest")"
+          if [[ -z "$exported" ]]; then
+            echo 'the macos-scenarios attachment is missing from the xcresult bundle' >&2
+            exit 1
+          fi
+          cp "$RESULTS_RUN_DIR/attachments/$exported" "$RESULTS_RUN_DIR/macos.json"
+
+      - name: Upload the xcresult bundle
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: scenario-macos-xcresult
+          path: build/scenario-macos.xcresult
+          if-no-files-found: warn
+          retention-days: 3
+
+      - name: Stop the fake LibreTranslate provider
+        if: always()
+        run: |
+          for pid_file in /tmp/ot-fake/provider.pid /tmp/ot-fake/stdin-holder.pid; do
+            if [[ -f "$pid_file" ]]; then
+              kill "$(cat "$pid_file")" 2>/dev/null || true
+            fi
+          done
+
+      - name: Fail when a scenario failed or none passed
+        run: |
+          results="$RESULTS_RUN_DIR/macos.json"
+          if [[ ! -f "$results" ]]; then
+            echo 'no scenario results file was produced' >&2
+            exit 1
+          fi
+          if jq -e 'any(.[]; .status == "fail")' "$results" > /dev/null; then
+            echo 'at least one scenario failed; see the results artifact' >&2
+            exit 1
+          fi
+          if ! jq -e 'any(.[]; .covered == true and .status == "pass")' "$results" > /dev/null; then
+            echo 'no covered scenario passed; see the results artifact' >&2
+            exit 1
+          fi
+
+      - name: Upload scenario results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: scenario-results-macos
+          path: ${{ env.RESULTS_RUN_DIR }}
+          if-no-files-found: warn
+          retention-days: 7

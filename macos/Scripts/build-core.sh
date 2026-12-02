@@ -8,6 +8,10 @@ TARGET_TRIPLE="aarch64-apple-darwin"
 MODE="production"
 if [[ "${1:-}" == "--test-vault" ]]; then
   MODE="test-vault"
+elif [[ "${1:-}" == "--configuration" ]]; then
+  if [[ "${2:-}" == "UITest" ]]; then
+    MODE="test-vault"
+  fi
 fi
 
 if [[ "$MODE" == "test-vault" ]]; then
@@ -59,5 +63,16 @@ for generated_file in "$GEN_TMP"/*; do
   install_if_changed "$generated_file" "$GENERATED_DIR/$(basename "$generated_file")"
 done
 rmdir "$GEN_TMP"
+
+if [[ "$MODE" == "test-vault" ]]; then
+  MEMBERSHIP_DIR="$MACOS_DIR/build/generated"
+  mkdir -p "$MEMBERSHIP_DIR"
+  for generated_file in "$GENERATED_DIR"/*; do
+    target_file="$MEMBERSHIP_DIR/$(basename "$generated_file")"
+    if ! cmp -s "$generated_file" "$target_file"; then
+      cp -f "$generated_file" "$target_file"
+    fi
+  done
+fi
 
 echo "build-core: mode=$MODE lib=$DESTINED_LIB generated=$GENERATED_DIR"

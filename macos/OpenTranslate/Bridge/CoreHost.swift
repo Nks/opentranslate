@@ -12,27 +12,40 @@ final class CoreHost {
         self.recorder = recorder
     }
 
-    static func makeProduction(dataDirectory: URL = productionDataDirectory) throws -> CoreHost {
+    static func makeDefault() throws -> CoreHost {
+        let dataDirectory = try resolvedDataDirectory()
         try FileManager.default.createDirectory(
             at: dataDirectory,
             withIntermediateDirectories: true
         )
         let recorder = SettingsEventRecorder()
         let events = CoreEventsSink(recorder: recorder)
-        let core = try CoreObject(dataDir: dataDirectory.path, events: events)
+        let core = try makeCoreObject(dataDirectory: dataDirectory, events: events)
         return CoreHost(core: core, events: events, recorder: recorder)
     }
 
-    static var productionDataDirectory: URL {
-        if let override = ProcessInfo.processInfo.environment["OPENTRANSLATE_DATA_DIR"],
-           !override.isEmpty {
-            return URL(fileURLWithPath: override, isDirectory: true)
-        }
-        let applicationSupport = FileManager.default.urls(
-            for: .applicationSupportDirectory,
-            in: .userDomainMask
-        ).first ?? URL(fileURLWithPath: NSHomeDirectory())
-            .appendingPathComponent("Library/Application Support")
-        return applicationSupport.appendingPathComponent("opentranslate-desktop", isDirectory: true)
+    static func resolvedDataDirectory() throws -> URL {
+        #if UITEST_VAULT
+        return try DataDirectoryPolicy.dataDirectory(
+            requiresOverride: true,
+            environment: ProcessInfo.processInfo.environment
+        )
+        #else
+        return try DataDirectoryPolicy.dataDirectory(
+            requiresOverride: false,
+            environment: ProcessInfo.processInfo.environment
+        )
+        #endif
+    }
+
+    private static func makeCoreObject(
+        dataDirectory: URL,
+        events: CoreEventsSink
+    ) throws -> CoreObject {
+        #if UITEST_VAULT
+        return try CoreObject.newWithTestVault(dataDir: dataDirectory.path, events: events)
+        #else
+        return try CoreObject(dataDir: dataDirectory.path, events: events)
+        #endif
     }
 }

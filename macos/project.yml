@@ -1,4 +1,8 @@
 name: OpenTranslate
+configs:
+  Debug: debug
+  Release: release
+  UITest: release
 options:
   bundleIdPrefix: com.opentranslate
   deploymentTarget:
@@ -26,7 +30,7 @@ targets:
     preBuildScripts:
       - name: Build Rust core
         basedOnDependencyAnalysis: false
-        script: bash "$SRCROOT/Scripts/build-core.sh"
+        script: bash "$SRCROOT/Scripts/build-core.sh" --configuration "$CONFIGURATION"
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.opentranslate.desktop
@@ -42,6 +46,19 @@ targets:
           - -framework
           - SystemConfiguration
           - -lresolv
+      configs:
+        UITest:
+          PRODUCT_BUNDLE_IDENTIFIER: com.opentranslate.desktop.uitest
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) UITEST_VAULT
+          OTHER_LDFLAGS:
+            - $(inherited)
+            - -L$(SRCROOT)/build/core/test-vault
+            - -lopentranslate_ffi
+            - -framework
+            - Security
+            - -framework
+            - SystemConfiguration
+            - -lresolv
   OpenTranslateTests:
     type: bundle.unit-test
     platform: macOS
@@ -68,6 +85,36 @@ targets:
           - -framework
           - SystemConfiguration
           - -lresolv
+  OpenTranslateUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources:
+      - path: OpenTranslateUITests
+      - path: build/generated/opentranslate_ffi.swift
+      - path: build/generated/opentranslate_core.swift
+      - path: ../tests/parity/scenarios
+        buildPhase: resources
+      - path: ../tests/parity/scenario-runner/bindings/macos.json
+        buildPhase: resources
+    dependencies:
+      - target: OpenTranslate
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.opentranslate.desktop.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_OBJC_BRIDGING_HEADER: OpenTranslate/Bridge/GeneratedCHeaders.h
+        OTHER_LDFLAGS:
+          - $(inherited)
+          - -L$(SRCROOT)/build/core/test-vault
+          - -lopentranslate_ffi
+          - -framework
+          - Security
+          - -framework
+          - SystemConfiguration
+          - -lresolv
+      configs:
+        UITest:
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) UITEST_VAULT
 schemes:
   OpenTranslate:
     build:
@@ -79,3 +126,14 @@ schemes:
       environmentVariables:
         OPENTRANSLATE_DATA_DIR: $(SRCROOT)/build/test-data
         OPENTRANSLATE_SHOTS_DIR: $(OPENTRANSLATE_SHOTS_DIR)
+  OpenTranslateUITests:
+    build:
+      targets:
+        OpenTranslate: all
+        OpenTranslateUITests: [testing]
+    run:
+      config: UITest
+    test:
+      config: UITest
+      targets:
+        - OpenTranslateUITests
