@@ -12,7 +12,7 @@ use serde_json::Value;
 
 use crate::bridge::AsyncBridge;
 use crate::build::build_window;
-use crate::model::flow::{prepare_translate_request, translate_input};
+use crate::model::flow::{SwitchTranslatePolicy, prepare_translate_request, translate_input};
 use crate::model::language_rows::AUTO_PAYLOAD;
 use crate::model::notice::failure_toast;
 use crate::model::state::UiState;
@@ -159,13 +159,21 @@ impl TranslatorApp {
     }
 
     pub fn boot(self: &Rc<Self>) {
+        self.load_session(SwitchTranslatePolicy::TranslateWhenTextPresent);
+    }
+
+    pub(crate) fn reload_from_settings(self: &Rc<Self>) {
+        self.load_session(SwitchTranslatePolicy::KeepExistingTranslation);
+    }
+
+    fn load_session(self: &Rc<Self>, policy: SwitchTranslatePolicy) {
         self.state.borrow_mut().descriptors = self.core.providers_list();
         self.render();
         let core = Arc::clone(&self.core);
         let app = Rc::clone(self);
         self.bridge
             .submit(async move { core.settings_get() }, move |outcome| {
-                app.on_settings_loaded(outcome);
+                app.on_settings_loaded(outcome, policy);
             });
     }
 

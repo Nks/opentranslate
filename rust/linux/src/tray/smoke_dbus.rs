@@ -9,26 +9,7 @@ use zbus::zvariant::{OwnedValue, Value};
 const DEADLINE: Duration = Duration::from_secs(20);
 const POLL: Duration = Duration::from_millis(25);
 
-#[derive(Default)]
-pub struct SmokeLog {
-    problems: Mutex<Vec<String>>,
-}
-
-impl SmokeLog {
-    pub fn check(&self, condition: bool, what: &str) {
-        if !condition {
-            let mut problems = self.problems.lock().unwrap_or_else(PoisonError::into_inner);
-            problems.push(what.to_owned());
-        }
-    }
-
-    pub fn problems(&self) -> Vec<String> {
-        self.problems
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
-    }
-}
+pub(crate) use crate::smoke_support::SmokeLog;
 
 struct WatcherStandIn {
     items: Arc<Mutex<Vec<String>>>,

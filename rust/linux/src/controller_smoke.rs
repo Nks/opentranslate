@@ -1,6 +1,5 @@
 #[cfg(test)]
 mod display_smoke {
-    use std::cell::RefCell;
     use std::path::{Path, PathBuf};
     use std::rc::Rc;
     use std::sync::Arc;
@@ -15,22 +14,10 @@ mod display_smoke {
     use crate::bridge::AsyncBridge;
     use crate::controller::TranslatorApp;
     use crate::deps::{SystemClock, UuidV4Source};
+    use crate::smoke_support::SmokeLog;
 
     const SMOKE_ENV: &str = "OPENTRANSLATE_SMOKE_DISPLAY";
     const FIRED_DEADLINE: Duration = Duration::from_secs(5);
-
-    #[derive(Default)]
-    struct SmokeLog {
-        problems: RefCell<Vec<String>>,
-    }
-
-    impl SmokeLog {
-        fn check(&self, condition: bool, what: &str) {
-            if !condition {
-                self.problems.borrow_mut().push(what.to_owned());
-            }
-        }
-    }
 
     fn smoke_data_dir() -> PathBuf {
         let nanos = SystemTime::now()
@@ -62,7 +49,7 @@ mod display_smoke {
             });
         }
         let _ignored = application.run_with_args(&["opentranslate-linux-smoke"]);
-        let problems = log.problems.take();
+        let problems = log.problems();
         let _ignored = std::fs::remove_dir_all(&data_dir);
         assert!(problems.is_empty(), "smoke problems: {problems:?}");
     }

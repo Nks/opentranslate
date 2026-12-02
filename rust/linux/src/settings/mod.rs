@@ -29,11 +29,17 @@ mod reset_smoke;
 #[cfg(test)]
 mod smoke;
 #[cfg(test)]
+mod smoke_endpoint;
+#[cfg(test)]
 mod smoke_names;
 #[cfg(test)]
 mod smoke_reset_edits;
 #[cfg(test)]
+mod smoke_return_rows;
+#[cfg(test)]
 mod smoke_rows;
+#[cfg(test)]
+mod smoke_translate_rows;
 #[cfg(test)]
 mod test_ports;
 #[cfg(test)]

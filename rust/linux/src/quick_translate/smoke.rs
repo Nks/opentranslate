@@ -1,6 +1,5 @@
 #[cfg(test)]
 mod chord_smoke {
-    use std::cell::RefCell;
     use std::path::{Path, PathBuf};
     use std::rc::Rc;
     use std::sync::Arc;
@@ -27,25 +26,13 @@ mod chord_smoke {
     use crate::quick_translate::key_table::keycode_for_keysym;
     use crate::quick_translate::observer::server_supports_record;
     use crate::quick_translate::{ChordShortcutEvents, QuickTranslateRuntime};
+    use crate::smoke_support::SmokeLog;
 
     const SMOKE_ENV: &str = "OPENTRANSLATE_SMOKE_DISPLAY";
     const SMOKE_ACCEL: &str = "CommandOrControl+C+C";
     const SMOKE_TEXT: &str = "chord smoke clipboard text";
     const SMOKE_TEXT_SECOND: &str = "chord smoke restart pass text";
     const SETTLE_DEADLINE: Duration = Duration::from_secs(8);
-
-    #[derive(Default)]
-    struct SmokeLog {
-        problems: RefCell<Vec<String>>,
-    }
-
-    impl SmokeLog {
-        fn check(&self, condition: bool, what: &str) {
-            if !condition {
-                self.problems.borrow_mut().push(what.to_owned());
-            }
-        }
-    }
 
     fn smoke_data_dir() -> PathBuf {
         let nanos = SystemTime::now()
@@ -77,7 +64,7 @@ mod chord_smoke {
             });
         }
         let _ignored = application.run_with_args(&["opentranslate-linux-smoke"]);
-        let problems = log.problems.take();
+        let problems = log.problems();
         let _ignored = std::fs::remove_dir_all(&data_dir);
         assert!(problems.is_empty(), "chord smoke problems: {problems:?}");
     }

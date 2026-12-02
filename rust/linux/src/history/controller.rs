@@ -46,6 +46,7 @@ pub struct HistoryWindow {
     pub(crate) session: Rc<HistorySession>,
     pub(super) syncing: Rc<Cell<bool>>,
     weak: Weak<HistoryWindow>,
+    on_back: Rc<dyn Fn()>,
 }
 
 impl HistoryWindow {
@@ -54,6 +55,7 @@ impl HistoryWindow {
         application: &libadwaita::Application,
         port: Rc<dyn HistoryPort>,
         reopen: ReopenHandler,
+        on_back: Rc<dyn Fn()>,
     ) -> Rc<Self> {
         let widgets = build_history_window(application);
         Rc::new_cyclic(|weak| {
@@ -67,6 +69,7 @@ impl HistoryWindow {
                 session,
                 syncing: Rc::new(Cell::new(false)),
                 weak: weak.clone(),
+                on_back,
             }
         })
     }
@@ -110,5 +113,6 @@ impl HistoryWindow {
 
     pub(super) fn hide_window(&self) {
         self.widgets.window.set_visible(false);
+        (self.on_back)();
     }
 }

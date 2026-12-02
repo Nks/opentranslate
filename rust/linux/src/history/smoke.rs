@@ -1,45 +1,30 @@
 #[cfg(test)]
 mod display_smoke {
-    use std::cell::RefCell;
-    use std::path::{Path, PathBuf};
+    use std::path::Path;
     use std::rc::Rc;
     use std::sync::Arc;
-    use std::time::{Duration, SystemTime, UNIX_EPOCH};
+    use std::time::Duration;
 
     use glib::timeout_add_local_once;
     use gtk::prelude::*;
-    use opentranslate_core::deps::{PathDataDir, TokioSleeper};
-    use opentranslate_core::settings::SettingsPlatform;
+    use opentranslate_core::Core;
     use opentranslate_core::types::history::HistoryAddRequest;
-    use opentranslate_core::{Clock, Core, CoreDeps, CoreEvents, NoopCoreEvents, SecretsVault};
     use serde_json::json;
 
     use crate::bridge::AsyncBridge;
-    use crate::deps::{SystemClock, UuidV4Source};
     use crate::history::{CoreHistoryPort, HistoryPort, HistoryWindow};
+    use crate::smoke_support::{SmokeLog, build_core};
 
     const SMOKE_ENV: &str = "OPENTRANSLATE_SMOKE_DISPLAY";
+    const SMOKE_APP_NAME: &str = "opentranslate-linux-smoke-history";
 
-    #[derive(Default)]
-    struct SmokeLog {
-        problems: RefCell<Vec<String>>,
-    }
-
-    impl SmokeLog {
-        fn check(&self, condition: bool, what: &str) {
-            if !condition {
-                self.problems.borrow_mut().push(what.to_owned());
-            }
-        }
-    }
-
-    fn smoke_data_dir(tag: &str) -> PathBuf {
-        let nanos = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
+    fn smoke_data_dir() -> std::path::PathBuf {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
             .unwrap_or_default()
             .as_nanos();
-        PathBuf::from(format!(
-            "/tmp/translator-rn-gtkhistdocs-smoke-{tag}-{}-{nanos}",
+        std::path::PathBuf::from(format!(
+            "/tmp/translator-rn-gtkhistdocs-smoke-history-{}-{nanos}",
             std::process::id()
         ))
     }
@@ -63,7 +48,7 @@ mod display_smoke {
         if std::env::var(SMOKE_ENV).is_err() {
             return;
         }
-        let data_dir = smoke_data_dir("history");
+        let data_dir = smoke_data_dir();
         let log = Rc::new(SmokeLog::default());
         let application = libadwaita::Application::new(
             Some("com.opentranslate.desktop.smoke.translator.rn.gtkhistdocs.history"),
@@ -76,44 +61,16 @@ mod display_smoke {
                 run_steps(app, &log, &data_dir);
             });
         }
-        let _ignored = application.run();
-        let problems = log.problems.take();
+        let _ignored = application.run_with_args(&[SMOKE_APP_NAME]);
+        let problems = log.problems();
         let _ignored = std::fs::remove_dir_all(&data_dir);
         assert!(problems.is_empty(), "smoke problems: {problems:?}");
     }
 
     fn run_steps(app: &libadwaita::Application, log: &Rc<SmokeLog>, data_dir: &Path) {
-        if libadwaita::init().is_err() {
-            log.check(false, "libadwaita init failed");
+        let Some(core) = build_core(log, data_dir) else {
             app.quit();
             return;
-        }
-        if std::fs::create_dir_all(data_dir).is_err() {
-            log.check(false, "smoke temp dir could not be created");
-            app.quit();
-            return;
-        }
-        let clock: Arc<dyn Clock> = Arc::new(SystemClock);
-        let vault = SecretsVault::in_memory(data_dir, Arc::clone(&clock), None);
-        let events: Arc<dyn CoreEvents> = Arc::new(NoopCoreEvents);
-        let core = match Core::new(CoreDeps {
-            clock,
-            ids: Arc::new(UuidV4Source::default()),
-            data_dir: Arc::new(PathDataDir::new(data_dir)),
-            vault,
-            platform: SettingsPlatform::Linux,
-            events,
-            sleeper: Arc::new(TokioSleeper),
-        }) {
-            Ok(core) => Arc::new(core),
-            Err(error) => {
-                log.check(
-                    false,
-                    &format!("smoke core build failed: {}", error.category_id()),
-                );
-                app.quit();
-                return;
-            }
         };
         seed_entry(&core);
         let bridge = match AsyncBridge::new(&glib::MainContext::default()) {
@@ -126,7 +83,7 @@ mod display_smoke {
         };
         let port: Rc<dyn HistoryPort> =
             Rc::new(CoreHistoryPort::new(Arc::clone(&core), Rc::clone(&bridge)));
-        let window = HistoryWindow::new(app, port, Rc::new(|_entry| {}));
+        let window = HistoryWindow::new(app, port, Rc::new(|_entry| {}), Rc::new(|| {}));
         window.wire_signals();
         window.show_window();
         {

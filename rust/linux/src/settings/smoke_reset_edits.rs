@@ -9,19 +9,17 @@ mod reset_edits_smoke {
     use glib::timeout_add_local_once;
     use gtk::prelude::*;
     use libadwaita::prelude::*;
-    use opentranslate_core::deps::{PathDataDir, TokioSleeper};
-    use opentranslate_core::settings::SettingsPlatform;
+    use opentranslate_core::Core;
     use opentranslate_core::types::secrets::SecretsTestRequest;
     use opentranslate_core::types::settings::{SettingsPatch, Theme};
-    use opentranslate_core::{Clock, Core, CoreDeps, CoreEvents, NoopCoreEvents, SecretsVault};
     use serde_json::json;
 
     use crate::bridge::AsyncBridge;
     use crate::controller::TranslatorApp;
-    use crate::deps::{SystemClock, UuidV4Source};
     use crate::settings::SettingsWindow;
     use crate::settings::copy;
     use crate::smoke_bus;
+    use crate::smoke_support::{SmokeLog, build_core, toast_present};
 
     const SMOKE_ENV: &str = "OPENTRANSLATE_SMOKE_DISPLAY";
     const SMOKE_APP_NAME: &str = "opentranslate-linux-smoke-reset-edits";
@@ -30,19 +28,6 @@ mod reset_edits_smoke {
     const THEME_DARK_INDEX: u32 = 2;
     const EDITED_DEBOUNCE: f64 = 500.0;
     const TYPED_API_KEY: &str = "test-libre-key";
-
-    #[derive(Default)]
-    struct SmokeLog {
-        problems: RefCell<Vec<String>>,
-    }
-
-    impl SmokeLog {
-        fn check(&self, condition: bool, what: &str) {
-            if !condition {
-                self.problems.borrow_mut().push(what.to_owned());
-            }
-        }
-    }
 
     fn smoke_data_dir() -> PathBuf {
         let nanos = SystemTime::now()
@@ -83,46 +68,12 @@ mod reset_edits_smoke {
             });
         }
         let _ignored = application.run_with_args(&[SMOKE_APP_NAME]);
-        let problems = log.problems.take();
+        let problems = log.problems();
         let _ignored = std::fs::remove_dir_all(&data_dir);
         assert!(
             problems.is_empty(),
             "reset-edits smoke problems: {problems:?}"
         );
-    }
-
-    fn build_core(log: &Rc<SmokeLog>, data_dir: &Path) -> Option<Arc<Core>> {
-        if libadwaita::init().is_err() {
-            log.check(false, "libadwaita init failed");
-            return None;
-        }
-        if std::fs::create_dir_all(data_dir).is_err() {
-            log.check(false, "smoke temp dir could not be created");
-            return None;
-        }
-        let clock: Arc<dyn Clock> = Arc::new(SystemClock);
-        let vault = SecretsVault::in_memory(data_dir, Arc::clone(&clock), None);
-        let events: Arc<dyn CoreEvents> = Arc::new(NoopCoreEvents);
-        let core = match Core::new(CoreDeps {
-            clock,
-            ids: Arc::new(UuidV4Source::default()),
-            data_dir: Arc::new(PathDataDir::new(data_dir)),
-            vault,
-            platform: SettingsPlatform::Linux,
-            events,
-            sleeper: Arc::new(TokioSleeper),
-        }) {
-            Ok(core) => Arc::new(core),
-            Err(error) => {
-                log.check(
-                    false,
-                    &format!("smoke core build failed: {}", error.category_id()),
-                );
-                return None;
-            }
-        };
-        seed_active_provider(log, &core);
-        Some(core)
     }
 
     fn seed_active_provider(log: &Rc<SmokeLog>, core: &Arc<Core>) {
@@ -145,6 +96,7 @@ mod reset_edits_smoke {
             app.quit();
             return;
         };
+        seed_active_provider(log, &core);
         let bridge = match AsyncBridge::new(&glib::MainContext::default()) {
             Ok(bridge) => Rc::new(bridge),
             Err(message) => {
@@ -267,25 +219,5 @@ mod reset_edits_smoke {
             })
             .is_ok_and(|response| response.present);
         log.check(kept, "the typed api key did not survive the reset");
-    }
-
-    fn toast_present(window: &libadwaita::PreferencesWindow, text: &str) -> bool {
-        widget_contains_label(&window.clone().upcast::<gtk::Widget>(), text)
-    }
-
-    fn widget_contains_label(widget: &gtk::Widget, text: &str) -> bool {
-        if let Some(label) = widget.downcast_ref::<gtk::Label>()
-            && label.text().as_str() == text
-        {
-            return true;
-        }
-        let mut child = widget.first_child();
-        while let Some(node) = child {
-            if widget_contains_label(&node, text) {
-                return true;
-            }
-            child = node.next_sibling();
-        }
-        false
     }
 }

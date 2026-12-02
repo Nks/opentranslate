@@ -64,7 +64,7 @@ impl SettingsHost for ControllerHost {
     }
 
     fn reload_main_window(&self) {
-        self.with_window(|window| window.main.boot());
+        self.with_window(|window| window.main.reload_from_settings());
     }
 }
 
@@ -226,5 +226,6 @@ impl SettingsWindow {
         self.recorder.borrow_mut().cancel();
         self.widgets.window.set_visible(false);
         self.render();
+        self.main.boot();
     }
 }

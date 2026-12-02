@@ -8,38 +8,23 @@ mod reset_display_smoke {
 
     use glib::timeout_add_local_once;
     use gtk::prelude::*;
-    use opentranslate_core::deps::{PathDataDir, TokioSleeper};
-    use opentranslate_core::settings::SettingsPlatform;
+    use opentranslate_core::Core;
     use opentranslate_core::types::history::{HistoryAddRequest, HistoryListRequest};
     use opentranslate_core::types::secrets::{SecretsSetRequest, SecretsTestRequest};
     use opentranslate_core::types::settings::{SettingsPatch, Theme};
-    use opentranslate_core::{Clock, Core, CoreDeps, CoreEvents, NoopCoreEvents, SecretsVault};
     use serde_json::json;
 
     use crate::bridge::AsyncBridge;
     use crate::controller::TranslatorApp;
-    use crate::deps::{SystemClock, UuidV4Source};
     use crate::settings::SettingsWindow;
     use crate::settings::copy;
     use crate::smoke_bus;
+    use crate::smoke_support::{SmokeLog, build_core, toast_present};
 
     const SMOKE_ENV: &str = "OPENTRANSLATE_SMOKE_DISPLAY";
     const SMOKE_APP_NAME: &str = "opentranslate-linux-smoke-reset";
     const COMPLETION_BOUND: Duration = Duration::from_secs(15);
     const GIVE_UP_BOUND: Duration = Duration::from_secs(40);
-
-    #[derive(Default)]
-    struct SmokeLog {
-        problems: RefCell<Vec<String>>,
-    }
-
-    impl SmokeLog {
-        fn check(&self, condition: bool, what: &str) {
-            if !condition {
-                self.problems.borrow_mut().push(what.to_owned());
-            }
-        }
-    }
 
     #[test]
     fn confirmed_reset_finishes_promptly_and_keeps_history_and_keys() {
@@ -76,41 +61,13 @@ mod reset_display_smoke {
             });
         }
         let _ignored = application.run_with_args(&[SMOKE_APP_NAME]);
-        let problems = log.problems.take();
+        let problems = log.problems();
         let _ignored = std::fs::remove_dir_all(&data_dir);
         assert!(problems.is_empty(), "reset smoke problems: {problems:?}");
     }
 
     fn build_scaffold(log: &Rc<SmokeLog>, data_dir: &Path) -> Option<Arc<Core>> {
-        if libadwaita::init().is_err() {
-            log.check(false, "libadwaita init failed");
-            return None;
-        }
-        if std::fs::create_dir_all(data_dir).is_err() {
-            log.check(false, "smoke temp dir could not be created");
-            return None;
-        }
-        let clock: Arc<dyn Clock> = Arc::new(SystemClock);
-        let vault = SecretsVault::in_memory(data_dir, Arc::clone(&clock), None);
-        let events: Arc<dyn CoreEvents> = Arc::new(NoopCoreEvents);
-        let core = match Core::new(CoreDeps {
-            clock,
-            ids: Arc::new(UuidV4Source::default()),
-            data_dir: Arc::new(PathDataDir::new(data_dir)),
-            vault,
-            platform: SettingsPlatform::Linux,
-            events,
-            sleeper: Arc::new(TokioSleeper),
-        }) {
-            Ok(core) => Arc::new(core),
-            Err(error) => {
-                log.check(
-                    false,
-                    &format!("smoke core build failed: {}", error.category_id()),
-                );
-                return None;
-            }
-        };
+        let core = build_core(log, data_dir)?;
         if seed_history_and_key(log, &core).is_err() {
             return None;
         }
@@ -250,25 +207,5 @@ mod reset_display_smoke {
             .settings_get()
             .is_ok_and(|snapshot| snapshot.app.theme == Theme::System);
         log.check(back_to_defaults, "settings returned to defaults");
-    }
-
-    fn toast_present(window: &libadwaita::PreferencesWindow, text: &str) -> bool {
-        widget_contains_label(&window.clone().upcast::<gtk::Widget>(), text)
-    }
-
-    fn widget_contains_label(widget: &gtk::Widget, text: &str) -> bool {
-        if let Some(label) = widget.downcast_ref::<gtk::Label>()
-            && label.text().as_str() == text
-        {
-            return true;
-        }
-        let mut child = widget.first_child();
-        while let Some(node) = child {
-            if widget_contains_label(&node, text) {
-                return true;
-            }
-            child = node.next_sibling();
-        }
-        false
     }
 }

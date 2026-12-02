@@ -1,6 +1,5 @@
 #[cfg(test)]
 mod display_smoke {
-    use std::cell::RefCell;
     use std::path::{Path, PathBuf};
     use std::rc::Rc;
     use std::sync::Arc;
@@ -8,30 +7,14 @@ mod display_smoke {
 
     use glib::timeout_add_local_once;
     use gtk::prelude::*;
-    use opentranslate_core::deps::{PathDataDir, TokioSleeper};
-    use opentranslate_core::settings::SettingsPlatform;
-    use opentranslate_core::{Clock, Core, CoreDeps, CoreEvents, NoopCoreEvents, SecretsVault};
 
     use crate::bridge::AsyncBridge;
     use crate::controller::TranslatorApp;
-    use crate::deps::{SystemClock, UuidV4Source};
     use crate::documents::state::text_error;
     use crate::documents::{DocumentsWindow, GioFolderRevealer};
+    use crate::smoke_support::{SmokeLog, build_core};
 
     const SMOKE_ENV: &str = "OPENTRANSLATE_SMOKE_DISPLAY";
-
-    #[derive(Default)]
-    struct SmokeLog {
-        problems: RefCell<Vec<String>>,
-    }
-
-    impl SmokeLog {
-        fn check(&self, condition: bool, what: &str) {
-            if !condition {
-                self.problems.borrow_mut().push(what.to_owned());
-            }
-        }
-    }
 
     fn smoke_data_dir(tag: &str) -> PathBuf {
         let nanos = SystemTime::now()
@@ -63,43 +46,15 @@ mod display_smoke {
             });
         }
         let _ignored = application.run();
-        let problems = log.problems.take();
+        let problems = log.problems();
         let _ignored = std::fs::remove_dir_all(&data_dir);
         assert!(problems.is_empty(), "smoke problems: {problems:?}");
     }
 
     fn run_steps(app: &libadwaita::Application, log: &Rc<SmokeLog>, data_dir: &Path) {
-        if libadwaita::init().is_err() {
-            log.check(false, "libadwaita init failed");
+        let Some(core) = build_core(log, data_dir) else {
             app.quit();
             return;
-        }
-        if std::fs::create_dir_all(data_dir).is_err() {
-            log.check(false, "smoke temp dir could not be created");
-            app.quit();
-            return;
-        }
-        let clock: Arc<dyn Clock> = Arc::new(SystemClock);
-        let vault = SecretsVault::in_memory(data_dir, Arc::clone(&clock), None);
-        let events: Arc<dyn CoreEvents> = Arc::new(NoopCoreEvents);
-        let core = match Core::new(CoreDeps {
-            clock,
-            ids: Arc::new(UuidV4Source::default()),
-            data_dir: Arc::new(PathDataDir::new(data_dir)),
-            vault,
-            platform: SettingsPlatform::Linux,
-            events,
-            sleeper: Arc::new(TokioSleeper),
-        }) {
-            Ok(core) => Arc::new(core),
-            Err(error) => {
-                log.check(
-                    false,
-                    &format!("smoke core build failed: {}", error.category_id()),
-                );
-                app.quit();
-                return;
-            }
         };
         let bridge = match AsyncBridge::new(&glib::MainContext::default()) {
             Ok(bridge) => Rc::new(bridge),

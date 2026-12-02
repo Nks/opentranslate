@@ -28,6 +28,8 @@ mod shotdata;
 mod shots;
 #[cfg(test)]
 mod smoke_bus;
+#[cfg(test)]
+mod smoke_support;
 mod status_bar;
 mod tray;
 mod widgets;

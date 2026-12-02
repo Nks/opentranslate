@@ -8,13 +8,14 @@ use serde_json::json;
 
 use crate::controller::TranslatorApp;
 use crate::model::boot::{bootstrap_choice, enabled_provider_ids, hydrate_selection};
-use crate::model::flow::needs_translate_after_switch;
+use crate::model::flow::{SwitchTranslatePolicy, keeps_pending_debounce, schedules_after_switch};
 use crate::model::reconcile::{pick_first_supported_target, reconcile_source, reconcile_target};
 
 impl TranslatorApp {
     pub(crate) fn on_settings_loaded(
         self: &Rc<Self>,
         outcome: Result<SettingsSnapshot, CoreError>,
+        policy: SwitchTranslatePolicy,
     ) {
         let snapshot = match outcome {
             Err(error) => {
@@ -41,12 +42,16 @@ impl TranslatorApp {
         };
         self.render();
         if let Some(provider_id) = choice {
-            self.switch_provider(provider_id);
+            self.switch_provider_with(provider_id, None, policy);
         }
     }
 
     pub fn switch_provider(self: &Rc<Self>, provider_id: String) {
-        self.switch_provider_then(provider_id, None);
+        self.switch_provider_with(
+            provider_id,
+            None,
+            SwitchTranslatePolicy::TranslateWhenTextPresent,
+        );
     }
 
     pub(crate) fn switch_provider_then(
@@ -54,7 +59,22 @@ impl TranslatorApp {
         provider_id: String,
         then: Option<Rc<dyn Fn()>>,
     ) {
-        self.cancel_debounce();
+        self.switch_provider_with(
+            provider_id,
+            then,
+            SwitchTranslatePolicy::TranslateWhenTextPresent,
+        );
+    }
+
+    fn switch_provider_with(
+        self: &Rc<Self>,
+        provider_id: String,
+        then: Option<Rc<dyn Fn()>>,
+        policy: SwitchTranslatePolicy,
+    ) {
+        if !keeps_pending_debounce(policy) {
+            self.cancel_debounce();
+        }
         {
             let mut state = self.state.borrow_mut();
             state.provider_loading = true;
@@ -98,7 +118,7 @@ impl TranslatorApp {
                         state.banner_error = Some(format_error_message(Thrown::Core(&error)).short);
                     }
                 }
-                let schedule = needs_translate_after_switch(&state);
+                let schedule = schedules_after_switch(policy, &state);
                 drop(state);
                 app.persist_selection();
                 if schedule {
