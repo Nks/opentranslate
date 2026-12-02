@@ -115,6 +115,7 @@
     "K1",
     "K3",
     "K2",
+    "L9",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -795,7 +796,7 @@
       "title": "Linux: app fixes from the settings scenario runs",
       "status": "progress",
       "branch": "feature/rust-next",
-      "mr": null,
+      "mr": "https://github.com/Nks/opentranslate/commit/9fe3688dd2c2530108d22ca8734ed8d710bdc4f4",
       "criteria": [
         1,
         1

@@ -306,6 +306,8 @@ macOS dmg, final read (2026-12-02, MERGE): differences from today's dmg: no back
 
 Linux AppImage, final read (2026-12-02, MERGE): the AppImage relies on the AppImage excludelist's host libraries (X11, xcb, Wayland client, fontconfig, freetype, fribidi, harfbuzz, libstdc++, expat, uuid, zlib), present on desktops but not in bare containers. Follow-ups: export the git-fallback epoch as SOURCE_DATE_EPOCH so fallback deb builds are reproducible too (build-deb.sh line 109); exit 130 on SIGINT in AppRun; when the AppImage runtime process itself receives TERM (e.g. from `timeout`), AppRun's pixbuf cache directory is left behind in the temp directory (seen in a 22.04 run), so forward the signal or clean it on start-up.
 
+Linux accessible-name fix, final read (2026-12-02, MERGE): follow-up: smoke_bus.rs's unit test no_bus_is_accepted_without_the_harness_marker assumes OPENTRANSLATE_SMOKE_BUS_ADDRESS is unset; it fails falsely if the whole suite runs with the marker set (set its own environment in the test). settings-26 stays a GTK 4.14 limitation: a plain entry's text is empty over AT-SPI.
+
 Settings store candidates (worker report, 2026-11-30; to triage once the store merges):
 
 1. `electron/main/pick-file.ts:61` - `ENOENT` maps to `permission-denied`; a missing file is reported as a permission problem.
