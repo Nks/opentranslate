@@ -116,6 +116,7 @@
     "K3",
     "K2",
     "L9",
+    "S5",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -916,7 +917,7 @@
       "title": "Layer 3: Linux runner slice 3 (history and settings groups)",
       "status": "progress",
       "branch": "feature/rust-next",
-      "mr": null,
+      "mr": "https://github.com/Nks/opentranslate/commit/91d1ba96b13de203d06f45b5eebde53a2d401e5b",
       "criteria": [
         0,
         1
