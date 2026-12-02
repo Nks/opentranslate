@@ -11,6 +11,7 @@ struct DocumentsTranslateActionView: View {
     var body: some View {
         VStack(spacing: 8) {
             Button(buttonLabel, action: onTranslate)
+                .buttonStyle(.borderedProminent)
                 .disabled(!canTranslate)
                 .accessibilityLabel("Translate document")
                 .accessibilityIdentifier("Translate document")

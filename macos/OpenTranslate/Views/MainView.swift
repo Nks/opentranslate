@@ -3,9 +3,11 @@ import SwiftUI
 struct MainView: View {
     let viewModel: MainViewModel
 
+    @Environment(\.openWindow) private var openWindow
+    @Environment(\.openSettings) private var openSettings
+
     var body: some View {
         VStack(spacing: 0) {
-            TopBarView(viewModel: viewModel)
             if viewModel.session.hasConfiguredProvider {
                 HStack(spacing: 0) {
                     TranslationInputView(viewModel: viewModel)
@@ -28,6 +30,37 @@ struct MainView: View {
             StatusBarView(viewModel: viewModel)
         }
         .frame(minWidth: 800, minHeight: 560)
+        .toolbar {
+            ToolbarItem(placement: .navigation) {
+                TopBarView(viewModel: viewModel)
+            }
+            ToolbarItemGroup(placement: .primaryAction) {
+                Button {
+                    openWindow(id: "history")
+                } label: {
+                    Label("History", systemImage: "clock.arrow.circlepath")
+                }
+                .help("Show translation history")
+                .accessibilityLabel("History")
+                .accessibilityIdentifier("History")
+                Button {
+                    openWindow(id: "documents")
+                } label: {
+                    Label("Documents", systemImage: "doc.richtext")
+                }
+                .help("Translate a document")
+                .accessibilityLabel("Documents")
+                .accessibilityIdentifier("Documents")
+                Button {
+                    openSettings()
+                } label: {
+                    Label("Settings", systemImage: "gearshape")
+                }
+                .help("Open settings")
+                .accessibilityLabel("Settings")
+                .accessibilityIdentifier("Settings")
+            }
+        }
         .overlay(alignment: .topTrailing) {
             ToastOverlayView(
                 toasts: viewModel.toasts,

@@ -16,6 +16,8 @@ struct TranslationInputView: View {
                     )
                 )
                 .scrollContentBackground(.hidden)
+                .padding(.top, 8.5)
+                .padding(.bottom, 5)
                 .disabled(viewModel.inputDisabled)
                 .focused($focused)
                 .accessibilityLabel("Source text")
@@ -29,6 +31,12 @@ struct TranslationInputView: View {
                         .accessibilityHidden(true)
                 }
             }
+            .background(Color(nsColor: .textBackgroundColor))
+            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .strokeBorder(Color(nsColor: .separatorColor))
+            )
             HStack {
                 Text("\(viewModel.sourceText.utf16.count) characters")
                     .font(.caption)

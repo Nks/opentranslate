@@ -92,7 +92,6 @@ struct SettingsWindowView: View {
                     }
                     .tag(SettingsTab.about)
             }
-            .padding(12)
         }
         .frame(minWidth: 680, minHeight: 520)
         .overlay(alignment: .topTrailing) {

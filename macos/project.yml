@@ -47,6 +47,7 @@ targets:
     platform: macOS
     sources:
       - path: OpenTranslateTests
+      - path: OpenTranslate/Views
       - path: OpenTranslate/ViewModel
       - path: OpenTranslate/Bridge
         excludes:
@@ -77,3 +78,4 @@ schemes:
         - OpenTranslateTests
       environmentVariables:
         OPENTRANSLATE_DATA_DIR: $(SRCROOT)/build/test-data
+        OPENTRANSLATE_SHOTS_DIR: $(OPENTRANSLATE_SHOTS_DIR)

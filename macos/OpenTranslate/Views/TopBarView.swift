@@ -3,9 +3,6 @@ import SwiftUI
 struct TopBarView: View {
     let viewModel: MainViewModel
 
-    @Environment(\.openWindow) private var openWindow
-    @Environment(\.openSettings) private var openSettings
-
     var body: some View {
         HStack(spacing: 16) {
             ProviderPickerView(session: viewModel.session) { providerId in
@@ -36,20 +33,7 @@ struct TopBarView: View {
                     }
                 }
             )
-            Spacer()
-            HStack(spacing: 4) {
-                navButton(title: "History") {
-                    openWindow(id: "history")
-                }
-                navButton(title: "Documents") {
-                    openWindow(id: "documents")
-                }
-                navButton(title: "Settings") {
-                    openSettings()
-                }
-            }
         }
-        .padding(12)
     }
 
     private var swapButton: some View {
@@ -64,12 +48,5 @@ struct TopBarView: View {
         .disabled(viewModel.session.selectedSourceCode == nil)
         .accessibilityLabel("Swap languages")
         .accessibilityIdentifier("Swap languages")
-    }
-
-    private func navButton(title: String, action: @escaping () -> Void) -> some View {
-        Button(title, action: action)
-            .buttonStyle(.borderless)
-            .accessibilityLabel(title)
-            .accessibilityIdentifier(title)
     }
 }

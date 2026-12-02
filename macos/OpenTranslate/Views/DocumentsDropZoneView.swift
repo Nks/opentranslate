@@ -6,9 +6,9 @@ struct DocumentsDropZoneView: View {
     let onPick: () -> Void
 
     var body: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "square.and.arrow.up")
-                .font(.system(size: 28))
+        HStack(spacing: 12) {
+            Image(systemName: fileName.isEmpty ? "arrow.down.doc" : "doc.text")
+                .font(.title3)
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
             if fileName.isEmpty {
@@ -21,20 +21,12 @@ struct DocumentsDropZoneView: View {
                     .accessibilityLabel("Selected document")
                     .accessibilityIdentifier("Selected document")
             }
+            Spacer(minLength: 8)
             Button(fileName.isEmpty ? "Choose file" : "Choose another file", action: onPick)
                 .disabled(disabled)
                 .accessibilityLabel("Choose file")
                 .accessibilityIdentifier("Choose file")
         }
-        .padding(24)
-        .frame(maxWidth: 560)
-        .overlay(
-            RoundedRectangle(cornerRadius: 12)
-                .strokeBorder(
-                    Color.secondary.opacity(0.4),
-                    style: StrokeStyle(lineWidth: 2, dash: [6])
-                )
-        )
         .opacity(disabled ? 0.5 : 1)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Document drop zone")

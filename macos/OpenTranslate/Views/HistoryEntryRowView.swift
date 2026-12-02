@@ -35,9 +35,7 @@ struct HistoryEntryRowView: View {
                 .accessibilityIdentifier("Delete entry")
             }
         }
-        .padding(10)
-        .background(.regularMaterial)
-        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .padding(.vertical, 4)
         .accessibilityElement(children: .contain)
     }
 

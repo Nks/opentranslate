@@ -3,21 +3,8 @@ import SwiftUI
 struct DocumentsHeaderView: View {
     let viewModel: DocumentsViewModel
 
-    @Environment(\.dismissWindow) private var dismissWindow
-
     var body: some View {
         HStack(spacing: 12) {
-            Button {
-                dismissWindow(id: "documents")
-            } label: {
-                Label("Translate", systemImage: "arrow.left")
-            }
-            .buttonStyle(.borderless)
-            .accessibilityLabel("Back to translate")
-            .accessibilityIdentifier("Back to translate")
-            Text("Documents")
-                .font(.title2.weight(.semibold))
-                .accessibilityIdentifier("Documents")
             ProviderPickerView(session: viewModel.session) { providerId in
                 Task {
                     await viewModel.switchProvider(providerId)

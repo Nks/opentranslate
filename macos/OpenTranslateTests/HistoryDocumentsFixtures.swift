@@ -20,6 +20,17 @@ func makeHistoryEntry(
     )
 }
 
+func sampleProviderDisplayName(id: String) -> String {
+    switch id {
+    case "libretranslate":
+        return "LibreTranslate"
+    case "google":
+        return "Google Cloud Translation"
+    default:
+        return id.capitalized
+    }
+}
+
 func makeDocumentStatus(
     supported: Bool = true,
     formats: [String] = [],
@@ -115,7 +126,9 @@ func makeDocumentSetup(
     panelPath: String? = nil
 ) async -> (DocumentsViewModel, FakeCore, StubDocumentPanel, StubRevealer) {
     let core = FakeCore()
-    core.descriptorsValue = providers.map { id in makeDescriptor(id: id) }
+    core.descriptorsValue = providers.map { id in
+        makeDescriptor(id: id, displayName: sampleProviderDisplayName(id: id))
+    }
     var enabled: [String: Bool] = [:]
     for id in providers {
         enabled[id] = true

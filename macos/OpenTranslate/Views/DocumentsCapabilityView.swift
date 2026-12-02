@@ -35,10 +35,7 @@ struct DocumentsCapabilityView: View {
                 .accessibilityIdentifier("Supported formats")
             }
         }
-        .padding(12)
-        .frame(maxWidth: 560, alignment: .leading)
-        .background(.regularMaterial)
-        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .padding(.vertical, 4)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Document capability")
         .accessibilityIdentifier("Document capability")

@@ -48,54 +48,61 @@ struct DocumentsView: View {
     }
 
     private var workspace: some View {
-        VStack(spacing: 24) {
-            DocumentsCapabilityView(
-                checking: viewModel.checking,
-                supported: viewModel.supported,
-                message: viewModel.statusMessage,
-                formats: viewModel.formats
-            )
-            DocumentsDropZoneView(
-                disabled: !viewModel.supported || viewModel.translating,
-                fileName: viewModel.fileName,
-                onPick: {
-                    Task {
-                        await viewModel.pickDocument()
-                    }
-                }
-            )
-            DocumentsTranslateActionView(
-                canTranslate: viewModel.canTranslateDocument,
-                translating: viewModel.translating,
-                fileName: viewModel.fileName,
-                targetLabel: viewModel.targetLabel,
-                blockedReason: viewModel.blockedReason,
-                onTranslate: {
-                    Task {
-                        await viewModel.translateDocument()
-                    }
-                }
-            )
-            if let outputPath = viewModel.outputPath {
-                DocumentsResultView(
-                    outputPath: outputPath,
-                    onReveal: {
+        Form {
+            Section {
+                DocumentsCapabilityView(
+                    checking: viewModel.checking,
+                    supported: viewModel.supported,
+                    message: viewModel.statusMessage,
+                    formats: viewModel.formats
+                )
+            }
+            Section {
+                DocumentsDropZoneView(
+                    disabled: !viewModel.supported || viewModel.translating,
+                    fileName: viewModel.fileName,
+                    onPick: {
                         Task {
-                            await viewModel.revealDocument()
+                            await viewModel.pickDocument()
+                        }
+                    }
+                )
+                DocumentsTranslateActionView(
+                    canTranslate: viewModel.canTranslateDocument,
+                    translating: viewModel.translating,
+                    fileName: viewModel.fileName,
+                    targetLabel: viewModel.targetLabel,
+                    blockedReason: viewModel.blockedReason,
+                    onTranslate: {
+                        Task {
+                            await viewModel.translateDocument()
                         }
                     }
                 )
             }
+            if let outputPath = viewModel.outputPath {
+                Section {
+                    DocumentsResultView(
+                        outputPath: outputPath,
+                        onReveal: {
+                            Task {
+                                await viewModel.revealDocument()
+                            }
+                        }
+                    )
+                }
+            }
             if let error = viewModel.error {
-                DocumentsErrorPanelView(
-                    error: error,
-                    onDismiss: {
-                        viewModel.clearError()
-                    }
-                )
+                Section {
+                    DocumentsErrorPanelView(
+                        error: error,
+                        onDismiss: {
+                            viewModel.clearError()
+                        }
+                    )
+                }
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .padding(24)
+        .formStyle(.grouped)
     }
 }

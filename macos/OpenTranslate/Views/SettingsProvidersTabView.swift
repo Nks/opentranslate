@@ -4,84 +4,74 @@ struct SettingsProvidersTabView: View {
     let viewModel: ProvidersSettingsViewModel
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
-                ForEach(viewModel.descriptors, id: \.id) { descriptor in
-                    providerSection(descriptor)
-                }
-                if !viewModel.hasDescriptors {
-                    Text("No providers registered.")
-                        .foregroundStyle(.secondary)
-                        .accessibilityIdentifier("No providers registered.")
+        Form {
+            ForEach(viewModel.descriptors, id: \.id) { descriptor in
+                Section {
+                    providerRows(descriptor)
+                } header: {
+                    Text(descriptor.displayName)
+                        .accessibilityIdentifier("\(descriptor.id) heading")
+                } footer: {
+                    Text(descriptor.description)
+                        .accessibilityIdentifier("\(descriptor.id) description")
                 }
             }
-            .padding(20)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            if !viewModel.hasDescriptors {
+                ContentUnavailableView {
+                    Label("No providers registered.", systemImage: "exclamationmark.triangle")
+                } description: {
+                    EmptyView()
+                }
+                .accessibilityIdentifier("No providers registered.")
+            }
         }
+        .formStyle(.grouped)
     }
 
-    private func providerSection(_ descriptor: ProviderDescriptorDto) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(descriptor.displayName)
-                .font(.headline)
-                .accessibilityIdentifier("\(descriptor.id) heading")
-            Text(descriptor.description)
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("\(descriptor.id) description")
-            generalSection(descriptor)
-            credentialsSection(descriptor)
-            advancedSection(descriptor)
-            testRow(descriptor)
-        }
+    @ViewBuilder
+    private func providerRows(_ descriptor: ProviderDescriptorDto) -> some View {
+        generalRows(descriptor)
+        credentialsRows(descriptor)
+        advancedRows(descriptor)
+        testRow(descriptor)
     }
 
-    private func generalSection(_ descriptor: ProviderDescriptorDto) -> some View {
+    @ViewBuilder
+    private func generalRows(_ descriptor: ProviderDescriptorDto) -> some View {
         let fields = viewModel.visibleFields(descriptor, group: .general)
-        return Group {
-            if !fields.isEmpty {
-                VStack(alignment: .leading, spacing: 14) {
-                    Text("General")
-                        .font(.subheadline.weight(.medium))
-                        .accessibilityIdentifier("\(descriptor.id).general-heading")
-                    ForEach(fields, id: \.key) { field in
-                        fieldRow(descriptor, field)
-                    }
-                }
+        if !fields.isEmpty {
+            groupHeading("General", identifier: "\(descriptor.id).general-heading")
+            ForEach(fields, id: \.key) { field in
+                fieldRow(descriptor, field)
             }
         }
     }
 
-    private func credentialsSection(_ descriptor: ProviderDescriptorDto) -> some View {
-        Group {
-            if !descriptor.secretFields.isEmpty {
-                VStack(alignment: .leading, spacing: 14) {
-                    Text("Credentials")
-                        .font(.subheadline.weight(.medium))
-                        .accessibilityIdentifier("\(descriptor.id).credentials-heading")
-                    ForEach(descriptor.secretFields, id: \.key) { field in
-                        secretRow(descriptor, field)
-                    }
-                }
+    @ViewBuilder
+    private func credentialsRows(_ descriptor: ProviderDescriptorDto) -> some View {
+        if !descriptor.secretFields.isEmpty {
+            groupHeading("Credentials", identifier: "\(descriptor.id).credentials-heading")
+            ForEach(descriptor.secretFields, id: \.key) { field in
+                secretRow(descriptor, field)
             }
         }
     }
 
-    private func advancedSection(_ descriptor: ProviderDescriptorDto) -> some View {
+    @ViewBuilder
+    private func advancedRows(_ descriptor: ProviderDescriptorDto) -> some View {
         let fields = viewModel.visibleFields(descriptor, group: .advanced)
-        return Group {
-            if !fields.isEmpty {
-                VStack(alignment: .leading, spacing: 14) {
-                    Text("Advanced")
-                        .font(.subheadline.weight(.medium))
-                        .accessibilityIdentifier("\(descriptor.id).advanced-heading")
-                    ForEach(fields, id: \.key) { field in
-                        fieldRow(descriptor, field)
-                    }
-                }
+        if !fields.isEmpty {
+            groupHeading("Advanced", identifier: "\(descriptor.id).advanced-heading")
+            ForEach(fields, id: \.key) { field in
+                fieldRow(descriptor, field)
             }
         }
+    }
+
+    private func groupHeading(_ text: String, identifier: String) -> some View {
+        Text(text)
+            .font(.headline)
+            .accessibilityIdentifier(identifier)
     }
 
     private func fieldRow(

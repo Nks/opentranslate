@@ -10,12 +10,16 @@ struct TranslationOutputView: View {
                     Text(viewModel.translatedText)
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .topLeading)
+                        .padding(5)
                         .accessibilityLabel("Translated text")
                         .accessibilityIdentifier("Translated text")
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 if viewModel.translatedText.isEmpty, viewModel.inputDisabled {
                     Text("Configure a provider to translate")
                         .foregroundStyle(.tertiary)
+                        .padding(.top, 8)
+                        .padding(.leading, 5)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
@@ -26,6 +30,12 @@ struct TranslationOutputView: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
+            .background(Color(nsColor: .textBackgroundColor))
+            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .strokeBorder(Color(nsColor: .separatorColor))
+            )
             HStack {
                 if let provider = viewModel.session.activeProviderId {
                     Text(provider)

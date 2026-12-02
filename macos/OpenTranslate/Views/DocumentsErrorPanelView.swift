@@ -61,10 +61,7 @@ struct DocumentsErrorPanelView: View {
                 .frame(maxHeight: 160)
             }
         }
-        .padding(12)
-        .frame(maxWidth: 560, alignment: .leading)
-        .background(.regularMaterial)
-        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .padding(.vertical, 4)
         .accessibilityElement(children: .contain)
     }
 }

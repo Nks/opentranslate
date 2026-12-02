@@ -4,8 +4,8 @@ struct SettingsGeneralTabView: View {
     let viewModel: GeneralSettingsViewModel
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+        Form {
+            Section {
                 themeRow
                 debounceRow
                 Toggle(isOn: historyBinding) {
@@ -14,9 +14,8 @@ struct SettingsGeneralTabView: View {
                 .accessibilityIdentifier("Translation history")
                 retentionRow
             }
-            .padding(20)
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .formStyle(.grouped)
     }
 
     private var themeRow: some View {

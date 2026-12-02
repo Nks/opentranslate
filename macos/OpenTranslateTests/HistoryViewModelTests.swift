@@ -57,7 +57,9 @@ final class HistoryViewModelTests: XCTestCase {
         viewModel.onSearchInput("c")
         viewModel.onSearchInput("ca")
         viewModel.onSearchInput("cat")
-        await waitForPendingWork()
+        if let pendingSearch = viewModel.scheduledTask {
+            await pendingSearch.value
+        }
         XCTAssertEqual(core.historyOps.searchCalls.count, 1)
         XCTAssertEqual(core.historyOps.searchCalls.first?.query, "cat")
         XCTAssertEqual(viewModel.entries.count, 1)
