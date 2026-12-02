@@ -1,9 +1,7 @@
 use gtk::prelude::*;
 use gtk::{
-    Align, Box, Image, Label, Overlay, PolicyType, ScrolledWindow, Separator, Spinner, TextView,
-    WrapMode,
+    Align, Box, Image, Label, Overlay, PolicyType, ScrolledWindow, Spinner, TextView, WrapMode,
 };
-use libadwaita::prelude::*;
 
 use crate::a11y::{named_button, named_icon_button, named_text_view};
 use crate::copy;
@@ -17,9 +15,15 @@ use crate::widgets::{
 const ICON_SWAP: &str = "object-flip-horizontal-symbolic";
 const ICON_EMPTY: &str = "network-offline-symbolic";
 const ICON_WARNING: &str = "dialog-warning-symbolic";
+const ICON_HISTORY: &str = "document-open-recent-symbolic";
+const ICON_DOCUMENTS: &str = "text-x-generic-symbolic";
+const ICON_SETTINGS: &str = "emblem-system-symbolic";
+const ICON_CLEAR: &str = "edit-clear-symbolic";
+const ICON_COPY: &str = "edit-copy-symbolic";
+const ICON_COPIED: &str = "object-select-symbolic";
 
 pub fn build_window(application: &libadwaita::Application) -> TranslatorWidgets {
-    let window = libadwaita::ApplicationWindow::new(application);
+    let window = gtk::ApplicationWindow::new(application);
     window.set_title(Some(copy::WINDOW_TITLE));
     window.set_default_size(1100, 720);
     window.set_size_request(800, 560);
@@ -27,10 +31,13 @@ pub fn build_window(application: &libadwaita::Application) -> TranslatorWidgets 
     window.set_titlebar(Some(&bar));
     let input = build_input();
     let output = build_output();
-    let panes = Box::new(gtk::Orientation::Horizontal, 0);
+    let panes = Box::new(gtk::Orientation::Horizontal, PANE_SPACING);
     panes.set_vexpand(true);
+    panes.set_margin_start(PANE_SPACING);
+    panes.set_margin_end(PANE_SPACING);
+    panes.set_margin_top(PANE_SPACING);
+    panes.set_margin_bottom(PANE_SPACING);
     panes.append(&input.container);
-    panes.append(&Separator::new(gtk::Orientation::Vertical));
     panes.append(&output.container);
     let empty = build_empty_provider();
     let banner = build_banner();
@@ -42,7 +49,7 @@ pub fn build_window(application: &libadwaita::Application) -> TranslatorWidgets 
     content.append(&status.container);
     let toasts = libadwaita::ToastOverlay::new();
     toasts.set_child(Some(&content));
-    window.set_content(Some(&toasts));
+    window.set_child(Some(&toasts));
     TranslatorWidgets {
         window,
         toasts,
@@ -61,10 +68,14 @@ fn build_header() -> (HeaderWidgets, libadwaita::HeaderBar) {
     let provider = Picker::plain(copy::PROVIDER_LABEL);
     let source = Picker::searchable(copy::SOURCE_LABEL, copy::SEARCH_PLACEHOLDER);
     let swap = named_icon_button(ICON_SWAP, copy::SWAP_LABEL);
+    swap.set_tooltip_text(Some(copy::SWAP_LABEL));
     let target = Picker::searchable(copy::TARGET_LABEL, copy::SEARCH_PLACEHOLDER);
-    let history = named_button(copy::NAV_HISTORY_LABEL, copy::NAV_HISTORY_ACCESSIBLE);
-    let documents = named_button(copy::NAV_DOCUMENTS_LABEL, copy::NAV_DOCUMENTS_ACCESSIBLE);
-    let settings = named_button(copy::NAV_SETTINGS_LABEL, copy::NAV_SETTINGS_ACCESSIBLE);
+    let history = named_icon_button(ICON_HISTORY, copy::NAV_HISTORY_ACCESSIBLE);
+    history.set_tooltip_text(Some(copy::NAV_HISTORY_LABEL));
+    let documents = named_icon_button(ICON_DOCUMENTS, copy::NAV_DOCUMENTS_ACCESSIBLE);
+    documents.set_tooltip_text(Some(copy::NAV_DOCUMENTS_LABEL));
+    let settings = named_icon_button(ICON_SETTINGS, copy::NAV_SETTINGS_ACCESSIBLE);
+    settings.set_tooltip_text(Some(copy::NAV_SETTINGS_LABEL));
     for button in [&history, &documents, &settings] {
         button.add_css_class("flat");
     }
@@ -94,9 +105,15 @@ struct BuiltPane<W> {
     container: Box,
 }
 
+const TEXT_INNER_MARGIN: i32 = 12;
+const PANE_SPACING: i32 = 12;
+
 fn pane_overlay(view: &TextView, placeholder: &Label, extra: Option<&Spinner>) -> Box {
     view.set_wrap_mode(WrapMode::WordChar);
-    view.set_top_margin(4);
+    view.set_left_margin(TEXT_INNER_MARGIN);
+    view.set_right_margin(TEXT_INNER_MARGIN);
+    view.set_top_margin(TEXT_INNER_MARGIN);
+    view.set_bottom_margin(TEXT_INNER_MARGIN);
     let scrolled = ScrolledWindow::new();
     scrolled.set_policy(PolicyType::Never, PolicyType::Automatic);
     scrolled.set_child(Some(view));
@@ -106,8 +123,8 @@ fn pane_overlay(view: &TextView, placeholder: &Label, extra: Option<&Spinner>) -
     overlay.set_hexpand(true);
     placeholder.set_halign(Align::Start);
     placeholder.set_valign(Align::Start);
-    placeholder.set_margin_start(4);
-    placeholder.set_margin_top(4);
+    placeholder.set_margin_start(TEXT_INNER_MARGIN);
+    placeholder.set_margin_top(TEXT_INNER_MARGIN);
     placeholder.set_can_target(false);
     placeholder.add_css_class("dim-label");
     overlay.add_overlay(placeholder);
@@ -120,18 +137,16 @@ fn pane_overlay(view: &TextView, placeholder: &Label, extra: Option<&Spinner>) -
     let container = Box::new(gtk::Orientation::Vertical, 0);
     container.set_vexpand(true);
     container.set_hexpand(true);
-    container.set_margin_start(16);
-    container.set_margin_end(16);
-    container.set_margin_top(16);
+    container.set_halign(Align::Fill);
+    container.add_css_class("card");
     container.append(&overlay);
     container
 }
 
 fn pane_footer() -> Box {
-    let footer = Box::new(gtk::Orientation::Horizontal, 0);
-    footer.set_margin_top(8);
+    let footer = Box::new(gtk::Orientation::Horizontal, 12);
+    footer.set_margin_top(12);
     footer.set_margin_bottom(12);
-    footer.set_margin_start(4);
     footer
 }
 
@@ -146,7 +161,8 @@ fn build_input() -> BuiltPane<InputWidgets> {
     char_count.set_halign(Align::Start);
     char_count.add_css_class("dim-label");
     char_count.add_css_class("caption");
-    let clear = named_button(copy::CLEAR_LABEL, copy::CLEAR_ACCESSIBLE);
+    let clear = named_icon_button(ICON_CLEAR, copy::CLEAR_ACCESSIBLE);
+    clear.set_tooltip_text(Some(copy::CLEAR_LABEL));
     clear.add_css_class("flat");
     footer_row.append(&char_count);
     footer_row.append(&clear);
@@ -175,9 +191,11 @@ fn build_output() -> BuiltPane<OutputWidgets> {
     provider_badge.set_halign(Align::Start);
     provider_badge.add_css_class("dim-label");
     provider_badge.add_css_class("caption");
-    let copy_button = named_button(copy::COPY_LABEL, copy::COPY_TRANSLATION_LABEL);
+    let copy_button = named_icon_button(ICON_COPY, copy::COPY_TRANSLATION_LABEL);
+    copy_button.set_tooltip_text(Some(copy::COPY_LABEL));
     copy_button.add_css_class("flat");
-    let copied_button = named_button(copy::COPIED_LABEL, copy::COPIED_TRANSLATION_ACCESSIBLE);
+    let copied_button = named_icon_button(ICON_COPIED, copy::COPIED_TRANSLATION_ACCESSIBLE);
+    copied_button.set_tooltip_text(Some(copy::COPIED_LABEL));
     copied_button.add_css_class("flat");
     copied_button.set_visible(false);
     footer_row.append(&provider_badge);
@@ -198,27 +216,14 @@ fn build_output() -> BuiltPane<OutputWidgets> {
 }
 
 fn build_empty_provider() -> EmptyProviderWidgets {
-    let container = Box::new(gtk::Orientation::Vertical, 16);
-    container.set_vexpand(true);
-    container.set_halign(Align::Center);
-    container.set_valign(Align::Center);
-    container.set_margin_top(32);
-    container.set_margin_bottom(32);
-    let icon = Image::from_icon_name(ICON_EMPTY);
-    icon.add_css_class("dim-label");
-    let heading = Label::new(Some(copy::EMPTY_HEADING));
-    heading.add_css_class("title-4");
-    let body = Label::new(Some(copy::EMPTY_BODY));
-    body.set_wrap(true);
-    body.set_justify(gtk::Justification::Center);
-    body.set_max_width_chars(48);
-    body.add_css_class("dim-label");
     let open_settings = named_button(copy::OPEN_SETTINGS_LABEL, copy::OPEN_SETTINGS_ACCESSIBLE);
-    open_settings.set_halign(Align::Center);
-    container.append(&icon);
-    container.append(&heading);
-    container.append(&body);
-    container.append(&open_settings);
+    open_settings.add_css_class("suggested-action");
+    let container = libadwaita::StatusPage::builder()
+        .icon_name(ICON_EMPTY)
+        .title(copy::EMPTY_HEADING)
+        .description(copy::EMPTY_BODY)
+        .build();
+    container.set_child(Some(&open_settings));
     EmptyProviderWidgets {
         container,
         open_settings,
@@ -226,11 +231,11 @@ fn build_empty_provider() -> EmptyProviderWidgets {
 }
 
 pub(crate) fn build_banner() -> BannerWidgets {
-    let container = Box::new(gtk::Orientation::Horizontal, 8);
-    container.set_margin_start(16);
-    container.set_margin_end(16);
-    container.set_margin_top(8);
-    container.set_margin_bottom(8);
+    let container = Box::new(gtk::Orientation::Horizontal, 6);
+    container.set_margin_start(12);
+    container.set_margin_end(12);
+    container.set_margin_top(6);
+    container.set_margin_bottom(6);
     let warning = Image::from_icon_name(ICON_WARNING);
     warning.set_valign(Align::Start);
     warning.add_css_class("error");

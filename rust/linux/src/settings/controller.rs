@@ -69,8 +69,8 @@ impl SettingsHost for ControllerHost {
 }
 
 pub struct SettingsWindow {
-    pub(super) widgets: SettingsWidgets,
-    pub(super) session: Rc<SettingsSession>,
+    pub(crate) widgets: SettingsWidgets,
+    pub(crate) session: Rc<SettingsSession>,
     main: Rc<TranslatorApp>,
     pub(super) syncing: Rc<Cell<bool>>,
     pub(super) picking_native: Rc<RefCell<Option<gtk::FileChooserNative>>>,
@@ -131,6 +131,11 @@ impl SettingsWindow {
         wiring::wire_providers(self);
         pages_wiring::wire_shortcuts(self);
         pages_wiring::wire_advanced(self);
+        let close_window = Rc::clone(self);
+        crate::shortcuts::Shortcuts::default()
+            .with_quit(crate::shortcuts::quit_handler(&self.widgets.window))
+            .with_close(Rc::new(move || close_window.hide_window()))
+            .install(&self.widgets.window);
     }
 
     pub(super) fn render(&self) {

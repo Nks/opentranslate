@@ -141,6 +141,15 @@ mod display_smoke {
                     window.widgets.error.root.is_visible(),
                     "alert box renders through builder markup",
                 );
+                let role = window
+                    .widgets
+                    .capability
+                    .group
+                    .property::<gtk::AccessibleRole>("accessible-role");
+                log.check(
+                    role == gtk::AccessibleRole::Status,
+                    "capability group announces changes with the status role",
+                );
                 window.widgets.window.close();
                 log.check(
                     !window.widgets.window.is_visible(),
@@ -161,14 +170,7 @@ mod display_smoke {
             None,
         );
         native.set_modal(true);
-        for filter in crate::documents::state::pick_filters(&formats) {
-            let gtk_filter = gtk::FileFilter::new();
-            for pattern in &filter.patterns {
-                gtk_filter.add_pattern(pattern);
-            }
-            gtk_filter.set_name(Some(&filter.name));
-            native.add_filter(&gtk_filter);
-        }
+        crate::documents::controller::attach_pick_filters(&native, &formats);
         native.destroy();
     }
 }

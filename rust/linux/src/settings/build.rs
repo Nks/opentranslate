@@ -13,6 +13,9 @@ use opentranslate_core::types::providers::ProviderDescriptorDto;
 
 const SPIN_UNBOUNDED: f64 = f64::MAX;
 
+const ICON_GENERAL: &str = "preferences-system-symbolic";
+const ICON_PROVIDERS: &str = "network-server-symbolic";
+
 #[must_use]
 pub fn build_settings_window(
     transient: &impl IsA<gtk::Window>,
@@ -38,7 +41,8 @@ pub fn build_settings_window(
     window.add(&shortcuts.page);
     let advanced = build_advanced_page();
     window.add(&advanced.page);
-    window.add(&build_about_page());
+    let about_page = build_about_page();
+    window.add(&about_page);
 
     SettingsWidgets {
         window,
@@ -50,12 +54,15 @@ pub fn build_settings_window(
         providers,
         shortcuts,
         advanced,
+        #[cfg(test)]
+        about_page,
     }
 }
 
 fn build_general_page() -> GeneralControls {
     let page = PreferencesPage::new();
     page.set_title(copy::TAB_GENERAL);
+    page.set_icon_name(Some(ICON_GENERAL));
 
     let notes_group = PreferencesGroup::new();
     let read_only_label = status_label();
@@ -73,6 +80,7 @@ fn build_general_page() -> GeneralControls {
         copy::THEME_LIGHT,
         copy::THEME_DARK,
     ])));
+    theme_combo.set_use_subtitle(true);
     fields_group.add(&theme_combo);
 
     let (debounce_row, debounce_spin) = build_spin_row(copy::DEBOUNCE_LABEL);
@@ -81,6 +89,7 @@ fn build_general_page() -> GeneralControls {
     let history_row = ActionRow::new();
     history_row.set_title(copy::HISTORY_LABEL);
     let history_switch = named_switch(copy::HISTORY_LABEL);
+    history_switch.set_valign(Align::Center);
     history_row.add_suffix(&history_switch);
     history_row.set_activatable_widget(Some(&history_switch));
     fields_group.add(&history_row);
@@ -91,6 +100,7 @@ fn build_general_page() -> GeneralControls {
         copy::RETENTION_30_DAYS,
         copy::RETENTION_100_ENTRIES,
     ])));
+    retention_combo.set_use_subtitle(true);
     fields_group.add(&retention_combo);
 
     page.add(&fields_group);
@@ -113,6 +123,7 @@ fn build_spin_row(title: &str) -> (ActionRow, gtk::SpinButton) {
     let spin = named_spin_button(copy::DEBOUNCE_ACCESSIBLE);
     spin.set_adjustment(&adjustment);
     spin.set_numeric(true);
+    spin.set_valign(Align::Center);
     row.add_suffix(&spin);
     (row, spin)
 }
@@ -128,6 +139,7 @@ fn build_providers_page(
 ) {
     let page = PreferencesPage::new();
     page.set_title(copy::TAB_PROVIDERS);
+    page.set_icon_name(Some(ICON_PROVIDERS));
 
     let notes_group = PreferencesGroup::new();
     let read_only_label = status_label();

@@ -64,8 +64,8 @@ fn build_row(snapshot: &EntryRowSnapshot, handlers: &HistoryHandlers) -> ListBox
     let line = Box::new(Orientation::Horizontal, 12);
     line.set_margin_start(12);
     line.set_margin_end(12);
-    line.set_margin_top(10);
-    line.set_margin_bottom(10);
+    line.set_margin_top(12);
+    line.set_margin_bottom(12);
 
     let texts = Box::new(Orientation::Vertical, 2);
     texts.set_hexpand(true);
@@ -93,7 +93,6 @@ fn build_row(snapshot: &EntryRowSnapshot, handlers: &HistoryHandlers) -> ListBox
 
     let delete = named_button(copy::DELETE_LABEL, copy::DELETE_ACCESSIBLE);
     delete.add_css_class("flat");
-    delete.add_css_class("destructive-action");
     delete.set_valign(Align::Center);
     let id_for_delete = snapshot.entry.id.clone();
     let delete_handler = Rc::clone(&handlers.delete);

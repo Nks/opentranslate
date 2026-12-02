@@ -163,6 +163,7 @@ fn apply_reset_effect(
     match effect {
         ResetEffect::BeginReset => {
             cancel.set_sensitive(false);
+            dialog.set_deletable(false);
             let done_window = Rc::clone(window);
             let done_dialog = dialog.clone();
             let done_cancel = cancel.clone();
@@ -172,7 +173,10 @@ fn apply_reset_effect(
             });
         }
         ResetEffect::KeepOpen => {}
-        ResetEffect::ReenableCancel => cancel.set_sensitive(true),
+        ResetEffect::ReenableCancel => {
+            cancel.set_sensitive(true);
+            dialog.set_deletable(true);
+        }
         ResetEffect::CloseDialog => close_reset_dialog(window, dialog),
     }
 }

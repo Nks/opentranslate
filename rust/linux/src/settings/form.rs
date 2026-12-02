@@ -4,7 +4,7 @@ use libadwaita::prelude::*;
 use libadwaita::{ActionRow, PreferencesGroup};
 
 use crate::a11y::{
-    named_action_row, named_button, named_combo_row, named_entry, named_readonly_entry,
+    named_action_row, named_button, named_combo_row, named_entry, named_icon_button,
     named_secret_entry, named_spin_button, named_switch,
 };
 use crate::settings::copy;
@@ -15,6 +15,8 @@ use opentranslate_core::types::providers::{
 };
 
 const SPIN_UNBOUNDED: f64 = f64::MAX;
+const ENTRY_WIDTH_CHARS: i32 = 24;
+const ICON_BROWSE: &str = "document-open-symbolic";
 
 #[must_use]
 pub fn build_provider_form(descriptor: &ProviderDescriptorDto) -> ProviderControls {
@@ -80,6 +82,7 @@ fn build_field(field: &ProviderSettingsField) -> FieldControls {
         ProviderFieldType::Boolean => {
             let row = named_action_row(&field.label, &field.label);
             let switch = named_switch(&field.label);
+            switch.set_valign(Align::Center);
             row.add_suffix(&switch);
             row.set_activatable_widget(Some(&switch));
             apply_description(&row, field.description.as_deref());
@@ -87,6 +90,7 @@ fn build_field(field: &ProviderSettingsField) -> FieldControls {
         }
         ProviderFieldType::Enum => {
             let combo = named_combo_row(&field.label, &field.label);
+            combo.set_use_subtitle(true);
             let options = field.enum_options.clone().unwrap_or_default();
             let model = gtk::StringList::new(&[]);
             let values: Vec<String> = options
@@ -97,7 +101,7 @@ fn build_field(field: &ProviderSettingsField) -> FieldControls {
                 })
                 .collect();
             combo.set_model(Some(&model));
-            apply_description_combo(&combo, field.description.as_deref());
+            combo.set_tooltip_text(field.description.as_deref());
             FieldControls::Combo { combo, values }
         }
         ProviderFieldType::Number => {
@@ -107,6 +111,7 @@ fn build_field(field: &ProviderSettingsField) -> FieldControls {
             let spin = named_spin_button(&field.label);
             spin.set_adjustment(&adjustment);
             spin.set_numeric(true);
+            spin.set_valign(Align::Center);
             row.add_suffix(&spin);
             apply_description(&row, field.description.as_deref());
             FieldControls::Spin { row, spin }
@@ -117,16 +122,15 @@ fn build_field(field: &ProviderSettingsField) -> FieldControls {
                 .placeholder
                 .as_deref()
                 .unwrap_or(copy::NO_FILE_SELECTED);
-            let entry = named_readonly_entry(Some(placeholder), &field.label);
-            entry.set_hexpand(true);
-            entry.set_halign(Align::Fill);
-            let browse = named_button(copy::BROWSE_LABEL, copy::BROWSE_LABEL);
-            row.add_suffix(&entry);
+            row.set_subtitle(placeholder);
+            row.set_tooltip_text(field.description.as_deref());
+            let browse = named_icon_button(ICON_BROWSE, copy::BROWSE_LABEL);
+            browse.set_tooltip_text(Some(copy::BROWSE_LABEL));
+            browse.add_css_class("flat");
+            browse.set_valign(Align::Center);
             row.add_suffix(&browse);
-            apply_description(&row, field.description.as_deref());
             FieldControls::FilePath {
                 row,
-                entry,
                 browse,
                 error_label: build_error_label(),
             }
@@ -134,8 +138,7 @@ fn build_field(field: &ProviderSettingsField) -> FieldControls {
         _ => {
             let row = named_action_row(&field.label, &field.label);
             let entry = named_entry(field.placeholder.as_deref(), &field.label);
-            entry.set_hexpand(true);
-            entry.set_halign(Align::Fill);
+            style_row_entry(&entry);
             row.add_suffix(&entry);
             apply_description(&row, field.description.as_deref());
             FieldControls::Text { row, entry }
@@ -143,15 +146,22 @@ fn build_field(field: &ProviderSettingsField) -> FieldControls {
     }
 }
 
+fn style_row_entry(entry: &gtk::Entry) {
+    entry.set_width_chars(ENTRY_WIDTH_CHARS);
+    entry.set_max_width_chars(ENTRY_WIDTH_CHARS);
+    entry.set_halign(Align::End);
+    entry.set_valign(Align::Center);
+}
+
 fn build_secret(field: &ProviderSecretField) -> SecretControls {
     let row = named_action_row(&field.label, &field.label);
     let placeholder = field.placeholder.as_deref().unwrap_or(copy::ENTER_SECRET);
     let entry = named_secret_entry(Some(placeholder), &field.label);
-    entry.set_hexpand(true);
-    entry.set_halign(Align::Fill);
+    style_row_entry(&entry);
     let stored = Label::new(Some(copy::STORED));
     stored.add_css_class("success");
     stored.add_css_class("caption");
+    stored.set_valign(Align::Center);
     stored.set_visible(false);
     row.add_suffix(&entry);
     row.add_suffix(&stored);
@@ -223,11 +233,5 @@ fn row_of(controls: &FieldControls) -> ActionRow {
 fn apply_description(row: &ActionRow, description: Option<&str>) {
     if let Some(description) = description {
         row.set_subtitle(description);
-    }
-}
-
-fn apply_description_combo(combo: &libadwaita::ComboRow, description: Option<&str>) {
-    if let Some(description) = description {
-        combo.set_subtitle(description);
     }
 }

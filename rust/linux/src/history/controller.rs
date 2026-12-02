@@ -42,8 +42,8 @@ impl HistoryHost for ControllerHost {
 }
 
 pub struct HistoryWindow {
-    pub(super) widgets: HistoryWidgets,
-    pub(super) session: Rc<HistorySession>,
+    pub(crate) widgets: HistoryWidgets,
+    pub(crate) session: Rc<HistorySession>,
     pub(super) syncing: Rc<Cell<bool>>,
     weak: Weak<HistoryWindow>,
 }
@@ -82,7 +82,7 @@ impl HistoryWindow {
         self.render();
     }
 
-    pub(super) fn render(&self) {
+    pub(crate) fn render(&self) {
         let (content, has_entries) = {
             let state = self.session.state.borrow();
             (content_snapshot(&state), state.has_entries())

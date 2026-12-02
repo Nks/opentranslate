@@ -1,9 +1,10 @@
 use gtk::prelude::*;
 use gtk::{Align, Box, Image, Label, Orientation, Spinner};
+use libadwaita::prelude::*;
 
 use crate::a11y::{
-    named_box, named_button, named_button_with_expanded, named_icon_button, named_label,
-    named_status_box, role_only_box,
+    named_action_row, named_box, named_button, named_button_with_expanded, named_icon_button,
+    named_label, named_preferences_group, named_status_preferences_group, role_only_box,
 };
 use crate::copy;
 use crate::documents::copy as docs_copy;
@@ -16,28 +17,21 @@ const ICON_CLOSE: &str = "window-close-symbolic";
 
 #[must_use]
 pub fn build_capability() -> CapabilityWidgets {
-    let container = named_status_box(docs_copy::CAPABILITY_ACCESSIBLE);
-    container.set_orientation(Orientation::Vertical);
-    container.set_spacing(6);
-    container.set_halign(Align::Center);
-    container.set_margin_top(8);
+    let group = named_status_preferences_group(docs_copy::CAPABILITY_ACCESSIBLE);
 
     let checking_row = Box::new(Orientation::Horizontal, 8);
-    checking_row.set_halign(Align::Center);
+    checking_row.set_margin_start(6);
+    checking_row.set_margin_top(6);
     let spinner = Spinner::new();
     let checking_label = Label::new(Some(docs_copy::CAPABILITY_CHECKING));
     checking_label.add_css_class("dim-label");
     checking_row.append(&spinner);
     checking_row.append(&checking_label);
 
-    let message_label = Label::new(None);
-    message_label.set_wrap(true);
-    message_label.set_justify(gtk::Justification::Center);
-    message_label.set_halign(Align::Center);
-
     let formats_box = named_box(docs_copy::SUPPORTED_FORMATS_ACCESSIBLE);
     formats_box.set_spacing(6);
-    formats_box.set_halign(Align::Center);
+    formats_box.set_margin_start(6);
+    formats_box.set_margin_bottom(6);
 
     let unavailable_page = libadwaita::StatusPage::builder()
         .icon_name(ICON_WARNING)
@@ -47,15 +41,13 @@ pub fn build_capability() -> CapabilityWidgets {
     unavailable_page.set_margin_top(8);
     unavailable_page.set_margin_bottom(8);
 
-    container.append(&checking_row);
-    container.append(&message_label);
-    container.append(&formats_box);
-    container.append(&unavailable_page);
+    group.add(&checking_row);
+    group.add(&formats_box);
     CapabilityWidgets {
-        container,
+        group,
+        checking_row,
         spinner,
         checking_label,
-        message_label,
         formats_box,
         unavailable_page,
     }
@@ -63,32 +55,14 @@ pub fn build_capability() -> CapabilityWidgets {
 
 #[must_use]
 pub fn build_drop_zone() -> DropZoneWidgets {
-    let container = named_box(docs_copy::DROP_ZONE_ACCESSIBLE);
-    container.set_orientation(Orientation::Vertical);
-    container.set_spacing(8);
-    container.add_css_class("frame");
-    container.set_margin_start(32);
-    container.set_margin_end(32);
-    container.set_margin_top(16);
-    container.set_margin_bottom(16);
-
-    let hint = Label::new(Some(docs_copy::DROP_HINT));
-    hint.add_css_class("dim-label");
-    hint.set_halign(Align::Center);
-    let file_name = named_label(docs_copy::SELECTED_DOCUMENT_ACCESSIBLE);
-    file_name.set_halign(Align::Center);
+    let group = named_preferences_group(docs_copy::DROP_ZONE_ACCESSIBLE);
+    let row = named_action_row("", docs_copy::SELECTED_DOCUMENT_ACCESSIBLE);
     let choose = named_button(docs_copy::CHOOSE_LABEL, docs_copy::CHOOSE_ACCESSIBLE);
-    choose.set_halign(Align::Center);
-
-    container.append(&hint);
-    container.append(&file_name);
-    container.append(&choose);
-    DropZoneWidgets {
-        container,
-        hint,
-        file_name,
-        choose,
-    }
+    choose.add_css_class("flat");
+    choose.set_valign(Align::Center);
+    row.add_suffix(&choose);
+    group.add(&row);
+    DropZoneWidgets { group, row, choose }
 }
 
 #[must_use]
@@ -99,6 +73,7 @@ pub fn build_action() -> ActionWidgets {
 
     let button = named_button(docs_copy::TRANSLATE_LABEL, docs_copy::TRANSLATE_ACCESSIBLE);
     button.add_css_class("suggested-action");
+    button.add_css_class("pill");
 
     let status_row = Box::new(Orientation::Horizontal, 8);
     status_row.set_halign(Align::Center);
@@ -125,47 +100,30 @@ pub fn build_action() -> ActionWidgets {
 
 #[must_use]
 pub fn build_result() -> ResultWidgets {
-    let container = named_box(docs_copy::RESULT_ACCESSIBLE);
-    container.set_orientation(Orientation::Vertical);
-    container.set_spacing(6);
-    container.add_css_class("frame");
-    container.set_margin_start(32);
-    container.set_margin_end(32);
-    container.set_margin_bottom(16);
+    let group = named_preferences_group(docs_copy::RESULT_ACCESSIBLE);
+    let row = named_action_row(docs_copy::RESULT_TITLE, docs_copy::RESULT_ACCESSIBLE);
 
-    let title = Label::new(Some(docs_copy::RESULT_TITLE));
-    title.add_css_class("title-4");
-    title.set_halign(Align::Center);
-
-    let path_label = Label::new(None);
-    path_label.set_wrap(true);
-    path_label.set_selectable(true);
-    path_label.add_css_class("monospace");
-    path_label.add_css_class("caption");
-    path_label.set_halign(Align::Center);
-
-    let buttons = Box::new(Orientation::Horizontal, 8);
-    buttons.set_halign(Align::Center);
     let reveal = named_button(
         docs_copy::SHOW_IN_FOLDER_LABEL,
         docs_copy::SHOW_IN_FOLDER_ACCESSIBLE,
     );
     reveal.add_css_class("flat");
+    reveal.set_valign(Align::Center);
     let copy_button = named_button(docs_copy::COPY_PATH_LABEL, docs_copy::COPY_PATH_ACCESSIBLE);
     copy_button.add_css_class("flat");
+    copy_button.set_valign(Align::Center);
     let copied_button = named_button(copy::COPIED_LABEL, docs_copy::COPY_PATH_ACCESSIBLE);
     copied_button.add_css_class("flat");
+    copied_button.set_valign(Align::Center);
     copied_button.set_visible(false);
-    buttons.append(&reveal);
-    buttons.append(&copy_button);
-    buttons.append(&copied_button);
 
-    container.append(&title);
-    container.append(&path_label);
-    container.append(&buttons);
+    row.add_suffix(&reveal);
+    row.add_suffix(&copy_button);
+    row.add_suffix(&copied_button);
+    group.add(&row);
     ResultWidgets {
-        container,
-        path_label,
+        group,
+        row,
         reveal,
         copy: copy_button,
         copied: copied_button,
@@ -179,8 +137,8 @@ pub fn build_error() -> ErrorWidgets {
     root.set_spacing(6);
     root.add_css_class("frame");
     root.add_css_class("error");
-    root.set_margin_start(32);
-    root.set_margin_end(32);
+    root.set_margin_start(12);
+    root.set_margin_end(12);
     root.set_margin_bottom(16);
 
     let row = Box::new(Orientation::Horizontal, 8);

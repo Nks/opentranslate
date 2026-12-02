@@ -2,6 +2,7 @@ use gtk::prelude::*;
 use libadwaita::prelude::*;
 
 use super::advanced::AdvancedSnapshot;
+use super::copy;
 use super::shortcuts::ShortcutsSnapshot;
 use super::view::{
     ControlSnapshot, FieldSnapshot, GeneralSnapshot, ProviderSnapshot, ProvidersSnapshot,
@@ -157,7 +158,6 @@ fn render_field(field: &FieldEntry, snapshot: &FieldSnapshot) {
         }
         FieldControls::FilePath {
             row,
-            entry,
             browse,
             error_label,
         } => {
@@ -168,7 +168,11 @@ fn render_field(field: &FieldEntry, snapshot: &FieldSnapshot) {
                 error,
             } = &snapshot.control
             {
-                set_entry_text(entry, text);
+                row.set_subtitle(if text.is_empty() {
+                    copy::NO_FILE_SELECTED
+                } else {
+                    text.as_str()
+                });
                 browse.set_sensitive(*browse_enabled);
                 match error {
                     Some(text) => {
@@ -220,3 +224,7 @@ fn set_entry_text(entry: &gtk::Entry, text: &str) {
         entry.set_text(text);
     }
 }
+
+#[cfg(test)]
+#[path = "render_tests.rs"]
+mod tests;

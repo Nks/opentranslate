@@ -96,7 +96,8 @@ pub fn entry_row_snapshot(entry: &HistoryEntry) -> EntryRowSnapshot {
 pub fn format_created_at(iso: &str) -> String {
     DateTime::from_iso8601(iso, None)
         .ok()
-        .and_then(|moment| moment.format("%c").ok())
+        .and_then(|moment| moment.to_local().ok())
+        .and_then(|local| local.format("%x %X").ok())
         .map_or_else(|| iso.to_owned(), |text| text.to_string())
 }
 

@@ -79,6 +79,7 @@ fn on_activate(session: &Rc<Session>, app: &libadwaita::Application) {
             });
     }
     wire_nav_buttons(session, &translator, app);
+    wire_main_shortcuts(session, &translator);
     translator.boot();
     translator.window_present();
     translator.focus_input();
@@ -125,6 +126,18 @@ fn wire_nav_buttons(
                 documents.show_window();
             });
     }
+}
+
+fn wire_main_shortcuts(session: &Rc<Session>, translator: &Rc<TranslatorApp>) {
+    let settings_session = Rc::clone(session);
+    let settings_translator = Rc::clone(translator);
+    crate::shortcuts::Shortcuts::default()
+        .with_quit(crate::shortcuts::quit_handler(&translator.widgets.window))
+        .with_settings(Rc::new(move || {
+            let settings = settings_window(&settings_session, &settings_translator);
+            settings.show();
+        }))
+        .install(&translator.widgets.window);
 }
 
 fn history_window(

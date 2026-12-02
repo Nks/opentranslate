@@ -106,6 +106,15 @@ pub(super) fn wire_documents(window: &Rc<DocumentsWindow>) {
 
     wire_drop_target(window);
     wire_escape(window);
+    wire_shortcuts(window);
+}
+
+fn wire_shortcuts(window: &Rc<DocumentsWindow>) {
+    let close_window = Rc::clone(window);
+    crate::shortcuts::Shortcuts::default()
+        .with_quit(crate::shortcuts::quit_handler(&window.widgets.window))
+        .with_close(Rc::new(move || close_window.hide_window()))
+        .install(&window.widgets.window);
 }
 
 fn wire_drop_target(window: &Rc<DocumentsWindow>) {

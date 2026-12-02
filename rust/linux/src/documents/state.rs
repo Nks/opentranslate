@@ -84,6 +84,15 @@ impl DocumentsState {
     }
 
     #[must_use]
+    pub fn file_folder(&self) -> String {
+        self.selection.as_ref().map_or_else(String::new, |picked| {
+            std::path::Path::new(&picked.file_path)
+                .parent()
+                .map_or_else(String::new, |folder| folder.to_string_lossy().into_owned())
+        })
+    }
+
+    #[must_use]
     pub fn file_extension(&self) -> String {
         self.selection
             .as_ref()
@@ -190,7 +199,24 @@ pub fn text_error(message: &str) -> FormattedError {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PickFilter {
     pub name: String,
-    pub patterns: Vec<String>,
+    pub suffixes: Vec<String>,
+}
+
+fn format_suffix(format: &str) -> String {
+    format.strip_prefix('.').unwrap_or(format).to_owned()
+}
+
+#[must_use]
+pub fn file_patterns(suffixes: &[String]) -> Vec<String> {
+    suffixes
+        .iter()
+        .flat_map(|suffix| {
+            [
+                format!("*.{suffix}"),
+                format!("*.{}", suffix.to_uppercase()),
+            ]
+        })
+        .collect()
 }
 
 #[must_use]
@@ -199,12 +225,12 @@ pub fn pick_filters(formats: &[String]) -> Vec<PickFilter> {
     if !formats.is_empty() {
         filters.push(PickFilter {
             name: copy::FILTER_SUPPORTED.to_owned(),
-            patterns: formats.iter().map(|format| format!("*{format}")).collect(),
+            suffixes: formats.iter().map(|format| format_suffix(format)).collect(),
         });
     }
     filters.push(PickFilter {
         name: copy::FILTER_ALL_FILES.to_owned(),
-        patterns: vec!["*".to_owned()],
+        suffixes: Vec::new(),
     });
     filters
 }

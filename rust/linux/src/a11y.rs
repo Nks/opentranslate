@@ -73,15 +73,6 @@ pub fn named_entry(placeholder: Option<&str>, accessible_label: &str) -> gtk::En
     )
 }
 
-pub fn named_readonly_entry(placeholder: Option<&str>, accessible_label: &str) -> gtk::Entry {
-    let body = format!(
-        "{}<property name=\"editable\">false</property>\
-         <property name=\"selectable\">true</property>",
-        placeholder_body(placeholder)
-    );
-    build_named("GtkEntry", &body, &label_accessibility(accessible_label))
-}
-
 pub fn named_secret_entry(placeholder: Option<&str>, accessible_label: &str) -> gtk::Entry {
     let body = format!(
         "{}<property name=\"visibility\">false</property>",
@@ -114,6 +105,22 @@ pub fn named_action_row(title: &str, accessible_label: &str) -> libadwaita::Acti
     build_named(
         "AdwActionRow",
         &title_body(title),
+        &label_accessibility(accessible_label),
+    )
+}
+
+pub fn named_preferences_group(accessible_label: &str) -> libadwaita::PreferencesGroup {
+    build_named(
+        "AdwPreferencesGroup",
+        "",
+        &label_accessibility(accessible_label),
+    )
+}
+
+pub fn named_status_preferences_group(accessible_label: &str) -> libadwaita::PreferencesGroup {
+    build_named(
+        "AdwPreferencesGroup",
+        &role_body("status"),
         &label_accessibility(accessible_label),
     )
 }
@@ -156,14 +163,6 @@ fn role_body(role: &str) -> String {
 
 pub fn named_box(accessible_label: &str) -> gtk::Box {
     build_named("GtkBox", "", &label_accessibility(accessible_label))
-}
-
-pub fn named_status_box(accessible_label: &str) -> gtk::Box {
-    build_named(
-        "GtkBox",
-        &role_body("status"),
-        &label_accessibility(accessible_label),
-    )
 }
 
 pub fn role_only_box(role: &str) -> gtk::Box {

@@ -1,7 +1,7 @@
 use crate::picker::Picker;
 use crate::widgets::BannerWidgets;
 use gtk::{Box, Button, Label, Spinner};
-use libadwaita::{StatusPage, ToastOverlay};
+use libadwaita::{ActionRow, PreferencesGroup, StatusPage, ToastOverlay};
 
 pub struct DocumentsHeaderWidgets {
     pub provider: Picker,
@@ -10,18 +10,17 @@ pub struct DocumentsHeaderWidgets {
 }
 
 pub struct CapabilityWidgets {
-    pub container: Box,
+    pub group: PreferencesGroup,
+    pub checking_row: Box,
     pub spinner: Spinner,
     pub checking_label: Label,
-    pub message_label: Label,
     pub formats_box: Box,
     pub unavailable_page: StatusPage,
 }
 
 pub struct DropZoneWidgets {
-    pub container: Box,
-    pub hint: Label,
-    pub file_name: Label,
+    pub group: PreferencesGroup,
+    pub row: ActionRow,
     pub choose: Button,
 }
 
@@ -34,8 +33,8 @@ pub struct ActionWidgets {
 }
 
 pub struct ResultWidgets {
-    pub container: Box,
-    pub path_label: Label,
+    pub group: PreferencesGroup,
+    pub row: ActionRow,
     pub reveal: Button,
     pub copy: Button,
     pub copied: Button,
@@ -54,7 +53,7 @@ pub struct ErrorWidgets {
 }
 
 pub struct DocumentsWidgets {
-    pub window: libadwaita::ApplicationWindow,
+    pub window: gtk::ApplicationWindow,
     pub toasts: ToastOverlay,
     pub header: DocumentsHeaderWidgets,
     pub workspace: Box,

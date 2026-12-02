@@ -29,7 +29,7 @@ pub struct OutputWidgets {
 }
 
 pub struct EmptyProviderWidgets {
-    pub container: gtk::Box,
+    pub container: libadwaita::StatusPage,
     pub open_settings: gtk::Button,
 }
 
@@ -53,7 +53,7 @@ pub struct StatusWidgets {
 }
 
 pub struct TranslatorWidgets {
-    pub window: libadwaita::ApplicationWindow,
+    pub window: gtk::ApplicationWindow,
     pub toasts: libadwaita::ToastOverlay,
     pub header: HeaderWidgets,
     pub panes: gtk::Box,

@@ -21,7 +21,6 @@ pub enum FieldControls {
     },
     FilePath {
         row: ActionRow,
-        entry: gtk::Entry,
         browse: Button,
         error_label: Label,
     },
@@ -93,4 +92,6 @@ pub struct SettingsWidgets {
     pub providers: Vec<ProviderControls>,
     pub shortcuts: ShortcutsControls,
     pub advanced: AdvancedControls,
+    #[cfg(test)]
+    pub about_page: PreferencesPage,
 }

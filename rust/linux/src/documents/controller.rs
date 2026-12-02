@@ -12,7 +12,7 @@ use super::flow::{DocumentsHost, DocumentsSession};
 use super::port::{CoreDocumentsPort, DocumentsPort};
 use super::render::render_all;
 use super::reveal::FolderRevealer;
-use super::state::{DocumentsState, pick_filters, translate_request};
+use super::state::{DocumentsState, file_patterns, pick_filters, translate_request};
 use super::widgets::DocumentsWidgets;
 use super::wiring::wire_documents;
 use crate::actions::copy_to_clipboard;
@@ -21,6 +21,20 @@ use crate::controller::TranslatorApp;
 use crate::model::notice::failure_toast;
 
 const COPIED_DURATION: Duration = Duration::from_millis(2000);
+
+pub(super) fn attach_pick_filters(native: &gtk::FileChooserNative, formats: &[String]) {
+    for filter in pick_filters(formats) {
+        let gtk_filter = gtk::FileFilter::new();
+        if filter.suffixes.is_empty() {
+            gtk_filter.add_pattern("*");
+        }
+        for pattern in file_patterns(&filter.suffixes) {
+            gtk_filter.add_pattern(&pattern);
+        }
+        gtk_filter.set_name(Some(&filter.name));
+        native.add_filter(&gtk_filter);
+    }
+}
 
 struct ControllerHost {
     window: Weak<DocumentsWindow>,
@@ -47,8 +61,8 @@ impl DocumentsHost for ControllerHost {
 }
 
 pub struct DocumentsWindow {
-    pub(super) widgets: DocumentsWidgets,
-    pub(super) session: Rc<DocumentsSession>,
+    pub(crate) widgets: DocumentsWidgets,
+    pub(crate) session: Rc<DocumentsSession>,
     pub(super) main: Rc<TranslatorApp>,
     pub(super) syncing: Rc<Cell<bool>>,
     picking_native: Rc<RefCell<Option<gtk::FileChooserNative>>>,
@@ -102,7 +116,7 @@ impl DocumentsWindow {
         self.render();
     }
 
-    pub(super) fn render(&self) {
+    pub(crate) fn render(&self) {
         let session = self.main.state.borrow().clone();
         let docs = self.session.state.borrow().clone();
         self.syncing.set(true);
@@ -124,14 +138,7 @@ impl DocumentsWindow {
             None,
         );
         native.set_modal(true);
-        for filter in pick_filters(&formats) {
-            let gtk_filter = gtk::FileFilter::new();
-            for pattern in &filter.patterns {
-                gtk_filter.add_pattern(pattern);
-            }
-            gtk_filter.set_name(Some(&filter.name));
-            native.add_filter(&gtk_filter);
-        }
+        attach_pick_filters(&native, &formats);
         let session = Rc::clone(&self.session);
         let holder = Rc::clone(&self.picking_native);
         native.connect_response(move |dialog, response| {

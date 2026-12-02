@@ -83,6 +83,18 @@ fn entry_texts_follow_the_template_string_conversion() {
 #[test]
 fn created_at_falls_back_to_the_raw_stamp_when_unparsable() {
     assert_eq!(format_created_at("not-a-date"), "not-a-date");
-    let formatted = format_created_at("2023-11-14T22:13:20.000Z");
-    assert!(formatted.contains("2023"));
+}
+
+#[test]
+fn created_at_renders_a_localized_shape_in_any_zone() {
+    let raw = "2023-11-14T22:13:20.000Z";
+    let formatted = format_created_at(raw);
+    assert_ne!(formatted, raw);
+    assert!(!formatted.contains('T'));
+    assert!(
+        formatted
+            .chars()
+            .any(|character| character.is_ascii_digit())
+    );
+    assert!(formatted.contains(':'));
 }

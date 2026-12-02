@@ -1,6 +1,6 @@
 use super::{
-    DocumentsState, category_label, document_source_language, pick_filters, selection_error,
-    target_label, translate_button_label, translate_request,
+    DocumentsState, category_label, document_source_language, file_patterns, pick_filters,
+    selection_error, target_label, translate_button_label, translate_request,
 };
 use crate::documents::copy::status_line;
 use crate::documents::test_support::{pick, status};
@@ -145,11 +145,22 @@ fn picker_offers_supported_formats_then_all_files_handlers_ts_64_81() {
     let filters = pick_filters(&[".txt".to_owned(), ".docx".to_owned()]);
     assert_eq!(filters.len(), 2);
     assert_eq!(filters[0].name, "Supported documents");
-    assert_eq!(filters[0].patterns, vec!["*.txt", "*.docx"]);
+    assert_eq!(filters[0].suffixes, vec!["txt", "docx"]);
     assert_eq!(filters[1].name, "All Files");
+    assert!(
+        filters[1].suffixes.is_empty(),
+        "all files carries no suffix"
+    );
     let single = pick_filters(&[]);
     assert_eq!(single.len(), 1);
     assert_eq!(single[0].name, "All Files");
+}
+
+#[test]
+fn filter_patterns_pair_lower_and_upper_case_like_the_today_dialog_handlers_ts_77() {
+    let patterns = file_patterns(&["txt".to_owned(), "docx".to_owned()]);
+    assert_eq!(patterns, vec!["*.txt", "*.TXT", "*.docx", "*.DOCX"]);
+    assert_eq!(file_patterns(&[]), Vec::<String>::new());
 }
 
 #[test]

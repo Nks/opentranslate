@@ -3,6 +3,8 @@ mod actions;
 mod app;
 mod bridge;
 mod build;
+#[cfg(test)]
+mod capture;
 mod controller;
 mod copy;
 mod deps;
@@ -13,6 +15,11 @@ mod picker;
 mod provider;
 mod render;
 mod settings;
+mod shortcuts;
+#[cfg(test)]
+mod shotdata;
+#[cfg(test)]
+mod shots;
 mod status_bar;
 mod widgets;
 

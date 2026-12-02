@@ -7,11 +7,11 @@ use crate::widgets::StatusWidgets;
 
 pub fn build_status_bar() -> StatusWidgets {
     let container = Box::new(gtk::Orientation::Vertical, 0);
-    let row = Box::new(gtk::Orientation::Horizontal, 8);
-    row.set_margin_start(16);
-    row.set_margin_end(16);
-    row.set_margin_top(8);
-    row.set_margin_bottom(8);
+    let row = Box::new(gtk::Orientation::Horizontal, 6);
+    row.set_margin_start(12);
+    row.set_margin_end(12);
+    row.set_margin_top(6);
+    row.set_margin_bottom(6);
     let spinner = Spinner::new();
     spinner.set_valign(Align::Center);
     let error = Label::new(None);
@@ -42,10 +42,10 @@ pub fn build_status_bar() -> StatusWidgets {
     row.append(&toggle_hide);
     row.append(&retry);
     row.append(&ready);
-    let detail_panel = Box::new(gtk::Orientation::Vertical, 8);
-    detail_panel.set_margin_start(16);
-    detail_panel.set_margin_end(16);
-    detail_panel.set_margin_bottom(8);
+    let detail_panel = Box::new(gtk::Orientation::Vertical, 6);
+    detail_panel.set_margin_start(12);
+    detail_panel.set_margin_end(12);
+    detail_panel.set_margin_bottom(6);
     let detail = named_label(copy::FULL_ERROR_DETAIL_LABEL);
     detail.set_wrap(true);
     detail.set_selectable(true);

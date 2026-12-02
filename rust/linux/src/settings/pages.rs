@@ -9,10 +9,15 @@ use crate::settings::copy;
 use crate::settings::recorder::RecorderModel;
 use crate::settings::widgets::{AdvancedControls, ShortcutsControls};
 
+const ICON_SHORTCUTS: &str = "input-keyboard-symbolic";
+const ICON_ADVANCED: &str = "applications-system-symbolic";
+const ICON_ABOUT: &str = "help-about-symbolic";
+
 #[must_use]
 pub fn build_shortcuts_page(recorder: &RecorderModel) -> ShortcutsControls {
     let page = PreferencesPage::new();
     page.set_title(copy::TAB_SHORTCUTS);
+    page.set_icon_name(Some(ICON_SHORTCUTS));
 
     let notes_group = PreferencesGroup::new();
     let read_only_label = status_note();
@@ -25,13 +30,18 @@ pub fn build_shortcuts_page(recorder: &RecorderModel) -> ShortcutsControls {
     let recorder_row = named_action_row(copy::RECORDER_ROW_LABEL, copy::RECORDER_ROW_LABEL);
     recorder_row.set_subtitle(copy::RECORDER_HELP);
     let recorder_button = named_button(&recorder.button_text(), copy::RECORDER_ROW_LABEL);
+    recorder_button.add_css_class("flat");
+    recorder_button.set_valign(Align::Center);
     let side_box = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    side_box.set_valign(Align::Center);
     let cancel_button = named_button(
         copy::CANCEL_RECORDING_LABEL,
         copy::CANCEL_RECORDING_ACCESSIBLE,
     );
+    cancel_button.add_css_class("flat");
     cancel_button.set_visible(false);
     let clear_button = named_button(copy::CLEAR_LABEL, copy::CLEAR_ACCESSIBLE);
+    clear_button.add_css_class("flat");
     clear_button.set_visible(false);
     side_box.append(&cancel_button);
     side_box.append(&clear_button);
@@ -41,6 +51,7 @@ pub fn build_shortcuts_page(recorder: &RecorderModel) -> ShortcutsControls {
 
     let enable_row = named_action_row(copy::ENABLE_LABEL, copy::ENABLE_LABEL);
     let enabled_switch = named_switch(copy::ENABLE_LABEL);
+    enabled_switch.set_valign(Align::Center);
     enable_row.add_suffix(&enabled_switch);
     enable_row.set_activatable_widget(Some(&enabled_switch));
     fields_group.add(&enable_row);
@@ -61,6 +72,7 @@ pub fn build_shortcuts_page(recorder: &RecorderModel) -> ShortcutsControls {
 pub fn build_advanced_page() -> AdvancedControls {
     let page = PreferencesPage::new();
     page.set_title(copy::TAB_ADVANCED);
+    page.set_icon_name(Some(ICON_ADVANCED));
 
     let notes_group = PreferencesGroup::new();
     let read_only_label = status_note();
@@ -82,6 +94,7 @@ pub fn build_advanced_page() -> AdvancedControls {
         0.0,
     ));
     timeout_spin.set_numeric(true);
+    timeout_spin.set_valign(Align::Center);
     timeout_row.add_suffix(&timeout_spin);
     timeout_group.add(&timeout_row);
     page.add(&timeout_group);
@@ -91,7 +104,6 @@ pub fn build_advanced_page() -> AdvancedControls {
     reset_group.set_description(Some(copy::RESET_HELPER));
     let reset_button = named_button(copy::RESET_BUTTON_LABEL, copy::RESET_BUTTON_ACCESSIBLE);
     reset_button.add_css_class("flat");
-    reset_button.add_css_class("destructive-action");
     reset_button.set_halign(Align::Start);
     reset_group.add(&reset_button);
     page.add(&reset_group);
@@ -109,6 +121,7 @@ pub fn build_advanced_page() -> AdvancedControls {
 pub fn build_about_page() -> PreferencesPage {
     let page = PreferencesPage::new();
     page.set_title(copy::TAB_ABOUT);
+    page.set_icon_name(Some(ICON_ABOUT));
     let group = PreferencesGroup::new();
     for line in about_lines(opentranslate_core::version()) {
         let label = Label::new(Some(&line.text));

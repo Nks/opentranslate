@@ -1,5 +1,6 @@
 use gtk::Label;
 use gtk::prelude::*;
+use libadwaita::prelude::*;
 
 use crate::copy;
 use crate::documents::copy as docs_copy;
@@ -45,14 +46,20 @@ fn render_banner(w: &DocumentsWidgets, session: &UiState) {
 
 fn render_capability(w: &DocumentsWidgets, docs: &DocumentsState) {
     let checking = docs.checking;
+    w.capability.checking_row.set_visible(checking);
     w.capability.spinner.set_visible(checking);
     w.capability.spinner.set_spinning(checking);
     w.capability.checking_label.set_visible(checking);
     let supported = docs.supported();
     let message_visible = !checking && supported;
-    w.capability.message_label.set_visible(message_visible);
+    let unavailable = !checking && !supported;
+    w.capability.group.set_visible(!unavailable);
     if message_visible {
-        w.capability.message_label.set_label(&docs.status_message());
+        w.capability
+            .group
+            .set_description(Some(&docs.status_message()));
+    } else {
+        w.capability.group.set_description(None);
     }
     let formats = docs.formats();
     w.capability
@@ -61,7 +68,6 @@ fn render_capability(w: &DocumentsWidgets, docs: &DocumentsState) {
     if message_visible {
         render_format_badges(w, &formats);
     }
-    let unavailable = !checking && !supported;
     w.capability.unavailable_page.set_visible(unavailable);
     if unavailable {
         w.capability
@@ -86,15 +92,16 @@ fn render_drop_zone(w: &DocumentsWidgets, docs: &DocumentsState) {
     let disabled = !docs.supported() || docs.translating;
     w.drop_zone.choose.set_sensitive(!disabled);
     let has_file = docs.selection.is_some();
-    w.drop_zone.hint.set_visible(!has_file);
-    w.drop_zone.hint.set_label(if disabled {
-        docs_copy::DROP_DISABLED_HINT
-    } else {
-        docs_copy::DROP_HINT
-    });
-    w.drop_zone.file_name.set_visible(has_file);
     if has_file {
-        w.drop_zone.file_name.set_label(&docs.file_name());
+        w.drop_zone.row.set_title(&docs.file_name());
+        w.drop_zone.row.set_subtitle(&docs.file_folder());
+    } else {
+        w.drop_zone.row.set_title(if disabled {
+            docs_copy::DROP_DISABLED_HINT
+        } else {
+            docs_copy::DROP_HINT
+        });
+        w.drop_zone.row.set_subtitle("");
     }
     w.drop_zone.choose.set_label(if has_file {
         docs_copy::CHOOSE_ANOTHER_LABEL
@@ -136,9 +143,9 @@ fn render_action(
 
 fn render_result(w: &DocumentsWidgets, docs: &DocumentsState) {
     let has_result = docs.output_path.is_some();
-    w.result.container.set_visible(has_result);
+    w.result.group.set_visible(has_result);
     if let Some(path) = &docs.output_path {
-        w.result.path_label.set_label(path);
+        w.result.row.set_subtitle(path);
     }
     if docs.copied_path {
         show_button_pair(&w.result.copy, &w.result.copied, has_result);
