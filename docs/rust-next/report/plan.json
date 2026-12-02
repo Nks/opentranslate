@@ -105,6 +105,7 @@
     "CI1",
     "L5",
     "M9",
+    "M10",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -713,7 +714,7 @@
       "title": "macOS: CI fix for the toolbar identifier test on macos-15",
       "status": "progress",
       "branch": "feature/rust-next",
-      "mr": null,
+      "mr": "https://github.com/Nks/opentranslate/commit/4cc586f2d86b642c2a90c6e604b011394da72ab6",
       "criteria": [
         0,
         1
