@@ -112,6 +112,7 @@
     "S4",
     "L7",
     "L8",
+    "K1",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -804,7 +805,7 @@
       "title": "Linux: deb package on Ubuntu 22.04",
       "status": "progress",
       "branch": "feature/rust-next",
-      "mr": null,
+      "mr": "https://github.com/Nks/opentranslate/commit/4c4410e9f998915f0c2a79e02817e0c36f2c1f67",
       "criteria": [
         1,
         1

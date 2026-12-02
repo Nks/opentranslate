@@ -300,6 +300,8 @@ macOS toolbar identifier check, final read (2026-12-02, MERGE): on macOS 15 AppK
 
 Linux tray, final read (2026-12-02): cutover follow-up: the tray icon is `include_bytes!` of build/icons/tray/tray.png (Electron's build directory); move it under rust/linux before the cutover deletes Electron, or the Linux build breaks. Round 2 (MERGE) follow-ups: a second close during the 2 s wait after a remembered Quit shows the dialog again (mark quitting before persisting, close.rs); showTray re-sent while a registration is in flight starts another spawn, and with no session bus every save retries and logs "tray unavailable" (service.rs:118); History and Documents use shortcuts::quit_handler rather than the quitting-aware handler (harmless today).
 
+Linux deb, final read (2026-12-02, MERGE): follow-ups for rust/packaging/linux/build-deb.sh: ship DEBIAN/md5sums as dh_md5sums does; fail when a crate's source directory is not found instead of globbing from the filesystem root; the notices also list proc-macro-only dependencies (syn, quote, proc-macro2) that are not linked; the changelog date from `date -R` makes builds non-reproducible (use SOURCE_DATE_EPOCH). AppImage is the next packaging slice.
+
 Settings store candidates (worker report, 2026-11-30; to triage once the store merges):
 
 1. `electron/main/pick-file.ts:61` - `ENOENT` maps to `permission-denied`; a missing file is reported as a permission problem.
