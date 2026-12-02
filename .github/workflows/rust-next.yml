@@ -1,0 +1,169 @@
+name: Rust Next
+
+on:
+  push:
+    branches:
+      - feature/rust-next
+    paths:
+      - rust/**
+      - macos/**
+      - tests/parity/**
+      - tests/unit/parity/**
+      - .github/workflows/rust-next.yml
+  pull_request:
+    branches:
+      - develop
+    paths:
+      - rust/**
+      - macos/**
+      - tests/parity/**
+      - tests/unit/parity/**
+      - .github/workflows/rust-next.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  rust:
+    name: Rust workspace (GTK 4.6 / libadwaita 1.1 floor)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+        working-directory: rust
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install GTK 4 / libadwaita dev libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-4-dev libadwaita-1-dev
+
+      - name: Select the pinned toolchain
+        run: rustup show
+
+      - name: Format check
+        run: cargo fmt --all -- --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Tests
+        run: cargo test --workspace
+
+      - name: Release build of the Linux app
+        run: cargo build -p opentranslate-linux --release
+
+      - name: Check the GTK feature floor
+        run: |
+          feature_lines="$(cargo tree -e features -i gtk4)"
+          if printf '%s\n' "${feature_lines}" | grep -E 'gtk4 feature "v4_([7-9]|[0-9]{2,})"'; then
+            echo 'the gtk4 dependency graph carries a feature above v4_6' >&2
+            exit 1
+          fi
+
+      - name: Check the libadwaita feature floor
+        run: |
+          feature_lines="$(cargo tree -e features -i libadwaita)"
+          if printf '%s\n' "${feature_lines}" | grep -E 'libadwaita feature "v1_([2-9]|[0-9]{2,})"'; then
+            echo 'the libadwaita dependency graph carries a feature above v1_1' >&2
+            exit 1
+          fi
+
+  parity:
+    name: Contract replay against the Electron oracle
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup workspace
+        uses: ./.github/actions/setup-workspace
+
+      - name: Build the Rust harness
+        working-directory: rust
+        run: cargo build --release -p opentranslate-harness
+
+      - name: Build the oracle
+        run: node tests/parity/oracle/build.mjs
+
+      - name: Oracle self-compare
+        run: pnpm exec tsx tests/parity/compare.ts --rust '["node", "tests/parity/oracle/dist/oracle.cjs"]'
+
+      - name: Compare the Rust harness against the oracle
+        run: pnpm exec tsx tests/parity/compare.ts --rust rust/target/release/opentranslate-harness
+
+  scenarios-electron:
+    name: Electron scenario baseline
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup workspace
+        uses: ./.github/actions/setup-workspace
+
+      - name: Install Electron runtime deps (Linux)
+        uses: ./.github/actions/linux-electron-deps
+
+      - name: Build the Electron app
+        run: pnpm run build
+
+      - name: Scenario runner (xvfb-wrapped)
+        run: xvfb-run --auto-servernum --server-args="-screen 0 1280x960x24" pnpm exec playwright test --config tests/parity/scenario-runner/playwright.config.ts
+        env:
+          CI: 'true'
+
+      - name: Upload scenario results
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: scenario-results-electron
+          path: tests/parity/results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  macos:
+    name: macOS app build and unit tests
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Select the pinned toolchain and add the Apple target
+        working-directory: rust
+        run: |
+          rustup show
+          rustup target add aarch64-apple-darwin
+
+      - name: Bootstrap the generated project and Rust core
+        run: bash macos/Scripts/bootstrap.sh
+
+      - name: Build the app
+        run: xcodebuild -project macos/OpenTranslate.xcodeproj -scheme OpenTranslate -configuration Release -derivedDataPath build build
+
+      - name: Unit tests (hostless OpenTranslateTests)
+        run: xcodebuild test -project macos/OpenTranslate.xcodeproj -scheme OpenTranslate -only-testing:OpenTranslateTests -destination 'platform=macOS'
