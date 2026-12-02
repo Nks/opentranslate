@@ -197,8 +197,15 @@ Native look (owner S22, S23, 2026-12-01; rule R18): both apps follow their platf
 
 | platform | screen | today's text | native text | why |
 |---|---|---|---|---|
-| Linux | Main window | `Clear` and `Copy` text buttons | edit icons with tooltips `Clear` and `Copy` (accessible names unchanged) | GNOME header and pane actions use symbolic icons with tooltips (R21) |
-| Linux | Settings > Providers | `Browse...` button beside a path entry | folder icon button with tooltip `Browse...`; the chosen path or `No file selected` as the row subtitle | GNOME file rows show the value as subtitle with a suffix button (R21) |
+| Linux | Main header nav | "History" / "Documents" / "Settings" label+icon (`TopBar.vue:21-23`) | icon-only, tooltip keeps the words, same accessible names | GNOME HeaderBar: flat icon buttons, words in tooltip/a11y (round 1, kept) |
+| Linux | History header | "Clear All" text button, aria "Clear all history" | trash icon only + tooltip "Clear All" | header actions icon-only (rounds 1-2); round 3: now visible + `edit-clear-all-symbolic`→`user-trash-symbolic` (the old glyph is a stacked-documents shape, reads as Copy) |
+| Linux | History rows | "Open" / "Delete" text buttons, aria "Reopen in editor"/"Delete entry" | unchanged text, same positions | text matches today; round 3 only fixed invisible white label (dropped destructive from flat) |
+| Linux | Main output footer | button text "Copy"→"Copied" + icon toggle, aria "Copy translation"/"Translation copied" | icon→brief checkmark icon; "Copied" kept as tooltip (accessible description); names unchanged | icon→icon feedback consistent; text feedback was the mismatch |
+| Linux | Main input footer | Clear button | same tooltip "Clear"; icon now `edit-clear-symbolic` (circled ×) | old glyph indistinguishable from Copy at 16 px |
+| Linux | Settings Providers, credentials | description text shown under label ("Path to a service account JSON key file..."); readonly input placeholder "No file selected" (`ProviderSettingsForm.vue:187`) | description as row tooltip; subtitle shows path, "No file selected" when empty — also after reset | AdwActionRow pattern: subtitle=value, description=tooltip (round 2; value now always rendered) |
+| Linux | Settings Providers | "Browse…" text + folder icon | folder icon + tooltip "Browse…" | icon suffix button (pre-round-3 change, listed per brief) |
+| Linux | Settings Advanced | "Reset Settings…" | same words, plain color; red destructive kept only on dialog confirm | flat+destructive drew white-on-white, invisible |
+| Linux | Window shortcuts | Quit Ctrl+Q / Close Ctrl+W via Electron menu roles; no find/settings accelerators | Ctrl+Q, Ctrl+W (secondary windows), Ctrl+F (History), Ctrl+comma (Settings); no Super | GNOME standard; Super reserved to Shell |
 | Linux | Settings > Providers | select-field description as the row subtitle | selected value as the row subtitle (AdwComboRow); description moved to the row tooltip | AdwComboRow shows its value; avoids truncated selections (R21) |
 | Linux | History | full date and time text per entry (ctime form) | short local date and time (`%x %X`), as HistoryEntry.vue uses toLocaleString | matches today's local date display |
 | Linux | Documents | drop hint and unavailable text as centered labels | the same texts as row titles in a preferences group; the picked file's folder as its subtitle | GNOME boxed-list rows instead of hand-drawn frames (R21) |
