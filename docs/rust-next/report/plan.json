@@ -98,6 +98,7 @@
     "L3",
     "H7",
     "F6",
+    "L4",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -515,9 +516,9 @@
       "title": "Linux: Settings Shortcuts, Advanced and About pages",
       "status": "progress",
       "branch": "feature/rust-next",
-      "mr": null,
+      "mr": "https://github.com/Nks/opentranslate/commit/2e34f33ac40a264428fe30d4c4c90a273798c4ad",
       "criteria": [
-        0,
+        1,
         1
       ]
     },
