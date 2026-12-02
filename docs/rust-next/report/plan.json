@@ -114,6 +114,7 @@
     "L8",
     "K1",
     "K3",
+    "K2",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -818,7 +819,7 @@
       "title": "Linux: AppImage on Ubuntu 22.04",
       "status": "progress",
       "branch": "feature/rust-next",
-      "mr": null,
+      "mr": "https://github.com/Nks/opentranslate/commit/0a496e17e0e96c835d1445a60d4176e887f9e104",
       "criteria": [
         1,
         1
