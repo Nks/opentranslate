@@ -242,7 +242,7 @@
     },
     {
       "id": "C1",
-      "ticket": "RN-32",
+      "ticket": "RN-05",
       "title": "Core API contract (rust/CONTRACT.md)",
       "status": "progress",
       "branch": "rn/contract",
@@ -725,6 +725,18 @@
       "mr": "https://github.com/Nks/opentranslate/commit/c9a5fd573ebb0e9536082f42db4200c765e90d39",
       "criteria": [
         1,
+        1
+      ]
+    },
+    {
+      "id": "CI1",
+      "ticket": "RN-32",
+      "title": "CI: GitHub Actions workflow for the rewrite",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "mr": null,
+      "criteria": [
+        0,
         1
       ]
     },
