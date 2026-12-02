@@ -830,6 +830,17 @@
       "mr": "https://github.com/Nks/opentranslate/commit/21b68f3b64683a8c7b7ab4d232330016fdf6ec2d"
     },
     {
+      "id": "L12",
+      "ticket": "RN-28",
+      "title": "Linux: settings-08 (API edition row after the auth switch), documents smoke follow-ups",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
       "id": "K1",
       "ticket": "RN-32",
       "title": "Linux: deb package on Ubuntu 22.04",
