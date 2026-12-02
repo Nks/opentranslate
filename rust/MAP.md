@@ -308,6 +308,8 @@ Linux AppImage, final read (2026-12-02, MERGE): the AppImage relies on the AppIm
 
 Linux accessible-name fix, final read (2026-12-02, MERGE): follow-up: smoke_bus.rs's unit test no_bus_is_accepted_without_the_harness_marker assumes OPENTRANSLATE_SMOKE_BUS_ADDRESS is unset; it fails falsely if the whole suite runs with the marker set (set its own environment in the test). settings-26 stays a GTK 4.14 limitation: a plain entry's text is empty over AT-SPI.
 
+Flaky in CI (2026-12-02): Electron scenario baseline documents-01 step 1 (press) timed out once in run 46899164984 (Electron unchanged in that push) and passed in the next run 46900140744.
+
 Settings store candidates (worker report, 2026-11-30; to triage once the store merges):
 
 1. `electron/main/pick-file.ts:61` - `ENOENT` maps to `permission-denied`; a missing file is reported as a permission problem.
