@@ -2,23 +2,8 @@
 set -euo pipefail
 umask 022
 
-SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-REPO_ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/../../.." && pwd)
-RUST_DIR="$REPO_ROOT/rust"
-ICONS_DIR="$REPO_ROOT/build/icons"
-OUT_DIR="$RUST_DIR/packaging/linux/out"
-PACKAGE_NAME="opentranslate-desktop"
-BINARY_NAME="opentranslate-linux"
-APPLICATION_ID="com.opentranslate.desktop"
-PRODUCT_NAME="OpenTranslate Desktop"
-MAINTAINER="OpenTranslate Desktop contributors <contributors@opentranslate.example>"
-CATEGORY="Utility;"
-SUMMARY="MIT-licensed desktop translator with a two-pane workflow"
-
-fail() {
-  printf '%s\n' "build-deb: $*" >&2
-  exit 1
-}
+BUILD_SCRIPT_NAME="build-deb"
+. "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/linux-package-common.sh"
 
 usage() {
   cat <<'USAGE'
@@ -37,7 +22,7 @@ verification of the result additionally uses lintian and
 desktop-file-validate. The Rust toolchain pinned in
 rust/rust-toolchain.toml must be on PATH.
 
-It does four things:
+It does five things:
 
   1. cargo build --release -p opentranslate-linux, with the target
      directory rust/target inside this checkout.
@@ -54,7 +39,12 @@ It does four things:
   3. Computes Depends from the binary's real shared libraries with
      dpkg-shlibdeps, pinned to the Ubuntu 22.04 library versions.
      Nothing is bundled.
-  4. Builds rust/packaging/linux/out/opentranslate-desktop_<version>
+  4. Writes DEBIAN/md5sums for every packaged file, as dh_md5sums
+     does, and dates the Debian changelog from SOURCE_DATE_EPOCH
+     when it is set, otherwise from the last commit, and stamps
+     every staged file's mtime from the same epoch, so a rebuild
+     with that epoch set is byte-identical.
+  5. Builds rust/packaging/linux/out/opentranslate-desktop_<version>
      _<arch>.deb with dpkg-deb and prints its path.
 
 Version comes from [workspace.package] in rust/Cargo.toml. The
@@ -76,30 +66,20 @@ case "${1:-}" in
     ;;
 esac
 
-. /etc/os-release
-[ "${VERSION_CODENAME:-}" = "jammy" ] || fail "the deb is built on Ubuntu 22.04, found ${PRETTY_NAME:-unknown}"
-[ "$(id -u)" != "0" ] || fail "run as a non-root user, not root"
+require_ubuntu_2204 "the deb"
+require_nonroot
 
-for tool in cargo strip gzip install dpkg-deb dpkg-shlibdeps; do
-  command -v "$tool" >/dev/null 2>&1 || fail "missing tool on PATH: $tool"
-done
-[ -d "$ICONS_DIR" ] || fail "no icon directory at $ICONS_DIR"
-[ -f "$REPO_ROOT/LICENSE" ] || fail "no LICENSE at the repository root"
-[ -f "$REPO_ROOT/CHANGELOG.md" ] || fail "no CHANGELOG.md at the repository root"
+require_tools cargo strip gzip install dpkg-deb dpkg-shlibdeps
+check_repository_files
 
-workspace_version=$(awk -F'"' '
-  /^\[workspace\.package\]/ { in_table = 1; next }
-  /^\[/ { in_table = 0 }
-  in_table && /^version = / { print $2; exit }
-' "$RUST_DIR/Cargo.toml")
+workspace_version=$(get_workspace_version)
 [ -n "$workspace_version" ] || fail "no workspace version in rust/Cargo.toml"
 
 architecture=$(dpkg --print-architecture)
 
-export CARGO_TARGET_DIR="$RUST_DIR/target"
-( cd "$RUST_DIR" && cargo build --release -p "$BINARY_NAME" )
+build_release_binary
 
-crate_tree=$( cd "$RUST_DIR" && cargo tree -p "$BINARY_NAME" --prefix none -e normal --format '{p}|{l}' | sort -u )
+crate_tree=$(get_crate_tree)
 
 stage=$(mktemp -d /tmp/translator-rn-pkgdeb-stage.XXXXXX)
 depends_dir=$(mktemp -d /tmp/translator-rn-pkgdeb-depends.XXXXXX)
@@ -110,22 +90,9 @@ install -d -m 0755 "$stage/usr/bin" "$stage/usr/share/applications"
 install -m 0755 "$CARGO_TARGET_DIR/release/$BINARY_NAME" "$stage/usr/bin/$BINARY_NAME"
 strip --strip-unneeded --remove-section=.comment "$stage/usr/bin/$BINARY_NAME"
 
-cat >"$stage/usr/share/applications/$APPLICATION_ID.desktop" <<DESKTOP
-[Desktop Entry]
-Type=Application
-Name=$PRODUCT_NAME
-Exec=$BINARY_NAME
-Icon=$APPLICATION_ID
-Categories=$CATEGORY
-DESKTOP
+stage_desktop_entry "$stage/usr/share/applications/$APPLICATION_ID.desktop"
 
-for png in "$ICONS_DIR"/[0-9]*x[0-9]*.png; do
-  [ -e "$png" ] || fail "no sized icons in $ICONS_DIR"
-  size=${png##*/}
-  size=${size%.png}
-  install -d -m 0755 "$stage/usr/share/icons/hicolor/$size/apps"
-  install -m 0644 "$png" "$stage/usr/share/icons/hicolor/$size/apps/$APPLICATION_ID.png"
-done
+stage_icons "$stage"
 
 install -d -m 0755 "$depends_dir/debian"
 printf 'Source: %s\nBuild-Depends: libadwaita-1-dev, libgtk-4-dev\n\nPackage: %s\nArchitecture: %s\n\n' \
@@ -139,56 +106,19 @@ override_dir="$stage/usr/share/lintian/overrides"
 install -d -m 0755 "$doc_dir" "$override_dir"
 printf 'no-manual-page\n' > "$override_dir/$PACKAGE_NAME"
 
+source_epoch=$(deb_source_epoch)
+changelog_date=$(date -R -d "@$source_epoch")
 {
   printf '%s (%s) unstable; urgency=medium\n\n' "$PACKAGE_NAME" "$workspace_version"
   printf '  * Native GTK 4 and libadwaita application over the shared Rust core.\n\n'
-  printf ' -- %s  %s\n' "$MAINTAINER" "$(date -R)"
+  printf ' -- %s  %s\n' "$MAINTAINER" "$changelog_date"
 } | gzip -9cn > "$doc_dir/changelog.gz"
 
-{
-  cat "$REPO_ROOT/LICENSE"
-  printf '\nThis executable statically links the third-party Rust crates listed\n'
-  printf 'in third-party-notices.txt in this directory, under the licenses\n'
-  printf 'stated there.\n'
-} > "$doc_dir/copyright"
+write_license_copyright "$doc_dir/copyright"
 
 install -m 0644 "$REPO_ROOT/CHANGELOG.md" "$doc_dir/CHANGELOG.md"
 
-cargo_home=${CARGO_HOME:-$HOME/.cargo}
-{
-  printf 'OpenTranslate Desktop third-party notices\n\n'
-  printf 'This executable statically links the crates.io packages listed\n'
-  printf 'below. Workspace path packages and proc-macro packages are not\n'
-  printf 'linked into the binary and are not listed.\n\n'
-  listed=0
-  without_license_file=0
-  while IFS='|' read -r package license; do
-    if [[ "$package" == *"("* ]]; then
-      continue
-    fi
-    name=${package%% *}
-    rest=${package#* }
-    version=${rest%% *}
-    version=${version#v}
-    crate_dir=$(ls -d "$cargo_home"/registry/src/*/"$name-$version" 2>/dev/null | head -n 1 || true)
-    listed=$((listed + 1))
-    printf '%s\nLicense: %s\n' "$package" "$license"
-    found_license_file=0
-    for license_file in "$crate_dir"/[Ll][Ii][Cc][Ee][Nn][Ss][Ee]* "$crate_dir"/[Ll][Ii][Cc][Ee][Nn][Cc][Ee]* "$crate_dir"/[Cc][Oo][Pp][Yy][Ii][Nn][Gg]* "$crate_dir"/UNLICENSE; do
-      [ -f "$license_file" ] || continue
-      printf -- '--- %s ---\n' "${license_file##*/}"
-      cat "$license_file"
-      printf '\n'
-      found_license_file=1
-    done
-    if [ "$found_license_file" = "0" ]; then
-      without_license_file=$((without_license_file + 1))
-      printf 'No license file was found in the package source directory.\n'
-    fi
-    printf '\n'
-  done <<< "$crate_tree"
-  printf 'Crates listed: %s\nCrates without a license file: %s\n' "$listed" "$without_license_file"
-} > "$doc_dir/third-party-notices.txt"
+generate_crate_notices "$doc_dir/third-party-notices.txt" "$crate_tree"
 
 install -d -m 0755 "$stage/DEBIAN"
 {
@@ -207,6 +137,9 @@ install -d -m 0755 "$stage/DEBIAN"
     ' in a sqlite database, and quick translate from a global shortcut' \
     ' on X11 sessions.'
 } > "$stage/DEBIAN/control"
+
+write_md5sums "$stage"
+find "$stage" -exec touch -h -d "@$source_epoch" {} +
 
 mkdir -p "$OUT_DIR"
 deb_path="$OUT_DIR/${PACKAGE_NAME}_${workspace_version}_${architecture}.deb"
