@@ -3,11 +3,14 @@ mod appctl;
 mod binding;
 mod coreconfig;
 mod delegation;
+mod difference;
 mod events;
 mod exec;
 mod fake;
 mod gating;
+mod inspect;
 mod keyboard;
+mod lane;
 mod node;
 mod procctl;
 mod results;
@@ -19,6 +22,7 @@ mod scenario_load;
 mod scenario_tests;
 mod spec;
 mod step_load;
+mod steps;
 mod supervise;
 mod teardown;
 mod timeouts;
@@ -91,14 +95,29 @@ fn main() -> std::process::ExitCode {
                 std::process::ExitCode::FAILURE
             }
         },
+        "inspect-history" => match main_inspect_history(&args) {
+            Ok(()) => std::process::ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("scenario-linux inspect: {error}");
+                std::process::ExitCode::FAILURE
+            }
+        },
         other => {
             eprintln!(
-                "usage: opentranslate-scenario-linux run --root <dir> [--group main] [--include a,b] [--app <bin>] | supervise --spec <file> [--watch <pid>]"
+                "usage: opentranslate-scenario-linux run --root <dir> [--group main] [--include a,b] [--app <bin>] | supervise --spec <file> [--watch <pid>] | inspect-history --xdg <dir>"
             );
             let _ = other;
             std::process::ExitCode::FAILURE
         }
     }
+}
+
+fn main_inspect_history(args: &Args) -> Result<(), String> {
+    let xdg =
+        flag(&args.flags, "xdg").ok_or_else(|| "inspect-history needs --xdg <dir>".to_owned())?;
+    let summary = inspect::history_summary(std::path::Path::new(&xdg))?;
+    println!("{summary}");
+    Ok(())
 }
 
 async fn main_run(args: Args) -> Result<(), String> {
@@ -121,6 +140,7 @@ async fn main_run(args: Args) -> Result<(), String> {
         PathBuf::from,
     );
     let options = RunOptions {
+        root: root.clone(),
         group_file,
         include,
         app_bin: flag(&args.flags, "app").map_or_else(

@@ -7,6 +7,7 @@ use atspi::proxy::accessible::AccessibleProxy;
 use crate::appctl::App;
 use crate::binding::{Binding, with_fake_origin};
 use crate::coreconfig;
+use crate::difference::RecordedDifference;
 use crate::scenario::{Scenario, Step, StepTarget};
 use crate::timeouts;
 use crate::tree::Tree;
@@ -79,6 +80,13 @@ impl Session {
 
     pub fn resolved(&self, text: &str) -> String {
         with_fake_origin(&self.binding.resolve_text(text), &self.fake_origin)
+    }
+
+    #[must_use]
+    pub fn recorded_difference(&self, step: u64) -> Option<RecordedDifference> {
+        self.binding
+            .difference_for(&self.scenario.id, step)
+            .cloned()
     }
 
     pub fn target_roles(&self, target: &StepTarget) -> Vec<String> {

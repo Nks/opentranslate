@@ -2,7 +2,8 @@ use std::collections::HashMap;
 
 use serde_json::{Map, Value};
 
-use crate::scenario::StepTarget;
+use crate::difference::{RecordedDifference, parse_differences, validate_differences};
+use crate::scenario::{Scenario, StepTarget};
 
 pub const FAKE_ORIGIN_TOKEN: &str = "<fake>";
 
@@ -10,6 +11,7 @@ pub const FAKE_ORIGIN_TOKEN: &str = "<fake>";
 pub struct Binding {
     pub targets: HashMap<String, StepTarget>,
     pub texts: HashMap<String, String>,
+    pub differences: Vec<RecordedDifference>,
 }
 
 impl Binding {
@@ -20,14 +22,26 @@ impl Binding {
             .as_object()
             .ok_or_else(|| "binding: root must be an object".to_owned())?;
         for key in record.keys() {
-            if key != "targets" && key != "texts" {
+            if key != "targets" && key != "texts" && key != "differences" {
                 return Err(format!("binding: unknown section \"{key}\""));
             }
         }
         Ok(Self {
             targets: parse_targets(record.get("targets"))?,
             texts: parse_texts(record.get("texts"))?,
+            differences: parse_differences(record.get("differences"))?,
         })
+    }
+
+    #[must_use]
+    pub fn difference_for(&self, scenario: &str, step: u64) -> Option<&RecordedDifference> {
+        self.differences
+            .iter()
+            .find(|entry| entry.scenario == scenario && entry.step == step)
+    }
+
+    pub fn validate_against(&self, scenarios: &[Scenario]) -> Result<(), String> {
+        validate_differences(&self.differences, scenarios)
     }
 
     pub fn resolve_target(&self, target: &StepTarget) -> StepTarget {
@@ -176,13 +190,72 @@ mod tests {
 mod real_binding_tests {
     use super::Binding;
 
-    #[test]
-    fn parses_the_repository_linux_binding() {
-        let path = concat!(
+    fn linux_binding_path() -> &'static str {
+        concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/../../tests/parity/scenario-runner/bindings/linux.json"
-        );
-        let text = std::fs::read_to_string(path).expect("linux.json readable");
+        )
+    }
+
+    #[test]
+    fn parses_the_repository_linux_binding() {
+        let text = std::fs::read_to_string(linux_binding_path()).expect("linux.json readable");
         Binding::parse(&text).expect("binding valid");
+    }
+
+    #[test]
+    fn records_the_main_08_copy_difference_against_a_real_step() {
+        let text = std::fs::read_to_string(linux_binding_path()).expect("linux.json readable");
+        let binding = Binding::parse(&text).expect("binding valid");
+        let difference = binding
+            .difference_for("main-08", 8)
+            .expect("main-08 step 8 has a recorded difference");
+        assert!(
+            difference.map.contains("Main output footer"),
+            "{}",
+            difference.map
+        );
+        assert_eq!(difference.check.target.role, "button");
+        assert_eq!(difference.check.target.name, "Translation copied");
+        assert_eq!(difference.check.description, "Copied");
+        assert!(binding.difference_for("main-08", 7).is_none());
+        let group_path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../tests/parity/scenarios/main.json"
+        );
+        let raw = std::fs::read_to_string(group_path).expect("main.json readable");
+        let scenarios =
+            crate::scenario::parse_scenarios(&raw, "main.json").expect("main group valid");
+        binding
+            .validate_against(&scenarios)
+            .expect("recorded differences point at real steps");
+    }
+
+    #[test]
+    fn recorded_difference_scenario_ids_exist_across_all_scenario_files() {
+        let text = std::fs::read_to_string(linux_binding_path()).expect("linux.json readable");
+        let binding = Binding::parse(&text).expect("binding valid");
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/parity/scenarios");
+        let mut ids: Vec<String> = Vec::new();
+        for entry in std::fs::read_dir(dir).expect("scenarios dir") {
+            let path = entry.expect("scenario entry").path();
+            if path.extension().and_then(|ext| ext.to_str()) != Some("json") {
+                continue;
+            }
+            let raw = std::fs::read_to_string(&path).expect("scenario file readable");
+            let name = path
+                .file_name()
+                .expect("file name")
+                .to_string_lossy()
+                .into_owned();
+            ids.extend(
+                crate::scenario::parse_scenarios(&raw, &name)
+                    .expect("scenario file valid")
+                    .iter()
+                    .map(|entry| entry.id.clone()),
+            );
+        }
+        crate::difference::validate_difference_scenarios(&binding.differences, &ids)
+            .expect("every recorded difference names a real scenario id");
     }
 }

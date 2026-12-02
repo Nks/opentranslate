@@ -57,5 +57,17 @@
       "name": "Configure a provider to start translating"
     }
   },
-  "texts": {}
+  "texts": {},
+  "differences": [
+    {
+      "scenario": "main-08",
+      "step": 8,
+      "map": "rust/MAP.md: Main output footer",
+      "check": {
+        "role": "button",
+        "name": "Translation copied",
+        "description": "Copied"
+      }
+    }
+  ]
 }

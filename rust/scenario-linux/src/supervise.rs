@@ -7,14 +7,15 @@ use crate::binding::Binding;
 use crate::delegation;
 use crate::exec::Session;
 use crate::fake::FakeProvider;
-use crate::results::{ScenarioResult, Status};
+use crate::results::{AppliedDifference, ScenarioResult, Status};
 use crate::scenario::Scenario;
 use crate::spec::{Spec, parse_spec};
+use crate::steps::run_steps;
 use crate::teardown::{self, SweepGuard};
 use crate::timeouts;
 use crate::tree::Tree;
 
-type ExecOutcome = Result<(), (ScenarioResult, String)>;
+type ExecOutcome = Result<Vec<AppliedDifference>, (ScenarioResult, String)>;
 
 pub async fn supervise(
     spec_path: &str,
@@ -44,7 +45,16 @@ async fn supervise_as_group_leader(
     let spec = parse_spec(&text)?;
     let outcome = execute(spec, &display).await;
     match &outcome {
-        Ok(()) => emit("result", &json!({ "status": "pass" })),
+        Ok(differences) => emit(
+            "result",
+            &json!({
+                "status": "pass",
+                "differences": differences
+                    .iter()
+                    .map(AppliedDifference::to_value)
+                    .collect::<Vec<Value>>(),
+            }),
+        ),
         Err((record, debug)) => {
             let mut value = record.to_value();
             if let Some(object) = value.as_object_mut() {
@@ -54,7 +64,7 @@ async fn supervise_as_group_leader(
         }
     }
     match outcome {
-        Ok(()) => Ok(()),
+        Ok(_) => Ok(()),
         Err((record, _)) => Err(record.reason.unwrap_or_else(|| "failed".to_owned())),
     }
 }
@@ -79,7 +89,7 @@ fn watch_driver_death(watch_pid: Option<u32>, sweep_pgids: Vec<u32>) {
     });
 }
 
-fn emit(kind: &str, value: &Value) {
+pub(crate) fn emit(kind: &str, value: &Value) {
     let line = format!("EVENT {kind} {value}\n");
     let written = std::io::stdout()
         .write_all(line.as_bytes())
@@ -151,11 +161,12 @@ async fn run_scenario(
         xdg_dir.to_path_buf(),
         display.to_owned(),
     );
+    let mut applied: Vec<AppliedDifference> = Vec::new();
     let budget = tokio::time::timeout(
         timeouts::SCENARIO_TIMEOUT,
-        run_steps(&mut session, scenario, dump_steps),
+        run_steps(&mut session, scenario, dump_steps, &mut applied),
     );
-    let outcome = match budget.await {
+    let outcome: Result<(), (Option<u64>, String)> = match budget.await {
         Ok(Ok(())) => {
             let death = session.app_death_note();
             if death.is_empty() {
@@ -181,7 +192,7 @@ async fn run_scenario(
         )),
     };
     let result = match outcome {
-        Ok(()) => Ok(()),
+        Ok(()) => Ok(applied),
         Err((index, reason)) => {
             let debug = tokio::time::timeout(timeouts::DEBUG_DUMP_TIMEOUT, session.debug_dump())
                 .await
@@ -190,61 +201,13 @@ async fn run_scenario(
                 "debug",
                 &json!({ "scenario": scenario.id, "step": index, "text": debug }),
             );
-            Err((failure(&scenario.id, index, reason), debug))
+            let mut record = failure(&scenario.id, index, reason);
+            record.differences = applied;
+            Err((record, debug))
         }
     };
     session.teardown().await;
     result
-}
-
-async fn run_steps(
-    session: &mut Session,
-    scenario: &Scenario,
-    dump_steps: bool,
-) -> Result<(), (Option<u64>, String)> {
-    for (index, step) in scenario.steps.iter().enumerate() {
-        let death = session.app_death_note();
-        if !death.is_empty() {
-            return Err((
-                Some(index as u64),
-                format!("{} step {index}: {death}", scenario.id),
-            ));
-        }
-        let outcome =
-            tokio::time::timeout(timeouts::STEP_DEADLINE, session.run_step(step.clone())).await;
-        match outcome {
-            Ok(Ok(())) => {
-                emit(
-                    "step",
-                    &json!({ "scenario": scenario.id, "step": index, "status": "ok" }),
-                );
-                if dump_steps {
-                    emit(
-                        "debug",
-                        &json!({ "scenario": scenario.id, "step": index, "text": session.debug_dump().await }),
-                    );
-                }
-            }
-            Ok(Err(reason)) => {
-                let death = session.app_death_note();
-                return Err((
-                    Some(index as u64),
-                    format!("{} step {index} failed: {reason}{death}", scenario.id),
-                ));
-            }
-            Err(_) => {
-                return Err((
-                    Some(index as u64),
-                    format!(
-                        "{} step {index}: timed out after {}ms",
-                        scenario.id,
-                        timeouts::STEP_DEADLINE.as_millis()
-                    ),
-                ));
-            }
-        }
-    }
-    Ok(())
 }
 
 fn failure(id: &str, step: Option<u64>, reason: String) -> ScenarioResult {
@@ -253,5 +216,6 @@ fn failure(id: &str, step: Option<u64>, reason: String) -> ScenarioResult {
         status: Status::Fail,
         step,
         reason: Some(reason),
+        differences: Vec::new(),
     }
 }

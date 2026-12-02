@@ -164,21 +164,10 @@ impl Session {
     }
 
     pub async fn expect_history_rows(&self, count: u64) -> Result<(), String> {
-        let open_target = StepTarget {
-            role: "button".to_owned(),
-            name: HISTORY_OPEN_BUTTON.to_owned(),
-        };
-        self.press_target(&open_target).await?;
-        self.tree
-            .poll_window(HISTORY_WINDOW_TITLE)
-            .await
-            .map_err(|error| format!("history window: {error}"))?;
         let outcome = self
             .retry(timeouts::STEP_TIMEOUT, || async {
-                let Some(found) = self.count_history_rows().await else {
-                    return Ok(None);
-                };
-                Ok(row_counts_match(found, count).then_some(()))
+                self.reload_history_window().await?;
+                Ok(history_rows_satisfied(self.count_history_rows().await, count).then_some(()))
             })
             .await;
         if let Err(error) = outcome {
@@ -186,6 +175,41 @@ impl Session {
             return Err(format!(
                 "history rows: expected {count}, found {found} ({error})"
             ));
+        }
+        Ok(())
+    }
+
+    pub async fn expect_description(
+        &self,
+        target: &StepTarget,
+        description: &str,
+    ) -> Result<(), String> {
+        let wanted = self.resolved(description);
+        self.retry(timeouts::STEP_TIMEOUT, || async {
+            let Some(node) = self.locate_target_visible(target).await else {
+                return Ok(None);
+            };
+            let actual = node
+                .description()
+                .await
+                .map_err(|error| format!("description read failed: {error}"))?;
+            Ok(tree::exact_text_matches(&actual, &wanted).then_some(()))
+        })
+        .await
+    }
+
+    async fn reload_history_window(&self) -> Result<(), String> {
+        let open_target = StepTarget {
+            role: "button".to_owned(),
+            name: HISTORY_OPEN_BUTTON.to_owned(),
+        };
+        let Some(button) = self.locate_target_actionable(&open_target).await? else {
+            return Err("history button not found in main window".to_owned());
+        };
+        tree::press(&button).await?;
+        tokio::time::sleep(timeouts::PRESS_SETTLE).await;
+        if self.tree.find_window(HISTORY_WINDOW_TITLE).await.is_none() {
+            return Err("history window is not open".to_owned());
         }
         Ok(())
     }
@@ -211,6 +235,11 @@ impl Session {
     }
 }
 
+#[must_use]
+pub fn history_rows_satisfied(found: Option<usize>, expected: u64) -> bool {
+    found.is_some_and(|rows| row_counts_match(rows, expected))
+}
+
 fn absence_gate(app_present: bool, window_count: usize) -> Option<&'static str> {
     if !app_present {
         return Some("application gone from the accessibility tree, cannot confirm absence");
@@ -223,7 +252,7 @@ fn absence_gate(app_present: bool, window_count: usize) -> Option<&'static str> 
 
 #[cfg(test)]
 mod tests {
-    use super::absence_gate;
+    use super::{absence_gate, history_rows_satisfied};
 
     #[test]
     fn absence_needs_app_and_window() {
@@ -232,5 +261,14 @@ mod tests {
         assert!(absence_gate(false, 0).is_some());
         assert!(absence_gate(false, 3).is_some_and(|error| error.contains("gone")));
         assert!(absence_gate(true, 0).is_some_and(|error| error.contains("window")));
+    }
+
+    #[test]
+    fn history_count_must_match_after_window_reload() {
+        assert!(history_rows_satisfied(Some(1), 1));
+        assert!(history_rows_satisfied(Some(0), 0));
+        assert!(!history_rows_satisfied(Some(0), 1));
+        assert!(!history_rows_satisfied(None, 1));
+        assert!(!history_rows_satisfied(Some(2), 1));
     }
 }

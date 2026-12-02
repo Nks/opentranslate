@@ -1,6 +1,6 @@
 use serde_json::Value;
 
-use crate::results::{ScenarioResult, Status};
+use crate::results::{AppliedDifference, ScenarioResult, Status};
 
 pub(crate) fn group_event_pgid(line: &str) -> Option<u32> {
     let rest = line.strip_prefix("EVENT group ")?;
@@ -43,6 +43,15 @@ fn parse_result(scenario_id: &str, value: &Value) -> ScenarioResult {
         Some("pass") => Status::Pass,
         _ => Status::Fail,
     };
+    let differences = value
+        .get("differences")
+        .and_then(Value::as_array)
+        .map_or_default(|entries| {
+            entries
+                .iter()
+                .filter_map(AppliedDifference::parse)
+                .collect()
+        });
     ScenarioResult {
         scenario: scenario_id.to_owned(),
         status,
@@ -51,6 +60,7 @@ fn parse_result(scenario_id: &str, value: &Value) -> ScenarioResult {
             .get("reason")
             .and_then(Value::as_str)
             .map(str::to_owned),
+        differences,
     }
 }
 
@@ -83,6 +93,52 @@ mod tests {
         assert_eq!(parsed.status, Status::Fail);
         assert_eq!(parsed.step, Some(3));
         assert_eq!(parsed.reason.as_deref(), Some("boom"));
+    }
+
+    #[test]
+    fn result_line_carries_applied_differences() {
+        let mut record: Option<ScenarioResult> = None;
+        handle_event_line(
+            &format!(
+                "EVENT result {}",
+                json!({
+                    "status": "pass",
+                    "differences": [{
+                        "scenario": "main-08",
+                        "step": 8,
+                        "map": "rust/MAP.md: Main output footer",
+                        "check": { "role": "button", "name": "Translation copied", "description": "Copied" }
+                    }]
+                })
+            ),
+            "main-08",
+            &mut record,
+        );
+        let parsed = record.expect("result captured");
+        assert_eq!(parsed.status, Status::Pass);
+        assert_eq!(parsed.differences.len(), 1);
+        assert_eq!(parsed.differences[0].scenario, "main-08");
+        assert_eq!(parsed.differences[0].step, 8);
+        assert_eq!(
+            parsed.differences[0].check.target.name,
+            "Translation copied"
+        );
+        assert_eq!(parsed.differences[0].check.description, "Copied");
+    }
+
+    #[test]
+    fn malformed_difference_entries_are_dropped() {
+        let mut record: Option<ScenarioResult> = None;
+        handle_event_line(
+            &format!(
+                "EVENT result {}",
+                json!({ "status": "fail", "differences": [{ "nope": 1 }] })
+            ),
+            "x-01",
+            &mut record,
+        );
+        let parsed = record.expect("result captured");
+        assert!(parsed.differences.is_empty());
     }
 
     #[test]
