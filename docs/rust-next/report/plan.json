@@ -104,6 +104,7 @@
     "S1",
     "CI1",
     "L5",
+    "M9",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -700,7 +701,7 @@
       "title": "macOS: polish pass (Apple HIG), screenshots",
       "status": "progress",
       "branch": "feature/rust-next",
-      "mr": null,
+      "mr": "https://github.com/Nks/opentranslate/commit/6c1fcf6b70aae800d3c33a89b561307170cc97e6",
       "criteria": [
         0,
         1
