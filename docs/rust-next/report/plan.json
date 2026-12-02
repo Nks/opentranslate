@@ -760,6 +760,18 @@
       ]
     },
     {
+      "id": "L7",
+      "ticket": "RN-28",
+      "title": "Linux: quick translate (X11 chord, clipboard, main-window hand-off)",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "mr": null,
+      "criteria": [
+        1,
+        1
+      ]
+    },
+    {
       "id": "S1",
       "ticket": "RN-30",
       "title": "Layer 3: Electron scenario runner and baseline",
