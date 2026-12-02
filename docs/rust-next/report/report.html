@@ -114,12 +114,16 @@ footer { padding: 8px 20px 32px; }
 <header class="top"><div class="wrap top-row"><div>
 <p class="eyebrow">Rust core, Swift macOS app, GTK4 Linux app - proven against the Electron app</p>
 <h1>OpenTranslate rust-next</h1>
-<p class="muted">Updated Wed 02 Dec 2026, 03:08 EST. Tracker and merge requests read <span class="">Wed 02 Dec 00:57</span>.</p></div>
+<p class="muted">Updated Wed 02 Dec 2026, 03:44 EST. Tracker and merge requests read <span class="">Wed 02 Dec 00:57</span>.</p></div>
 <button type="button" id="theme" class="theme-btn">Theme: auto</button></div></header>
 <main class="wrap">
 <section class="card" id="questions">
 <h2>Questions for you</h2>
-<p class="muted">None open.</p>
+<ol class="now">
+<li>Q19 (asked 2026-12-01): May I recreate the translator-tests container at an idle point? Its PID 1 is `sleep infinity`, which never reaps, so about 10,000 dead (zombie) processes from Xvfb, dbus and app runs have piled up; a recreate with a reaping init clears them. It needs the init option, the borrowed Electron runtime libs and the keyring set up again. Nothing waits on it yet.</li>
+<li>Q20 (asked 2026-12-01): May I remove the stale `.claude/worktrees/agent-ac272c7e` worktree and the stale worktree entries? `.claude/` is off limits without your OK.</li>
+<li>Q21 (2026-12-02): Linux quick translate on a Wayland session that also has an X11 display (XWayland, the GNOME default): the observer runs and sees keys only from X11 apps, as today&#x27;s app does, so the chord works in some apps and silently not in others. Keep that (today&#x27;s behavior), or show the shortcut as unavailable on every Wayland session with the reason? The candidate keeps today&#x27;s behavior and shows the reason only when there is no X11 display.</li>
+</ol>
 </section>
 <section class="card" id="merge-order">
 <h2>Merge order</h2>
@@ -203,8 +207,6 @@ footer { padding: 8px 20px 32px; }
 <tr><td class="tid">C15</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-16">RN-16</a></td><td>Translation channels on Core</td><td><a href="https://github.com/Nks/opentranslate/commit/77a2e8491b015789cd30ea9c7bf404d9b3cfa675">!77a2e8491b015789cd30ea9c7bf404d9b3cfa675</a></td><td class="nowrap">Tue 04:24</td></tr>
 <tr><td class="tid">H3</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-06">RN-06</a></td><td>Storage comparison green (53 cases, 0 unexplained differences)</td><td><a href="https://github.com/Nks/opentranslate/commit/21ec379c9837fcb3cd1d8021b066400e2bf2b37c">!21ec379c9837fcb3cd1d8021b066400e2bf2b37c</a></td><td class="nowrap">Tue 04:03</td></tr>
 <tr><td class="tid">H1</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-06">RN-06</a></td><td>Rust harness: storage channels</td><td><a href="https://github.com/Nks/opentranslate/commit/cf70012f2005d3a55d40fd92de86b614066411e9">!cf70012f2005d3a55d40fd92de86b614066411e9</a></td><td class="nowrap">Tue 03:50</td></tr>
-<tr><td class="tid">C13</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-15">RN-15</a></td><td>Google Cloud Translation adapter</td><td><a href="https://github.com/Nks/opentranslate/commit/3ba5e4186f83f38914eda2ce0e3a7ac1b29658b2">!3ba5e4186f83f38914eda2ce0e3a7ac1b29658b2</a></td><td class="nowrap">Tue 03:26</td></tr>
-<tr><td class="tid">C14</td><td><a href="https://github.com/Nks/opentranslate/tree/feature/rust-nextRN-13">RN-13</a></td><td>History: absent and null fields as today</td><td><a href="https://github.com/Nks/opentranslate/commit/565a8d124b61ccf82ac1d067587c9789f4d8b9a9">!565a8d124b61ccf82ac1d067587c9789f4d8b9a9</a></td><td class="nowrap">Tue 03:18</td></tr>
 </tbody>
 </table></div>
 </section>
