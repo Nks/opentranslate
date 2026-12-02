@@ -751,6 +751,17 @@
       ]
     },
     {
+      "id": "M12",
+      "ticket": "RN-23",
+      "title": "macOS: app spins at launch on macOS 15 (first UI scenario run on GitHub)",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
       "id": "L5",
       "ticket": "RN-27",
       "title": "Linux: polish pass (GNOME HIG), screenshots",
