@@ -313,6 +313,8 @@ Flaky in CI (2026-12-02): Electron scenario baseline documents-01 step 1 (press)
 
 Flaky under load (2026-12-02): rust/app/src/providers/google/auth/tests.rs concurrent_callers_share_one_failed_refresh_and_the_next_call_starts_fresh failed once in a full workspace run on the test host (request_count 2 instead of 1 at line 222: a caller arrived after the 40 ms-delayed failed refresh completed); 10 isolated runs pass. Deflake by holding the fake server's response until all four callers are waiting (a gate instead of a fixed delay).
 
+Linux row and dialog names, final read (2026-12-02, MERGE): follow-ups: rust/linux/src/settings/smoke_rows.rs records a problem on every transient AT-SPI read failure (retry before failing); the smoke checks combo rows and dialogs only, not action-row names or that the hidden labelled-by label stays out of the AT-SPI tree.
+
 Linux runner history and settings slice, final read (2026-12-02, MERGE): follow-up: configure_provider (rust/scenario-linux/src/exec.rs) applies a settings patch through a full Core (opening the scenario's history database) while the app may still be running, then restarts it; stop the app first, patch, then start it.
 
 Settings store candidates (worker report, 2026-11-30; to triage once the store merges):
