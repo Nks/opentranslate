@@ -307,6 +307,8 @@ macOS dmg, final read (2026-12-02, MERGE): differences from today's dmg: no back
 
 Linux AppImage, final read (2026-12-02, MERGE): the AppImage relies on the AppImage excludelist's host libraries (X11, xcb, Wayland client, fontconfig, freetype, fribidi, harfbuzz, libstdc++, expat, uuid, zlib), present on desktops but not in bare containers. Follow-ups: export the git-fallback epoch as SOURCE_DATE_EPOCH so fallback deb builds are reproducible too (build-deb.sh line 109); exit 130 on SIGINT in AppRun; when the AppImage runtime process itself receives TERM (e.g. from `timeout`), AppRun's pixbuf cache directory is left behind in the temp directory (seen in a 22.04 run), so forward the signal or clean it on start-up.
 
+Linux packaging follow-ups, final read (2026-12-02, MERGE): AppRun's stop loop has two `sleep 1` without `|| true` (a second Ctrl-C or group TERM ends AppRun before the KILL and could leave a hung app and remove its directory); anchor the /proc stat grep; the AppImage runtime still leaves AppRun running when it gets TERM (a later start cleans up).
+
 Linux accessible-name fix, final read (2026-12-02, MERGE): follow-up: smoke_bus.rs's unit test no_bus_is_accepted_without_the_harness_marker assumes OPENTRANSLATE_SMOKE_BUS_ADDRESS is unset; it fails falsely if the whole suite runs with the marker set (set its own environment in the test). settings-26 stays a GTK 4.14 limitation: a plain entry's text is empty over AT-SPI.
 
 Flaky in CI (2026-12-02): Electron scenario baseline documents-01 step 1 (press) timed out once in run 46899164984 (Electron unchanged in that push) and passed in the next run 46900140744.
