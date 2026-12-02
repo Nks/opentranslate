@@ -46,6 +46,8 @@ pub const CLOSE_BODY: &str = "OpenTranslate keeps a system-tray icon for quick a
 pub const CLOSE_REMEMBER: &str = "Remember this choice";
 pub const CLOSE_HIDE_LABEL: &str = "Hide to tray";
 pub const CLOSE_QUIT_LABEL: &str = "Quit";
+pub const CLOSE_HIDE_ACCESSIBLE: &str = "Hide window to tray";
+pub const CLOSE_QUIT_ACCESSIBLE: &str = "Quit OpenTranslate";
 
 #[must_use]
 pub fn characters_label(count: usize) -> String {

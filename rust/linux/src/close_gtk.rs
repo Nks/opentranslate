@@ -82,8 +82,10 @@ impl GtkCloseActions {
         if let Ok(area) = dialog.message_area().downcast::<gtk::Box>() {
             area.append(&remember);
         }
-        dialog.add_button(copy::CLOSE_HIDE_LABEL, gtk::ResponseType::Accept);
-        dialog.add_button(copy::CLOSE_QUIT_LABEL, gtk::ResponseType::Yes);
+        let hide = a11y::named_button(copy::CLOSE_HIDE_LABEL, copy::CLOSE_HIDE_ACCESSIBLE);
+        dialog.add_action_widget(&hide, gtk::ResponseType::Accept);
+        let quit = a11y::named_button(copy::CLOSE_QUIT_LABEL, copy::CLOSE_QUIT_ACCESSIBLE);
+        dialog.add_action_widget(&quit, gtk::ResponseType::Yes);
         *self.pending.borrow_mut() = PendingClose {
             dialog: Some(dialog.clone()),
             callback: Some(on_choice),

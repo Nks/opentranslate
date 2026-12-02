@@ -23,11 +23,13 @@ mod rows_dialogs_smoke {
     const SMOKE_APP_NAME: &str = "opentranslate-linux-smoke-rows";
     const WALK_BOUND: Duration = Duration::from_secs(8);
     const GIVE_UP_BOUND: Duration = Duration::from_secs(45);
-    const EXPECTED_NODES: [(&str, &str); 4] = [
+    const EXPECTED_NODES: [(&str, &str); 6] = [
         ("combo box", copy::RETENTION_ACCESSIBLE),
         ("combo box", copy::THEME_LABEL),
         ("dialog", copy::RESET_DIALOG_TITLE),
         ("dialog", root_copy::CLOSE_TITLE),
+        ("push button", root_copy::CLOSE_HIDE_ACCESSIBLE),
+        ("push button", root_copy::CLOSE_QUIT_ACCESSIBLE),
     ];
 
     fn smoke_data_dir() -> PathBuf {
@@ -201,6 +203,31 @@ mod rows_dialogs_smoke {
         log.check(
             !titled,
             "a combo box still reports the visible row title as its name",
+        );
+        for name in [
+            root_copy::CLOSE_HIDE_ACCESSIBLE,
+            root_copy::CLOSE_QUIT_ACCESSIBLE,
+        ] {
+            let count = nodes
+                .iter()
+                .filter(|(role, node_name, _)| role == "push button" && node_name == name)
+                .count();
+            log.check(
+                count == 1,
+                &format!("push buttons named {name:?} over AT-SPI: {count}, expected exactly one"),
+            );
+        }
+        let doubled = [root_copy::CLOSE_HIDE_LABEL, root_copy::CLOSE_QUIT_LABEL]
+            .iter()
+            .any(|label| {
+                let doubled_name = format!("{label} {label}");
+                nodes
+                    .iter()
+                    .any(|(_, node_name, _)| node_name == &doubled_name)
+            });
+        log.check(
+            !doubled,
+            "a close dialog button exposes its doubled text as its name",
         );
     }
 }
