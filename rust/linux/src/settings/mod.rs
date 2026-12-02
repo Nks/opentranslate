@@ -22,7 +22,14 @@ mod widgets;
 mod wiring;
 
 #[cfg(test)]
+#[path = "core_port_tests.rs"]
+mod core_port_tests;
+#[cfg(test)]
+mod reset_smoke;
+#[cfg(test)]
 mod smoke;
+#[cfg(test)]
+mod smoke_names;
 #[cfg(test)]
 mod test_ports;
 #[cfg(test)]

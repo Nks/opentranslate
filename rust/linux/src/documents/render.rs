@@ -2,6 +2,7 @@ use gtk::Label;
 use gtk::prelude::*;
 use libadwaita::prelude::*;
 
+use crate::a11y::set_named_button_text;
 use crate::copy;
 use crate::documents::copy as docs_copy;
 use crate::documents::state::{
@@ -103,11 +104,14 @@ fn render_drop_zone(w: &DocumentsWidgets, docs: &DocumentsState) {
         });
         w.drop_zone.row.set_subtitle("");
     }
-    w.drop_zone.choose.set_label(if has_file {
-        docs_copy::CHOOSE_ANOTHER_LABEL
-    } else {
-        docs_copy::CHOOSE_LABEL
-    });
+    set_named_button_text(
+        &w.drop_zone.choose,
+        if has_file {
+            docs_copy::CHOOSE_ANOTHER_LABEL
+        } else {
+            docs_copy::CHOOSE_LABEL
+        },
+    );
 }
 
 fn render_action(
@@ -116,9 +120,7 @@ fn render_action(
     target_code: Option<&str>,
     target_label: Option<&str>,
 ) {
-    w.action
-        .button
-        .set_label(&translate_button_label(target_label));
+    set_named_button_text(&w.action.button, &translate_button_label(target_label));
     w.action
         .button
         .set_sensitive(docs.can_translate(target_code));
@@ -172,9 +174,12 @@ fn render_error(w: &DocumentsWidgets, docs: &DocumentsState) {
     show_button_pair(hidden, shown, true);
     w.error.detail_panel.set_visible(docs.details_open);
     w.error.detail_label.set_label(&error.detail);
-    w.error.copy_detail.set_label(if docs.copied_detail {
-        copy::COPIED_LABEL
-    } else {
-        copy::COPY_LABEL
-    });
+    set_named_button_text(
+        &w.error.copy_detail,
+        if docs.copied_detail {
+            copy::COPIED_LABEL
+        } else {
+            copy::COPY_LABEL
+        },
+    );
 }

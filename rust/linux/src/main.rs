@@ -1,6 +1,8 @@
 mod a11y;
 mod actions;
 mod app;
+#[cfg(test)]
+mod atspi_reader;
 mod bridge;
 mod build;
 #[cfg(test)]
@@ -24,6 +26,8 @@ mod shortcuts;
 mod shotdata;
 #[cfg(test)]
 mod shots;
+#[cfg(test)]
+mod smoke_bus;
 mod status_bar;
 mod tray;
 mod widgets;

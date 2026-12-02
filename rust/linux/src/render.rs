@@ -1,6 +1,7 @@
 use gtk::prelude::*;
 use gtk::{Button, TextView};
 
+use crate::a11y::set_named_button_text;
 use crate::copy;
 use crate::model::controls::{self, CopyButton, DetailsToggle};
 use crate::model::flow::character_count;
@@ -207,11 +208,14 @@ fn render_status(w: &TranslatorWidgets, state: &UiState) {
     w.status
         .detail
         .set_label(state.status_detail.as_deref().unwrap_or(""));
-    w.status.copy_detail.set_label(if state.copied_detail {
-        copy::COPIED_LABEL
-    } else {
-        copy::COPY_LABEL
-    });
+    set_named_button_text(
+        &w.status.copy_detail,
+        if state.copied_detail {
+            copy::COPIED_LABEL
+        } else {
+            copy::COPY_LABEL
+        },
+    );
 }
 
 #[cfg(test)]

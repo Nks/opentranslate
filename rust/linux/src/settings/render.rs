@@ -11,6 +11,7 @@ use super::view::{
 use super::widgets::{
     FieldControls, FieldEntry, ProviderControls, SecretControls, SettingsWidgets,
 };
+use crate::a11y::{named_button_text, set_named_button_text};
 
 pub fn render_all(
     widgets: &SettingsWidgets,
@@ -54,12 +55,8 @@ fn render_shortcuts(widgets: &SettingsWidgets, snapshot: &ShortcutsSnapshot) {
         snapshot.read_only_note.as_deref(),
     );
     render_note(&controls.save_error_label, snapshot.save_error.as_deref());
-    if controls
-        .recorder_button
-        .label()
-        .is_none_or(|label| label.as_str() != snapshot.button_text)
-    {
-        controls.recorder_button.set_label(&snapshot.button_text);
+    if named_button_text(&controls.recorder_button) != snapshot.button_text {
+        set_named_button_text(&controls.recorder_button, &snapshot.button_text);
     }
     controls
         .cancel_button
