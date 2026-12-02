@@ -41,9 +41,10 @@ It does five things:
      Nothing is bundled.
   4. Writes DEBIAN/md5sums for every packaged file, as dh_md5sums
      does, and dates the Debian changelog from SOURCE_DATE_EPOCH
-     when it is set, otherwise from the last commit, and stamps
-     every staged file's mtime from the same epoch, so a rebuild
-     with that epoch set is byte-identical.
+     when it is set, otherwise from the last commit, exports the
+     chosen epoch and stamps every staged file's mtime from it, so
+     a build is byte-identical to a second build of the same tree
+     in either mode.
   5. Builds rust/packaging/linux/out/opentranslate-desktop_<version>
      _<arch>.deb with dpkg-deb and prints its path.
 
@@ -107,6 +108,7 @@ install -d -m 0755 "$doc_dir" "$override_dir"
 printf 'no-manual-page\n' > "$override_dir/$PACKAGE_NAME"
 
 source_epoch=$(deb_source_epoch)
+export SOURCE_DATE_EPOCH="$source_epoch"
 changelog_date=$(date -R -d "@$source_epoch")
 {
   printf '%s (%s) unstable; urgency=medium\n\n' "$PACKAGE_NAME" "$workspace_version"

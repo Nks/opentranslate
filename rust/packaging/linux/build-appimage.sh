@@ -75,9 +75,21 @@ It does six things:
      and GTK_EXE_PREFIX so host GTK 4 modules are never loaded
      into the bundled one, generates the Pixbuf loader cache with
      absolute paths in a private per-launch directory removed
-     after the app exits, and runs the binary. Libraries are
-     found through the binary's RPATH, not through
-     LD_LIBRARY_PATH. Fonts stay the system ones.
+     after the app exits, records its pid and its pid namespace
+     there and holds a lock file the app inherits, and at start
+     removes this user's earlier per-launch directories whose
+     recorded namespace matches, whose recorded pid is gone and
+     whose lock is free, skipping symlinks, foreign or unrecorded
+     namespaces and entries it cannot remove. It exits 130 on
+     SIGINT and 143 on SIGTERM after stopping the app, escalating
+     TERM to KILL if the app is still alive after 10 seconds, and
+     removing its directory; when SIGINT is ignored on entry (a
+     background job started without job control), bash cannot trap
+     it and 130 cannot be produced. AppRun uses flock from
+     util-linux if present; without it the launch proceeds and the
+     start-up sweep removes nothing. Libraries are found through
+     the binary's RPATH, not through LD_LIBRARY_PATH. Fonts stay
+     the system ones.
   5. Packs it with appimagetool (zstd squashfs, pinned runtime)
      into rust/packaging/linux/out/OpenTranslate_Desktop_<version>
      -x86_64.AppImage, printing its path and size.
@@ -106,7 +118,7 @@ require_ubuntu_2204 "the AppImage"
 require_nonroot
 [ "$(dpkg --print-architecture)" = "amd64" ] || fail "the AppImage is built for x86_64 on amd64 hosts, found $(dpkg --print-architecture)"
 
-require_tools cargo strip install ldd realpath readlink readelf dpkg dpkg-query dpkg-architecture patchelf curl sha256sum mksquashfs glib-compile-schemas
+require_tools cargo strip install ldd realpath readlink readelf dpkg dpkg-query dpkg-architecture patchelf curl sha256sum mksquashfs glib-compile-schemas flock
 check_repository_files
 
 multiarch=$(dpkg-architecture -qDEB_HOST_MULTIARCH)
@@ -193,9 +205,61 @@ export GTK_PATH="\$APPDIR/usr/lib/gtk-4.0"
 export GTK_EXE_PREFIX="\$APPDIR/usr"
 export GIO_MODULE_DIR="\$APPDIR/usr/lib/gio/modules"
 pixbuf_dir="\$APPDIR/usr/lib/gdk-pixbuf-2.0/2.10.0"
-cache_dir=\$(mktemp -d "\${XDG_RUNTIME_DIR:-\${TMPDIR:-/tmp}}/opentranslate-desktop.XXXXXX")
-trap 'rm -rf "\$cache_dir"' EXIT
-trap 'kill -TERM "\${app_pid:-}" 2>/dev/null || true; wait 2>/dev/null || true; exit 143' INT TERM
+base_dir="\${XDG_RUNTIME_DIR:-\${TMPDIR:-/tmp}}"
+pid_ns=\$(readlink /proc/self/ns/pid 2>/dev/null || true)
+if [ -n "\$pid_ns" ] && [ -d /proc/self ]; then
+  for stale_dir in "\$base_dir"/opentranslate-desktop.*; do
+    [ -L "\$stale_dir" ] && continue
+    [ -d "\$stale_dir" ] || continue
+    [ -O "\$stale_dir" ] || continue
+    recorded_ns=\$(cat "\$stale_dir/pid_namespace" 2>/dev/null) || continue
+    [ "\$recorded_ns" = "\$pid_ns" ] || continue
+    stale_pid=\$(cat "\$stale_dir/apprun.pid" 2>/dev/null) || continue
+    case "\$stale_pid" in
+      '' | *[!0-9]*) continue ;;
+    esac
+    [ -d "/proc/\$stale_pid" ] && continue
+    flock -n "\$stale_dir/lock" true 2>/dev/null || continue
+    rm -rf -- "\$stale_dir" 2>/dev/null || true
+  done
+fi
+cache_dir=''
+cleanup_cache() {
+  if [ -n "\$cache_dir" ]; then
+    rm -rf -- "\$cache_dir" 2>/dev/null || true
+  fi
+}
+trap cleanup_cache EXIT
+app_pid=''
+app_alive() {
+  kill -0 "\$target" 2>/dev/null || return 1
+  if [ -r "/proc/\$target/stat" ]; then
+    ! grep -qE '\) (Z|X)' "/proc/\$target/stat"
+  fi
+}
+stop_app() {
+  target=\${app_pid:-\${!:-}}
+  if [ -n "\$target" ]; then
+    kill -TERM "\$target" 2>/dev/null || true
+    ticks=0
+    while app_alive; do
+      sleep 1
+      ticks=\$((ticks + 1))
+      [ "\$ticks" -lt 10 ] || break
+    done
+    if app_alive; then
+      kill -KILL "\$target" 2>/dev/null || true
+      sleep 1
+    fi
+  fi
+}
+trap 'stop_app; exit 130' INT
+trap 'stop_app; exit 143' TERM
+cache_dir=\$(mktemp -d "\$base_dir/opentranslate-desktop.XXXXXX")
+printf '%s\n' "\$\$" > "\$cache_dir/apprun.pid"
+printf '%s\n' "\$pid_ns" > "\$cache_dir/pid_namespace"
+exec 9>"\$cache_dir/lock"
+flock -x -n 9 || true
 tmp_module_file=\$(mktemp "\$cache_dir/loaders.XXXXXX")
 sed "s|@APPDIR@|\$APPDIR|g" "\$pixbuf_dir/loaders.cache" > "\$tmp_module_file"
 mv "\$tmp_module_file" "\$cache_dir/gdk-pixbuf-loaders.cache"
