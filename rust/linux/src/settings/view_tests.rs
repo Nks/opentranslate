@@ -39,13 +39,13 @@ fn field_of<'a>(snapshot: &'a super::ProvidersSnapshot, key: &str) -> &'a super:
 #[test]
 fn general_snapshot_indexes_match_the_vue_option_orders() {
     let mut state = SettingsState::initial();
-    assert_eq!(general_snapshot(&state).theme_index, 0);
-    assert_eq!(general_snapshot(&state).retention_index, 0);
+    assert_eq!(general_snapshot(&state, false).theme_index, 0);
+    assert_eq!(general_snapshot(&state, false).retention_index, 0);
     state.app.theme = Theme::Dark;
     state.app.history_retention_mode = HistoryRetentionMode::Last100Entries;
     state.app.history_enabled = false;
     state.app.debounce_ms = JsNumber::new(600.0);
-    let snapshot = general_snapshot(&state);
+    let snapshot = general_snapshot(&state, false);
     assert_eq!(snapshot.theme_index, 2);
     assert_eq!(snapshot.retention_index, 2);
     assert!(!snapshot.history_enabled);
@@ -55,6 +55,17 @@ fn general_snapshot_indexes_match_the_vue_option_orders() {
         retention_at(retention_index(HistoryRetentionMode::Last30Days)),
         HistoryRetentionMode::Last30Days
     );
+}
+
+#[test]
+fn tray_note_label_follows_the_missing_host_flag() {
+    let state = SettingsState::initial();
+    let on = general_snapshot(&state, true);
+    assert_eq!(
+        on.tray_note.as_deref(),
+        Some(super::super::copy::TRAY_HOST_NOTE)
+    );
+    assert!(general_snapshot(&state, false).tray_note.is_none());
 }
 
 #[test]
@@ -229,10 +240,10 @@ fn empty_registry_flag_shows_the_no_providers_notice() {
 #[test]
 fn read_only_note_travels_to_the_general_snapshot() {
     let mut state = SettingsState::initial();
-    assert!(general_snapshot(&state).read_only_note.is_none());
+    assert!(general_snapshot(&state, false).read_only_note.is_none());
     state.note_read_only("Settings can't be saved: nope");
     assert_eq!(
-        general_snapshot(&state).read_only_note.as_deref(),
+        general_snapshot(&state, false).read_only_note.as_deref(),
         Some("Settings can't be saved: nope")
     );
 }
@@ -240,24 +251,24 @@ fn read_only_note_travels_to_the_general_snapshot() {
 #[test]
 fn controls_stay_disabled_until_the_first_load_lands() {
     let state = SettingsState::initial();
-    assert!(!general_snapshot(&state).controls_enabled);
+    assert!(!general_snapshot(&state, false).controls_enabled);
     assert!(!providers_snapshot(&state).controls_enabled);
     let mut loaded = SettingsState::initial();
     loaded.apply_snapshot(saved_snapshot());
-    assert!(general_snapshot(&loaded).controls_enabled);
+    assert!(general_snapshot(&loaded, false).controls_enabled);
     assert!(providers_snapshot(&loaded).controls_enabled);
     loaded.set_stale();
-    assert!(!general_snapshot(&loaded).controls_enabled);
+    assert!(!general_snapshot(&loaded, false).controls_enabled);
     assert!(!providers_snapshot(&loaded).controls_enabled);
 }
 
 #[test]
 fn save_error_note_travels_to_both_snapshots() {
     let mut state = SettingsState::initial();
-    assert!(general_snapshot(&state).save_error.is_none());
+    assert!(general_snapshot(&state, false).save_error.is_none());
     state.note_save_error("Error: disk full");
     assert_eq!(
-        general_snapshot(&state).save_error.as_deref(),
+        general_snapshot(&state, false).save_error.as_deref(),
         Some("Error: disk full")
     );
     assert_eq!(

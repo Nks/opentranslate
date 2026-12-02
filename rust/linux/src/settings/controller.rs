@@ -80,6 +80,8 @@ pub struct SettingsWindow {
     pub(super) reset_dialog: RefCell<Option<gtk::MessageDialog>>,
     pub(super) reset_flow: RefCell<ResetFlow>,
     pub(super) chord_unavailable: Option<String>,
+    tray: Arc<crate::tray::TrayState>,
+    quitting: Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl SettingsWindow {
@@ -89,6 +91,8 @@ impl SettingsWindow {
         bridge: Rc<AsyncBridge>,
         main: Rc<TranslatorApp>,
         chord_unavailable: Option<String>,
+        tray: Arc<crate::tray::TrayState>,
+        quitting: Arc<std::sync::atomic::AtomicBool>,
     ) -> Rc<Self> {
         let port: Rc<dyn SettingsPort> = Rc::new(CorePort::new(core, bridge));
         let descriptors = port.providers_list();
@@ -117,6 +121,8 @@ impl SettingsWindow {
             reset_dialog: RefCell::new(None),
             reset_flow: RefCell::new(ResetFlow::default()),
             chord_unavailable,
+            tray,
+            quitting,
         })
     }
 
@@ -140,9 +146,25 @@ impl SettingsWindow {
         pages_wiring::wire_advanced(self);
         let close_window = Rc::clone(self);
         crate::shortcuts::Shortcuts::default()
-            .with_quit(crate::shortcuts::quit_handler(&self.widgets.window))
+            .with_quit(crate::close::quitting_app_quit_handler(
+                &self.widgets.window,
+                &self.quitting,
+            ))
             .with_close(Rc::new(move || close_window.hide_window()))
             .install(&self.widgets.window);
+        self.attach_tray_watcher();
+    }
+
+    fn attach_tray_watcher(self: &Rc<Self>) {
+        let mut changes = self.tray.watch();
+        let weak = Rc::downgrade(self);
+        glib::MainContext::default().spawn_local(async move {
+            while changes.changed().await.is_ok() {
+                if let Some(window) = weak.upgrade() {
+                    window.render();
+                }
+            }
+        });
     }
 
     pub(super) fn render(&self) {
@@ -155,11 +177,12 @@ impl SettingsWindow {
             .quick_translate
             .clone();
         self.recorder.borrow_mut().set_accelerator(&accelerators);
+        let tray_note_active = self.tray.host_note_active();
         let (general, providers, shortcuts_snapshot, advanced_snapshot) = {
             let state = self.session.state.borrow();
             let recorder = self.recorder.borrow();
             (
-                view::general_snapshot(&state),
+                view::general_snapshot(&state, tray_note_active),
                 view::providers_snapshot(&state),
                 shortcuts::shortcuts_snapshot(&state, &recorder, self.chord_unavailable.as_deref()),
                 advanced::advanced_snapshot(&state),

@@ -62,6 +62,7 @@ pub struct GeneralControls {
     pub debounce_spin: gtk::SpinButton,
     pub history_switch: gtk::Switch,
     pub retention_combo: ComboRow,
+    pub tray_note_label: Label,
 }
 
 pub struct ShortcutsControls {

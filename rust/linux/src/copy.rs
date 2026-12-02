@@ -41,6 +41,11 @@ pub const NAV_SETTINGS_ACCESSIBLE: &str = "Settings";
 pub const READY_LABEL: &str = "Ready";
 pub const FULL_ERROR_DETAIL_LABEL: &str = "Full error detail";
 pub const COPY_ERROR_DETAIL_ACCESSIBLE: &str = "Copy error detail";
+pub const CLOSE_TITLE: &str = "Hide to tray or quit?";
+pub const CLOSE_BODY: &str = "OpenTranslate keeps a system-tray icon for quick access. Closing the window can either keep the app running in the tray or quit entirely.";
+pub const CLOSE_REMEMBER: &str = "Remember this choice";
+pub const CLOSE_HIDE_LABEL: &str = "Hide to tray";
+pub const CLOSE_QUIT_LABEL: &str = "Quit";
 
 #[must_use]
 pub fn characters_label(count: usize) -> String {

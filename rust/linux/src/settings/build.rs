@@ -71,6 +71,9 @@ fn build_general_page() -> GeneralControls {
     let save_error_label = status_label();
     save_error_label.add_css_class("error");
     notes_group.add(&save_error_label);
+    let tray_note_label = status_label();
+    tray_note_label.add_css_class("dim-label");
+    notes_group.add(&tray_note_label);
     page.add(&notes_group);
 
     let fields_group = PreferencesGroup::new();
@@ -113,6 +116,7 @@ fn build_general_page() -> GeneralControls {
         debounce_spin,
         history_switch,
         retention_combo,
+        tray_note_label,
     }
 }
 

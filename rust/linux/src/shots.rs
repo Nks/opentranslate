@@ -138,7 +138,14 @@ fn run(app: &libadwaita::Application, log: &Rc<ShotLog>, dir: &Path, data_dir: &
     seed_documents(&documents);
     documents.widgets.window.present();
     let translator_for_shots = Rc::clone(&translator);
-    let settings = SettingsWindow::new(Arc::clone(&core), Rc::clone(&bridge), translator, None);
+    let settings = SettingsWindow::new(
+        Arc::clone(&core),
+        Rc::clone(&bridge),
+        translator,
+        None,
+        Arc::new(crate::tray::TrayState::new()),
+        Arc::new(std::sync::atomic::AtomicBool::new(false)),
+    );
     settings.wire_signals();
     settings.show();
     {

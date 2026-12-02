@@ -76,6 +76,7 @@ impl QuickTranslateRuntime {
 #[derive(Default)]
 pub struct ChordShortcutEvents {
     runtime: OnceLock<Arc<QuickTranslateRuntime>>,
+    tray: OnceLock<Arc<crate::tray::TrayService>>,
 }
 
 impl ChordShortcutEvents {
@@ -89,6 +90,12 @@ impl ChordShortcutEvents {
             .set(runtime)
             .map_err(|_| "quick translate runtime is already attached".to_owned())
     }
+
+    pub fn attach_tray(&self, service: Arc<crate::tray::TrayService>) -> Result<(), String> {
+        self.tray
+            .set(service)
+            .map_err(|_| "tray service is already attached".to_owned())
+    }
 }
 
 impl CoreEvents for ChordShortcutEvents {
@@ -98,7 +105,11 @@ impl CoreEvents for ChordShortcutEvents {
         }
     }
 
-    fn apply_tray(&self, _show_tray: bool) {}
+    fn apply_tray(&self, show_tray: bool) {
+        if let Some(service) = self.tray.get() {
+            service.set_show_tray(show_tray);
+        }
+    }
 
     fn apply_close_behavior(&self, _behavior: String) {}
 }

@@ -1,33 +1,48 @@
-use std::cell::RefCell;
+use std::cell::{OnceCell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 
 use gtk::prelude::*;
 use opentranslate_core::{Core, CoreEvents};
+use tokio::sync::mpsc::UnboundedReceiver;
 
 use crate::bridge::AsyncBridge;
+use crate::close::{CloseCoordinator, GtkCloseActions};
 use crate::controller::TranslatorApp;
 use crate::deps;
-use crate::documents::{DocumentsWindow, GioFolderRevealer};
-use crate::history::{CoreHistoryPort, HistoryWindow};
+use crate::documents::DocumentsWindow;
+use crate::history::HistoryWindow;
 use crate::quick_translate::availability::availability_at_startup;
 use crate::quick_translate::clipboard::{attach_clipboard_reader, default_clipboard};
 use crate::quick_translate::{
     ChordShortcutEvents, QuickTranslateRuntime, attach_text_delivery, delivery_channel,
 };
 use crate::settings::SettingsWindow;
+use crate::tray::{TrayAction, TrayService, TrayState};
 
 const APPLICATION_ID: &str = "com.opentranslate.desktop";
 
-struct Session {
-    core: Arc<Core>,
-    bridge: Rc<AsyncBridge>,
-    chord_events: Arc<ChordShortcutEvents>,
-    quick_translate: RefCell<Option<Arc<QuickTranslateRuntime>>>,
-    window: RefCell<Option<Rc<TranslatorApp>>>,
-    settings: RefCell<Option<Rc<SettingsWindow>>>,
-    history: RefCell<Option<Rc<HistoryWindow>>>,
-    documents: RefCell<Option<Rc<DocumentsWindow>>>,
+pub(crate) struct Session {
+    pub(crate) core: Arc<Core>,
+    pub(crate) bridge: Rc<AsyncBridge>,
+    pub(crate) chord_events: Arc<ChordShortcutEvents>,
+    pub(crate) tray_state: Arc<TrayState>,
+    pub(crate) tray_service: OnceCell<Arc<TrayService>>,
+    pub(crate) quitting: Arc<AtomicBool>,
+    pub(crate) close: RefCell<Option<Rc<CloseCoordinator>>>,
+    pub(crate) application: RefCell<Option<libadwaita::Application>>,
+    pub(crate) window: RefCell<Option<Rc<TranslatorApp>>>,
+    pub(crate) settings: RefCell<Option<Rc<SettingsWindow>>>,
+    pub(crate) history: RefCell<Option<Rc<HistoryWindow>>>,
+    pub(crate) documents: RefCell<Option<Rc<DocumentsWindow>>>,
+    pub(crate) quick_translate: RefCell<Option<Arc<QuickTranslateRuntime>>>,
+}
+
+impl Session {
+    fn tray_service(&self) -> Option<&Arc<TrayService>> {
+        self.tray_service.get()
+    }
 }
 
 pub fn run() -> glib::ExitCode {
@@ -48,16 +63,32 @@ pub fn run() -> glib::ExitCode {
             return glib::ExitCode::FAILURE;
         }
     };
+    let tray_state = Arc::new(TrayState::new());
+    let (actions_sender, actions_receiver) = tokio::sync::mpsc::unbounded_channel();
+    let tray_service = TrayService::new(
+        Arc::clone(&tray_state),
+        bridge.runtime_handle(),
+        actions_sender,
+    );
+    if let Err(message) = chord_events.attach_tray(Arc::clone(&tray_service)) {
+        eprintln!("tray attach failed: {message}");
+    }
     let session = Rc::new(Session {
         core,
         bridge,
         chord_events,
-        quick_translate: RefCell::new(None),
+        tray_state,
+        tray_service: OnceCell::from(tray_service),
+        quitting: Arc::new(AtomicBool::new(false)),
+        close: RefCell::new(None),
+        application: RefCell::new(None),
         window: RefCell::new(None),
         settings: RefCell::new(None),
         history: RefCell::new(None),
         documents: RefCell::new(None),
+        quick_translate: RefCell::new(None),
     });
+    attach_tray_actions(&glib::MainContext::default(), &session, actions_receiver);
     let application =
         libadwaita::Application::new(Some(APPLICATION_ID), gtk::gio::ApplicationFlags::empty());
     {
@@ -69,6 +100,9 @@ pub fn run() -> glib::ExitCode {
     {
         let session = Rc::clone(&session);
         application.connect_shutdown(move |_| {
+            if let Some(service) = session.tray_service() {
+                service.teardown();
+            }
             let slot = session.quick_translate.borrow();
             if let Some(runtime) = slot.as_ref() {
                 runtime.shutdown();
@@ -79,6 +113,7 @@ pub fn run() -> glib::ExitCode {
 }
 
 fn on_activate(session: &Rc<Session>, app: &libadwaita::Application) {
+    *session.application.borrow_mut() = Some(app.clone());
     let existing = session.window.borrow().clone();
     if let Some(translator) = existing {
         translator.window_present();
@@ -93,19 +128,58 @@ fn on_activate(session: &Rc<Session>, app: &libadwaita::Application) {
             .empty
             .open_settings
             .connect_clicked(move |_| {
-                let settings = settings_window(&session_for_click, &translator_for_click);
-                settings.show();
+                session_for_click.open_empty_settings(&translator_for_click);
             });
     }
-    wire_nav_buttons(session, &translator, app);
-    wire_main_shortcuts(session, &translator);
+    let core_source: Arc<Core> = Arc::clone(&session.core);
+    let decision_source: Arc<dyn crate::close::CloseDecisionPort> = core_source;
+    let coordinator = CloseCoordinator::new(
+        decision_source,
+        Arc::clone(&session.tray_state),
+        Arc::clone(&session.quitting),
+        GtkCloseActions::new(
+            Rc::clone(&translator),
+            app.clone(),
+            Arc::clone(&session.core),
+            Rc::clone(&session.bridge),
+        ),
+    );
+    coordinator.wire(&translator.widgets.window);
+    *session.close.borrow_mut() = Some(coordinator.clone());
+    {
+        let session_weak = Rc::downgrade(session);
+        translator.widgets.window.connect_destroy(move |_| {
+            if let Some(session) = session_weak.upgrade() {
+                *session.window.borrow_mut() = None;
+                *session.close.borrow_mut() = None;
+            }
+        });
+    }
+    session.wire_nav_buttons(&translator, app);
+    wire_main_shortcuts(session, &translator, &coordinator);
     start_quick_translate_runtime(session);
     wire_quick_translate(session, &translator);
-    apply_saved_quick_translate_shortcut(session);
+    apply_saved_startup_settings(session);
     translator.boot();
     translator.window_present();
     translator.focus_input();
     *session.window.borrow_mut() = Some(translator);
+}
+
+fn wire_main_shortcuts(
+    session: &Rc<Session>,
+    translator: &Rc<TranslatorApp>,
+    coordinator: &Rc<CloseCoordinator>,
+) {
+    let coordinator_for_quit = Rc::clone(coordinator);
+    let settings_session = Rc::clone(session);
+    let settings_translator = Rc::clone(translator);
+    crate::shortcuts::Shortcuts::default()
+        .with_quit(Rc::new(move || coordinator_for_quit.quit()))
+        .with_settings(Rc::new(move || {
+            settings_session.open_empty_settings(&settings_translator);
+        }))
+        .install(&translator.widgets.window);
 }
 
 fn start_quick_translate_runtime(session: &Rc<Session>) {
@@ -140,156 +214,80 @@ fn wire_quick_translate(session: &Rc<Session>, translator: &Rc<TranslatorApp>) {
     });
 }
 
-fn apply_saved_quick_translate_shortcut(session: &Rc<Session>) {
-    let Some(runtime) = session.quick_translate.borrow().clone() else {
+fn apply_saved_startup_settings(session: &Rc<Session>) {
+    let runtime = session.quick_translate.borrow().clone();
+    let core = Arc::clone(&session.core);
+    let Some(tray_service) = session.tray_service.get().cloned() else {
         return;
     };
-    let core = Arc::clone(&session.core);
     session.bridge.submit(
         async move { core.settings_get() },
         move |outcome| match outcome {
             Ok(snapshot) => {
                 let shortcuts = &snapshot.app.shortcuts;
-                runtime.apply(
-                    shortcuts.quick_translate.as_str(),
-                    shortcuts.quick_translate_enabled,
-                );
+                if let Some(runtime) = runtime {
+                    runtime.apply(
+                        shortcuts.quick_translate.as_str(),
+                        shortcuts.quick_translate_enabled,
+                    );
+                }
+                tray_service.set_show_tray(snapshot.app.show_tray);
             }
             Err(error) => {
-                eprintln!(
-                    "quick translate settings load failed: {}",
-                    error.category_id()
-                );
+                eprintln!("startup settings load failed: {}", error.category_id());
             }
         },
     );
 }
 
-fn wire_nav_buttons(
+fn attach_tray_actions(
+    context: &glib::MainContext,
     session: &Rc<Session>,
-    translator: &Rc<TranslatorApp>,
-    app: &libadwaita::Application,
+    mut receiver: UnboundedReceiver<TrayAction>,
 ) {
-    {
-        let session_for_click = Rc::clone(session);
-        let translator_for_click = Rc::clone(translator);
-        translator
-            .widgets
-            .header
-            .settings
-            .connect_clicked(move |_| {
-                let settings = settings_window(&session_for_click, &translator_for_click);
-                settings.show();
-            });
-    }
-    {
-        let session_for_click = Rc::clone(session);
-        let translator_for_click = Rc::clone(translator);
-        let app_for_click = app.clone();
-        translator.widgets.header.history.connect_clicked(move |_| {
-            let history = history_window(&session_for_click, &translator_for_click, &app_for_click);
-            history.show_window();
-        });
-    }
-    {
-        let session_for_click = Rc::clone(session);
-        let translator_for_click = Rc::clone(translator);
-        let app_for_click = app.clone();
-        translator
-            .widgets
-            .header
-            .documents
-            .connect_clicked(move |_| {
-                let documents =
-                    documents_window(&session_for_click, &translator_for_click, &app_for_click);
-                documents.show_window();
-            });
-    }
+    let session_weak = Rc::downgrade(session);
+    context.spawn_local(async move {
+        while let Some(action) = receiver.recv().await {
+            if let Some(session) = session_weak.upgrade() {
+                handle_tray_action(&session, action);
+            }
+        }
+    });
 }
 
-fn wire_main_shortcuts(session: &Rc<Session>, translator: &Rc<TranslatorApp>) {
-    let settings_session = Rc::clone(session);
-    let settings_translator = Rc::clone(translator);
-    crate::shortcuts::Shortcuts::default()
-        .with_quit(crate::shortcuts::quit_handler(&translator.widgets.window))
-        .with_settings(Rc::new(move || {
-            let settings = settings_window(&settings_session, &settings_translator);
-            settings.show();
-        }))
-        .install(&translator.widgets.window);
-}
-
-fn history_window(
-    session: &Rc<Session>,
-    translator: &Rc<TranslatorApp>,
-    app: &libadwaita::Application,
-) -> Rc<HistoryWindow> {
-    let existing = session.history.borrow().clone();
-    if let Some(existing) = existing {
-        return existing;
+fn handle_tray_action(session: &Rc<Session>, action: TrayAction) {
+    match action {
+        TrayAction::Open => {
+            let window = session.window.borrow().clone();
+            if let Some(translator) = window {
+                translator.window_present();
+            }
+        }
+        TrayAction::QuickTranslate => {
+            let window = session.window.borrow().clone();
+            let Some(translator) = window else {
+                return;
+            };
+            translator.window_present();
+            let core = Arc::clone(&session.core);
+            let _ignored = session
+                .bridge
+                .runtime_handle()
+                .spawn_blocking(move || core.quick_translate_now());
+        }
+        TrayAction::Quit => {
+            let coordinator = session.close.borrow().clone();
+            if let Some(coordinator) = coordinator {
+                coordinator.quit();
+            } else {
+                session
+                    .quitting
+                    .store(true, std::sync::atomic::Ordering::SeqCst);
+                let application = session.application.borrow().clone();
+                if let Some(application) = application {
+                    application.quit();
+                }
+            }
+        }
     }
-    let port: Rc<dyn crate::history::HistoryPort> = Rc::new(CoreHistoryPort::new(
-        Arc::clone(&session.core),
-        Rc::clone(&session.bridge),
-    ));
-    let reopen_target = Rc::clone(translator);
-    let created = HistoryWindow::new(
-        app,
-        port,
-        Rc::new(move |entry| {
-            reopen_target.apply_reopen(&entry);
-            reopen_target.window_present();
-        }),
-    );
-    created.wire_signals();
-    *session.history.borrow_mut() = Some(Rc::clone(&created));
-    created
-}
-
-fn documents_window(
-    session: &Rc<Session>,
-    translator: &Rc<TranslatorApp>,
-    app: &libadwaita::Application,
-) -> Rc<DocumentsWindow> {
-    let existing = session.documents.borrow().clone();
-    if let Some(existing) = existing {
-        return existing;
-    }
-    let open_settings_session = Rc::clone(session);
-    let open_settings_translator = Rc::clone(translator);
-    let created = DocumentsWindow::new(
-        Arc::clone(&session.core),
-        Rc::clone(&session.bridge),
-        app,
-        Rc::clone(translator),
-        Rc::new(GioFolderRevealer),
-        Rc::new(move || {
-            let settings = settings_window(&open_settings_session, &open_settings_translator);
-            settings.show();
-        }),
-    );
-    created.wire_signals();
-    *session.documents.borrow_mut() = Some(Rc::clone(&created));
-    created
-}
-
-fn settings_window(session: &Rc<Session>, translator: &Rc<TranslatorApp>) -> Rc<SettingsWindow> {
-    let existing = session.settings.borrow().clone();
-    if let Some(existing) = existing {
-        return existing;
-    }
-    let unavailable_note = session
-        .quick_translate
-        .borrow()
-        .as_ref()
-        .and_then(|runtime| runtime.unavailable_note());
-    let created = SettingsWindow::new(
-        Arc::clone(&session.core),
-        Rc::clone(&session.bridge),
-        Rc::clone(translator),
-        unavailable_note,
-    );
-    created.wire_signals();
-    *session.settings.borrow_mut() = Some(Rc::clone(&created));
-    created
 }

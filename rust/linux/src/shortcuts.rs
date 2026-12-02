@@ -2,7 +2,7 @@ use std::rc::Rc;
 
 use gtk::prelude::*;
 
-type Handler = Rc<dyn Fn()>;
+pub type Handler = Rc<dyn Fn()>;
 
 #[derive(Default)]
 pub struct Shortcuts {

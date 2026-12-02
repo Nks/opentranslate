@@ -85,6 +85,14 @@ pub fn named_switch(accessible_label: &str) -> gtk::Switch {
     build_named("GtkSwitch", "", &label_accessibility(accessible_label))
 }
 
+pub fn named_check_button(visible_label: &str, accessible_label: &str) -> gtk::CheckButton {
+    build_named(
+        "GtkCheckButton",
+        &label_body(visible_label),
+        &label_accessibility(accessible_label),
+    )
+}
+
 pub fn named_spin_button(accessible_label: &str) -> gtk::SpinButton {
     build_named("GtkSpinButton", "", &label_accessibility(accessible_label))
 }

@@ -14,18 +14,24 @@ pub struct GeneralSnapshot {
     pub debounce: f64,
     pub history_enabled: bool,
     pub retention_index: u32,
+    pub tray_note: Option<String>,
     pub read_only_note: Option<String>,
     pub save_error: Option<String>,
     pub controls_enabled: bool,
 }
 
 #[must_use]
-pub fn general_snapshot(state: &SettingsState) -> GeneralSnapshot {
+pub fn general_snapshot(state: &SettingsState, tray_note_active: bool) -> GeneralSnapshot {
     GeneralSnapshot {
         theme_index: theme_index(state.app.theme),
         debounce: state.app.debounce_ms.value(),
         history_enabled: state.app.history_enabled,
         retention_index: retention_index(state.app.history_retention_mode),
+        tray_note: if tray_note_active {
+            Some(super::copy::TRAY_HOST_NOTE.to_owned())
+        } else {
+            None
+        },
         read_only_note: state.read_only_note.clone(),
         save_error: state.save_error.clone(),
         controls_enabled: state.loaded,

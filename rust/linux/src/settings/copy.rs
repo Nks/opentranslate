@@ -27,6 +27,8 @@ pub const RETENTION_FOREVER: &str = "Keep forever";
 pub const RETENTION_30_DAYS: &str = "Last 30 days";
 pub const RETENTION_100_ENTRIES: &str = "Last 100 entries";
 
+pub const TRAY_HOST_NOTE: &str = "No tray host is available on this desktop. The tray icon stays hidden until the desktop provides a StatusNotifier host.";
+
 pub const BROWSE_LABEL: &str = "Browse…";
 pub const NO_FILE_SELECTED: &str = "No file selected";
 pub const ENTER_SECRET: &str = "Enter secret...";

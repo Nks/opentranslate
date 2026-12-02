@@ -125,7 +125,15 @@ mod display_smoke {
         };
         let translator = TranslatorApp::new(Arc::clone(&core), Rc::clone(&bridge), app);
         translator.boot();
-        let settings = SettingsWindow::new(Arc::clone(&core), Rc::clone(&bridge), translator, None);
+        let tray = Arc::new(crate::tray::TrayState::new());
+        let settings = SettingsWindow::new(
+            Arc::clone(&core),
+            Rc::clone(&bridge),
+            translator,
+            None,
+            Arc::clone(&tray),
+            Arc::new(std::sync::atomic::AtomicBool::new(false)),
+        );
         settings.wire_signals();
         settings.show();
         settings
@@ -140,6 +148,7 @@ mod display_smoke {
         {
             let log = Rc::clone(log);
             let settings = Rc::clone(&settings);
+            let tray = Arc::clone(&tray);
             let app = app.clone();
             timeout_add_local_once(Duration::from_millis(400), move || {
                 log.check(
@@ -149,13 +158,8 @@ mod display_smoke {
                 let loaded = settings.session.state.borrow().loaded;
                 log.check(loaded, "settings load landed before the checks");
                 check_recorder_roundtrip(&log, &settings);
-                let history_kept_off = core
-                    .settings_get()
-                    .is_ok_and(|snapshot| !snapshot.app.history_enabled);
-                log.check(
-                    history_kept_off,
-                    "rendering saved a placeholder over the seeded history setting",
-                );
+                check_history_placeholder(&log, &core);
+                check_tray_note(&log, &settings, &tray);
                 settings.widgets.window.close();
                 log.check(
                     !settings.widgets.window.is_visible(),
@@ -164,6 +168,33 @@ mod display_smoke {
                 app.quit();
             });
         }
+    }
+
+    fn check_history_placeholder(log: &Rc<SmokeLog>, core: &Arc<Core>) {
+        let kept_off = core
+            .settings_get()
+            .is_ok_and(|snapshot| !snapshot.app.history_enabled);
+        log.check(
+            kept_off,
+            "rendering saved a placeholder over the seeded history setting",
+        );
+    }
+
+    fn check_tray_note(
+        log: &Rc<SmokeLog>,
+        settings: &Rc<SettingsWindow>,
+        tray: &Arc<crate::tray::TrayState>,
+    ) {
+        log.check(
+            settings.widgets.general.tray_note_label.is_visible(),
+            "the notes-group tray note shows with showTray on and no host",
+        );
+        tray.set_registered(true);
+        settings.render();
+        log.check(
+            !settings.widgets.general.tray_note_label.is_visible(),
+            "the notes-group tray note hides once a host registers",
+        );
     }
 
     fn check_failure_toast_builder(log: &Rc<SmokeLog>) {

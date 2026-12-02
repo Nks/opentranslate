@@ -108,6 +108,10 @@ fn render_general(widgets: &SettingsWidgets, snapshot: &GeneralSnapshot) {
         .general
         .retention_combo
         .set_selected(snapshot.retention_index);
+    render_note(
+        &widgets.general.tray_note_label,
+        snapshot.tray_note.as_deref(),
+    );
 }
 
 fn render_providers(widgets: &SettingsWidgets, snapshot: &ProvidersSnapshot) {

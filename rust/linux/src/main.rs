@@ -5,6 +5,7 @@ mod bridge;
 mod build;
 #[cfg(test)]
 mod capture;
+mod close;
 mod controller;
 #[cfg(test)]
 mod controller_smoke;
@@ -24,7 +25,9 @@ mod shotdata;
 #[cfg(test)]
 mod shots;
 mod status_bar;
+mod tray;
 mod widgets;
+mod windows;
 
 fn main() -> glib::ExitCode {
     app::run()
