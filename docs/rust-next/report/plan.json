@@ -101,6 +101,7 @@
     "L4",
     "M8",
     "M7",
+    "S1",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -722,9 +723,9 @@
       "title": "Layer 3: Electron scenario runner and baseline",
       "status": "progress",
       "branch": "feature/rust-next",
-      "mr": null,
+      "mr": "https://github.com/Nks/opentranslate/commit/c9a5fd573ebb0e9536082f42db4200c765e90d39",
       "criteria": [
-        0,
+        1,
         1
       ]
     },
