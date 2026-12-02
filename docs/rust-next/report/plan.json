@@ -706,7 +706,7 @@
       "id": "L5",
       "ticket": "RN-33",
       "title": "Linux: polish pass (GNOME HIG), screenshots",
-      "status": "todo",
+      "status": "progress",
       "branch": "feature/rust-next",
       "mr": null,
       "criteria": [
