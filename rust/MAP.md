@@ -319,6 +319,8 @@ Linux return-to-translator reload, final read (2026-12-02, MERGE): follow-ups: r
 
 Linux smoke follow-ups, final read (2026-12-02, MERGE): rust/linux/src/settings/smoke_field_visibility.rs measures the Saved toast from when it is first seen, after a wait of up to 25 s for the rows to hide, so under load it can miss the start and fail the 1.5 s minimum: record the select time and measure from there; smokes outside that change still use worker lane names in temp folders and app IDs (smoke_names.rs, smoke_rows.rs, smoke_reset_edits.rs, reset_smoke.rs, settings/smoke_return_rows.rs, smoke_translate_rows.rs, core_port_tests.rs); the names and rows smokes now see only shown nodes, as the runner does, so a mislabelled widget on a hidden page no longer fails them.
 
+Linux documents names, final read (2026-12-02, code MERGE): follow-ups: in the unavailable state the message sits outside the status-role group (Electron keeps role=status and aria-live in every state; the parity matrix lists it); documents/smoke_a11y_names.rs does not check the drop hint in the no-file state; documents/smoke_a11y_lifetime.rs has no positive control (a default log handler may miss structured GTK criticals) and does not cover the main window's error-detail label.
+
 Linux runner history and settings slice, final read (2026-12-02, MERGE): follow-up: configure_provider (rust/scenario-linux/src/exec.rs) applies a settings patch through a full Core (opening the scenario's history database) while the app may still be running, then restarts it; stop the app first, patch, then start it.
 
 Settings store candidates (worker report, 2026-11-30; to triage once the store merges):
