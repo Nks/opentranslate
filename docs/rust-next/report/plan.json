@@ -108,6 +108,7 @@
     "M10",
     "L6",
     "M11",
+    "S3",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -800,7 +801,7 @@
       "title": "Layer 3: Linux AT-SPI scenario runner",
       "status": "progress",
       "branch": "feature/rust-next",
-      "mr": null,
+      "mr": "https://github.com/Nks/opentranslate/commit/e72fab1697de866014be8939b6aa6f5297760c8b",
       "criteria": [
         0,
         1
