@@ -298,7 +298,7 @@ Linux debounce fix, worker finding (2026-12-02): follow-up: the Linux display sm
 
 macOS toolbar identifier check, final read (2026-12-02, MERGE): on macOS 15 AppKit exposes each SwiftUI toolbar button as an outer toolbar button with the SwiftUI button nested inside, both carrying the identifier; the XCUITest runner (S2) must resolve such nesting to one element (firstMatch or the outermost match), or `app.buttons["Clear all history"].tap()` fails with "multiple matching elements". Follow-ups: ToolbarControlCheckUnitTests assert only that some issue is reported (assert the issue text so each case isolates its rule; add a nested non-button case); nested buttons' labels are not checked.
 
-Linux tray, final read (2026-12-02): cutover follow-up: the tray icon is `include_bytes!` of build/icons/tray/tray.png (Electron's build directory); move it under rust/linux before the cutover deletes Electron, or the Linux build breaks.
+Linux tray, final read (2026-12-02): cutover follow-up: the tray icon is `include_bytes!` of build/icons/tray/tray.png (Electron's build directory); move it under rust/linux before the cutover deletes Electron, or the Linux build breaks. Round 2 (MERGE) follow-ups: a second close during the 2 s wait after a remembered Quit shows the dialog again (mark quitting before persisting, close.rs); showTray re-sent while a registration is in flight starts another spawn, and with no session bus every save retries and logs "tray unavailable" (service.rs:118); History and Documents use shortcuts::quit_handler rather than the quitting-aware handler (harmless today).
 
 Settings store candidates (worker report, 2026-11-30; to triage once the store merges):
 

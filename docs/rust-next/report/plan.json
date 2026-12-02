@@ -111,6 +111,7 @@
     "S3",
     "S4",
     "L7",
+    "L8",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -779,7 +780,7 @@
       "title": "Linux: tray and main-window close behavior",
       "status": "progress",
       "branch": "feature/rust-next",
-      "mr": null,
+      "mr": "https://github.com/Nks/opentranslate/commit/a87c629d70e16b915a9fec2e962c28b9c522adf2",
       "criteria": [
         1,
         1
