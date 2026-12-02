@@ -890,6 +890,17 @@
       ]
     },
     {
+      "id": "K4",
+      "ticket": "RN-32",
+      "title": "Packaging follow-ups: AppRun signals and cache, reproducible fallback deb",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
       "id": "S1",
       "ticket": "RN-30",
       "title": "Layer 3: Electron scenario runner and baseline",
