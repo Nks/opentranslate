@@ -311,6 +311,8 @@ Linux packaging follow-ups, final read (2026-12-02, MERGE): AppRun's stop loop h
 
 macOS scenario runner, final read (2026-12-02, MERGE; CI is the gate): follow-ups: individual scenario test methods always report success and only testZzz fails, so running one alone with -only-testing hides a failure; a second launch step inside a scenario is refused (Electron relaunches on fresh or returns early) and must be fixed before covering such scenarios; CI must show whether the sandboxed runner prompts and whether popover search fields and options are hittable; the job is continue-on-error until it has been green across runs.
 
+Linux runner documents group, final read (2026-12-02, MERGE): follow-ups: the folder pick (documents-13) is a runner gap: the app's folder rejection on drop has no test; configure_provider applies a settings patch through a full Core while the app may be running (see the earlier entry); shared pickers resolve in the main window when it keeps the focus, as before the slice.
+
 Linux accessible-name fix, final read (2026-12-02, MERGE): follow-up: smoke_bus.rs's unit test no_bus_is_accepted_without_the_harness_marker assumes OPENTRANSLATE_SMOKE_BUS_ADDRESS is unset; it fails falsely if the whole suite runs with the marker set (set its own environment in the test). settings-26 stays a GTK 4.14 limitation: a plain entry's text is empty over AT-SPI.
 
 Flaky in CI (2026-12-02): Electron scenario baseline documents-01 step 1 (press) timed out once in run 46899164984 (Electron unchanged in that push) and passed in the next run 46900140744.

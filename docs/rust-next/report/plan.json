@@ -118,6 +118,7 @@
     "K2",
     "L9",
     "S5",
+    "S6",
     "L10",
     "L11",
     "L12",
@@ -1012,7 +1013,8 @@
       "criteria": [
         0,
         1
-      ]
+      ],
+      "mr": "https://github.com/Nks/opentranslate/commit/23e44547c6325aaa5161ba72d8660272f77a1c94"
     },
     {
       "id": "S7",
