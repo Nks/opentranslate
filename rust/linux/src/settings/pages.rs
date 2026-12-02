@@ -1,9 +1,11 @@
 use gtk::prelude::*;
-use gtk::{Align, Label};
+use gtk::{Align, Label, MessageType};
 use libadwaita::prelude::*;
 use libadwaita::{ActionRow, PreferencesGroup, PreferencesPage};
 
-use crate::a11y::{named_action_row, named_button, named_spin_button, named_switch};
+use crate::a11y::{
+    named_action_row, named_button, named_message_dialog, named_spin_button, named_switch,
+};
 use crate::settings::about::about_lines;
 use crate::settings::copy;
 use crate::settings::recorder::RecorderModel;
@@ -144,13 +146,11 @@ pub fn build_about_page() -> PreferencesPage {
 pub fn build_reset_dialog(
     transient: &libadwaita::PreferencesWindow,
 ) -> (gtk::MessageDialog, gtk::Button) {
-    let dialog = gtk::MessageDialog::new(
-        Some(transient),
-        gtk::DialogFlags::MODAL,
-        gtk::MessageType::Question,
-        gtk::ButtonsType::None,
-        copy::RESET_DIALOG_TITLE,
-    );
+    let dialog = named_message_dialog(copy::RESET_DIALOG_TITLE);
+    dialog.set_transient_for(Some(transient));
+    dialog.set_modal(true);
+    dialog.set_message_type(MessageType::Question);
+    dialog.set_text(Some(copy::RESET_DIALOG_TITLE));
     dialog.set_secondary_text(Some(copy::RESET_DIALOG_BODY));
     let cancel = named_button(copy::RESET_CANCEL_LABEL, copy::RESET_CANCEL_ACCESSIBLE);
     dialog.add_action_widget(&cancel, gtk::ResponseType::Cancel);

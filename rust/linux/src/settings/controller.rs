@@ -24,7 +24,7 @@ use crate::bridge::AsyncBridge;
 use crate::controller::TranslatorApp;
 use crate::model::notice::failure_toast;
 
-const SAVED_TOAST_TIMEOUT_MS: u32 = 2000;
+const SAVED_TOAST_TIMEOUT_SECONDS: u32 = 2;
 
 struct ControllerHost {
     window: Weak<SettingsWindow>,
@@ -46,7 +46,7 @@ impl SettingsHost for ControllerHost {
     fn toast_saved(&self) {
         self.with_window(|window| {
             let toast = Toast::new(copy::SAVED);
-            toast.set_timeout(SAVED_TOAST_TIMEOUT_MS);
+            toast.set_timeout(SAVED_TOAST_TIMEOUT_SECONDS);
             window.widgets.window.add_toast(toast);
         });
     }

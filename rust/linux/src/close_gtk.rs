@@ -73,12 +73,11 @@ impl GtkCloseActions {
     }
 
     fn show_dialog(&self, on_choice: ChoiceCallback) {
-        let dialog = gtk::MessageDialog::builder()
-            .transient_for(&self.main.widgets.window)
-            .modal(true)
-            .text(copy::CLOSE_TITLE)
-            .secondary_text(copy::CLOSE_BODY)
-            .build();
+        let dialog = a11y::named_message_dialog(copy::CLOSE_TITLE);
+        dialog.set_transient_for(Some(&self.main.widgets.window));
+        dialog.set_modal(true);
+        dialog.set_text(Some(copy::CLOSE_TITLE));
+        dialog.set_secondary_text(Some(copy::CLOSE_BODY));
         let remember = a11y::named_check_button(copy::CLOSE_REMEMBER, copy::CLOSE_REMEMBER);
         if let Ok(area) = dialog.message_area().downcast::<gtk::Box>() {
             area.append(&remember);

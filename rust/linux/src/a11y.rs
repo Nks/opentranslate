@@ -68,6 +68,23 @@ fn label_accessibility(accessible_label: &str) -> String {
     )
 }
 
+const RELATION_SOURCE_ID: &str = "named-label-source";
+
+fn hidden_label_child(accessible_label: &str) -> String {
+    format!(
+        "<child type=\"suffix\"><object class=\"GtkLabel\" id=\"{RELATION_SOURCE_ID}\">\
+         <property name=\"visible\">false</property>\
+         <property name=\"label\">{}</property></object></child>",
+        escape_xml(accessible_label)
+    )
+}
+
+fn relation_accessibility() -> String {
+    format!(
+        "<accessibility><relation name=\"labelled-by\">{RELATION_SOURCE_ID}</relation></accessibility>"
+    )
+}
+
 fn label_expanded_accessibility(accessible_label: &str, expanded: bool) -> String {
     let expanded_text = if expanded { "true" } else { "false" };
     format!(
@@ -133,15 +150,23 @@ fn title_body(title: &str) -> String {
 pub fn named_combo_row(title: &str, accessible_label: &str) -> libadwaita::ComboRow {
     build_named(
         "AdwComboRow",
-        &title_body(title),
-        &label_accessibility(accessible_label),
+        &(title_body(title) + &hidden_label_child(accessible_label)),
+        &relation_accessibility(),
     )
 }
 
 pub fn named_action_row(title: &str, accessible_label: &str) -> libadwaita::ActionRow {
     build_named(
         "AdwActionRow",
-        &title_body(title),
+        &(title_body(title) + &hidden_label_child(accessible_label)),
+        &relation_accessibility(),
+    )
+}
+
+pub fn named_message_dialog(accessible_label: &str) -> gtk::MessageDialog {
+    build_named(
+        "GtkMessageDialog",
+        "",
         &label_accessibility(accessible_label),
     )
 }

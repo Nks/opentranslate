@@ -226,6 +226,8 @@ async fn role_name(
 
 fn role_label(role: u32) -> String {
     match role {
+        11 => "combo box".to_owned(),
+        16 => "dialog".to_owned(),
         23 => "frame".to_owned(),
         29 => "label".to_owned(),
         43 => "push button".to_owned(),
