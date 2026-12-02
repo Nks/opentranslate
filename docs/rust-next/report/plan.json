@@ -732,6 +732,18 @@
       ]
     },
     {
+      "id": "L6",
+      "ticket": "RN-27",
+      "title": "Linux: debounce timer crash fix (found by the scenario runner)",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "mr": null,
+      "criteria": [
+        1,
+        1
+      ]
+    },
+    {
       "id": "S1",
       "ticket": "RN-30",
       "title": "Layer 3: Electron scenario runner and baseline",
