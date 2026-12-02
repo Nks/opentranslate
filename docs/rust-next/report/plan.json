@@ -99,6 +99,7 @@
     "H7",
     "F6",
     "L4",
+    "M8",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -684,9 +685,9 @@
       "title": "macOS: Accessibility alert at most once (owner S25)",
       "status": "progress",
       "branch": "feature/rust-next",
-      "mr": null,
+      "mr": "https://github.com/Nks/opentranslate/commit/be1e1b9ea0f89e427a08f4f829cabfe1db33a92b",
       "criteria": [
-        0,
+        1,
         1
       ]
     },

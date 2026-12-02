@@ -261,6 +261,8 @@ Flaky test (2026-12-01, my Mac gate on bcd0919): macos/OpenTranslateTests/Pendin
 
 Linux Settings tabs, final re-read (2026-12-01, MERGE): follow-up for the Linux polish pass: during a reset the reset dialog's title-bar close button is visible but does nothing (the close is refused); today's modal hides its close control while loading, so hide it (set_deletable(false) while resetting, restored after) for the same honest state.
 
+macOS Accessibility alert, final re-read (2026-12-01, MERGE): notes for the macOS polish pass: `nonisolated(unsafe)` on the `let defaults` in QuickTranslateSystemServices.swift (~105) is redundant; the prompt-store protocol changed from `@MainActor` to `Sendable` (fine, recorded).
+
 Flaky test (2026-12-01, my gate on b86126a): tests/unit/parity/oracle-bundle.test.ts "removes the boot userData directory on SIGTERM" failed once in the full `pnpm test` run (`SyntaxError: Unexpected end of JSON input` at tests/unit/parity/oracle-lines.ts:53 via oracle-bundle.test.ts:206: an empty stdout read), then passed 5 of 5 runs alone. Load-dependent: the test parses a line before the child wrote one. Fix later: wait for a complete line (or the data_dir side-channel line) before sending SIGTERM.
 
 Harness provider lines, final read (2026-12-01, MERGE, 2f28ed0): follow-ups: (1) Google service-account mode with no fake running: Rust blocks on the API host before the token request (rust/app/src/http/provider.rs:137 runs before the auth headers at :150), Node blocks on oauth2.googleapis.com first; no case covers it yet: add a case and align the block order. (2) `cargo build --workspace` unifies `parity-harness` into ffi: ship builds use `-p opentranslate-ffi` / `-p` per app (packaging note above).
