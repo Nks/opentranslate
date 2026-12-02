@@ -808,6 +808,18 @@
       ]
     },
     {
+      "id": "S4",
+      "ticket": "RN-29",
+      "title": "Layer 3: Linux runner slice 2 (main-28, recorded differences)",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "mr": null,
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
       "id": "O3a",
       "ticket": "RN-06",
       "title": "Oracle follow-ups (pinned inputs, lock)",
