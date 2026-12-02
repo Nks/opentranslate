@@ -812,6 +812,30 @@
       ]
     },
     {
+      "id": "K2",
+      "ticket": "RN-32",
+      "title": "Linux: AppImage on Ubuntu 22.04",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "mr": null,
+      "criteria": [
+        1,
+        1
+      ]
+    },
+    {
+      "id": "K3",
+      "ticket": "RN-32",
+      "title": "macOS: dmg, ad-hoc signed",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "mr": null,
+      "criteria": [
+        1,
+        1
+      ]
+    },
+    {
       "id": "S1",
       "ticket": "RN-30",
       "title": "Layer 3: Electron scenario runner and baseline",
