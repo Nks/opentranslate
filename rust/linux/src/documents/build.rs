@@ -33,8 +33,7 @@ pub fn build_documents_window(application: &libadwaita::Application) -> Document
     workspace.set_margin_start(12);
     workspace.set_margin_end(12);
     workspace.set_margin_top(12);
-    workspace.append(&capability.group);
-    workspace.append(&capability.unavailable_page);
+    workspace.append(&capability.container);
     workspace.append(&drop_zone.group);
     workspace.append(&action.container);
     workspace.append(&result.group);

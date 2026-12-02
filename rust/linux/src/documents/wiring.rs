@@ -1,4 +1,5 @@
 use std::rc::Rc;
+use std::rc::Weak;
 
 use gtk::prelude::*;
 
@@ -6,10 +7,16 @@ use crate::documents::controller::DocumentsWindow;
 use crate::documents::state::DroppedItem;
 use crate::model::language_rows::AUTO_PAYLOAD;
 
+fn pressed(this: &Weak<DocumentsWindow>, action: impl Fn(&Rc<DocumentsWindow>)) {
+    if let Some(this) = this.upgrade() {
+        action(&this);
+    }
+}
+
 pub(super) fn wire_documents(window: &Rc<DocumentsWindow>) {
-    let this = Rc::clone(window);
+    let this = Rc::downgrade(window);
     window.widgets.window.connect_close_request(move |_| {
-        this.hide_window();
+        pressed(&this, |this| this.hide_window());
         glib::Propagation::Stop
     });
 
@@ -41,18 +48,18 @@ pub(super) fn wire_documents(window: &Rc<DocumentsWindow>) {
         .target
         .on_pick(move |payload| main.change_target_persist_only(Some(payload.as_str())));
 
-    let this = Rc::clone(window);
+    let this = Rc::downgrade(window);
     window
         .widgets
         .drop_zone
         .choose
-        .connect_clicked(move |_| this.open_file_picker());
-    let this = Rc::clone(window);
+        .connect_clicked(move |_| pressed(&this, |this| this.open_file_picker()));
+    let this = Rc::downgrade(window);
     window
         .widgets
         .action
         .button
-        .connect_clicked(move |_| this.start_translate());
+        .connect_clicked(move |_| pressed(&this, |this| this.start_translate()));
 
     let session = Rc::clone(&window.session);
     window
@@ -60,49 +67,49 @@ pub(super) fn wire_documents(window: &Rc<DocumentsWindow>) {
         .result
         .reveal
         .connect_clicked(move |_| session.reveal());
-    let this = Rc::clone(window);
+    let this = Rc::downgrade(window);
     window
         .widgets
         .result
         .copy
-        .connect_clicked(move |_| this.copy_path());
-    let this = Rc::clone(window);
+        .connect_clicked(move |_| pressed(&this, DocumentsWindow::copy_path));
+    let this = Rc::downgrade(window);
     window
         .widgets
         .result
         .copied
-        .connect_clicked(move |_| this.copy_path());
+        .connect_clicked(move |_| pressed(&this, DocumentsWindow::copy_path));
 
-    let this = Rc::clone(window);
+    let this = Rc::downgrade(window);
     window
         .widgets
         .error
         .dismiss
-        .connect_clicked(move |_| this.dismiss_error());
-    let this = Rc::clone(window);
+        .connect_clicked(move |_| pressed(&this, DocumentsWindow::dismiss_error));
+    let this = Rc::downgrade(window);
     window
         .widgets
         .error
         .toggle_show
-        .connect_clicked(move |_| this.toggle_details());
-    let this = Rc::clone(window);
+        .connect_clicked(move |_| pressed(&this, DocumentsWindow::toggle_details));
+    let this = Rc::downgrade(window);
     window
         .widgets
         .error
         .toggle_hide
-        .connect_clicked(move |_| this.toggle_details());
-    let this = Rc::clone(window);
+        .connect_clicked(move |_| pressed(&this, DocumentsWindow::toggle_details));
+    let this = Rc::downgrade(window);
     window
         .widgets
         .error
         .copy_detail
-        .connect_clicked(move |_| this.copy_detail());
+        .connect_clicked(move |_| pressed(&this, DocumentsWindow::copy_detail));
 
-    let this = Rc::clone(window);
+    let this = Rc::downgrade(window);
     window
         .widgets
         .open_settings
-        .connect_clicked(move |_| this.open_settings());
+        .connect_clicked(move |_| pressed(&this, |this| this.open_settings()));
 
     wire_drop_target(window);
     wire_escape(window);
@@ -110,10 +117,17 @@ pub(super) fn wire_documents(window: &Rc<DocumentsWindow>) {
 }
 
 fn wire_shortcuts(window: &Rc<DocumentsWindow>) {
-    let close_window = Rc::clone(window);
+    let close_window = Rc::downgrade(window);
+    let application = window.widgets.window.application();
     crate::shortcuts::Shortcuts::default()
-        .with_quit(crate::shortcuts::quit_handler(&window.widgets.window))
-        .with_close(Rc::new(move || close_window.hide_window()))
+        .with_quit(Rc::new(move || {
+            if let Some(application) = &application {
+                application.quit();
+            }
+        }))
+        .with_close(Rc::new(move || {
+            pressed(&close_window, |this| this.hide_window());
+        }))
         .install(&window.widgets.window);
 }
 
@@ -147,8 +161,11 @@ fn dropped_items(value: &glib::Value) -> Vec<DroppedItem> {
 
 fn wire_escape(window: &Rc<DocumentsWindow>) {
     let controller = gtk::EventControllerKey::new();
-    let this = Rc::clone(window);
+    let this = Rc::downgrade(window);
     controller.connect_key_pressed(move |_controller, key, _code, _modifier| {
+        let Some(this) = this.upgrade() else {
+            return glib::Propagation::Proceed;
+        };
         if key == gtk::gdk::Key::Escape && this.session.state.borrow().error.is_some() {
             this.dismiss_error();
             return glib::Propagation::Stop;

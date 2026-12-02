@@ -131,11 +131,11 @@ mod a11y_names_smoke {
         }
     }
 
-    fn check_names(log: &SmokeLog, nodes: &[(String, String)]) {
+    fn check_names(log: &SmokeLog, nodes: &[(String, String, String)]) {
         for expected in EXPECTED_BUTTONS {
             let found = nodes
                 .iter()
-                .any(|(role, name)| role == "push button" && name == expected);
+                .any(|(role, name, _)| role == "push button" && name == expected);
             log.check(
                 found,
                 &format!("no push button named {expected:?} over AT-SPI"),
@@ -143,7 +143,7 @@ mod a11y_names_smoke {
         }
         let visible_as_name = nodes
             .iter()
-            .any(|(role, name)| role == "push button" && name == "Test Connection");
+            .any(|(role, name, _)| role == "push button" && name == "Test Connection");
         log.check(
             !visible_as_name,
             "a push button still reports the visible label as its name",

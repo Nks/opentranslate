@@ -8,7 +8,7 @@ use crate::atspi_visible::{VisibleNodesProbe, WalkOutcome};
 const ROOT_PATH: &str = "/org/a11y/atspi/accessible/root";
 
 pub(crate) enum NamesOutcome {
-    Nodes(Vec<(String, String)>),
+    Nodes(Vec<(String, String, String)>),
     Failed(String),
 }
 
@@ -28,7 +28,7 @@ impl NamesProbe {
             WalkOutcome::Nodes(nodes) => NamesOutcome::Nodes(
                 nodes
                     .into_iter()
-                    .map(|node| (node.role, node.name))
+                    .map(|node| (node.role, node.name, node.text))
                     .collect(),
             ),
             WalkOutcome::Failed(reason) => NamesOutcome::Failed(reason),
@@ -119,11 +119,34 @@ pub(crate) fn role_label(role: u32) -> String {
     match role {
         11 => "combo box".to_owned(),
         16 => "dialog".to_owned(),
+        20 => "filler".to_owned(),
         23 => "frame".to_owned(),
         29 => "label".to_owned(),
+        39 => "panel".to_owned(),
         43 => "push button".to_owned(),
+        54 => "status bar".to_owned(),
+        61 => "text".to_owned(),
         other => format!("role-{other}"),
     }
+}
+
+pub(crate) async fn text_content(a11y: &Connection, dest: &str, path: &OwnedObjectPath) -> String {
+    let response = a11y
+        .call_method(
+            Some(dest),
+            path.as_ref(),
+            Some("org.a11y.atspi.Text"),
+            "GetText",
+            &(0_i32, -1_i32),
+        )
+        .await;
+    let Ok(message) = response else {
+        return String::new();
+    };
+    message
+        .body()
+        .deserialize::<(String,)>()
+        .map_or_default(|(content,)| content)
 }
 
 pub(crate) async fn string_property(

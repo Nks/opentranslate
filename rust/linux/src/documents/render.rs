@@ -104,6 +104,11 @@ fn render_drop_zone(w: &DocumentsWidgets, docs: &DocumentsState) {
         });
         w.drop_zone.row.set_subtitle("");
     }
+    w.drop_zone.name_source.set_label(if has_file {
+        docs_copy::SELECTED_DOCUMENT_ACCESSIBLE
+    } else {
+        ""
+    });
     set_named_button_text(
         &w.drop_zone.choose,
         if has_file {

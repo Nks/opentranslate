@@ -175,12 +175,12 @@ mod rows_dialogs_smoke {
         }
     }
 
-    fn missing_nodes(nodes: &[(String, String)]) -> Vec<String> {
+    fn missing_nodes(nodes: &[(String, String, String)]) -> Vec<String> {
         let mut missing = Vec::new();
         for (role, name) in EXPECTED_NODES {
             let found = nodes
                 .iter()
-                .any(|(node_role, node_name)| node_role == role && node_name == name);
+                .any(|(node_role, node_name, _)| node_role == role && node_name == name);
             if !found {
                 missing.push(format!("{role} named {name:?}"));
             }
@@ -188,7 +188,7 @@ mod rows_dialogs_smoke {
         missing
     }
 
-    fn finish(log: &SmokeLog, nodes: &[(String, String)], timed_out: bool) {
+    fn finish(log: &SmokeLog, nodes: &[(String, String, String)], timed_out: bool) {
         if timed_out {
             eprintln!("rows smoke final node dump: {nodes:?}");
         }
@@ -197,7 +197,7 @@ mod rows_dialogs_smoke {
         }
         let titled = nodes
             .iter()
-            .any(|(role, name)| role == "combo box" && name == copy::RETENTION_LABEL);
+            .any(|(role, name, _)| role == "combo box" && name == copy::RETENTION_LABEL);
         log.check(
             !titled,
             "a combo box still reports the visible row title as its name",

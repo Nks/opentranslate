@@ -3,8 +3,9 @@ use gtk::{Align, Box, Image, Label, Orientation, Spinner};
 use libadwaita::prelude::*;
 
 use crate::a11y::{
-    named_action_row, named_box, named_button, named_button_with_expanded, named_icon_button,
-    named_label, named_preferences_group, named_status_preferences_group, role_only_box,
+    named_action_row, named_action_row_with_helper, named_box, named_button,
+    named_button_with_expanded, named_icon_button, named_label_with_source,
+    named_preferences_group, named_status_preferences_group, role_only_box,
 };
 use crate::copy;
 use crate::documents::copy as docs_copy;
@@ -17,7 +18,7 @@ const ICON_CLOSE: &str = "window-close-symbolic";
 
 #[must_use]
 pub fn build_capability() -> CapabilityWidgets {
-    let group = named_status_preferences_group(docs_copy::CAPABILITY_ACCESSIBLE);
+    let (container, group) = named_status_preferences_group(docs_copy::CAPABILITY_ACCESSIBLE);
 
     let checking_row = Box::new(Orientation::Horizontal, 8);
     checking_row.set_margin_start(6);
@@ -43,7 +44,9 @@ pub fn build_capability() -> CapabilityWidgets {
 
     group.add(&checking_row);
     group.add(&formats_box);
+    container.append(&unavailable_page);
     CapabilityWidgets {
+        container,
         group,
         checking_row,
         spinner,
@@ -56,13 +59,19 @@ pub fn build_capability() -> CapabilityWidgets {
 #[must_use]
 pub fn build_drop_zone() -> DropZoneWidgets {
     let group = named_preferences_group(docs_copy::DROP_ZONE_ACCESSIBLE);
-    let row = named_action_row("", docs_copy::SELECTED_DOCUMENT_ACCESSIBLE);
+    let (row, name_source) =
+        named_action_row_with_helper("", docs_copy::SELECTED_DOCUMENT_ACCESSIBLE);
     let choose = named_button(docs_copy::CHOOSE_LABEL, docs_copy::CHOOSE_ACCESSIBLE);
     choose.add_css_class("flat");
     choose.set_valign(Align::Center);
     row.add_suffix(&choose);
     group.add(&row);
-    DropZoneWidgets { group, row, choose }
+    DropZoneWidgets {
+        group,
+        row,
+        choose,
+        name_source,
+    }
 }
 
 #[must_use]
@@ -78,7 +87,8 @@ pub fn build_action() -> ActionWidgets {
     let status_row = Box::new(Orientation::Horizontal, 8);
     status_row.set_halign(Align::Center);
     let spinner = Spinner::new();
-    let status_label = named_label(docs_copy::TRANSLATING_PROGRESS_ACCESSIBLE);
+    let (status_label, status_label_source) =
+        named_label_with_source(docs_copy::TRANSLATING_PROGRESS_ACCESSIBLE);
     status_row.append(&spinner);
     status_row.append(&status_label);
 
@@ -94,6 +104,7 @@ pub fn build_action() -> ActionWidgets {
         button,
         spinner,
         status_label,
+        status_label_source,
         reason_label,
     }
 }
@@ -149,7 +160,8 @@ pub fn build_error() -> ErrorWidgets {
     short_label.set_hexpand(true);
     short_label.set_halign(Align::Start);
     short_label.set_xalign(0.0);
-    let category_label = named_label(docs_copy::ERROR_CATEGORY_ACCESSIBLE);
+    let (category_label, category_label_source) =
+        named_label_with_source(docs_copy::ERROR_CATEGORY_ACCESSIBLE);
     category_label.add_css_class("caption");
     category_label.add_css_class("dim-label");
     category_label.set_valign(Align::Center);
@@ -178,7 +190,8 @@ pub fn build_error() -> ErrorWidgets {
     toggles.append(&toggle_hide);
 
     let detail_panel = Box::new(Orientation::Vertical, 8);
-    let detail_label = named_label(copy::FULL_ERROR_DETAIL_LABEL);
+    let (detail_label, detail_label_source) =
+        named_label_with_source(copy::FULL_ERROR_DETAIL_LABEL);
     detail_label.set_wrap(true);
     detail_label.set_selectable(true);
     detail_label.set_xalign(0.0);
@@ -196,11 +209,13 @@ pub fn build_error() -> ErrorWidgets {
         root,
         short_label,
         category_label,
+        category_label_source,
         dismiss,
         toggle_show,
         toggle_hide,
         detail_panel,
         detail_label,
+        detail_label_source,
         copy_detail,
     }
 }

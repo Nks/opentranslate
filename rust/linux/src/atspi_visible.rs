@@ -10,7 +10,7 @@ use zbus::Connection;
 use zbus::zvariant::OwnedObjectPath;
 
 use crate::atspi_reader::{
-    children, connect_a11y_bus, role_name, root_path, states_of, string_property,
+    children, connect_a11y_bus, role_name, root_path, states_of, string_property, text_content,
 };
 use crate::smoke_support::{SmokeLog, settle};
 
@@ -26,6 +26,7 @@ type Walked = (Option<VisibleNode>, Vec<(String, OwnedObjectPath)>);
 pub(crate) struct VisibleNode {
     pub(crate) role: String,
     pub(crate) name: String,
+    pub(crate) text: String,
     pub(crate) states: Vec<u32>,
 }
 
@@ -158,10 +159,12 @@ async fn walk_node(
     }
     let role = role_name(&a11y, &dest, &path).await?;
     let label = string_property(&a11y, &dest, &path, "Name").await?;
+    let text = text_content(&a11y, &dest, &path).await;
     let kids = children(&a11y, &dest, &path).await?;
     let node = VisibleNode {
         role,
         name: label,
+        text,
         states: node_states,
     };
     Ok((Some(node), kids))
