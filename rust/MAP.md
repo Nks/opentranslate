@@ -197,6 +197,13 @@ Native look (owner S22, S23, 2026-12-01; rule R18): both apps follow their platf
 
 | platform | screen | today's text | native text | why |
 |---|---|---|---|---|
+| Linux | Main window | `Clear` and `Copy` text buttons | edit icons with tooltips `Clear` and `Copy` (accessible names unchanged) | GNOME header and pane actions use symbolic icons with tooltips (R21) |
+| Linux | Settings > Providers | `Browse...` button beside a path entry | folder icon button with tooltip `Browse...`; the chosen path or `No file selected` as the row subtitle | GNOME file rows show the value as subtitle with a suffix button (R21) |
+| Linux | Settings > Providers | select-field description as the row subtitle | selected value as the row subtitle (AdwComboRow); description moved to the row tooltip | AdwComboRow shows its value; avoids truncated selections (R21) |
+| Linux | History | full date and time text per entry (ctime form) | short local date and time (`%x %X`), as HistoryEntry.vue uses toLocaleString | matches today's local date display |
+| Linux | Documents | drop hint and unavailable text as centered labels | the same texts as row titles in a preferences group; the picked file's folder as its subtitle | GNOME boxed-list rows instead of hand-drawn frames (R21) |
+| Linux | Documents | provider and language pickers in the header bar | the same pickers in a toolbar row under the header | keeps the header to the window title, as the other windows do (R21) |
+| Linux | Documents | output path as a centered monospace label | output path as the row subtitle under `Translation saved` | GNOME row pattern; same text (R21) |
 | macOS | Settings > Shortcuts, permission note | (none) | Quick translate needs Accessibility permission to watch its shortcut. Grant it in System Settings, then return to this app. | R20: permission state visible in Settings while enabled and missing; replaces dialog spam |
 | macOS | Settings > Shortcuts, button | (none) | Open System Settings… | Same action as the alert button (prompt option + open pane); ellipsis per macOS convention for opening another app |
 | macOS | Accessibility alert, detail tail | … enable OpenTranslate Desktop, then relaunch the app. | … enable OpenTranslate Desktop. Quick translate turns on as soon as permission is granted. | Relaunch no longer needed: recheck on become-active/registration starts it |
