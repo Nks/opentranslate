@@ -127,7 +127,8 @@
       "title": "Feature branch into develop",
       "mr": null
     },
-    "S2"
+    "S2",
+    "M12"
   ],
   "tasks": [
     {
@@ -759,7 +760,8 @@
       "criteria": [
         0,
         1
-      ]
+      ],
+      "mr": "https://github.com/Nks/opentranslate/commit/91477103a65a8eb8dc1f02bbe14165253983bffb"
     },
     {
       "id": "L5",
