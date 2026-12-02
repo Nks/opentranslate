@@ -107,6 +107,7 @@
     "M9",
     "M10",
     "L6",
+    "M11",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -727,7 +728,7 @@
       "title": "macOS: identifier test for nested toolbar buttons on macOS 15",
       "status": "progress",
       "branch": "feature/rust-next",
-      "mr": null,
+      "mr": "https://github.com/Nks/opentranslate/commit/b552af95e916a3ff2a45109c5250bc4c8b9ad2b4",
       "criteria": [
         0,
         1

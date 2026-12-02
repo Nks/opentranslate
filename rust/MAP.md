@@ -292,6 +292,8 @@ Oracle error split, final read (2026-12-01, MERGE): follow-up: tests/parity/orac
 
 Linux debounce fix, worker finding (2026-12-02): follow-up: the Linux display smokes (settings, history, documents) call `application.run()`, which reads the test harness argv; under a filtered `cargo test <name>` their activate step never runs and they pass without checking anything. Use `run_with_args` as controller_smoke.rs does, and give smokes neutral temp and app-id names instead of worker lane names. Run a smoke by its exact test name: the History debounce test (history/flow_tests.rs) iterates the default main context from a test thread and panics ("already acquired by another thread") when a GTK smoke in the same process owns it; giving that test its own MainContext as thread default would remove the clash (final read 2026-12-02, MERGE).
 
+macOS toolbar identifier check, final read (2026-12-02, MERGE): on macOS 15 AppKit exposes each SwiftUI toolbar button as an outer toolbar button with the SwiftUI button nested inside, both carrying the identifier; the XCUITest runner (S2) must resolve such nesting to one element (firstMatch or the outermost match), or `app.buttons["Clear all history"].tap()` fails with "multiple matching elements". Follow-ups: ToolbarControlCheckUnitTests assert only that some issue is reported (assert the issue text so each case isolates its rule; add a nested non-button case); nested buttons' labels are not checked.
+
 Settings store candidates (worker report, 2026-11-30; to triage once the store merges):
 
 1. `electron/main/pick-file.ts:61` - `ENOENT` maps to `permission-denied`; a missing file is reported as a permission problem.
