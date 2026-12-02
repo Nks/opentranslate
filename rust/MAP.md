@@ -317,6 +317,8 @@ Linux row and dialog names, final read (2026-12-02, MERGE): follow-ups: rust/lin
 
 Linux return-to-translator reload, final read (2026-12-02, MERGE): follow-ups: rust/linux/src/documents/smoke.rs line 64 calls bare run(), so a test-name filter makes it pass without its checks (the history smoke had the same, fixed); no smoke covers the return from Documents; pre-existing difference: after Reopen in editor, Electron's remount restores the persisted language pair over the reopened one, while the Linux app persists the reopened pair (rust/linux/src/controller.rs about line 256).
 
+Linux smoke follow-ups, final read (2026-12-02, MERGE): rust/linux/src/settings/smoke_field_visibility.rs measures the Saved toast from when it is first seen, after a wait of up to 25 s for the rows to hide, so under load it can miss the start and fail the 1.5 s minimum: record the select time and measure from there; smokes outside that change still use worker lane names in temp folders and app IDs (smoke_names.rs, smoke_rows.rs, smoke_reset_edits.rs, reset_smoke.rs, settings/smoke_return_rows.rs, smoke_translate_rows.rs, core_port_tests.rs); the names and rows smokes now see only shown nodes, as the runner does, so a mislabelled widget on a hidden page no longer fails them.
+
 Linux runner history and settings slice, final read (2026-12-02, MERGE): follow-up: configure_provider (rust/scenario-linux/src/exec.rs) applies a settings patch through a full Core (opening the scenario's history database) while the app may still be running, then restarts it; stop the app first, patch, then start it.
 
 Settings store candidates (worker report, 2026-11-30; to triage once the store merges):
