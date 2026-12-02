@@ -242,7 +242,7 @@
     },
     {
       "id": "C1",
-      "ticket": "RN-05",
+      "ticket": "RN-32",
       "title": "Core API contract (rust/CONTRACT.md)",
       "status": "progress",
       "branch": "rn/contract",
@@ -250,7 +250,6 @@
         1,
         1
       ],
-      "estimate_h": 2,
       "mr": "https://github.com/Nks/opentranslate/commit/bf19ec0f8d420c036994d7022fcdd97071105615"
     },
     {
@@ -503,7 +502,7 @@
     },
     {
       "id": "L3",
-      "ticket": "RN-25",
+      "ticket": "RN-27",
       "title": "Linux: History and Documents windows",
       "status": "progress",
       "branch": "feature/rust-next",
@@ -515,7 +514,7 @@
     },
     {
       "id": "L4",
-      "ticket": "RN-28",
+      "ticket": "RN-27",
       "title": "Linux: Settings Shortcuts, Advanced and About pages",
       "status": "progress",
       "branch": "feature/rust-next",
@@ -647,7 +646,7 @@
     },
     {
       "id": "M6",
-      "ticket": "RN-26",
+      "ticket": "RN-24",
       "title": "macOS: menu bar item, close behavior, app menu",
       "status": "progress",
       "branch": "feature/rust-next",
@@ -659,7 +658,7 @@
     },
     {
       "id": "F6",
-      "ticket": "RN-29",
+      "ticket": "RN-21",
       "title": "UniFFI: write-block message, document join error",
       "status": "progress",
       "branch": "feature/rust-next",
@@ -671,7 +670,7 @@
     },
     {
       "id": "M7",
-      "ticket": "RN-30",
+      "ticket": "RN-23",
       "title": "macOS: follow-ups from final reads",
       "status": "progress",
       "branch": "feature/rust-next",
@@ -683,7 +682,7 @@
     },
     {
       "id": "M8",
-      "ticket": "RN-31",
+      "ticket": "RN-24",
       "title": "macOS: Accessibility alert at most once (owner S25)",
       "status": "progress",
       "branch": "feature/rust-next",
@@ -695,7 +694,7 @@
     },
     {
       "id": "M9",
-      "ticket": "RN-32",
+      "ticket": "RN-23",
       "title": "macOS: polish pass (Apple HIG), screenshots",
       "status": "todo",
       "branch": "feature/rust-next",
@@ -707,7 +706,7 @@
     },
     {
       "id": "L5",
-      "ticket": "RN-33",
+      "ticket": "RN-27",
       "title": "Linux: polish pass (GNOME HIG), screenshots",
       "status": "progress",
       "branch": "feature/rust-next",
@@ -719,7 +718,7 @@
     },
     {
       "id": "S1",
-      "ticket": "RN-27",
+      "ticket": "RN-30",
       "title": "Layer 3: Electron scenario runner and baseline",
       "status": "progress",
       "branch": "feature/rust-next",
@@ -731,7 +730,7 @@
     },
     {
       "id": "S2",
-      "ticket": "RN-35",
+      "ticket": "RN-25",
       "title": "Layer 3: macOS XCUITest scenario runner (CI only)",
       "status": "todo",
       "branch": "feature/rust-next",
@@ -743,7 +742,7 @@
     },
     {
       "id": "S3",
-      "ticket": "RN-36",
+      "ticket": "RN-29",
       "title": "Layer 3: Linux AT-SPI scenario runner",
       "status": "todo",
       "branch": "feature/rust-next",
