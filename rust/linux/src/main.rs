@@ -6,6 +6,8 @@ mod build;
 #[cfg(test)]
 mod capture;
 mod controller;
+#[cfg(test)]
+mod controller_smoke;
 mod copy;
 mod deps;
 mod documents;

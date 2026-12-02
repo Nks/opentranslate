@@ -31,7 +31,7 @@ impl HistoryHost for ControllerHost {
         let window = self.window.clone();
         Some(glib::timeout_add_local_once(SEARCH_DEBOUNCE, move || {
             if let Some(window) = window.upgrade() {
-                window.session.load_now();
+                window.session.fire_search();
             }
         }))
     }

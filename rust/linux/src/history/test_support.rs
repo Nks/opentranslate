@@ -1,11 +1,11 @@
 use std::cell::{Cell, RefCell};
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 
 use opentranslate_core::types::history::HistoryEntry;
 use opentranslate_core::{CoreError, ErrorParts};
 use serde_json::{Value, json};
 
-use super::flow::{HistoryHost, HistorySession};
+use super::flow::{HistoryHost, HistorySession, SEARCH_DEBOUNCE};
 use super::port::{HistoryPort, ListDone, MutationDone};
 use super::state::{HistoryState, ReopenHandler};
 
@@ -127,6 +127,69 @@ impl HistoryHost for RecordingHost {
     }
 
     fn cancel_search(&self, _id: glib::SourceId) {}
+}
+
+#[derive(Default)]
+pub struct RealTimerHost {
+    session_slot: RefCell<Weak<HistorySession>>,
+    pub scheduled: Cell<usize>,
+    pub cancelled: Cell<usize>,
+    pub renders: Cell<usize>,
+}
+
+impl RealTimerHost {
+    fn bind(&self, session: &Rc<HistorySession>) {
+        *self.session_slot.borrow_mut() = Rc::downgrade(session);
+    }
+}
+
+impl HistoryHost for RealTimerHost {
+    fn render(&self) {
+        self.renders.set(self.renders.get() + 1);
+    }
+
+    fn schedule_search(&self) -> Option<glib::SourceId> {
+        self.scheduled.set(self.scheduled.get() + 1);
+        let session = self.session_slot.borrow().clone();
+        Some(glib::timeout_add_local_once(SEARCH_DEBOUNCE, move || {
+            if let Some(session) = session.upgrade() {
+                session.fire_search();
+            }
+        }))
+    }
+
+    fn cancel_search(&self, id: glib::SourceId) {
+        self.cancelled.set(self.cancelled.get() + 1);
+        id.remove();
+    }
+}
+
+pub struct DebounceHarness {
+    pub session: Rc<HistorySession>,
+    pub state: Rc<RefCell<HistoryState>>,
+    pub host: Rc<RealTimerHost>,
+    pub port: Rc<FakeHistoryPort>,
+}
+
+#[must_use]
+pub fn debounce_harness(port: FakeHistoryPort) -> DebounceHarness {
+    let state = Rc::new(RefCell::new(HistoryState::initial()));
+    let host = Rc::new(RealTimerHost::default());
+    let port = Rc::new(port);
+    let reopen: ReopenHandler = Rc::new(|_entry| {});
+    let session = HistorySession::new(
+        Rc::clone(&port) as Rc<dyn HistoryPort>,
+        Rc::clone(&state),
+        Rc::clone(&host) as Rc<dyn HistoryHost>,
+        reopen,
+    );
+    host.bind(&session);
+    DebounceHarness {
+        session,
+        state,
+        host,
+        port,
+    }
 }
 
 pub struct Harness {

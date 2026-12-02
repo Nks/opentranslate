@@ -1,6 +1,18 @@
+use std::time::{Duration, Instant};
+
 use crate::history::state::HistoryState;
-use crate::history::test_support::{FakeHistoryPort, app_error, entry, harness, harness_with};
+use crate::history::test_support::{
+    FakeHistoryPort, app_error, debounce_harness, entry, harness, harness_with,
+};
 use serde_json::json;
+
+fn context_iterated_until(deadline_window: Duration, done: impl Fn() -> bool) {
+    let context = glib::MainContext::default();
+    let deadline = Instant::now() + deadline_window;
+    while !done() && Instant::now() < deadline {
+        context.iteration(true);
+    }
+}
 
 #[test]
 fn blank_query_loads_the_list_with_core_defaults() {
@@ -102,6 +114,27 @@ fn renders_landed_on_every_load_transition() {
     let h = harness(FakeHistoryPort::default());
     h.session.load_now();
     assert!(h.host.render_count() >= 2);
+}
+
+#[test]
+fn a_fired_search_timer_leaves_no_id_for_the_next_query() {
+    let port = FakeHistoryPort::default();
+    port.search_outcomes
+        .borrow_mut()
+        .push(Ok(vec![entry("a", "Hello", "Hallo")]));
+    let h = debounce_harness(port);
+    h.session.on_query("cat".to_owned());
+    context_iterated_until(Duration::from_secs(5), || {
+        !h.port.searches.borrow().is_empty()
+    });
+    assert_eq!(*h.port.searches.borrow(), vec!["cat".to_owned()]);
+    assert!(!h.state.borrow().loading);
+    assert_eq!(h.host.cancelled.get(), 0);
+    h.session.on_query("cats".to_owned());
+    assert_eq!(h.host.scheduled.get(), 2);
+    assert_eq!(h.host.cancelled.get(), 0);
+    h.session.cancel_timer();
+    assert_eq!(h.host.cancelled.get(), 1);
 }
 
 #[test]

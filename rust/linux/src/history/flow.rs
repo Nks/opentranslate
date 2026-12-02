@@ -48,6 +48,15 @@ impl HistorySession {
         }
     }
 
+    pub fn fire_search(self: &Rc<Self>) {
+        self.forget_fired_timer();
+        self.load_now();
+    }
+
+    fn forget_fired_timer(&self) {
+        *self.timer.borrow_mut() = None;
+    }
+
     pub fn load_now(self: &Rc<Self>) {
         self.cancel_timer();
         self.state.borrow_mut().loading = true;

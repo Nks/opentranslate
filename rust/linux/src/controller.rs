@@ -182,7 +182,10 @@ impl TranslatorApp {
         self.cancel_debounce();
         let delay = self.state.borrow().debounce_duration();
         let app = Rc::clone(self);
-        let id = timeout_add_local_once(delay, move || app.execute_translate());
+        let id = timeout_add_local_once(delay, move || {
+            app.forget_debounce();
+            app.execute_translate();
+        });
         *self.debounce_id.borrow_mut() = Some(id);
     }
 
@@ -191,6 +194,10 @@ impl TranslatorApp {
         if let Some(id) = pending {
             id.remove();
         }
+    }
+
+    fn forget_debounce(&self) {
+        *self.debounce_id.borrow_mut() = None;
     }
 
     pub fn execute_translate(self: &Rc<Self>) {
