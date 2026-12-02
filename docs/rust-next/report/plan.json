@@ -100,6 +100,7 @@
     "F6",
     "L4",
     "M8",
+    "M7",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -673,9 +674,9 @@
       "title": "macOS: follow-ups from final reads",
       "status": "progress",
       "branch": "feature/rust-next",
-      "mr": null,
+      "mr": "https://github.com/Nks/opentranslate/commit/59a1fed04dc69e660f036a7e7148f495df4d5390",
       "criteria": [
-        0,
+        1,
         1
       ]
     },
