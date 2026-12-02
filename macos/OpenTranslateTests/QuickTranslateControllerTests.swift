@@ -19,6 +19,7 @@ final class QuickTranslateControllerTests: XCTestCase {
         let controller = QuickTranslateController(
             core: core,
             trust: trust,
+            promptStore: StubPromptStore(),
             alerts: alerts,
             keys: monitor,
             platform: "darwin"

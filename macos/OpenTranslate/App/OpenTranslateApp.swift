@@ -8,10 +8,12 @@ struct OpenTranslateApp: App {
     @State private var viewModel: MainViewModel?
     @State private var mainReopener = MainWindowReopener()
     @State private var quickTranslateRuntime: QuickTranslateRuntime?
+    @State private var quickTranslateController: QuickTranslateController?
     @State private var settingsBridge: SettingsDataBridge?
     @State private var historyViewModel: HistoryViewModel?
     @State private var documentsViewModel: DocumentsViewModel?
     @State private var trayVisibility = TrayVisibility()
+    @State private var activationRelay = AppActivationRelay()
     @State private var closeGate = MainWindowCloseGate()
     @State private var menuController: MenuBarController?
     @State private var startupFailure: String?
@@ -31,7 +33,11 @@ struct OpenTranslateApp: App {
 
         Settings {
             if let settingsBridge {
-                SettingsWindowView(bridge: settingsBridge)
+                SettingsWindowView(
+                    bridge: settingsBridge,
+                    trustRechecker: quickTranslateController,
+                    activationRelay: activationRelay
+                )
             } else {
                 ProgressView()
                     .frame(width: 520, height: 380)
@@ -108,10 +114,12 @@ struct OpenTranslateApp: App {
             let madeController = QuickTranslateController(
                 core: madeHost.core,
                 trust: SystemAccessibilityTrust(),
+                promptStore: UserDefaultsAccessibilityPromptStore(),
                 alerts: AppKitQuickTranslateAlerts(),
                 keys: AppKitChordKeyMonitor(),
                 platform: appGetPlatform()
             )
+            quickTranslateController = madeController
             madeController.start(
                 accelerator: startupShortcuts.quickTranslate,
                 enabled: startupShortcuts.quickTranslateEnabled
@@ -126,7 +134,8 @@ struct OpenTranslateApp: App {
                 delivery: QuickTranslateDelivery(
                     focus: madeFocus,
                     mainModel: madeMain
-                )
+                ),
+                activationRelay: activationRelay
             )
             madeHost.events.onShortcutReapply = { [weak madeController] accelerator, enabled in
                 madeController?.applyFromSettings(accelerator: accelerator, enabled: enabled)

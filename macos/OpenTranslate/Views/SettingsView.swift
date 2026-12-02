@@ -25,17 +25,23 @@ enum SettingsTab: Hashable {
 
 struct SettingsWindowView: View {
     let bridge: SettingsDataBridge
+    private let activationRelay: AppActivationRelay
     @State private var model: SettingsWindowModel
     @State private var selection: SettingsTab = .general
 
     init(
         bridge: SettingsDataBridge,
-        keyMonitor: any ShortcutKeyMonitoring = AppKitShortcutKeyMonitor()
+        keyMonitor: any ShortcutKeyMonitoring = AppKitShortcutKeyMonitor(),
+        trustRechecker: (any QuickTranslateTrustRechecking)? = nil,
+        activationRelay: AppActivationRelay = AppActivationRelay()
     ) {
         self.bridge = bridge
+        self.activationRelay = activationRelay
         _model = State(initialValue: SettingsWindowModel(
             bridge: bridge,
-            keyMonitor: keyMonitor
+            keyMonitor: keyMonitor,
+            trustRechecker: trustRechecker,
+            activationRelay: activationRelay
         ))
     }
 
@@ -99,11 +105,13 @@ struct SettingsWindowView: View {
         }
         .onAppear {
             bridge.syncReadOnlyNote()
+            model.registerActivationRefresh()
             Task {
                 await model.reloadAllTabs()
             }
         }
         .onDisappear {
+            model.unregisterActivationRefresh()
             bridge.markStale()
             model.providers.clearTypedSecrets()
             model.shortcuts.recorder.cancelRecording()

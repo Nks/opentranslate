@@ -28,10 +28,42 @@ final class ShortcutsSettingsTabTests: XCTestCase {
         let viewModel = ShortcutsSettingsViewModel(
             bridge: bridge,
             monitor: monitor,
+            trust: StubTrust(),
             platform: "darwin"
         )
         await viewModel.reload()
         return (core, bridge, viewModel, monitor)
+    }
+
+    private func makePermissionSetup(
+        trusted: Bool,
+        enabled: Bool
+    ) async -> (ShortcutsSettingsViewModel, StubTrust, StubTrustRechecker) {
+        let core = FakeCore()
+        core.snapshotValue.app.shortcuts = ShortcutsSettings(
+            quickTranslate: "CommandOrControl+C+C",
+            openMain: "CommandOrControl+Shift+T",
+            quickTranslateEnabled: enabled,
+            unknown: "{}"
+        )
+        let session = ProviderSessionModel(core: core)
+        let bridge = SettingsDataBridge(
+            core: core,
+            picker: StubPicker(path: nil),
+            session: session
+        )
+        let trust = StubTrust()
+        trust.trusted = trusted
+        let rechecker = StubTrustRechecker()
+        let viewModel = ShortcutsSettingsViewModel(
+            bridge: bridge,
+            monitor: StubKeyMonitor(),
+            trust: trust,
+            trustRechecker: rechecker,
+            platform: "darwin"
+        )
+        await viewModel.reload()
+        return (viewModel, trust, rechecker)
     }
 
     private func shortcuts(of patch: SettingsPatch) -> [String: Any] {
@@ -158,6 +190,46 @@ final class ShortcutsSettingsTabTests: XCTestCase {
         )
     }
 
+    func testPermissionNoteShowsWhileEnabledAndTrustMissing() async {
+        let (viewModel, _, _) = await makePermissionSetup(trusted: false, enabled: true)
+        XCTAssertTrue(viewModel.accessibilityPermissionMissing)
+    }
+
+    func testPermissionNoteHiddenWhenTrustedOrDisabled() async {
+        let (trusted, _, _) = await makePermissionSetup(trusted: true, enabled: true)
+        XCTAssertFalse(trusted.accessibilityPermissionMissing)
+        let (disabled, _, _) = await makePermissionSetup(trusted: false, enabled: false)
+        XCTAssertFalse(disabled.accessibilityPermissionMissing)
+    }
+
+    func testPermissionNoteFollowsTheEnableToggle() async {
+        let (viewModel, trust, _) = await makePermissionSetup(trusted: false, enabled: false)
+        XCTAssertFalse(viewModel.accessibilityPermissionMissing)
+        await viewModel.changeEnabled(true)
+        XCTAssertTrue(viewModel.accessibilityPermissionMissing)
+        trust.trusted = true
+        await viewModel.changeEnabled(true)
+        XCTAssertFalse(viewModel.accessibilityPermissionMissing)
+    }
+
+    func testOpenSettingsButtonUsesTheTrustPromptAction() async {
+        let (viewModel, trust, _) = await makePermissionSetup(trusted: false, enabled: true)
+        viewModel.openAccessibilitySettings()
+        XCTAssertEqual(trust.promptCount, 1)
+        XCTAssertEqual(trust.checkCount, 1)
+    }
+
+    func testTabAppearedRefreshesNoteAndRerunsRegistrationRecheck() async {
+        let (viewModel, trust, rechecker) = await makePermissionSetup(
+            trusted: false,
+            enabled: true
+        )
+        viewModel.tabAppeared()
+        XCTAssertEqual(rechecker.recheckCount, 1)
+        XCTAssertEqual(trust.checkCount, 2)
+        XCTAssertTrue(viewModel.accessibilityPermissionMissing)
+    }
+
     func testShortcutsTabCopyFollowsMacWording() async {
         XCTAssertEqual(
             ShortcutsSettingsViewModel.helpText,
@@ -174,5 +246,14 @@ final class ShortcutsSettingsTabTests: XCTestCase {
         )
         XCTAssertEqual(ShortcutsSettingsViewModel.enableLabel, "Enable quick translate")
         XCTAssertEqual(ShortcutRecorderModel.unsetPlaceholder, "Click to record")
+        XCTAssertEqual(
+            ShortcutsSettingsViewModel.accessibilityNote,
+            "Quick translate needs Accessibility permission to watch its shortcut. "
+                + "Grant it in System Settings, then return to this app."
+        )
+        XCTAssertEqual(
+            ShortcutsSettingsViewModel.openSettingsButtonTitle,
+            "Open System Settings…"
+        )
     }
 }

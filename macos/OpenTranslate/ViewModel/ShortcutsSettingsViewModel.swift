@@ -11,16 +11,29 @@ final class ShortcutsSettingsViewModel {
     static let enableLabel = "Enable quick translate"
     static let emptyShortcutMessage =
         "Shortcut can't be empty. Record a new shortcut or keep the current one."
+    static let accessibilityNote =
+        "Quick translate needs Accessibility permission to watch its shortcut. "
+        + "Grant it in System Settings, then return to this app."
+    static let openSettingsButtonTitle = "Open System Settings…"
 
     let bridge: SettingsDataBridge
     let recorder: ShortcutRecorderModel
 
+    private let trust: any AccessibilityTrustChecking
+    private let trustRechecker: (any QuickTranslateTrustRechecking)?
+
+    private(set) var accessibilityPermissionMissing = false
+
     init(
         bridge: SettingsDataBridge,
         monitor: any ShortcutKeyMonitoring = AppKitShortcutKeyMonitor(),
+        trust: any AccessibilityTrustChecking = SystemAccessibilityTrust(),
+        trustRechecker: (any QuickTranslateTrustRechecking)? = nil,
         platform: String = appGetPlatform()
     ) {
         self.bridge = bridge
+        self.trust = trust
+        self.trustRechecker = trustRechecker
         recorder = ShortcutRecorderModel(monitor: monitor, platform: platform)
         recorder.onCommit = { [weak self] accelerator in
             Task {
@@ -39,6 +52,16 @@ final class ShortcutsSettingsViewModel {
     func reload() async {
         await bridge.loadIfNeeded()
         recorder.accelerator = bridge.app.shortcuts.quickTranslate
+        refreshAccessibilityPermission()
+    }
+
+    func tabAppeared() {
+        refreshAccessibilityPermission()
+        trustRechecker?.recheckTrustForQuickTranslate()
+    }
+
+    func openAccessibilitySettings() {
+        trust.promptAndOpenAccessibilitySettings()
     }
 
     func apply(accelerator: String) async {
@@ -58,6 +81,7 @@ final class ShortcutsSettingsViewModel {
         updated.shortcuts.quickTranslateEnabled = enabled
         bridge.replaceApp(updated)
         await bridge.saveAppKeys([.shortcuts], postsChange: false)
+        refreshAccessibilityPermission()
     }
 
     func reportFailure(_ message: String) {
@@ -66,5 +90,9 @@ final class ShortcutsSettingsViewModel {
             description: message,
             isError: true
         )
+    }
+
+    func refreshAccessibilityPermission() {
+        accessibilityPermissionMissing = quickTranslateEnabled && !trust.isTrusted()
     }
 }

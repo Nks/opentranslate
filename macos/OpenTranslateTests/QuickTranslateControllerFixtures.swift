@@ -77,3 +77,20 @@ final class StubTrust: AccessibilityTrustChecking, @unchecked Sendable {
         promptCount += 1
     }
 }
+
+final class StubPromptStore: AccessibilityPromptStoring, @unchecked Sendable {
+    var promptShown: Bool
+
+    init(promptShown: Bool = false) {
+        self.promptShown = promptShown
+    }
+}
+
+@MainActor
+final class StubTrustRechecker: QuickTranslateTrustRechecking {
+    private(set) var recheckCount = 0
+
+    func recheckTrustForQuickTranslate() {
+        recheckCount += 1
+    }
+}

@@ -101,6 +101,25 @@ final class SystemAccessibilityTrust: AccessibilityTrustChecking {
         "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
 }
 
+final class UserDefaultsAccessibilityPromptStore: AccessibilityPromptStoring {
+    nonisolated(unsafe) private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = UserDefaults.standard) {
+        self.defaults = defaults
+    }
+
+    var promptShown: Bool {
+        get {
+            defaults.bool(forKey: Self.promptShownKey)
+        }
+        set {
+            defaults.set(newValue, forKey: Self.promptShownKey)
+        }
+    }
+
+    static let promptShownKey = "accessibilityPromptShown"
+}
+
 protocol PasteboardTextReading: Sendable {
     func readText() -> String?
 }

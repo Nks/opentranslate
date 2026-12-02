@@ -32,6 +32,15 @@ protocol AccessibilityTrustChecking: Sendable {
     func promptAndOpenAccessibilitySettings()
 }
 
+protocol AccessibilityPromptStoring: AnyObject, Sendable {
+    var promptShown: Bool { get set }
+}
+
+@MainActor
+protocol QuickTranslateTrustRechecking: AnyObject {
+    func recheckTrustForQuickTranslate()
+}
+
 enum QuickTranslateCopy {
     static let unavailableTitle = "Quick Translate unavailable"
     static let unavailableMessage = "Quick translate shortcut could not be registered"
@@ -45,8 +54,8 @@ enum QuickTranslateCopy {
     static let accessibilityDetail =
         "OpenTranslate Desktop needs Accessibility permission to detect the "
         + "quick-translate chord anywhere on your Mac. Open System Settings → "
-        + "Privacy & Security → Accessibility, enable OpenTranslate Desktop, "
-        + "then relaunch the app."
+        + "Privacy & Security → Accessibility, enable OpenTranslate Desktop. "
+        + "Quick translate turns on as soon as permission is granted."
     static let openSettingsButton = "Open System Settings"
     static let laterButton = "Later"
     static let okButton = "OK"
@@ -54,9 +63,10 @@ enum QuickTranslateCopy {
 }
 
 @MainActor
-final class QuickTranslateController {
+final class QuickTranslateController: QuickTranslateTrustRechecking {
     private let core: CoreObjectProtocol
     private let trust: any AccessibilityTrustChecking
+    private let promptStore: any AccessibilityPromptStoring
     private let alerts: any QuickTranslateAlertPresenting
     private let keys: any ChordKeyMonitoring
     private let platform: String
@@ -65,16 +75,21 @@ final class QuickTranslateController {
     private var lastEnabled = false
     private var hasRegistrar = false
     private var keysActive = false
+    private var pendingAccelerator: String?
+    private var waitingOnTrust = false
+    private var accessibilityAlertPresentedInRun = false
 
     init(
         core: CoreObjectProtocol,
         trust: any AccessibilityTrustChecking,
+        promptStore: any AccessibilityPromptStoring,
         alerts: any QuickTranslateAlertPresenting,
         keys: any ChordKeyMonitoring,
         platform: String = appGetPlatform()
     ) {
         self.core = core
         self.trust = trust
+        self.promptStore = promptStore
         self.alerts = alerts
         self.keys = keys
         self.platform = platform
@@ -83,6 +98,7 @@ final class QuickTranslateController {
     func start(accelerator: String, enabled: Bool) {
         lastEnabled = enabled
         if !enabled {
+            forgetPendingRegistration()
             lastApplied = accelerator
             return
         }
@@ -97,6 +113,7 @@ final class QuickTranslateController {
         }
         if !enabled {
             stopKeys()
+            forgetPendingRegistration()
             lastApplied = accelerator
             lastEnabled = false
             return
@@ -126,6 +143,19 @@ final class QuickTranslateController {
         startKeys()
     }
 
+    func recheckTrustForQuickTranslate() {
+        guard waitingOnTrust, let accelerator = pendingAccelerator else {
+            return
+        }
+        guard trust.isTrusted() else {
+            return
+        }
+        if registerObserver(accelerator: accelerator) {
+            lastApplied = accelerator
+            lastEnabled = true
+        }
+    }
+
     func stop() {
         stopKeys()
     }
@@ -133,9 +163,12 @@ final class QuickTranslateController {
     @discardableResult
     private func registerObserver(accelerator: String) -> Bool {
         if !trust.isTrusted() {
-            alerts.present(accessibilityAlert())
+            pendingAccelerator = accelerator
+            waitingOnTrust = true
+            presentAccessibilityAlertOnce()
             return false
         }
+        forgetPendingRegistration()
         hasRegistrar = true
         if let blocker = registrationBlocker(for: accelerator) {
             alerts.present(unavailableAlert(reason: blocker))
@@ -208,6 +241,19 @@ final class QuickTranslateController {
         return formatShortcutForDisplay(accelerator: lastApplied, platform: platform)
     }
 
+    private func presentAccessibilityAlertOnce() {
+        guard !accessibilityAlertPresentedInRun, !promptStore.promptShown else {
+            return
+        }
+        accessibilityAlertPresentedInRun = true
+        alerts.present(accessibilityAlert())
+    }
+
+    private func forgetPendingRegistration() {
+        pendingAccelerator = nil
+        waitingOnTrust = false
+    }
+
     private func accessibilityAlert() -> QuickTranslateAlert {
         QuickTranslateAlert(
             style: .informational,
@@ -218,7 +264,8 @@ final class QuickTranslateController {
                 QuickTranslateCopy.openSettingsButton,
                 QuickTranslateCopy.laterButton,
             ],
-            onSelect: { [trust] index in
+            onSelect: { [trust, promptStore] index in
+                promptStore.promptShown = true
                 if index == 0 {
                     trust.promptAndOpenAccessibilitySettings()
                 }
