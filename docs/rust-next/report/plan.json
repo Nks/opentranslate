@@ -856,6 +856,17 @@
       "mr": "https://github.com/Nks/opentranslate/commit/c9eb310e84f6b069fa69d3c480cb8d309695dbf3"
     },
     {
+      "id": "L14",
+      "ticket": "RN-28",
+      "title": "Linux on GTK 4.6: single close-dialog button names, exact label names",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
       "id": "K1",
       "ticket": "RN-32",
       "title": "Linux: deb package on Ubuntu 22.04",
