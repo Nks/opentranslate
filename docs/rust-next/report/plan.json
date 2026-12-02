@@ -126,7 +126,8 @@
     {
       "title": "Feature branch into develop",
       "mr": null
-    }
+    },
+    "S2"
   ],
   "tasks": [
     {
@@ -947,7 +948,7 @@
       "title": "Layer 3: macOS XCUITest scenario runner (CI only)",
       "status": "progress",
       "branch": "feature/rust-next",
-      "mr": null,
+      "mr": "https://github.com/Nks/opentranslate/commit/08a83893373fb666a4624ce5e0615989b1df006b",
       "criteria": [
         0,
         1
