@@ -146,7 +146,8 @@ async fn run_one(
     scenario: &Scenario,
     raw_scenario: &Value,
 ) -> ScenarioResult {
-    if let Some(reason) = gating::skip_reason(scenario) {
+    let fixtures_dir = options.root.join("tests/parity/scenario-runner/fixtures");
+    if let Some(reason) = gating::skip_reason(scenario, &fixtures_dir) {
         return ScenarioResult {
             scenario: scenario.id.clone(),
             status: Status::Skip,

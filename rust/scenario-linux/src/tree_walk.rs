@@ -1,10 +1,8 @@
 use atspi::State;
 use atspi::StateSet;
 use atspi::proxy::accessible::AccessibleProxy;
-use atspi::zbus::Connection;
 
 use crate::node::{inspect, matchable_text, path_of, text_content, walk_children};
-use crate::timeouts;
 use crate::tree::{Tree, exact_text_matches, normalize_text};
 
 #[must_use]
@@ -32,90 +30,80 @@ impl Tree {
     pub async fn app_windows(&self) -> Vec<AccessibleProxy<'static>> {
         let mut windows = Vec::new();
         for app in self.app_proxies().await {
-            collect_role(&app, "frame", self.bus(), &mut windows).await;
-            collect_role(&app, "dialog", self.bus(), &mut windows).await;
+            for child in walk_children(&app, self.bus()).await {
+                if let Ok(inspected) = inspect(&child).await
+                    && (inspected.role == "frame" || inspected.role == "dialog")
+                {
+                    windows.push(child);
+                }
+            }
         }
         windows
     }
 
     pub async fn displayed_text(&self, root: &AccessibleProxy<'static>) -> String {
         let mut parts = Vec::new();
-        let mut stack = walk_children(root, self.bus()).await;
-        let mut visited = 0_usize;
-        while let Some(node) = stack.pop() {
-            visited += 1;
-            if visited > timeouts::TREE_NODE_LIMIT {
-                break;
-            }
-            let Ok(inspected) = inspect(&node).await else {
-                continue;
-            };
-            if !node_is_visible(inspected.states) {
+        let mut walk = crate::walk::AtspiWalk::from_children(
+            walk_children(root, self.bus()).await,
+            self.bus(),
+        );
+        while let Some(item) = walk.next().await {
+            if !node_is_visible(item.inspected.states) {
                 continue;
             }
-            if !inspected.name.is_empty() {
-                parts.push(inspected.name);
-            } else if let Ok(text) = text_content(&node).await
+            if !item.inspected.name.is_empty() {
+                parts.push(item.inspected.name.clone());
+            } else if let Ok(text) = text_content(&item.proxy).await
                 && !text.is_empty()
             {
                 parts.push(text);
             }
-            stack.extend(walk_children(&node, self.bus()).await);
+            walk.expand(&item);
         }
         normalize_text(&parts.join(" "))
     }
 
     pub async fn selection_text(&self, root: &AccessibleProxy<'static>) -> String {
         let mut parts = Vec::new();
-        let mut stack = walk_children(root, self.bus()).await;
-        let mut visited = 0_usize;
-        while let Some(node) = stack.pop() {
-            visited += 1;
-            if visited > timeouts::TREE_NODE_LIMIT {
-                break;
-            }
-            let Ok(inspected) = inspect(&node).await else {
-                continue;
-            };
-            if !node_is_visible(inspected.states) || inspected.role == "list" {
+        let mut walk = crate::walk::AtspiWalk::from_children(
+            walk_children(root, self.bus()).await,
+            self.bus(),
+        );
+        while let Some(item) = walk.next().await {
+            if !node_is_visible(item.inspected.states) || item.inspected.role == "list" {
                 continue;
             }
-            if !inspected.name.is_empty() {
-                parts.push(inspected.name);
-            } else if let Ok(text) = text_content(&node).await
+            if !item.inspected.name.is_empty() {
+                parts.push(item.inspected.name.clone());
+            } else if let Ok(text) = text_content(&item.proxy).await
                 && !text.is_empty()
             {
                 parts.push(text);
             }
-            stack.extend(walk_children(&node, self.bus()).await);
+            walk.expand(&item);
         }
         normalize_text(&parts.join(" "))
     }
 
     pub async fn label_entries(&self, root: &AccessibleProxy<'static>) -> Vec<(String, String)> {
         let mut entries: Vec<(String, String)> = Vec::new();
-        let mut stack = walk_children(root, self.bus()).await;
-        let mut visited = 0_usize;
-        while let Some(current) = stack.pop() {
-            visited += 1;
-            if visited > timeouts::TREE_NODE_LIMIT {
-                break;
-            }
-            let Ok(inspected) = inspect(&current).await else {
-                continue;
-            };
-            if inspected.role == "list" || !node_is_visible(inspected.states) {
+        let mut walk = crate::walk::AtspiWalk::from_children(
+            walk_children(root, self.bus()).await,
+            self.bus(),
+        );
+        while let Some(item) = walk.next().await {
+            if item.inspected.role == "list" || !node_is_visible(item.inspected.states) {
                 continue;
             }
-            let text = if inspected.name.is_empty() {
-                text_content(&current).await.unwrap_or_default()
+            let text = if item.inspected.name.is_empty() {
+                text_content(&item.proxy).await.unwrap_or_default()
             } else {
-                inspected.name
+                item.inspected.name.clone()
             };
             if !text.is_empty() {
-                entries.push((path_of(&current), text));
+                entries.push((path_of(&item.proxy), text));
             }
-            stack.extend(walk_children(&current, self.bus()).await);
+            walk.expand(&item);
         }
         entries
     }
@@ -137,25 +125,20 @@ impl Tree {
         root: &AccessibleProxy<'static>,
         needle: &str,
     ) -> bool {
-        let mut stack = vec![root.clone()];
-        let mut visited = 0_usize;
-        while let Some(node) = stack.pop() {
-            visited += 1;
-            if visited > timeouts::TREE_NODE_LIMIT {
-                return false;
-            }
-            let Ok(inspected) = inspect(&node).await else {
-                continue;
-            };
-            if !node_is_visible(inspected.states) {
+        let mut walk = crate::walk::AtspiWalk::new(root, self.bus());
+        while let Some(item) = walk.next().await {
+            if !node_is_visible(item.inspected.states) {
                 continue;
             }
-            if let Ok(text) = matchable_text(&node).await
+            if item.inspected.name.contains(needle) {
+                return true;
+            }
+            if let Ok(text) = matchable_text(&item.proxy, &item.inspected.name).await
                 && text.contains(needle)
             {
                 return true;
             }
-            stack.extend(walk_children(&node, self.bus()).await);
+            walk.expand(&item);
         }
         false
     }
@@ -167,47 +150,41 @@ impl Tree {
         name: &str,
     ) -> Vec<AccessibleProxy<'static>> {
         let mut found = Vec::new();
-        let mut stack = vec![root.clone()];
-        let mut visited = 0_usize;
-        while let Some(node) = stack.pop() {
-            visited += 1;
-            if visited > timeouts::TREE_NODE_LIMIT {
-                break;
-            }
-            let Ok(inspected) = inspect(&node).await else {
-                continue;
-            };
-            if !node_is_visible(inspected.states) {
+        let mut walk = crate::walk::AtspiWalk::new(root, self.bus());
+        while let Some(item) = walk.next().await {
+            if !node_is_visible(item.inspected.states) {
                 continue;
             }
-            if inspected.role == role && exact_text_matches(&inspected.name, name) {
-                found.push(node.clone());
+            if item.inspected.role == role && exact_text_matches(&item.inspected.name, name) {
+                found.push(item.proxy.clone());
             }
-            stack.extend(walk_children(&node, self.bus()).await);
+            walk.expand(&item);
         }
         found
     }
 }
 
-async fn collect_role(
-    node: &AccessibleProxy<'static>,
-    role: &str,
-    bus: &'static Connection,
-    found: &mut Vec<AccessibleProxy<'static>>,
-) {
-    let mut stack = vec![node.clone()];
-    let mut visited = 0_usize;
-    while let Some(current) = stack.pop() {
-        visited += 1;
-        if visited > timeouts::TREE_NODE_LIMIT {
-            return;
+impl Tree {
+    pub async fn find_named_visible_any(
+        &self,
+        root: &AccessibleProxy<'static>,
+        roles: &[String],
+        name: &str,
+    ) -> Vec<AccessibleProxy<'static>> {
+        let mut found = Vec::new();
+        let mut walk = crate::walk::AtspiWalk::new(root, self.bus());
+        while let Some(item) = walk.next().await {
+            if !node_is_visible(item.inspected.states) {
+                continue;
+            }
+            if roles.contains(&item.inspected.role)
+                && exact_text_matches(&item.inspected.name, name)
+            {
+                found.push(item.proxy.clone());
+            }
+            walk.expand(&item);
         }
-        if let Ok(inspected) = inspect(&current).await
-            && inspected.role == role
-        {
-            found.push(current.clone());
-        }
-        stack.extend(walk_children(&current, bus).await);
+        found
     }
 }
 

@@ -81,20 +81,12 @@ impl Tree {
         name: &str,
     ) -> Vec<AccessibleProxy<'static>> {
         let mut found = Vec::new();
-        let mut stack = vec![root.clone()];
-        let mut visited = 0_usize;
-        while let Some(node) = stack.pop() {
-            visited += 1;
-            if visited > timeouts::TREE_NODE_LIMIT {
-                break;
+        let mut walk = crate::walk::AtspiWalk::new(root, self.bus);
+        while let Some(item) = walk.next().await {
+            if item.inspected.role == role && exact_text_matches(&item.inspected.name, name) {
+                found.push(item.proxy.clone());
             }
-            let Ok(inspected) = inspect(&node).await else {
-                continue;
-            };
-            if inspected.role == role && exact_text_matches(&inspected.name, name) {
-                found.push(node.clone());
-            }
-            stack.extend(walk_children(&node, self.bus).await);
+            walk.expand(&item);
         }
         found
     }

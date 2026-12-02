@@ -1,14 +1,18 @@
+use std::path::Path;
+
 use serde_json::{Map, Value};
 
 use crate::scenario::{Scenario, Step};
 
 pub const GOOGLE_SKIP_REASON: &str = "runner gap: the release Linux binary has no hermetic fake endpoint for Google (core endpoint override lives behind the parity-harness feature, the http client is built with no_proxy, and unprivileged network namespaces are unavailable in the container); see rust/research/parity-harness.md open question 3";
 
+pub const DIRECTORY_PICK_SKIP_REASON: &str = "runner gap: the native GTK file chooser cannot return a folder path as a file selection and the runner cannot synthesize a drop, so the folder rejection is not covered by this runner";
+
 pub const PROVIDER_COMBO_NAME: &str = "Translation provider";
 pub const GOOGLE_DISPLAY_NAME: &str = "Google Cloud Translation";
 pub const GOOGLE_ROUTE_PREFIX: &str = "/language/translate/v2";
 
-pub fn skip_reason(scenario: &Scenario) -> Option<String> {
+pub fn skip_reason(scenario: &Scenario, fixtures_dir: &Path) -> Option<String> {
     if scenario.tags.iter().any(|tag| tag == "env-dependent") {
         let tag = scenario
             .tags
@@ -22,7 +26,19 @@ pub fn skip_reason(scenario: &Scenario) -> Option<String> {
     if uses_google_provider(scenario) {
         return Some(GOOGLE_SKIP_REASON.to_owned());
     }
+    if uses_directory_pick(scenario, fixtures_dir) {
+        return Some(DIRECTORY_PICK_SKIP_REASON.to_owned());
+    }
     None
+}
+
+fn uses_directory_pick(scenario: &Scenario, fixtures_dir: &Path) -> bool {
+    scenario.steps.iter().any(|step| match step {
+        Step::PickFile { fixture } => {
+            crate::pickfile::fixture_is_safe(fixture) && fixtures_dir.join(fixture).is_dir()
+        }
+        _ => false,
+    })
 }
 
 fn uses_google_provider(scenario: &Scenario) -> bool {
@@ -57,8 +73,13 @@ fn provider_enabled(payload: &Map<String, Value>, provider_id: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{GOOGLE_SKIP_REASON, skip_reason};
+    use super::{DIRECTORY_PICK_SKIP_REASON, GOOGLE_SKIP_REASON, skip_reason};
     use crate::scenario::{Scenario, parse_scenarios};
+    use std::path::Path;
+
+    fn absent_fixtures() -> std::path::PathBuf {
+        std::env::temp_dir().join("translator-rn-scenlinux11-gating-absent")
+    }
 
     fn scenario(body: &str, tags: &str) -> Scenario {
         let text = format!(
@@ -85,7 +106,10 @@ mod tests {
             ),
             r#"["google", "libretranslate"]"#,
         );
-        assert_eq!(skip_reason(&listing).as_deref(), Some(GOOGLE_SKIP_REASON));
+        assert_eq!(
+            skip_reason(&listing, &absent_fixtures()).as_deref(),
+            Some(GOOGLE_SKIP_REASON)
+        );
     }
 
     #[test]
@@ -98,7 +122,7 @@ mod tests {
             r#"["google", "libretranslate"]"#,
         );
         assert_eq!(
-            skip_reason(&select_language).as_deref(),
+            skip_reason(&select_language, &absent_fixtures()).as_deref(),
             Some(GOOGLE_SKIP_REASON)
         );
     }
@@ -114,7 +138,7 @@ mod tests {
             r#"["google", "libretranslate"]"#,
         );
         assert_eq!(
-            skip_reason(&switched_first).as_deref(),
+            skip_reason(&switched_first, &absent_fixtures()).as_deref(),
             Some(GOOGLE_SKIP_REASON)
         );
     }
@@ -129,7 +153,7 @@ mod tests {
             ),
             r#"["libretranslate"]"#,
         );
-        assert!(skip_reason(&libre_flow).is_none());
+        assert!(skip_reason(&libre_flow, &absent_fixtures()).is_none());
     }
 
     #[test]
@@ -142,7 +166,7 @@ mod tests {
             "[]",
         );
         assert_eq!(
-            skip_reason(&untagged_google).as_deref(),
+            skip_reason(&untagged_google, &absent_fixtures()).as_deref(),
             Some(GOOGLE_SKIP_REASON)
         );
     }
@@ -157,7 +181,7 @@ mod tests {
             r#"["libretranslate"]"#,
         );
         assert_eq!(
-            skip_reason(&switched_to_google).as_deref(),
+            skip_reason(&switched_to_google, &absent_fixtures()).as_deref(),
             Some(GOOGLE_SKIP_REASON)
         );
     }
@@ -169,7 +193,7 @@ mod tests {
             r#"["env-dependent", "env-reason:needs keyring"]"#,
         );
         assert_eq!(
-            skip_reason(&text).as_deref(),
+            skip_reason(&text, &absent_fixtures()).as_deref(),
             Some("needs keyring".to_owned().as_str())
         );
     }
@@ -182,9 +206,13 @@ mod tests {
         );
         let raw = std::fs::read_to_string(path).expect("main.json readable");
         let scenarios = parse_scenarios(&raw, "main.json").expect("valid");
+        let fixtures = Path::new(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../tests/parity/scenario-runner/fixtures"
+        ));
         let google_skipped: Vec<String> = scenarios
             .iter()
-            .filter(|entry| skip_reason(entry).as_deref() == Some(GOOGLE_SKIP_REASON))
+            .filter(|entry| skip_reason(entry, fixtures).as_deref() == Some(GOOGLE_SKIP_REASON))
             .map(|entry| entry.id.clone())
             .collect();
         let google_tagged: Vec<String> = scenarios
@@ -197,5 +225,60 @@ mod tests {
         for id in involved_ids {
             assert!(google_skipped.iter().any(|entry| entry == id), "{id}");
         }
+    }
+
+    fn scratch_fixtures(label: &str) -> std::path::PathBuf {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos();
+        let base = std::env::temp_dir().join(format!(
+            "translator-rn-scenlinux11-gating-{label}-{}-{nanos}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(base.join("a-directory")).expect("dir fixture");
+        std::fs::write(base.join("notes.txt"), b"note").expect("file fixture");
+        base
+    }
+
+    #[test]
+    fn a_directory_fixture_pick_skips_with_the_chooser_gap_reason() {
+        let fixtures = scratch_fixtures("dir");
+        let pick_dir = scenario(
+            r#"{ "do": "launch", "fresh": true }, { "do": "pick-file", "fixture": "a-directory" }"#,
+            "[]",
+        );
+        assert_eq!(
+            skip_reason(&pick_dir, &fixtures).as_deref(),
+            Some(DIRECTORY_PICK_SKIP_REASON)
+        );
+        let pick_file = scenario(
+            r#"{ "do": "launch", "fresh": true }, { "do": "pick-file", "fixture": "notes.txt" }"#,
+            "[]",
+        );
+        assert!(skip_reason(&pick_file, &fixtures).is_none());
+        std::fs::remove_dir_all(&fixtures).expect("cleanup");
+    }
+
+    #[test]
+    fn only_documents_13_skips_on_the_chooser_gap_in_the_repository() {
+        let fixtures = Path::new(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../tests/parity/scenario-runner/fixtures"
+        ));
+        let raw = std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../tests/parity/scenarios/documents.json"
+        ))
+        .expect("documents.json readable");
+        let scenarios = parse_scenarios(&raw, "documents.json").expect("valid");
+        let directory_picks: Vec<String> = scenarios
+            .iter()
+            .filter(|entry| {
+                skip_reason(entry, fixtures).as_deref() == Some(DIRECTORY_PICK_SKIP_REASON)
+            })
+            .map(|entry| entry.id.clone())
+            .collect();
+        assert_eq!(directory_picks, vec!["documents-13".to_owned()]);
     }
 }

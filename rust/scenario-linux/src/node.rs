@@ -4,6 +4,7 @@ use atspi::zbus::Connection;
 use atspi::zbus::proxy::CacheProperties;
 use atspi::{Interface, ObjectRefOwned, State, StateSet};
 
+#[derive(Clone)]
 pub struct Node {
     pub role: String,
     pub name: String,
@@ -83,10 +84,8 @@ pub fn placeholder_attribute<'a>(
         .map(|(key, value)| format!("{key}={value}"))
 }
 
-pub async fn matchable_text(node: &AccessibleProxy<'_>) -> Result<String, String> {
-    let (name, interfaces, attributes) =
-        tokio::join!(node.name(), node.get_interfaces(), node.get_attributes());
-    let name = name.unwrap_or_default();
+pub async fn matchable_text(node: &AccessibleProxy<'_>, name: &str) -> Result<String, String> {
+    let (interfaces, attributes) = tokio::join!(node.get_interfaces(), node.get_attributes());
     let contents = if interfaces.unwrap_or_default().contains(Interface::Text) {
         let proxies = node.proxies().await.map_err(|error| error.to_string())?;
         let text = proxies.text().await.map_err(|error| error.to_string())?;
@@ -106,7 +105,7 @@ pub async fn matchable_text(node: &AccessibleProxy<'_>) -> Result<String, String
         )
     });
     Ok(crate::tree_walk::accessible_match_text(
-        &name,
+        name,
         contents.as_deref(),
         placeholder.as_deref(),
     ))

@@ -5,6 +5,23 @@ use crate::exec::{MAIN_WINDOW_TITLE, Session, alias_roles};
 use crate::scenario::StepTarget;
 use crate::tree;
 
+/// Active is the window the user last presented; the newest listed window is its fallback when none is focused.
+#[must_use]
+pub fn window_search_order(active_flags: &[bool]) -> Vec<usize> {
+    let mut active = Vec::new();
+    let mut inactive = Vec::new();
+    for (index, is_active) in active_flags.iter().copied().enumerate() {
+        if is_active {
+            active.push(index);
+        } else {
+            inactive.push(index);
+        }
+    }
+    inactive.reverse();
+    active.extend(inactive);
+    active
+}
+
 impl Session {
     pub fn target_roles(&self, target: &StepTarget) -> Vec<String> {
         let mapped = self.binding.resolve_target(target);
@@ -23,21 +40,27 @@ impl Session {
         self.tree.find_window(MAIN_WINDOW_TITLE).await
     }
 
-    pub async fn roots(&self) -> Vec<AccessibleProxy<'static>> {
-        let mut active = Vec::new();
-        let mut rest = Vec::new();
+    pub async fn windows_with_active(&self) -> Vec<(AccessibleProxy<'static>, bool)> {
+        let mut windows: Vec<(AccessibleProxy<'static>, bool)> = Vec::new();
         for frame in self.tree.app_windows().await {
-            if tree::inspect(&frame)
+            let active = tree::inspect(&frame)
                 .await
-                .is_ok_and(|node| node.states.contains(State::Active))
-            {
-                active.push(frame);
-            } else {
-                rest.push(frame);
-            }
+                .is_ok_and(|node| node.states.contains(State::Active));
+            windows.push((frame, active));
         }
-        active.extend(rest);
-        active
+        let flags: Vec<bool> = windows.iter().map(|(_, active)| *active).collect();
+        window_search_order(&flags)
+            .into_iter()
+            .map(|index| windows[index].clone())
+            .collect()
+    }
+
+    pub async fn roots(&self) -> Vec<AccessibleProxy<'static>> {
+        self.windows_with_active()
+            .await
+            .into_iter()
+            .map(|(frame, _)| frame)
+            .collect()
     }
 
     pub async fn app_root(&self) -> Option<AccessibleProxy<'static>> {
@@ -64,12 +87,15 @@ impl Session {
         None
     }
 
-    pub async fn locate_target(&self, target: &StepTarget) -> Option<AccessibleProxy<'static>> {
+    pub async fn locate_target_in_window(
+        &self,
+        target: &StepTarget,
+    ) -> Option<(AccessibleProxy<'static>, AccessibleProxy<'static>)> {
         let roles = self.target_roles(target);
         let name = self.target_name(target);
         for root in self.roots().await {
             if let Some(node) = self.locate(&root, &roles, &name).await {
-                return Some(node);
+                return Some((node, root));
             }
         }
         None
@@ -95,5 +121,28 @@ impl Session {
             }
         }
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::window_search_order;
+
+    #[test]
+    fn a_target_in_two_inactive_windows_resolves_in_the_newer_window() {
+        assert_eq!(window_search_order(&[false, false]), vec![1, 0]);
+        assert_eq!(window_search_order(&[false, false, false]), vec![2, 1, 0]);
+    }
+
+    #[test]
+    fn an_active_window_is_searched_before_every_newer_window() {
+        assert_eq!(window_search_order(&[false, true]), vec![1, 0]);
+        assert_eq!(window_search_order(&[true, false, false]), vec![0, 2, 1]);
+    }
+
+    #[test]
+    fn two_active_windows_keep_application_order() {
+        assert_eq!(window_search_order(&[true, true]), vec![0, 1]);
+        assert_eq!(window_search_order(&[]), Vec::<usize>::new());
     }
 }

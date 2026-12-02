@@ -10,20 +10,18 @@ const NAVIGATE_LIMIT: u32 = 200;
 
 impl Session {
     pub async fn select_option(&self, target: &StepTarget, option: &str) -> Result<(), String> {
-        let roles = alias_roles("option");
         let name = self.resolved(option);
         let outcome = self
             .retry(timeouts::STEP_TIMEOUT, || async {
                 let Some(combo) = self.locate_combo(target).await? else {
                     return Ok(None);
                 };
-                if self.selection_committed(&combo, &name).await? {
+                if self.selection_committed(&combo, &name).await?
+                    && self.tree.own_option_lists(&combo).await.is_empty()
+                {
                     return Ok(Some(()));
                 }
-                match self.option_list(&combo, &roles, &name).await {
-                    Some(list) => self.pick_from_list(&list, &name).await?,
-                    None => self.open_combo(&combo).await?,
-                }
+                self.pick_option(&combo, &name).await?;
                 Ok(None)
             })
             .await;
@@ -124,23 +122,26 @@ impl Session {
         Ok(())
     }
 
-    async fn pick_from_list(
+    async fn pick_option(
         &self,
-        list: &AccessibleProxy<'static>,
+        combo: &AccessibleProxy<'static>,
         name: &str,
     ) -> Result<(), String> {
         let roles = alias_roles("option");
-        let Some(index) = self.option_index(list, &roles, name).await else {
-            return self.click_named(list, &roles, name).await;
+        let Some(list) = self.option_list(combo, &roles, name).await else {
+            return self.open_combo(combo).await;
         };
-        match self.navigate_to_row(list, index).await {
+        let Some(index) = self.option_index(&list, &roles, name).await else {
+            return self.click_named(&list, &roles, name).await;
+        };
+        match self.navigate_to_row(&list, index).await {
             Ok(()) => {
                 tree::press_key(self.tree.bus(), tree::KEY_ENTER).await?;
                 tokio::time::sleep(timeouts::PRESS_SETTLE).await;
                 Ok(())
             }
             Err(navigate_error) => {
-                self.click_named(list, &roles, name)
+                self.click_named(&list, &roles, name)
                     .await
                     .map_err(|click_error| {
                         format!("row focus failed: {navigate_error}; click failed: {click_error}")

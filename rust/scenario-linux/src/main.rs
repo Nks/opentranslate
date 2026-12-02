@@ -39,6 +39,9 @@ mod verbs_history;
 mod verbs_provider;
 mod verbs_select;
 mod verbs_value;
+mod walk;
+#[cfg(test)]
+mod walk_abort_tests;
 
 use std::path::PathBuf;
 

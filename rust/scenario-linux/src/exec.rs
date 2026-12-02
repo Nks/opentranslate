@@ -140,10 +140,7 @@ impl Session {
                 "runner gap: clipboard-set is not implemented in the Linux first slice".to_owned(),
             ),
             Step::PickFile { fixture } => self.pick_file(&fixture).await,
-            Step::ExpectFileExists { .. } => Err(
-                "runner gap: expect-file-exists is not implemented in the Linux first slice"
-                    .to_owned(),
-            ),
+            Step::ExpectFileExists { name } => self.expect_file_exists(&name).await,
         }
     }
 

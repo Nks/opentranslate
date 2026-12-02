@@ -7,6 +7,29 @@ use crate::scenario::StepTarget;
 use crate::tree;
 use crate::tree_walk::node_is_visible;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WindowScan {
+    Ready,
+    Blocked,
+    NoMatch,
+}
+
+#[must_use]
+pub fn scan_window(outcome: &Result<Option<AccessibleProxy<'static>>, String>) -> WindowScan {
+    match outcome {
+        Ok(Some(_)) => WindowScan::Ready,
+        Ok(None) => WindowScan::NoMatch,
+        Err(_) => WindowScan::Blocked,
+    }
+}
+
+#[must_use]
+pub fn first_deciding_window(scans: &[WindowScan]) -> Option<usize> {
+    scans
+        .iter()
+        .position(|scan| !matches!(scan, WindowScan::NoMatch))
+}
+
 const ACTIVATE_STATES: [State; 1] = [State::Sensitive];
 const TYPE_STATES: [State; 2] = [State::Sensitive, State::Editable];
 
@@ -43,17 +66,22 @@ impl Session {
         &self,
         target: &StepTarget,
     ) -> Result<Option<AccessibleProxy<'static>>, String> {
-        for root in self.roots().await {
-            if let Some(node) = self
-                .locate_ready(
-                    &root,
-                    &self.target_roles(target),
-                    &self.target_name(target),
-                    &ACTIVATE_STATES,
-                )
-                .await?
-            {
-                return Ok(Some(node));
+        let roles = self.target_roles(target);
+        let name = self.target_name(target);
+        let mut outcomes: Vec<Result<Option<AccessibleProxy<'static>>, String>> = Vec::new();
+        for (frame, _) in self.windows_with_active().await {
+            outcomes.push(
+                self.locate_ready(&frame, &roles, &name, &ACTIVATE_STATES)
+                    .await,
+            );
+        }
+        let scans: Vec<WindowScan> = outcomes.iter().map(scan_window).collect();
+        if let Some(index) = first_deciding_window(&scans) {
+            if let Ok(Some(node)) = &outcomes[index] {
+                return Ok(Some(node.clone()));
+            }
+            if let Err(error) = &outcomes[index] {
+                return Err(error.clone());
             }
         }
         Ok(None)
@@ -112,10 +140,49 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::{
-        ACTIVATE_STATES, TYPE_STATES, first_visible_index, missing_states, row_counts_match,
+        ACTIVATE_STATES, TYPE_STATES, WindowScan, first_deciding_window, first_visible_index,
+        missing_states, row_counts_match, scan_window,
     };
     use crate::tree_walk::node_is_visible;
     use atspi::{State, StateSet};
+
+    #[test]
+    fn a_blocked_newer_window_beats_an_older_ready_window() {
+        assert_eq!(
+            first_deciding_window(&[WindowScan::Blocked, WindowScan::Ready]),
+            Some(0)
+        );
+    }
+
+    #[test]
+    fn a_window_without_a_match_does_not_decide() {
+        assert_eq!(
+            first_deciding_window(&[WindowScan::NoMatch, WindowScan::Ready]),
+            Some(1)
+        );
+        assert_eq!(
+            first_deciding_window(&[WindowScan::NoMatch, WindowScan::Blocked, WindowScan::Ready]),
+            Some(1)
+        );
+    }
+
+    #[test]
+    fn no_window_decides_without_a_match() {
+        assert_eq!(
+            first_deciding_window(&[WindowScan::NoMatch, WindowScan::NoMatch]),
+            None
+        );
+        assert_eq!(first_deciding_window(&[]), None);
+    }
+
+    #[test]
+    fn a_scan_reads_absent_and_blocked_windows() {
+        assert_eq!(scan_window(&Ok(None)), WindowScan::NoMatch);
+        assert_eq!(
+            scan_window(&Err("target is not actionable".to_owned())),
+            WindowScan::Blocked
+        );
+    }
 
     fn states_with(states: &[State]) -> StateSet {
         let mut set = StateSet::default();

@@ -68,7 +68,7 @@ impl Session {
             None => self.wait_text(&needle).await,
             Some(target) => {
                 self.retry(timeouts::STEP_TIMEOUT, || async {
-                    let Some(node) = self.locate_target(target).await else {
+                    let Some(node) = self.locate_target_visible(target).await else {
                         return Ok(None);
                     };
                     if self.tree.visible_text_contains(&node, &needle).await {
@@ -89,7 +89,7 @@ impl Session {
     ) -> Result<(), String> {
         let needle = self.resolved(reason);
         self.retry(timeouts::STEP_TIMEOUT, || async {
-            let Some(node) = self.locate_target(target).await else {
+            let Some((node, window)) = self.locate_target_in_window(target).await else {
                 return Ok(None);
             };
             let state_node = if target.role == "combobox" {
@@ -112,9 +112,7 @@ impl Session {
             if self.tree.visible_text_contains(&node, &needle).await {
                 return Ok(Some(()));
             }
-            if let Some(window) = self.window().await
-                && self.tree.visible_text_contains(&window, &needle).await
-            {
+            if self.tree.visible_text_contains(&window, &needle).await {
                 return Ok(Some(()));
             }
             Ok(None)
@@ -134,18 +132,13 @@ impl Session {
             }
             let mut present = false;
             for window in &frames {
-                for role in &roles {
-                    if !self
-                        .tree
-                        .find_named_visible(window, role, &name)
-                        .await
-                        .is_empty()
-                    {
-                        present = true;
-                        break;
-                    }
-                }
-                if present {
+                if !self
+                    .tree
+                    .find_named_visible_any(window, &roles, &name)
+                    .await
+                    .is_empty()
+                {
+                    present = true;
                     break;
                 }
             }

@@ -112,6 +112,10 @@
       "role": "button",
       "name": "Settings"
     },
+    "link|Documents": {
+      "role": "button",
+      "name": "Documents"
+    },
     "heading|History": {
       "role": "frame",
       "name": "History"
@@ -135,6 +139,18 @@
     "heading|Configure a provider to start translating": {
       "role": "label",
       "name": "Configure a provider to start translating"
+    },
+    "status|Document capability": {
+      "role": "panel",
+      "name": "Document capability"
+    },
+    "list|Supported formats": {
+      "role": "panel",
+      "name": "Supported formats"
+    },
+    "text|Selected document": {
+      "role": "list item",
+      "name": "Selected document"
     }
   },
   "texts": {

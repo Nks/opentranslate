@@ -11,6 +11,10 @@ use crate::timeouts;
 use crate::tree;
 
 pub const BROWSE_BUTTON_NAME: &str = "Browse…";
+pub const DOCUMENTS_CHOOSE_BUTTON_NAME: &str = "Choose file";
+
+const STAGE_TREE_DEPTH_LIMIT: usize = 8;
+const STAGE_DIR_MODE: u32 = 0o700;
 
 #[must_use]
 pub fn fixture_is_safe(fixture: &str) -> bool {
@@ -22,12 +26,59 @@ pub fn fixture_is_safe(fixture: &str) -> bool {
         && !fixture.starts_with('.')
 }
 
+#[must_use]
+fn path_is_symlink(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_ok_and(|meta| meta.file_type().is_symlink())
+}
+
 fn create_stage_dir(stage_dir: &Path) -> std::io::Result<()> {
-    match crate::rundir::create_private_dir(stage_dir) {
-        Ok(()) => Ok(()),
-        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => Ok(()),
-        Err(error) => Err(error),
+    if path_is_symlink(stage_dir) {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "stage dir is a symlink",
+        ));
     }
+    if let Err(error) = crate::rundir::create_private_dir(stage_dir)
+        && error.kind() != std::io::ErrorKind::AlreadyExists
+    {
+        return Err(error);
+    }
+    let mode = std::fs::metadata(stage_dir)?.permissions().mode() & 0o777;
+    if mode != STAGE_DIR_MODE {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::PermissionDenied,
+            "stage dir is not private",
+        ));
+    }
+    Ok(())
+}
+
+fn copy_tree(source: &Path, staged: &Path, depth: usize) -> std::io::Result<()> {
+    if depth > STAGE_TREE_DEPTH_LIMIT {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "fixture tree too deep",
+        ));
+    }
+    crate::rundir::create_private_dir(staged)?;
+    for entry in std::fs::read_dir(source)? {
+        let entry = entry?;
+        let target = staged.join(entry.file_name());
+        let kind = entry.file_type()?;
+        if kind.is_symlink() {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "fixture tree contains a symlink",
+            ));
+        }
+        if kind.is_dir() {
+            copy_tree(&entry.path(), &target, depth + 1)?;
+            continue;
+        }
+        std::fs::copy(entry.path(), &target)?;
+        std::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o600))?;
+    }
+    Ok(())
 }
 
 pub fn stage_fixture(source_dir: &Path, stage_dir: &Path, fixture: &str) -> Result<String, String> {
@@ -36,14 +87,33 @@ pub fn stage_fixture(source_dir: &Path, stage_dir: &Path, fixture: &str) -> Resu
     }
     create_stage_dir(stage_dir).map_err(|error| format!("pick-file: stage dir: {error}"))?;
     let staged = stage_dir.join(fixture);
-    if !staged.exists() {
-        let source = source_dir.join(fixture);
-        std::fs::copy(&source, &staged)
-            .map_err(|error| format!("pick-file: cannot stage {}: {error}", source.display()))?;
+    if path_is_symlink(&staged) {
+        return Err(format!("pick-file: staged {fixture:?} is a symlink"));
     }
-    std::fs::set_permissions(&staged, std::fs::Permissions::from_mode(0o600))
-        .map_err(|error| format!("pick-file: tighten staged file: {error}"))?;
+    if staged.exists() {
+        return Ok(staged.to_string_lossy().into_owned());
+    }
+    let source = source_dir.join(fixture);
+    if path_is_symlink(&source) {
+        return Err(format!("pick-file: fixture {fixture:?} is a symlink"));
+    }
+    if source.is_dir() {
+        copy_tree(&source, &staged, 1)
+            .map_err(|error| format!("pick-file: cannot stage fixture {fixture:?}: {error}"))?;
+        return Ok(staged.to_string_lossy().into_owned());
+    }
+    if source.is_file() {
+        std::fs::copy(&source, &staged)
+            .map_err(|error| format!("pick-file: cannot stage fixture {fixture:?}: {error}"))?;
+        std::fs::set_permissions(&staged, std::fs::Permissions::from_mode(0o600))
+            .map_err(|error| format!("pick-file: tighten staged file: {error}"))?;
+        return Ok(staged.to_string_lossy().into_owned());
+    }
     Ok(staged.to_string_lossy().into_owned())
+}
+
+fn staged_file_present(stage_dir: &Path, name: &str) -> bool {
+    fixture_is_safe(name) && stage_dir.join(name).exists()
 }
 
 async fn focused_editable_in(
@@ -90,21 +160,38 @@ async fn chooser_frame(tree: &tree::Tree) -> Option<AccessibleProxy<'static>> {
 }
 
 impl Session {
+    fn pick_stage_dir(&self) -> Result<std::path::PathBuf, String> {
+        self.xdg_dir
+            .parent()
+            .map(|lane| lane.join("pick-fixtures"))
+            .ok_or_else(|| "pick-file: lane directory unavailable".to_owned())
+    }
+
+    async fn press_file_button(&self) -> Result<(), String> {
+        self.retry(timeouts::STEP_TIMEOUT, || async {
+            for name in [DOCUMENTS_CHOOSE_BUTTON_NAME, BROWSE_BUTTON_NAME] {
+                let button = StepTarget {
+                    role: "button".to_owned(),
+                    name: name.to_owned(),
+                };
+                if let Some(node) = self.locate_target_actionable(&button).await? {
+                    tree::press(&node).await?;
+                    tokio::time::sleep(timeouts::PRESS_SETTLE).await;
+                    return Ok(Some(()));
+                }
+            }
+            Err("pick-file: no visible Choose file or Browse button found".to_owned())
+        })
+        .await
+    }
+
     pub async fn pick_file(&self, fixture: &str) -> Result<(), String> {
         let source_dir = self.fixture_source_dir.clone().ok_or_else(|| {
             "runner gap: pick-file has no fixtures directory in the spec".to_owned()
         })?;
-        let stage_dir = self
-            .xdg_dir
-            .parent()
-            .map(|lane| lane.join("pick-fixtures"))
-            .ok_or_else(|| "pick-file: lane directory unavailable".to_owned())?;
+        let stage_dir = self.pick_stage_dir()?;
         let staged = stage_fixture(&source_dir, &stage_dir, fixture)?;
-        let browse = StepTarget {
-            role: "button".to_owned(),
-            name: BROWSE_BUTTON_NAME.to_owned(),
-        };
-        self.press_target(&browse).await?;
+        self.press_file_button().await?;
         self.retry(timeouts::STEP_TIMEOUT, || async {
             Ok(chooser_frame(&self.tree).await)
         })
@@ -122,53 +209,37 @@ impl Session {
         tokio::time::sleep(timeouts::PRESS_SETTLE).await;
         tree::press_key(self.tree.bus(), tree::KEY_ENTER).await
     }
+
+    pub async fn expect_file_exists(&self, name: &str) -> Result<(), String> {
+        let stage_dir = self.pick_stage_dir()?;
+        if !fixture_is_safe(name) {
+            return Err(format!("expect-file-exists: unsafe file name {name:?}"));
+        }
+        let outcome = self
+            .retry(timeouts::STEP_TIMEOUT, || async {
+                Ok(staged_file_present(&stage_dir, name).then_some(()))
+            })
+            .await;
+        match outcome {
+            Ok(()) => Ok(()),
+            Err(reason) => {
+                let present = std::fs::read_dir(&stage_dir).map_or_else(
+                    |error| format!("stage dir unreadable: {error}"),
+                    |entries| {
+                        format!(
+                            "stage dir holds {} entries",
+                            entries.filter_map(Result::ok).count()
+                        )
+                    },
+                );
+                Err(format!(
+                    "expect-file-exists {name:?} failed: {reason}; {present}"
+                ))
+            }
+        }
+    }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{fixture_is_safe, stage_fixture};
-    use std::os::unix::fs::PermissionsExt;
-
-    #[test]
-    fn fixture_names_reject_paths_and_hidden_names() {
-        assert!(fixture_is_safe("not-json.json"));
-        assert!(!fixture_is_safe(""));
-        assert!(!fixture_is_safe("../secret"));
-        assert!(!fixture_is_safe("a/b.json"));
-        assert!(!fixture_is_safe(".hidden"));
-    }
-
-    #[test]
-    fn stage_fixture_copies_the_source_and_is_idempotent() {
-        let nanos = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_nanos();
-        let base = std::env::temp_dir().join(format!(
-            "translator-rn-scenlinux6-pickfile-{}-{nanos}",
-            std::process::id()
-        ));
-        let source = base.join("src");
-        let stage = base.join("stage");
-        crate::rundir::create_private_dir(&base).expect("base dir");
-        crate::rundir::create_private_dir(&source).expect("source dir");
-        std::fs::write(source.join("probe.json"), b"{ not json").expect("source file");
-        let first = stage_fixture(&source, &stage, "probe.json").expect("staged");
-        assert!(std::path::Path::new(&first).exists());
-        let second = stage_fixture(&source, &stage, "probe.json").expect("staged again");
-        assert_eq!(first, second);
-        let mode = std::fs::metadata(&first)
-            .expect("metadata")
-            .permissions()
-            .mode()
-            & 0o777;
-        assert_eq!(mode, 0o600);
-        let stage_mode = std::fs::metadata(&stage)
-            .expect("stage metadata")
-            .permissions()
-            .mode()
-            & 0o777;
-        assert_eq!(stage_mode, 0o700);
-        std::fs::remove_dir_all(&base).expect("cleanup");
-    }
-}
+#[path = "pickfile_tests.rs"]
+mod tests;

@@ -82,6 +82,19 @@ fn parses_saved_setting_check_entries() {
 }
 
 #[test]
+fn text_checks_are_not_part_of_the_binding_language() {
+    assert!(
+        parse_list(
+            r#"[{ "scenario": "d", "step": 0, "map": "m", "check": { "text": "any copy" } }]"#
+        )
+        .is_err()
+    );
+    assert!(
+        parse_list(r#"[{ "scenario": "d", "step": 0, "map": "m", "check": { "text": "x", "role": "label" } }]"#).is_err()
+    );
+}
+
+#[test]
 fn description_check_value_keeps_role_name_and_description() {
     let list = parse_list(&format!(
         r#"[{{ "scenario": "main-08", "step": 8, "map": "m", "check": {GOOD_CHECK} }}]"#

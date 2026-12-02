@@ -9,7 +9,7 @@ opentranslate-core = { path = "../app" }
 atspi = { version = "0.30", features = ["zbus"] }
 rusqlite = { version = "0.43.0", default-features = false, features = ["bundled"] }
 serde_json = { version = "1.0.154", features = ["float_roundtrip", "preserve_order"] }
-tokio = { version = "1.54.1", features = ["rt-multi-thread", "time", "process", "signal", "io-util", "macros"] }
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "time", "process", "signal", "io-util", "macros", "sync"] }
 
 [lints]
 workspace = true
