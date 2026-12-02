@@ -98,6 +98,11 @@ impl App {
         })
     }
 
+    #[must_use]
+    pub fn pid(&self) -> Option<u32> {
+        self.child.id()
+    }
+
     pub fn poll_exit(&mut self) -> Option<Result<std::process::ExitStatus, std::io::Error>> {
         match self.child.try_wait() {
             Ok(Some(status)) => Some(Ok(status)),

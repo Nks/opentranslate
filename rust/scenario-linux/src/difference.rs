@@ -3,28 +3,55 @@ use serde_json::Value;
 use crate::scenario::{Scenario, StepTarget};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct DifferenceCheck {
-    pub target: StepTarget,
-    pub description: String,
+pub enum DifferenceCheck {
+    Description {
+        target: StepTarget,
+        description: String,
+    },
+    SavedSetting {
+        key: String,
+        value: String,
+    },
 }
 
 impl DifferenceCheck {
     #[must_use]
     pub fn to_value(&self) -> Value {
-        serde_json::json!({
-            "role": self.target.role,
-            "name": self.target.name,
-            "description": self.description,
-        })
+        match self {
+            Self::Description {
+                target,
+                description,
+            } => serde_json::json!({
+                "role": target.role,
+                "name": target.name,
+                "description": description,
+            }),
+            Self::SavedSetting { key, value } => serde_json::json!({
+                "settings-key": key,
+                "value": value,
+            }),
+        }
     }
 
     pub(crate) fn from_value(value: &Value) -> Option<Self> {
-        let role = value.get("role")?.as_str()?.to_owned();
-        let name = value.get("name")?.as_str()?.to_owned();
-        let description = value.get("description")?.as_str()?.to_owned();
-        Some(Self {
-            target: StepTarget { role, name },
-            description,
+        if let (Some(role), Some(name), Some(description)) = (
+            value.get("role").and_then(Value::as_str),
+            value.get("name").and_then(Value::as_str),
+            value.get("description").and_then(Value::as_str),
+        ) {
+            return Some(Self::Description {
+                target: StepTarget {
+                    role: role.to_owned(),
+                    name: name.to_owned(),
+                },
+                description: description.to_owned(),
+            });
+        }
+        let key = value.get("settings-key").and_then(Value::as_str)?;
+        let value = value.get("value").and_then(Value::as_str)?;
+        Some(Self::SavedSetting {
+            key: key.to_owned(),
+            value: value.to_owned(),
         })
     }
 }
@@ -92,11 +119,20 @@ fn parse_check(value: Option<&Value>, where_: &str) -> Result<DifferenceCheck, S
     let record = value
         .and_then(Value::as_object)
         .ok_or_else(|| format!("{where_} must be an object"))?;
+    if record.contains_key("settings-key") || record.contains_key("value") {
+        reject_unknown_keys(record, &["settings-key", "value"], where_)?;
+        let key = required_string(
+            record.get("settings-key"),
+            &format!("{where_}.settings-key"),
+        )?;
+        let value = required_string(record.get("value"), &format!("{where_}.value"))?;
+        return Ok(DifferenceCheck::SavedSetting { key, value });
+    }
     reject_unknown_keys(record, &["role", "name", "description"], where_)?;
     let role = required_string(record.get("role"), &format!("{where_}.role"))?;
     let name = required_string(record.get("name"), &format!("{where_}.name"))?;
     let description = required_string(record.get("description"), &format!("{where_}.description"))?;
-    Ok(DifferenceCheck {
+    Ok(DifferenceCheck::Description {
         target: StepTarget { role, name },
         description,
     })

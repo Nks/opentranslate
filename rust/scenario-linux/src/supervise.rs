@@ -110,6 +110,7 @@ async fn execute(spec: Spec, display: &str) -> ExecOutcome {
         node_binary,
         server_file,
         xdg_dir,
+        fixture_source_dir,
         dump_steps,
     } = spec;
     emit(
@@ -119,16 +120,13 @@ async fn execute(spec: Spec, display: &str) -> ExecOutcome {
     let mut fake = FakeProvider::start(&node_binary, &server_file, &scenario.routes)
         .await
         .map_err(|error| (failure(&scenario.id, None, error), String::new()))?;
-    let outcome = run_scenario(
-        &binding,
-        &fake.origin,
-        &scenario,
-        &app_bin,
-        &xdg_dir,
+    let lane = Lane {
+        app_bin: app_bin.as_path(),
+        xdg_dir: xdg_dir.as_path(),
+        fixture_source_dir: fixture_source_dir.as_deref(),
         display,
-        dump_steps,
-    )
-    .await;
+    };
+    let outcome = run_scenario(&binding, &fake.origin, &scenario, &lane, dump_steps).await;
     let paths = fake.request_paths().await;
     emit(
         "debug",
@@ -138,13 +136,18 @@ async fn execute(spec: Spec, display: &str) -> ExecOutcome {
     outcome
 }
 
+struct Lane<'a> {
+    app_bin: &'a Path,
+    xdg_dir: &'a Path,
+    fixture_source_dir: Option<&'a Path>,
+    display: &'a str,
+}
+
 async fn run_scenario(
     binding: &Binding,
     fake_origin: &str,
     scenario: &Scenario,
-    app_bin: &Path,
-    xdg_dir: &Path,
-    display: &str,
+    lane: &Lane<'_>,
     dump_steps: bool,
 ) -> ExecOutcome {
     let tree = Tree::connect()
@@ -157,9 +160,10 @@ async fn run_scenario(
         binding.clone(),
         fake_origin.to_owned(),
         scenario.clone(),
-        app_bin.to_path_buf(),
-        xdg_dir.to_path_buf(),
-        display.to_owned(),
+        lane.app_bin.to_path_buf(),
+        lane.xdg_dir.to_path_buf(),
+        lane.display.to_owned(),
+        lane.fixture_source_dir.map(Path::to_path_buf),
     );
     let mut applied: Vec<AppliedDifference> = Vec::new();
     let budget = tokio::time::timeout(

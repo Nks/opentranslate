@@ -215,9 +215,16 @@ mod real_binding_tests {
             "{}",
             difference.map
         );
-        assert_eq!(difference.check.target.role, "button");
-        assert_eq!(difference.check.target.name, "Translation copied");
-        assert_eq!(difference.check.description, "Copied");
+        assert_eq!(
+            difference.check,
+            crate::difference::DifferenceCheck::Description {
+                target: crate::scenario::StepTarget {
+                    role: "button".to_owned(),
+                    name: "Translation copied".to_owned(),
+                },
+                description: "Copied".to_owned(),
+            }
+        );
         assert!(binding.difference_for("main-08", 7).is_none());
         let group_path = concat!(
             env!("CARGO_MANIFEST_DIR"),
@@ -259,3 +266,7 @@ mod real_binding_tests {
             .expect("every recorded difference names a real scenario id");
     }
 }
+
+#[cfg(test)]
+#[path = "binding_names_tests.rs"]
+mod binding_names_tests;

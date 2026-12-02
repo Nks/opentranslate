@@ -15,10 +15,11 @@ pub const XVFB_STOP_TIMEOUT: Duration = Duration::from_secs(15);
 pub const SCENARIO_TIMEOUT: Duration = Duration::from_secs(180);
 pub const SUPERVISOR_GRACE: Duration = Duration::from_secs(60);
 pub const POLL_INTERVAL: Duration = Duration::from_millis(250);
+pub const DBUS_SAMPLE_WINDOW: Duration = Duration::from_secs(2);
 pub const PRESS_SETTLE: Duration = Duration::from_millis(500);
 pub const PARENT_POLL_INTERVAL: Duration = Duration::from_millis(300);
 pub const DEBUG_DUMP_TIMEOUT: Duration = Duration::from_secs(10);
 
-pub const TREE_NODE_LIMIT: usize = 4000;
-pub const TREE_DUMP_LINE_LIMIT: usize = 600;
+pub const TREE_NODE_LIMIT: usize = 12_000;
+pub const TREE_DUMP_LINE_LIMIT: usize = 3000;
 pub const APP_STDERR_TAIL_LINES: usize = 120;

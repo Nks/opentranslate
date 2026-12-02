@@ -1,12 +1,15 @@
 use super::{
-    DifferenceApply, RecordedDifference, difference_outcome, parse_differences,
+    DifferenceApply, DifferenceCheck, RecordedDifference, difference_outcome, parse_differences,
     validate_difference_scenarios, validate_differences,
 };
-use crate::scenario::{Scenario, parse_scenarios};
+use crate::scenario::{Scenario, StepTarget, parse_scenarios};
 use serde_json::Value;
 
 const GOOD_CHECK: &str =
     r#"{ "role": "button", "name": "Translation copied", "description": "Copied" }"#;
+
+const SAVED_CHECK: &str =
+    r#"{ "settings-key": "providers.libretranslate.endpoint", "value": "<fake>" }"#;
 
 fn value(text: &str) -> Value {
     serde_json::from_str(text).expect("test json valid")
@@ -44,9 +47,80 @@ fn parses_difference_entries() {
     assert_eq!(list[0].scenario, "main-08");
     assert_eq!(list[0].step, 8);
     assert_eq!(list[0].map, "rust/MAP.md: Main output footer");
-    assert_eq!(list[0].check.target.role, "button");
-    assert_eq!(list[0].check.target.name, "Translation copied");
-    assert_eq!(list[0].check.description, "Copied");
+    assert_eq!(
+        list[0].check,
+        DifferenceCheck::Description {
+            target: StepTarget {
+                role: "button".to_owned(),
+                name: "Translation copied".to_owned(),
+            },
+            description: "Copied".to_owned(),
+        }
+    );
+}
+
+#[test]
+fn parses_saved_setting_check_entries() {
+    let list = parse_list(&format!(
+        r#"[{{ "scenario": "settings-26", "step": 6, "map": "rust/MAP.md: Settings > Providers endpoint entry", "check": {SAVED_CHECK} }}]"#
+    ))
+    .expect("entry valid");
+    assert_eq!(
+        list[0].check,
+        DifferenceCheck::SavedSetting {
+            key: "providers.libretranslate.endpoint".to_owned(),
+            value: "<fake>".to_owned(),
+        }
+    );
+    let check = list[0].check.to_value();
+    assert_eq!(
+        check["settings-key"],
+        Value::String("providers.libretranslate.endpoint".to_owned())
+    );
+    assert_eq!(check["value"], Value::String("<fake>".to_owned()));
+    assert!(check.get("role").is_none());
+}
+
+#[test]
+fn description_check_value_keeps_role_name_and_description() {
+    let list = parse_list(&format!(
+        r#"[{{ "scenario": "main-08", "step": 8, "map": "m", "check": {GOOD_CHECK} }}]"#
+    ))
+    .expect("entry valid");
+    let check = list[0].check.to_value();
+    assert_eq!(check["role"], Value::String("button".to_owned()));
+    assert_eq!(
+        check["name"],
+        Value::String("Translation copied".to_owned())
+    );
+    assert_eq!(check["description"], Value::String("Copied".to_owned()));
+    assert!(check.get("settings-key").is_none());
+}
+
+#[test]
+fn rejects_saved_setting_check_malformations() {
+    assert!(
+        parse_list(
+            r#"[{ "scenario": "x", "step": 0, "map": "m", "check": { "settings-key": "a.b" } }]"#
+        )
+        .is_err()
+    );
+    assert!(
+        parse_list(r#"[{ "scenario": "x", "step": 0, "map": "m", "check": { "value": "v" } }]"#)
+            .is_err()
+    );
+    assert!(
+        parse_list(r#"[{ "scenario": "x", "step": 0, "map": "m", "check": { "settings-key": "a.b", "value": "" } }]"#).is_err()
+    );
+    assert!(
+        parse_list(r#"[{ "scenario": "x", "step": 0, "map": "m", "check": { "settings-key": "a.b", "value": "v", "extra": 1 } }]"#).is_err()
+    );
+    assert!(
+        parse_list(r#"[{ "scenario": "x", "step": 0, "map": "m", "check": { "settings-key": "a.b", "value": "v", "description": "d" } }]"#).is_err()
+    );
+    assert!(
+        parse_list(r#"[{ "scenario": "x", "step": 0, "map": "m", "check": { "settings-key": "a.b", "value": 7 } }]"#).is_err()
+    );
 }
 
 #[test]

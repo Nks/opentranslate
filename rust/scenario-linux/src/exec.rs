@@ -2,19 +2,16 @@ use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use atspi::proxy::accessible::AccessibleProxy;
-
 use crate::appctl::App;
 use crate::binding::{Binding, with_fake_origin};
 use crate::coreconfig;
 use crate::difference::RecordedDifference;
-use crate::scenario::{Scenario, Step, StepTarget};
+use crate::scenario::{Scenario, Step};
 use crate::timeouts;
 use crate::tree::Tree;
 
 pub const MAIN_WINDOW_TITLE: &str = "OpenTranslate Desktop";
 pub const HISTORY_WINDOW_TITLE: &str = "History";
-pub const HISTORY_ROWS_NAME: &str = "Reopen in editor";
 pub const HISTORY_OPEN_BUTTON: &str = "History";
 
 const ROLE_ALIASES: &[(&str, &[&str])] = &[
@@ -26,6 +23,9 @@ const ROLE_ALIASES: &[(&str, &[&str])] = &[
     ("text", &["label", "static"]),
     ("link", &["link"]),
     ("spinbutton", &["spin button"]),
+    ("tab", &["page tab"]),
+    ("switch", &["toggle button", "check box"]),
+    ("dialog", &["dialog", "alert"]),
 ];
 
 #[must_use]
@@ -47,10 +47,12 @@ pub struct Session {
     pub app_bin: PathBuf,
     pub xdg_dir: PathBuf,
     pub display: String,
+    pub fixture_source_dir: Option<PathBuf>,
     pub app: Option<App>,
 }
 
 impl Session {
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         tree: Tree,
         binding: Binding,
@@ -59,6 +61,7 @@ impl Session {
         app_bin: PathBuf,
         xdg_dir: PathBuf,
         display: String,
+        fixture_source_dir: Option<PathBuf>,
     ) -> Self {
         Self {
             tree,
@@ -68,6 +71,7 @@ impl Session {
             app_bin,
             xdg_dir,
             display,
+            fixture_source_dir,
             app: None,
         }
     }
@@ -87,75 +91,6 @@ impl Session {
         self.binding
             .difference_for(&self.scenario.id, step)
             .cloned()
-    }
-
-    pub fn target_roles(&self, target: &StepTarget) -> Vec<String> {
-        let mapped = self.binding.resolve_target(target);
-        if mapped.role != target.role || mapped.name != target.name {
-            return vec![mapped.role];
-        }
-        alias_roles(&target.role)
-    }
-
-    pub fn target_name(&self, target: &StepTarget) -> String {
-        let mapped = self.binding.resolve_target(target);
-        self.resolved(&mapped.name)
-    }
-
-    pub async fn window(&self) -> Option<AccessibleProxy<'static>> {
-        self.tree.find_window(MAIN_WINDOW_TITLE).await
-    }
-
-    pub async fn app_root(&self) -> Option<AccessibleProxy<'static>> {
-        self.tree.app_proxies().await.first().cloned()
-    }
-
-    pub async fn locate(
-        &self,
-        root: &AccessibleProxy<'static>,
-        roles: &[String],
-        name: &str,
-    ) -> Option<AccessibleProxy<'static>> {
-        for role in roles {
-            if let Some(node) = self
-                .tree
-                .find_named(root, role, name)
-                .await
-                .first()
-                .cloned()
-            {
-                return Some(node);
-            }
-        }
-        None
-    }
-
-    pub async fn locate_target(&self, target: &StepTarget) -> Option<AccessibleProxy<'static>> {
-        let root = self.window().await?;
-        let roles = self.target_roles(target);
-        let name = self.target_name(target);
-        self.locate(&root, &roles, &name).await
-    }
-
-    pub async fn locate_target_visible(
-        &self,
-        target: &StepTarget,
-    ) -> Option<AccessibleProxy<'static>> {
-        let root = self.window().await?;
-        let roles = self.target_roles(target);
-        let name = self.target_name(target);
-        for role in &roles {
-            if let Some(node) = self
-                .tree
-                .find_named_visible(&root, role, &name)
-                .await
-                .first()
-                .cloned()
-            {
-                return Some(node);
-            }
-        }
-        None
     }
 
     pub async fn retry<T, F, Fut>(&self, budget: Duration, attempt: F) -> Result<T, String>
@@ -199,18 +134,12 @@ impl Session {
             } => self.expect_enabled(&target, enabled, &reason).await,
             Step::ExpectAbsent { target } => self.expect_absent(&target).await,
             Step::ExpectHistoryRows { count } => self.expect_history_rows(count).await,
-            Step::SwitchProvider { id } => Err(format!(
-                "runner gap: switch-provider({id}) has no live channel on Linux in the first slice"
-            )),
-            Step::PressKey { key, .. } => Err(format!(
-                "runner gap: press-key({key}) is not implemented in the Linux first slice"
-            )),
+            Step::SwitchProvider { id } => self.switch_provider(&id).await,
+            Step::PressKey { key, modifiers } => self.press_key_step(&key, &modifiers).await,
             Step::ClipboardSet { .. } => Err(
                 "runner gap: clipboard-set is not implemented in the Linux first slice".to_owned(),
             ),
-            Step::PickFile { .. } => {
-                Err("runner gap: pick-file is not implemented in the Linux first slice".to_owned())
-            }
+            Step::PickFile { fixture } => self.pick_file(&fixture).await,
             Step::ExpectFileExists { .. } => Err(
                 "runner gap: expect-file-exists is not implemented in the Linux first slice"
                     .to_owned(),
@@ -241,9 +170,16 @@ impl Session {
     }
 
     async fn start_app(&mut self) -> Result<(), String> {
+        coreconfig::ensure_app_dir(&self.xdg_dir)?;
         let app = App::spawn(&self.app_bin, &self.xdg_dir, &self.display)?;
         self.app = Some(app);
         self.tree.poll_window(MAIN_WINDOW_TITLE).await?;
+        Ok(())
+    }
+
+    async fn press_key_step(&self, key: &str, modifiers: &[String]) -> Result<(), String> {
+        crate::keyboard::press_key_combo(self.tree.bus(), key, modifiers).await?;
+        tokio::time::sleep(timeouts::PRESS_SETTLE).await;
         Ok(())
     }
 

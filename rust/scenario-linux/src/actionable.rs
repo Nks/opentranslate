@@ -43,32 +43,40 @@ impl Session {
         &self,
         target: &StepTarget,
     ) -> Result<Option<AccessibleProxy<'static>>, String> {
-        let Some(root) = self.window().await else {
-            return Ok(None);
-        };
-        self.locate_ready(
-            &root,
-            &self.target_roles(target),
-            &self.target_name(target),
-            &ACTIVATE_STATES,
-        )
-        .await
+        for root in self.roots().await {
+            if let Some(node) = self
+                .locate_ready(
+                    &root,
+                    &self.target_roles(target),
+                    &self.target_name(target),
+                    &ACTIVATE_STATES,
+                )
+                .await?
+            {
+                return Ok(Some(node));
+            }
+        }
+        Ok(None)
     }
 
     pub async fn locate_target_typeable(
         &self,
         target: &StepTarget,
     ) -> Result<Option<AccessibleProxy<'static>>, String> {
-        let Some(root) = self.window().await else {
-            return Ok(None);
-        };
-        self.locate_ready(
-            &root,
-            &self.target_roles(target),
-            &self.target_name(target),
-            &TYPE_STATES,
-        )
-        .await
+        for root in self.roots().await {
+            if let Some(node) = self
+                .locate_ready(
+                    &root,
+                    &self.target_roles(target),
+                    &self.target_name(target),
+                    &TYPE_STATES,
+                )
+                .await?
+            {
+                return Ok(Some(node));
+            }
+        }
+        Ok(None)
     }
 
     async fn locate_ready(

@@ -169,6 +169,10 @@ async fn run_one(
             "node": options.node_binary,
             "server": options.server_file.to_string_lossy(),
             "xdg": lane.join("xdg").to_string_lossy(),
+            "fixtures": options
+                .root
+                .join("tests/parity/scenario-runner/fixtures")
+                .to_string_lossy(),
         },
     });
     let spec_path = lane.join("spec.json");

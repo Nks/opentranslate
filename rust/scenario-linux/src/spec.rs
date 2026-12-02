@@ -13,6 +13,7 @@ pub(crate) struct Spec {
     pub node_binary: String,
     pub server_file: String,
     pub xdg_dir: PathBuf,
+    pub fixture_source_dir: Option<PathBuf>,
     pub dump_steps: bool,
 }
 
@@ -55,6 +56,11 @@ pub(crate) fn parse_spec(text: &str) -> Result<Spec, String> {
             .to_owned(),
         server_file: path_of("server")?.to_string_lossy().into_owned(),
         xdg_dir: path_of("xdg")?,
+        fixture_source_dir: paths
+            .get("fixtures")
+            .and_then(Value::as_str)
+            .filter(|value| !value.is_empty())
+            .map(PathBuf::from),
         dump_steps: parsed
             .get("dumpSteps")
             .and_then(Value::as_bool)

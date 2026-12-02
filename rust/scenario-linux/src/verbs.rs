@@ -1,5 +1,4 @@
-use crate::actionable::row_counts_match;
-use crate::exec::{HISTORY_OPEN_BUTTON, HISTORY_ROWS_NAME, HISTORY_WINDOW_TITLE, Session};
+use crate::exec::Session;
 use crate::scenario::{StepTarget, WaitSpec};
 use crate::timeouts;
 use crate::tree;
@@ -7,11 +6,17 @@ use crate::tree;
 impl Session {
     pub async fn type_text(&self, into: &StepTarget, text: &str) -> Result<(), String> {
         let contents = self.resolved(text);
+        let spin_target = self.binding.resolve_target(into).role == "spin button";
+        let spin_value = spin_target.then(|| contents.parse::<f64>().ok()).flatten();
         self.retry(timeouts::STEP_TIMEOUT, || async {
             let Some(node) = self.locate_target_typeable(into).await? else {
                 return Ok(None);
             };
             tree::set_editable_text(&node, &contents).await?;
+            if let Some(value) = spin_value {
+                tree::set_numeric_value(&node, value).await?;
+                tokio::time::sleep(timeouts::PRESS_SETTLE).await;
+            }
             Ok(Some(()))
         })
         .await
@@ -47,11 +52,10 @@ impl Session {
 
     async fn wait_text(&self, needle: &str) -> Result<(), String> {
         self.retry(timeouts::STEP_TIMEOUT, || async {
-            let Some(window) = self.window().await else {
-                return Ok(None);
-            };
-            if self.tree.visible_text_contains(&window, needle).await {
-                return Ok(Some(()));
+            for window in self.roots().await {
+                if self.tree.visible_text_contains(&window, needle).await {
+                    return Ok(Some(()));
+                }
             }
             Ok(None)
         })
@@ -75,21 +79,6 @@ impl Session {
                 .await
             }
         }
-    }
-
-    pub async fn expect_value(&self, target: &StepTarget, value: &str) -> Result<(), String> {
-        let expected = self.resolved(value);
-        self.retry(timeouts::STEP_TIMEOUT, || async {
-            let Some(node) = self.locate_target(target).await else {
-                return Ok(None);
-            };
-            if target.role == "textbox" {
-                return Ok((tree::text_content(&node).await? == expected).then_some(()));
-            }
-            let displayed = self.tree.displayed_text(&node).await;
-            Ok(tree::exact_text_matches(&displayed, &expected).then_some(()))
-        })
-        .await
     }
 
     pub async fn expect_enabled(
@@ -139,14 +128,24 @@ impl Session {
         let deadline = tokio::time::Instant::now() + timeouts::STEP_TIMEOUT;
         loop {
             let app_present = self.app_root().await.is_some();
-            let frames = self.tree.app_frames().await;
+            let frames = self.tree.app_windows().await;
             if let Some(gate_error) = absence_gate(app_present, frames.len()) {
                 return Err(format!("expect-absent {name}: {gate_error}"));
             }
             let mut present = false;
             for window in &frames {
-                if self.locate(window, &roles, &name).await.is_some() {
-                    present = true;
+                for role in &roles {
+                    if !self
+                        .tree
+                        .find_named_visible(window, role, &name)
+                        .await
+                        .is_empty()
+                    {
+                        present = true;
+                        break;
+                    }
+                }
+                if present {
                     break;
                 }
             }
@@ -161,22 +160,6 @@ impl Session {
             }
             tokio::time::sleep(timeouts::POLL_INTERVAL).await;
         }
-    }
-
-    pub async fn expect_history_rows(&self, count: u64) -> Result<(), String> {
-        let outcome = self
-            .retry(timeouts::STEP_TIMEOUT, || async {
-                self.reload_history_window().await?;
-                Ok(history_rows_satisfied(self.count_history_rows().await, count).then_some(()))
-            })
-            .await;
-        if let Err(error) = outcome {
-            let found = self.count_history_rows().await.unwrap_or_default();
-            return Err(format!(
-                "history rows: expected {count}, found {found} ({error})"
-            ));
-        }
-        Ok(())
     }
 
     pub async fn expect_description(
@@ -197,47 +180,6 @@ impl Session {
         })
         .await
     }
-
-    async fn reload_history_window(&self) -> Result<(), String> {
-        let open_target = StepTarget {
-            role: "button".to_owned(),
-            name: HISTORY_OPEN_BUTTON.to_owned(),
-        };
-        let Some(button) = self.locate_target_actionable(&open_target).await? else {
-            return Err("history button not found in main window".to_owned());
-        };
-        tree::press(&button).await?;
-        tokio::time::sleep(timeouts::PRESS_SETTLE).await;
-        if self.tree.find_window(HISTORY_WINDOW_TITLE).await.is_none() {
-            return Err("history window is not open".to_owned());
-        }
-        Ok(())
-    }
-
-    pub async fn count_history_rows(&self) -> Option<usize> {
-        let row_target = StepTarget {
-            role: "button".to_owned(),
-            name: HISTORY_ROWS_NAME.to_owned(),
-        };
-        let roles = self.target_roles(&row_target);
-        let name = self.target_name(&row_target);
-        let frames = self.tree.app_frames().await;
-        if frames.is_empty() {
-            return None;
-        }
-        let mut total = 0_usize;
-        for frame in &frames {
-            for role in &roles {
-                total += self.tree.find_named_visible(frame, role, &name).await.len();
-            }
-        }
-        Some(total)
-    }
-}
-
-#[must_use]
-pub fn history_rows_satisfied(found: Option<usize>, expected: u64) -> bool {
-    found.is_some_and(|rows| row_counts_match(rows, expected))
 }
 
 fn absence_gate(app_present: bool, window_count: usize) -> Option<&'static str> {
@@ -252,7 +194,7 @@ fn absence_gate(app_present: bool, window_count: usize) -> Option<&'static str> 
 
 #[cfg(test)]
 mod tests {
-    use super::{absence_gate, history_rows_satisfied};
+    use super::absence_gate;
 
     #[test]
     fn absence_needs_app_and_window() {
@@ -261,14 +203,5 @@ mod tests {
         assert!(absence_gate(false, 0).is_some());
         assert!(absence_gate(false, 3).is_some_and(|error| error.contains("gone")));
         assert!(absence_gate(true, 0).is_some_and(|error| error.contains("window")));
-    }
-
-    #[test]
-    fn history_count_must_match_after_window_reload() {
-        assert!(history_rows_satisfied(Some(1), 1));
-        assert!(history_rows_satisfied(Some(0), 0));
-        assert!(!history_rows_satisfied(Some(0), 1));
-        assert!(!history_rows_satisfied(None, 1));
-        assert!(!history_rows_satisfied(Some(2), 1));
     }
 }

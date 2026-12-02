@@ -15,10 +15,10 @@ pub fn exact_text_matches(actual: &str, expected: &str) -> bool {
     normalize_text(actual) == normalize_text(expected)
 }
 
-pub use crate::keyboard::{KEY_DOWN, KEY_ENTER, KEY_TAB, KEY_UP, focused_child_index, press_key};
+pub use crate::keyboard::{KEY_ENTER, press_key, press_key_combo};
 pub use crate::node::{
-    action_names, inspect, is_interactive_enabled, press, proxy_from_ref, set_editable_text,
-    text_content,
+    action_names, inspect, is_interactive_enabled, numeric_value, press, proxy_from_ref,
+    set_editable_text, set_numeric_value, text_content,
 };
 
 pub struct Tree {

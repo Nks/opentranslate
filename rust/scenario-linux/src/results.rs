@@ -185,7 +185,7 @@ mod tests {
             scenario: "main-08".to_owned(),
             step: 8,
             map: "rust/MAP.md: Main output footer".to_owned(),
-            check: DifferenceCheck {
+            check: DifferenceCheck::Description {
                 target: StepTarget {
                     role: "button".to_owned(),
                     name: "Translation copied".to_owned(),

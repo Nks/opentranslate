@@ -11,6 +11,11 @@ pub struct Node {
     pub interfaces: Vec<String>,
 }
 
+#[must_use]
+pub fn path_of(node: &AccessibleProxy<'_>) -> String {
+    node.inner().path().to_string()
+}
+
 pub async fn proxy_from_ref(
     object_ref: &ObjectRefOwned,
     bus: &'static Connection,
@@ -174,6 +179,47 @@ pub async fn text_content(node: &AccessibleProxy<'_>) -> Result<String, String> 
     text.get_text(0, -1)
         .await
         .map_err(|error| error.to_string())
+}
+
+pub async fn numeric_value(node: &AccessibleProxy<'_>) -> Result<f64, String> {
+    let proxies = node.proxies().await.map_err(|error| error.to_string())?;
+    let value = proxies.value().await.map_err(|error| error.to_string())?;
+    value
+        .current_value()
+        .await
+        .map_err(|error| error.to_string())
+}
+
+pub async fn set_numeric_value(node: &AccessibleProxy<'_>, value: f64) -> Result<(), String> {
+    let proxies = node.proxies().await.map_err(|error| error.to_string())?;
+    let numeric = proxies.value().await.map_err(|error| error.to_string())?;
+    numeric
+        .set_current_value(value)
+        .await
+        .map_err(|error| error.to_string())?;
+    Ok(())
+}
+
+pub async fn component_extents(
+    node: &AccessibleProxy<'_>,
+    coord: atspi::CoordType,
+) -> Result<(i32, i32, i32, i32), String> {
+    let proxies = node.proxies().await.map_err(|error| error.to_string())?;
+    let component = proxies
+        .component()
+        .await
+        .map_err(|error| error.to_string())?;
+    component
+        .get_extents(coord)
+        .await
+        .map_err(|error| error.to_string())
+}
+
+pub async fn center_on_screen(node: &AccessibleProxy<'_>) -> Result<Option<(i32, i32)>, String> {
+    let screen = component_extents(node, atspi::CoordType::Screen).await?;
+    let window = component_extents(node, atspi::CoordType::Window).await?;
+    // GTK 4.14 reports the screen anchor without the widget offset, so combine screen origin with window-relative placement.
+    Ok(crate::pointer::center_of_extents(screen, window))
 }
 
 pub async fn set_editable_text(node: &AccessibleProxy<'_>, contents: &str) -> Result<(), String> {

@@ -1,10 +1,12 @@
 mod actionable;
 mod appctl;
 mod binding;
+mod combo;
 mod coreconfig;
 mod delegation;
 mod difference;
 mod events;
+mod evidence;
 mod exec;
 mod fake;
 mod gating;
@@ -12,6 +14,9 @@ mod inspect;
 mod keyboard;
 mod lane;
 mod node;
+mod pickfile;
+mod pointer;
+mod popover;
 mod procctl;
 mod results;
 mod run;
@@ -20,6 +25,7 @@ mod scenario;
 mod scenario_load;
 #[cfg(test)]
 mod scenario_tests;
+mod session_windows;
 mod spec;
 mod step_load;
 mod steps;
@@ -29,7 +35,10 @@ mod timeouts;
 mod tree;
 mod tree_walk;
 mod verbs;
+mod verbs_history;
+mod verbs_provider;
 mod verbs_select;
+mod verbs_value;
 
 use std::path::PathBuf;
 

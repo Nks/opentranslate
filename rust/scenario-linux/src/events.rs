@@ -67,7 +67,9 @@ fn parse_result(scenario_id: &str, value: &Value) -> ScenarioResult {
 #[cfg(test)]
 mod tests {
     use super::{group_event_pgid, handle_event_line};
+    use crate::difference::DifferenceCheck;
     use crate::results::{ScenarioResult, Status};
+    use crate::scenario::StepTarget;
     use serde_json::json;
 
     #[test]
@@ -108,6 +110,11 @@ mod tests {
                         "step": 8,
                         "map": "rust/MAP.md: Main output footer",
                         "check": { "role": "button", "name": "Translation copied", "description": "Copied" }
+                    }, {
+                        "scenario": "settings-26",
+                        "step": 6,
+                        "map": "rust/MAP.md: Settings > Providers endpoint entry",
+                        "check": { "settings-key": "providers.libretranslate.endpoint", "value": "<fake>" }
                     }]
                 })
             ),
@@ -116,14 +123,22 @@ mod tests {
         );
         let parsed = record.expect("result captured");
         assert_eq!(parsed.status, Status::Pass);
-        assert_eq!(parsed.differences.len(), 1);
+        assert_eq!(parsed.differences.len(), 2);
         assert_eq!(parsed.differences[0].scenario, "main-08");
         assert_eq!(parsed.differences[0].step, 8);
-        assert_eq!(
-            parsed.differences[0].check.target.name,
-            "Translation copied"
-        );
-        assert_eq!(parsed.differences[0].check.description, "Copied");
+        let description_check = DifferenceCheck::Description {
+            target: StepTarget {
+                role: "button".to_owned(),
+                name: "Translation copied".to_owned(),
+            },
+            description: "Copied".to_owned(),
+        };
+        assert_eq!(parsed.differences[0].check, description_check);
+        let saved_check = DifferenceCheck::SavedSetting {
+            key: "providers.libretranslate.endpoint".to_owned(),
+            value: "<fake>".to_owned(),
+        };
+        assert_eq!(parsed.differences[1].check, saved_check);
     }
 
     #[test]
