@@ -110,6 +110,7 @@
     "M11",
     "S3",
     "S4",
+    "L7",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -766,7 +767,7 @@
       "title": "Linux: quick translate (X11 chord, clipboard, main-window hand-off)",
       "status": "progress",
       "branch": "feature/rust-next",
-      "mr": null,
+      "mr": "https://github.com/Nks/opentranslate/commit/089959b11553f567e371fd76dd35db324845e00c",
       "criteria": [
         1,
         1
