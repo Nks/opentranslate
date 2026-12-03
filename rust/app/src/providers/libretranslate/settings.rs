@@ -43,7 +43,6 @@ mod tests {
         LibreSettings {
             enabled: true,
             endpoint: endpoint.to_owned(),
-            api_key: None,
             request_timeout_ms: 15_000,
             allow_self_signed_tls: false,
         }
@@ -54,7 +53,6 @@ mod tests {
         let settings = LibreTranslateSettings::from_settings(&LibreSettings {
             enabled: true,
             endpoint: "http://127.0.0.1:9".to_owned(),
-            api_key: None,
             request_timeout_ms: 15_000,
             allow_self_signed_tls: true,
         })

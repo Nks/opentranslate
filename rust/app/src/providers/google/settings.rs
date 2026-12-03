@@ -3,10 +3,8 @@ use std::time::Duration;
 
 use crate::types::settings::{GoogleAuthMode as FileAuthMode, GoogleSettings};
 
-const REDACTED: &str = "<redacted>";
-
 pub(crate) enum GoogleAuthMode {
-    ApiKey { inline_key: String },
+    ApiKey,
     ServiceAccount { credentials_json_path: String },
 }
 
@@ -18,10 +16,7 @@ pub(crate) struct GoogleProviderSettings {
 impl fmt::Debug for GoogleAuthMode {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::ApiKey { .. } => formatter
-                .debug_struct("ApiKey")
-                .field("inline_key", &REDACTED)
-                .finish(),
+            Self::ApiKey => formatter.debug_struct("ApiKey").finish(),
             Self::ServiceAccount {
                 credentials_json_path,
             } => formatter
@@ -46,9 +41,7 @@ impl GoogleProviderSettings {
     #[must_use]
     pub(crate) fn from_settings(settings: &GoogleSettings) -> Self {
         let auth_mode = match settings.auth_mode {
-            FileAuthMode::ApiKey => GoogleAuthMode::ApiKey {
-                inline_key: settings.api_key.clone().unwrap_or_default(),
-            },
+            FileAuthMode::ApiKey => GoogleAuthMode::ApiKey,
             FileAuthMode::ServiceAccount => GoogleAuthMode::ServiceAccount {
                 credentials_json_path: settings.credentials_json_path.clone(),
             },
@@ -66,41 +59,25 @@ mod tests {
     use crate::types::settings::{GoogleAuthMode as FileAuthMode, GoogleSettings};
     use std::time::Duration;
 
-    fn api_key_slice(api_key: Option<String>) -> GoogleSettings {
+    fn api_key_slice() -> GoogleSettings {
         GoogleSettings {
             enabled: true,
             auth_mode: FileAuthMode::ApiKey,
             project_id: "demo".to_owned(),
             credentials_json_path: String::new(),
-            api_key,
             edition: crate::types::settings::GoogleEdition::Basic,
             location: None,
             request_timeout_ms: 15_000,
         }
     }
 
-    fn inline_of(settings: &GoogleSettings) -> String {
-        match GoogleProviderSettings::from_settings(settings).auth_mode {
-            GoogleAuthMode::ApiKey { inline_key } => inline_key,
-            GoogleAuthMode::ServiceAccount { .. } => panic!("wrong auth mode"),
-        }
-    }
-
     #[test]
-    fn reads_the_validated_api_key_slice() {
-        let settings =
-            GoogleProviderSettings::from_settings(&api_key_slice(Some("inline-k".to_owned())));
-        assert_eq!(
-            inline_of(&api_key_slice(Some("inline-k".to_owned()))),
-            "inline-k"
-        );
+    fn the_api_key_mode_carries_no_key_material_and_keeps_the_timeout() {
+        let settings = GoogleProviderSettings::from_settings(&api_key_slice());
+        assert!(matches!(settings.auth_mode, GoogleAuthMode::ApiKey));
         assert_eq!(settings.request_timeout, Duration::from_secs(15));
-    }
-
-    #[test]
-    fn absent_api_key_is_the_empty_inline_key() {
-        assert_eq!(inline_of(&api_key_slice(None)), "");
-        assert_eq!(inline_of(&api_key_slice(Some(String::new()))), "");
+        let text = format!("{settings:?}");
+        assert!(text.contains("ApiKey"), "{text}");
     }
 
     #[test]
@@ -110,7 +87,6 @@ mod tests {
             auth_mode: FileAuthMode::ServiceAccount,
             project_id: "demo".to_owned(),
             credentials_json_path: "/keys/sa.json".to_owned(),
-            api_key: None,
             edition: crate::types::settings::GoogleEdition::Basic,
             location: None,
             request_timeout_ms: 15_000,
@@ -119,20 +95,7 @@ mod tests {
             GoogleAuthMode::ServiceAccount {
                 ref credentials_json_path,
             } => assert_eq!(credentials_json_path, "/keys/sa.json"),
-            GoogleAuthMode::ApiKey { .. } => panic!("wrong auth mode"),
-        }
-    }
-
-    #[test]
-    fn debug_output_never_prints_the_inline_key() {
-        let sentinel = "SENTINEL-INLINE-KEY-9e2c";
-        let settings =
-            GoogleProviderSettings::from_settings(&api_key_slice(Some(sentinel.to_owned())));
-        let settings_text = format!("{settings:?}");
-        let mode_text = format!("{:?}", settings.auth_mode);
-        for text in [&settings_text, &mode_text] {
-            assert!(!text.contains(sentinel), "{text:?} leaks the inline key");
-            assert!(text.contains("<redacted>"), "{text:?} omits the redaction");
+            GoogleAuthMode::ApiKey => panic!("wrong auth mode"),
         }
     }
 }

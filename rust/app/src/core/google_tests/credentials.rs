@@ -36,7 +36,6 @@ async fn a_service_account_switch_through_the_core_mints_a_bearer_from_the_built
             "authMode": "service-account",
             "projectId": "demo",
             "credentialsJsonPath": account.credentials_path,
-            "apiKey": null,
             "edition": "basic",
             "location": null,
             "requestTimeoutMs": 15000,

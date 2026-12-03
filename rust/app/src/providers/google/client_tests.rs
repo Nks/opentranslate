@@ -40,7 +40,7 @@ fn paths_and_bodies(server: &crate::http::server::FakeServer) -> Vec<String> {
 #[tokio::test]
 async fn api_key_query_encodes_like_encodeuricomponent_ipc_806() {
     let server = fake_server(vec![ScriptedResponse::status(200).json(LANGUAGES_OK)]).await;
-    let (adapter, _reads) = build_api_key_adapter(&server.base_url, Some("AIza+X y*'"), "");
+    let (adapter, _reads) = build_api_key_adapter(&server.base_url, Some("AIza+X y*'"));
     adapter.get_supported_languages().await.unwrap();
     let request = &server.requests()[0];
     assert_eq!(request.method, "GET");
@@ -50,14 +50,14 @@ async fn api_key_query_encodes_like_encodeuricomponent_ipc_806() {
 }
 
 #[tokio::test]
-async fn vault_key_wins_and_is_read_once_per_adapter_ipc_449() {
+async fn vault_key_reaches_every_request_and_is_read_once_per_adapter_ipc_449() {
     let server = fake_server(vec![
         ScriptedResponse::status(200).json(LANGUAGES_OK),
         ScriptedResponse::status(200).json(DETECT_OK),
         ScriptedResponse::status(200).json(TRANSLATE_OK),
     ])
     .await;
-    let (adapter, reads) = build_api_key_adapter(&server.base_url, Some("vault-k"), "inline-k");
+    let (adapter, reads) = build_api_key_adapter(&server.base_url, Some("vault-k"));
     adapter.get_supported_languages().await.unwrap();
     adapter.detect_language("x").await.unwrap();
     adapter
@@ -83,20 +83,20 @@ async fn vault_key_wins_and_is_read_once_per_adapter_ipc_449() {
 #[tokio::test]
 async fn vault_is_not_read_before_the_first_request_ipc_449() {
     let server = fake_server(vec![]).await;
-    let (_adapter, reads) = build_api_key_adapter(&server.base_url, Some("k"), "");
+    let (_adapter, reads) = build_api_key_adapter(&server.base_url, Some("k"));
     assert_eq!(*reads.lock().unwrap(), 0);
 }
 
 #[tokio::test]
-async fn empty_vault_falls_back_to_the_inline_key_adapter_47() {
+async fn an_empty_or_missing_vault_key_sends_no_key_in_the_query() {
     let server = fake_server(vec![
         ScriptedResponse::status(200).json(LANGUAGES_OK),
         ScriptedResponse::status(200).json(LANGUAGES_OK),
     ])
     .await;
-    let (empty_vault, _reads) = build_api_key_adapter(&server.base_url, Some(""), "inline-k");
+    let (empty_vault, _reads) = build_api_key_adapter(&server.base_url, Some(""));
     empty_vault.get_supported_languages().await.unwrap();
-    let (missing_vault, _reads) = build_api_key_adapter(&server.base_url, None, "inline-k");
+    let (missing_vault, _reads) = build_api_key_adapter(&server.base_url, None);
     missing_vault.get_supported_languages().await.unwrap();
     assert_eq!(
         server
@@ -105,8 +105,8 @@ async fn empty_vault_falls_back_to_the_inline_key_adapter_47() {
             .map(|request| request.path.clone())
             .collect::<Vec<String>>(),
         [
-            "/languages?target=en&key=inline-k".to_owned(),
-            "/languages?target=en&key=inline-k".to_owned(),
+            "/languages?target=en".to_owned(),
+            "/languages?target=en".to_owned(),
         ]
     );
 }
@@ -114,7 +114,7 @@ async fn empty_vault_falls_back_to_the_inline_key_adapter_47() {
 #[tokio::test]
 async fn no_credentials_at_all_sends_neither_key_nor_bearer_trap_15() {
     let server = fake_server(vec![ScriptedResponse::status(200).json(LANGUAGES_OK)]).await;
-    let (adapter, _reads) = build_api_key_adapter(&server.base_url, None, "");
+    let (adapter, _reads) = build_api_key_adapter(&server.base_url, None);
     adapter.get_supported_languages().await.unwrap();
     let request = &server.requests()[0];
     assert_eq!(request.path, "/languages?target=en");
@@ -124,7 +124,7 @@ async fn no_credentials_at_all_sends_neither_key_nor_bearer_trap_15() {
 #[tokio::test]
 async fn detect_sends_form_q_with_search_param_encoding_ipc_545() {
     let server = fake_server(vec![ScriptedResponse::status(200).json(DETECT_OK)]).await;
-    let (adapter, _reads) = build_api_key_adapter(&server.base_url, None, "");
+    let (adapter, _reads) = build_api_key_adapter(&server.base_url, None);
     adapter.detect_language("a+b").await.unwrap();
     let request = &server.requests()[0];
     assert_eq!(request.method, "POST");
@@ -144,7 +144,7 @@ async fn translate_body_order_is_q_target_format_source_last_trap_7() {
         ScriptedResponse::status(200).json(TRANSLATE_OK),
     ])
     .await;
-    let (adapter, _reads) = build_api_key_adapter(&server.base_url, Some("k"), "");
+    let (adapter, _reads) = build_api_key_adapter(&server.base_url, Some("k"));
     adapter
         .translate_text(translation_input(
             "hi",

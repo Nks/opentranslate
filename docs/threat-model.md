@@ -23,11 +23,11 @@ a sandboxed page no longer exists to defend (section 2 preamble).
 | ID | Asset | Confidentiality | Integrity | Availability |
 |----|-------|-----------------|-----------|--------------|
 | A-1 | Google service-account JSON file (path in settings, file on disk; core reads it bounded and validates shape, contents never persisted) | High | High | Medium |
-| A-2 | Provider API keys: keystore entries under service `opentranslate-desktop`, plus any inline settings `apiKey`, which sits as plain text in `settings.json` and crosses to the UI in the settings snapshot (gap G-9); `secrets.json` holds `lastUpdated` only | High | High | Low |
+| A-2 | Provider API keys: keystore entries under service `opentranslate-desktop` only; no inline settings key exists anymore (gap G-9 closed); `secrets.json` holds `lastUpdated` only | High | High | Low |
 | A-3 | Provider settings: LibreTranslate endpoint URL, `allowSelfSignedTls` flag, edition/project fields | Medium | High | Low |
 | A-4 | Translation content: editor text, in-flight bodies, quick-translate clipboard text (transient, in-process) | Medium (user-defined) | Low | Low |
 | A-5 | Translation history (`history.db` plus WAL sidecars) | Medium | Medium | Low |
-| A-6 | Settings JSON (`settings.json`); while gap G-9 stays open an inline `apiKey` can live in it as plain text, so its confidentiality is High, not Low | High | High | Medium |
+| A-6 | Settings JSON (`settings.json`); it carries no key material - the provider settings records have no key field and a legacy inline `apiKey` is dropped on the next write (gap G-9 closed) - and it still names credential file paths and endpoints, so its confidentiality is High | High | High | Medium |
 | A-7 | The app binaries: executable plus the embedded core static library | High | High | Medium |
 | A-8 | User's filesystem outside the data directory (picked document, written `*.translated.*`, picked credentials file) | High | High | Low |
 | A-9 | The global key-observation channel (macOS Accessibility monitor; Linux X11 RECORD client) | Medium | Medium | Low |
@@ -47,7 +47,7 @@ The boundaries that remain:
 | # | Boundary | Direction | Mechanism | Trust delta |
 |---|----------|-----------|-----------|-------------|
 | TB-1 | User ↔ UI | input | keyboard, drag-drop, toolbar, recorder, native dialogs | human → UI code (same process) |
-| TB-2 | UI ↔ core | calls | macOS: UniFFI records/enums over the C ABI (`rust/ffi`); Linux: direct typed Rust calls; every value validated at the boundary or inside the core | UI code → core code, shape-checked, keystore secrets never flow out; while gap G-9 stays open an inline `apiKey` does flow out in the `settings_get` snapshot (`rust/app/src/settings/store.rs` serializes provider slices whole) |
+| TB-2 | UI ↔ core | calls | macOS: UniFFI records/enums over the C ABI (`rust/ffi`); Linux: direct typed Rust calls; every value validated at the boundary or inside the core | UI code → core code, shape-checked, keystore secrets never flow out, and the `settings_get` snapshot carries no key field at all (gap G-9 closed) |
 | TB-3 | Core ↔ OS keystore | syscalls/API | keyring crate v1 (`rust/app/src/secrets/keyring_store.rs`) → Keychain / Secret Service | core → OS user secrets |
 | TB-4 | Core ↔ data directory | I/O | `write_private` 0600 atomic writes, quarantine renames (`rust/app/src/data_file.rs`), rusqlite for `history.db` | core → OS user filesystem |
 | TB-5 | Core ↔ user-chosen paths | I/O | screening before open (`rust/app/src/documents/screening.rs`), bounded credentials read (`rust/app/src/settings/pick_file.rs`), symlink-replacing atomic output write | core → arbitrary path in the user's home |
@@ -56,9 +56,8 @@ The boundaries that remain:
 | TB-8 | Provider operator ↔ core | data | response bodies from Google (semi-trusted) or any LibreTranslate deployment the user configured (untrusted) | provider → core parsing |
 
 Invariant: everything a UI wants from a provider crosses TB-2 then TB-6; a UI
-holds no HTTP client and no keystore credential handle of its own; while gap
-G-9 stays open the UI does hold the inline `apiKey` value that `settings_get`
-returns, plain text carried in from `settings.json`, not a keystore handle.
+holds no HTTP client and no keystore credential handle of its own, and no key
+value reaches it through settings at all (gap G-9 closed).
 
 ---
 
@@ -106,7 +105,7 @@ Stable IDs: `T-S-NN` Spoofing, `T-T-NN` Tampering, `T-R-NN` Repudiation,
 
 | ID | Threat | Mitigations | Residual |
 |----|--------|-------------|----------|
-| T-I-01 | UI (or anything on the FFI) reading a stored secret back | No keystore get-secret operation exists: the plaintext read is crate-private (`read_secret`) and the FFI exposes `secrets_set`/`secrets_test` (presence plus `lastUpdated`) only | The inline settings `apiKey` bypasses the keystore: plain text in `settings.json`, returned to the UI in the `settings_get` snapshot (`rust/app/src/settings/store.rs`), and used by Google when the keystore holds no key (`rust/app/src/providers/google/client.rs`) (gap G-9); the keystore path stays an architectural invariant with regression tests (`rust/ffi/tests/secrets_debug_redaction.rs`) |
+| T-I-01 | UI (or anything on the FFI) reading a stored secret back | No keystore get-secret operation exists: the plaintext read is crate-private (`read_secret`) and the FFI exposes `secrets_set`/`secrets_test` (presence plus `lastUpdated`) only | No settings-side bypass remains: the provider settings records have no key field (`rust/app/src/types/settings.rs`), a patch carrying `apiKey` is rejected (`rust/app/src/settings/slices.rs`), a legacy plain-text value is ignored on load and dropped on the next write, and Google reads its key only through the keystore reader (`rust/app/src/providers/google/client.rs`) (gap G-9 closed); the keystore path stays an architectural invariant with regression tests (`rust/ffi/tests/secrets_debug_redaction.rs`) |
 | T-I-02 | Logs leaking secrets or content | The core and FFI crates contain no logger at all; the GTK shell's stderr lines carry fixed prefixes and category ids; nothing writes translation content anywhere but history | A future logger would need a redaction policy from day one; today the protection is "no writer exists" |
 | T-I-03 | Secrets held without OS encryption while the user believes they are stored | Ephemeral mode is announced: `secrets_set` answers `ephemeral: true` and both Settings screens show the key-lasts-until-quit note under the field (S21) | The note appears after the first save attempt in this run, not as a startup badge |
 | T-I-04 | Service-account JSON bytes surfacing via an error | Pick validation answers fixed labels (`too-large`, `not-a-file`, `permission-denied`, `unreadable`, JSON-shape messages); auth failures wrap causes as `google: ...` sentences without the file contents | A library error whose own text embedded file contents would propagate its message - mitigated by the app owning every read path |
@@ -156,7 +155,7 @@ Proposed IDs only - this task edits no tracking file.
 | G-6 | `history.db` is created by SQLite with default file creation permissions; consider creating it explicitly owner-only (0600) like the two JSON files | T-T-02 | S |
 | G-7 | Closed: CI asserts the shipped macOS binaries lack the `test-vault` constructor symbol - the `macos` jobs of `.github/workflows/ci.yml` and `.github/workflows/package.yml` run `nm` on the Release app executable and the production `libopentranslate_ffi.a` and fail on a hit or a missing artifact | T-E-06 | S |
 | G-8 | Ephemeral-vault note appears only after a save attempt; a startup-visible state for "no keystore" would report it honestly earlier | T-I-03 | S |
-| G-9 | High: a settings patch may carry an inline `apiKey` for Google or LibreTranslate (`rust/app/src/settings/slices.rs`); the key is stored as plain text in `settings.json` and sent to the UI in the `settings_get` snapshot (`rust/app/src/settings/store.rs`), and Google falls back to it when the keystore holds no key (`rust/app/src/providers/google/client.rs`) | T-I-01 | M |
+| G-9 | Closed: `api_key` is removed from `GoogleSettings` and `LibreSettings` (`rust/app/src/types/settings.rs`); a settings patch carrying `apiKey` is rejected with a message pointing at the key field, which is the secret's real home (`rust/app/src/settings/slices.rs`); a legacy inline value is ignored on load and dropped on the next write (`rust/app/src/settings/load.rs`); Google's API-key mode builds its key solely from the keystore reader, the `inline_key` fallback is gone (`rust/app/src/providers/google/client.rs`) | T-I-01 | M |
 
 ---
 
@@ -164,7 +163,7 @@ Proposed IDs only - this task edits no tracking file.
 
 | Rule (source) | Statement | Code anchor | Threats covered | Known residual |
 |---------------|-----------|-------------|-----------------|----------------|
-| ADR-010 (`rust/DECISIONS.md`) + `rust/CONTRACT.md` section 1 | No keystore secret crosses to a UI on any boundary | `rust/app/src/secrets/store.rs` trait, `rust/ffi/src/object.rs` | T-I-01 | G-9 (inline settings `apiKey`) |
+| ADR-010 (`rust/DECISIONS.md`) + `rust/CONTRACT.md` section 1 | No keystore secret crosses to a UI on any boundary | `rust/app/src/secrets/store.rs` trait, `rust/ffi/src/object.rs` | T-I-01 | - |
 | ADR-010 | Logs redact secrets and content by default | structurally: no logger exists; redaction impls | T-I-02 | policy needed if a logger ever lands |
 | ADR-010 | Clipboard only after explicit gesture | `rust/app/src/core/quick_translate.rs` and the apps' clipboard bridges | T-S-05, T-I-* | - |
 | ADR-010 | Values crossing validated; paths screened in the core | FFI conversions, `document_payload.rs`, `screening.rs` | T-T-03..05, T-E-04 | G-3 |
@@ -188,7 +187,9 @@ Proposed IDs only - this task edits no tracking file.
 | Elevation of privilege (E) | 6 |
 | **Total** | **42** |
 
-Residual gaps: 9 proposed items (G-1 ... G-9).
+Residual gaps: 8 open items (G-1 ... G-8); G-9 closed: the inline settings
+`apiKey` is gone from the settings types, patches, snapshot and Google's
+fallback.
 
 ---
 

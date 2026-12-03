@@ -4,8 +4,8 @@ OpenTranslate Desktop's native stack keeps the old app's product invariants -
 keystore credentials never reach a UI, no telemetry, clipboard only on an
 explicit gesture, every input validated - and enforces them with different
 mechanics: one Rust core owns the sensitive work, the native apps only present
-it. The open exception is the inline settings `apiKey`: plain text in
-`settings.json`, served back to the UI in the settings snapshot (gap G-9 in
+it. There is no open exception: no key value sits in `settings.json` and none
+is served to the UI in the settings snapshot (gap G-9 closed,
 `docs/threat-model.md`).
 
 ---
@@ -37,8 +37,8 @@ The UI and the core run in the same OS process as the signed-in user: there is
 no sandbox split to defend anymore (see section 8). What the boundary still
 guarantees is data shape and information direction: the FFI surface is typed,
 every value is validated at the boundary or inside the core, and no API can
-return a keystore secret; the exception today is that `settings_get` returns
-an inline `apiKey` stored in `settings.json` (gap G-9 in
+return a keystore secret; `settings_get` returns provider settings with no key
+field, so no key value crosses in either direction (gap G-9 closed,
 `docs/threat-model.md`). Code that executes with the user's own privileges is
 outside the threat model, as it was before.
 
@@ -49,20 +49,18 @@ outside the threat model, as it was before.
 - Keys saved through `secrets_set` live only in the OS keystore through the
   keyring crate's v1 API, service name `opentranslate-desktop`, one generic
   entry per provider id (`rust/app/src/secrets/keyring_store.rs`): macOS
-  Keychain, freedesktop Secret Service on Linux. Separately, a settings patch
-  may carry an inline `apiKey` for Google or LibreTranslate
-  (`rust/app/src/settings/slices.rs`); that key is persisted as plain text in
-  `settings.json` and served back to the UI in the settings snapshot
-  (`rust/app/src/settings/store.rs`). That inline path is a gap, not a
-  design: gap G-9 in `docs/threat-model.md`.
+  Keychain, freedesktop Secret Service on Linux. The only way a key value
+  enters the core is `secrets_set`; a settings patch that carries an `apiKey`
+  value for a provider is rejected with a message naming the key field
+  (`rust/app/src/settings/slices.rs`). The provider settings records hold no
+  key field, so no key is ever persisted to `settings.json` or returned in
+  the settings snapshot: gap G-9 closed in `docs/threat-model.md`.
 - The keystore vault's public trait exposes `set`, `test`, `delete`,
   `is_available` only. Its plaintext read (`read_secret`) is crate-private and
   used solely by the provider adapters at request time. No keystore get-secret
   operation exists on any boundary, FFI included, and there will not be one.
-  The one way a key value reaches a UI today is that inline settings `apiKey`:
-  the snapshot serializes provider slices whole, so a key saved inline through
-  `settings_update` comes back through `settings_get` (gap G-9 in
-  `docs/threat-model.md`).
+  No path carries a key value to a UI at all: the settings snapshot has no
+  key field to serialize (gap G-9 closed in `docs/threat-model.md`).
 - `secrets.json` in the data directory holds metadata (`lastUpdated`) only.
   Old encrypted blobs from the previous app's encrypted storage are read as
   absent and never decrypted; the user enters the key once. Corrupt metadata
@@ -93,7 +91,7 @@ Support/opentranslate-desktop` on macOS.
 
 | File | Contents | How it is written |
 |---|---|---|
-| `settings.json` | app + provider settings; a settings patch can carry an inline provider `apiKey`, which then sits in this file as plain text (gap G-9 in `docs/threat-model.md`); keystore secrets never live here | `write_private` in `rust/app/src/data_file.rs`: temp file created `O_CREAT|O_EXCL` with mode 0600, data written, `fsync`, rename over the target; unreadable file => read-only mode with a visible reason and the user's file untouched; unparseable file => quarantine rename `settings.json.corrupted-<stamp>` (collision-free suffix loop) then defaults |
+| `settings.json` | app + provider settings; the provider settings records carry no key field: a patch carrying `apiKey` is rejected, and a legacy inline `apiKey` left by the earlier app is ignored on load and dropped on the next write (gap G-9 closed in `docs/threat-model.md`); keystore secrets never live here | `write_private` in `rust/app/src/data_file.rs`: temp file created `O_CREAT|O_EXCL` with mode 0600, data written, `fsync`, rename over the target; unreadable file => read-only mode with a visible reason and the user's file untouched; unparseable file => quarantine rename `settings.json.corrupted-<stamp>` (collision-free suffix loop) then defaults |
 | `secrets.json` | per-provider `lastUpdated` metadata only | same atomic private writer (`rust/app/src/secrets/metadata.rs`) |
 | `history.db` (+ `-wal`, `-shm`) | successful translations while history is enabled | opened by rusqlite (WAL journal), created with the process umask default: an owner-only 0600 guarantee for this file is not enforced by the core; this is a known asymmetry with the two JSON files |
 
@@ -274,7 +272,7 @@ flag. The old Windows-only Mark-of-the-Web stream died with the Windows target.
 | Clipboard | read only after the explicit chord or tray gesture (section 6) |
 | Telemetry | none: no analytics, no pings, no crash reporting |
 | History | local sqlite, retention modes and clear, can be disabled |
-| Credentials | keys saved through `secrets_set` stay in the OS keystore and never cross toward a UI; the inline settings `apiKey` is the exception today: plain text in `settings.json`, returned in the settings snapshot (gap G-9 in `docs/threat-model.md`) |
+| Credentials | keys saved through `secrets_set` stay in the OS keystore and never cross toward a UI; no inline settings key exists anymore: a patch carrying `apiKey` is rejected, a legacy plain-text value is ignored on load and dropped on the next write, and Google reads its key only through the keystore reader (gap G-9 closed in `docs/threat-model.md`) |
 
 ---
 

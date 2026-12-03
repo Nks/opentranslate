@@ -55,7 +55,6 @@ pub const DEFAULT_BYTES: &str = r#"{
       "authMode": "service-account",
       "projectId": "",
       "credentialsJsonPath": "",
-      "apiKey": null,
       "edition": "basic",
       "location": null,
       "requestTimeoutMs": 15000
@@ -63,7 +62,6 @@ pub const DEFAULT_BYTES: &str = r#"{
     "libretranslate": {
       "enabled": false,
       "endpoint": "https://libretranslate.com",
-      "apiKey": null,
       "requestTimeoutMs": 15000,
       "allowSelfSignedTls": false
     }

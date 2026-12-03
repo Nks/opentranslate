@@ -79,7 +79,6 @@ impl Default for GoogleSettings {
             auth_mode: GoogleAuthMode::ServiceAccount,
             project_id: String::new(),
             credentials_json_path: String::new(),
-            api_key: None,
             edition: GoogleEdition::Basic,
             location: None,
             request_timeout_ms: DEFAULT_REQUEST_TIMEOUT_MS,
@@ -92,7 +91,6 @@ impl Default for LibreSettings {
         Self {
             enabled: false,
             endpoint: DEFAULT_LIBRE_ENDPOINT.to_owned(),
-            api_key: None,
             request_timeout_ms: DEFAULT_REQUEST_TIMEOUT_MS,
             allow_self_signed_tls: false,
         }

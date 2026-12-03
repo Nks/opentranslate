@@ -64,10 +64,10 @@ Forbidden shortcuts (same product invariants the old app enforced through its
 process split):
 
 - no HTTP request to a translation provider outside `rust/app`;
-- no keystore secret value crosses the FFI or a core trait toward a UI; the
-  inline `apiKey` a settings patch can carry is the exception today: plain
-  text in `settings.json` and returned in the settings snapshot (gap G-9 in
-  `docs/threat-model.md`);
+- no keystore secret value crosses the FFI or a core trait toward a UI, and
+  no key value crosses through settings either: the provider settings records
+  have no key field and a patch carrying `apiKey` is rejected toward the key
+  field (gap G-9 closed, `docs/threat-model.md`);
 - no JavaScript, no WebView, no web assets in the shipped apps or their tests
   (owner rules R24, R25);
 - no fake capabilities: document translation renders disabled with the real

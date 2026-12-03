@@ -34,7 +34,6 @@ fn adapter_for_token_url(token_url: String, request_timeout_ms: u32) -> AdapterC
                 auth_mode: GoogleAuthMode::ServiceAccount,
                 project_id: "demo".to_owned(),
                 credentials_json_path: credentials_path,
-                api_key: None,
                 edition: GoogleEdition::Basic,
                 location: None,
                 request_timeout_ms,

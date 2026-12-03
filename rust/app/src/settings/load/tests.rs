@@ -111,14 +111,29 @@ fn legacy_missing_sections_load_with_typed_defaults() {
 #[test]
 fn invalid_provider_fields_heal_field_by_field() {
     let file = loaded(
-        r#"{"providers":{"libretranslate":{"enabled":true,"endpoint":"ftp://x","apiKey":"","requestTimeoutMs":"x"},"google":{"edition":"pro","location":5}}}"#,
+        r#"{"providers":{"libretranslate":{"enabled":true,"endpoint":"ftp://x","requestTimeoutMs":"x"},"google":{"edition":"pro","location":5}}}"#,
     );
     assert!(file.providers.libretranslate.enabled);
     assert_eq!(file.providers.libretranslate.endpoint, "ftp://x");
-    assert!(file.providers.libretranslate.api_key.is_none());
     assert_eq!(file.providers.libretranslate.request_timeout_ms, 15_000);
     assert_eq!(file.providers.google.edition, GoogleEdition::Basic);
     assert!(file.providers.google.location.is_none());
+}
+
+#[test]
+fn an_inline_api_key_in_an_old_file_loads_as_nothing() {
+    let file = loaded(
+        r#"{"providers":{"google":{"enabled":true,"authMode":"api-key","apiKey":"old-inline-value"},"libretranslate":{"enabled":true,"endpoint":"http://x.example","apiKey":"old-inline-value"}}}"#,
+    );
+    assert!(file.providers.google.enabled);
+    assert_eq!(file.providers.google.auth_mode, GoogleAuthMode::ApiKey);
+    assert!(file.providers.libretranslate.enabled);
+    assert_eq!(file.providers.libretranslate.endpoint, "http://x.example");
+    let written = serde_json::to_string(&file).expect("serializable");
+    assert!(
+        !written.contains("apiKey") && !written.contains("api_key"),
+        "the writer must drop the legacy key: {written}"
+    );
 }
 
 #[test]
@@ -154,13 +169,6 @@ fn a_non_text_endpoint_loads_the_default_and_disables_the_slice() {
         );
         assert!(!file.providers.libretranslate.enabled, "case: {value}");
     }
-    let file = loaded(r#"{"providers":{"libretranslate":{"enabled":true,"apiKey":"k"}}}"#);
-    assert_eq!(
-        file.providers.libretranslate.endpoint,
-        "https://libretranslate.com"
-    );
-    assert!(file.providers.libretranslate.enabled);
-    assert_eq!(file.providers.libretranslate.api_key.as_deref(), Some("k"));
 }
 
 #[test]

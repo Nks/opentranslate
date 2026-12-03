@@ -36,7 +36,6 @@ impl TokenProvider for GoogleTokenClient {
 pub(crate) enum GoogleAuth {
     ApiKey {
         get_secret: SecretReader,
-        inline_key: String,
         resolved_key: OnceCell<String>,
     },
     Bearer(Arc<dyn TokenProvider>),
@@ -128,11 +127,10 @@ impl GoogleHttpClient {
         match &self.auth {
             GoogleAuth::ApiKey {
                 get_secret,
-                inline_key,
                 resolved_key,
             } => {
                 let key = resolved_key
-                    .get_or_try_init(|| async { read_api_key(get_secret, inline_key) })
+                    .get_or_try_init(|| async { read_vault_key(get_secret) })
                     .await?;
                 Ok(AuthorizedTarget {
                     path: with_api_key(path, key),
@@ -150,11 +148,9 @@ impl GoogleHttpClient {
     }
 }
 
-fn read_api_key(get_secret: &SecretReader, inline_key: &str) -> Result<String, CoreError> {
+fn read_vault_key(get_secret: &SecretReader) -> Result<String, CoreError> {
     let vault_key = (get_secret)(SECRET_FIELD)?;
-    Ok(vault_key
-        .filter(|key| !key.is_empty())
-        .unwrap_or_else(|| inline_key.to_owned()))
+    Ok(vault_key.filter(|key| !key.is_empty()).unwrap_or_default())
 }
 
 fn with_api_key(path: &str, api_key: &str) -> String {

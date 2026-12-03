@@ -17,7 +17,6 @@ pub(crate) fn libre_slice(base_url: &str) -> ProvidersFile {
         libretranslate: LibreSettings {
             enabled: true,
             endpoint: base_url.to_owned(),
-            api_key: None,
             request_timeout_ms: 5_000,
             allow_self_signed_tls: false,
         },

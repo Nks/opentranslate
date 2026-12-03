@@ -1,7 +1,5 @@
 #![allow(clippy::module_name_repetitions)]
 
-use std::fmt;
-
 use serde::{Deserialize, Serialize};
 
 use crate::types::translation::SourceLanguageSelection;
@@ -73,57 +71,26 @@ pub struct ProvidersFile {
 }
 
 #[cfg_attr(feature = "ffi", derive(uniffi::Record))]
-#[derive(Serialize, Deserialize, Clone)]
+#[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase", default)]
 pub struct GoogleSettings {
     pub enabled: bool,
     pub auth_mode: GoogleAuthMode,
     pub project_id: String,
     pub credentials_json_path: String,
-    pub api_key: Option<String>,
     pub edition: GoogleEdition,
     pub location: Option<String>,
     pub request_timeout_ms: u32,
 }
 
 #[cfg_attr(feature = "ffi", derive(uniffi::Record))]
-#[derive(Serialize, Deserialize, Clone)]
+#[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase", default)]
 pub struct LibreSettings {
     pub enabled: bool,
     pub endpoint: String,
-    pub api_key: Option<String>,
     pub request_timeout_ms: u32,
     pub allow_self_signed_tls: bool,
-}
-
-impl fmt::Debug for GoogleSettings {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter
-            .debug_struct("GoogleSettings")
-            .field("enabled", &self.enabled)
-            .field("auth_mode", &self.auth_mode)
-            .field("project_id", &self.project_id)
-            .field("credentials_json_path", &self.credentials_json_path)
-            .field("api_key", &self.api_key.as_ref().map(|_| "[redacted]"))
-            .field("edition", &self.edition)
-            .field("location", &self.location)
-            .field("request_timeout_ms", &self.request_timeout_ms)
-            .finish()
-    }
-}
-
-impl fmt::Debug for LibreSettings {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter
-            .debug_struct("LibreSettings")
-            .field("enabled", &self.enabled)
-            .field("endpoint", &self.endpoint)
-            .field("api_key", &self.api_key.as_ref().map(|_| "[redacted]"))
-            .field("request_timeout_ms", &self.request_timeout_ms)
-            .field("allow_self_signed_tls", &self.allow_self_signed_tls)
-            .finish()
-    }
 }
 
 #[cfg_attr(feature = "ffi", derive(uniffi::Record))]

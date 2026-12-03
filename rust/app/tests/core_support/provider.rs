@@ -84,7 +84,6 @@ pub fn libre_slice(endpoint: &str) -> Value {
     json!({
         "enabled": true,
         "endpoint": endpoint,
-        "apiKey": null,
         "requestTimeoutMs": 15000,
         "allowSelfSignedTls": false,
     })
@@ -96,7 +95,6 @@ pub fn google_api_key_slice() -> Value {
         "authMode": "api-key",
         "projectId": "demo",
         "credentialsJsonPath": "",
-        "apiKey": null,
         "edition": "basic",
         "location": null,
         "requestTimeoutMs": 15000,
@@ -150,7 +148,6 @@ pub fn libre_closed_patch(endpoint: &str) -> SettingsPatch {
             values: HashMap::from([
                 ("enabled".to_owned(), ProviderValue::from(true)),
                 ("endpoint".to_owned(), ProviderValue::text(endpoint)),
-                ("apiKey".to_owned(), ProviderValue::Clear),
                 (
                     "requestTimeoutMs".to_owned(),
                     ProviderValue::from(15_000_u32),

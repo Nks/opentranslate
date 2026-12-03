@@ -176,7 +176,6 @@ fn google_from_value(value: Option<&Value>) -> GoogleSettings {
             "credentialsJsonPath",
             default.credentials_json_path,
         ),
-        api_key: optional_text(map, "apiKey", default.api_key),
         edition: fields::typed_value(map, "edition").unwrap_or(default.edition),
         location: optional_string_field(map, "location", default.location),
         request_timeout_ms: timeout_field(map, default.request_timeout_ms),
@@ -197,7 +196,6 @@ fn libre_from_value(value: Option<&Value>) -> LibreSettings {
     LibreSettings {
         enabled: bool_field(map, "enabled", default.enabled) && !malformed_endpoint,
         endpoint,
-        api_key: optional_text(map, "apiKey", default.api_key),
         request_timeout_ms: timeout_field(map, default.request_timeout_ms),
         allow_self_signed_tls: bool_field(map, "allowSelfSignedTls", default.allow_self_signed_tls),
     }

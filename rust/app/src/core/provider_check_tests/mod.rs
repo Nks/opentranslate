@@ -84,7 +84,6 @@ fn write_settings(dir: &Path, libre_origin: &str) {
                 "authMode": "api-key",
                 "projectId": "demo",
                 "credentialsJsonPath": "",
-                "apiKey": null,
                 "edition": "basic",
                 "location": null,
                 "requestTimeoutMs": 15000,
@@ -92,7 +91,6 @@ fn write_settings(dir: &Path, libre_origin: &str) {
             "libretranslate": {
                 "enabled": true,
                 "endpoint": libre_origin,
-                "apiKey": null,
                 "requestTimeoutMs": 15000,
                 "allowSelfSignedTls": false,
             },

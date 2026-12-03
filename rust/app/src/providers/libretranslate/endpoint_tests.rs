@@ -50,7 +50,6 @@ async fn switching_to_a_saved_endpoint_outside_the_rule_sends_no_request() {
                 "libretranslate": {
                     "enabled": true,
                     "endpoint": endpoint,
-                    "apiKey": null,
                     "requestTimeoutMs": 15000,
                     "allowSelfSignedTls": false
                 }

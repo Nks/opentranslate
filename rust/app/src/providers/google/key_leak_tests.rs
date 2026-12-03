@@ -30,12 +30,8 @@ async fn connect_failure_never_echoes_the_query_key() {
     let server = fake_server(vec![]).await;
     let base_url = server.base_url.clone();
     server.closed().await;
-    let (adapter, _reads) = build_api_key_adapter_with_timeout(
-        &base_url,
-        Duration::from_secs(1),
-        Some(SENTINEL_KEY),
-        "",
-    );
+    let (adapter, _reads) =
+        build_api_key_adapter_with_timeout(&base_url, Duration::from_secs(1), Some(SENTINEL_KEY));
     let error = adapter.get_supported_languages().await.unwrap_err();
     assert_error_prefix(
         &error,
@@ -57,7 +53,6 @@ async fn timeout_never_echoes_the_query_key() {
         &server.base_url,
         Duration::from_millis(100),
         Some(SENTINEL_KEY),
-        "",
     );
     let error = adapter.get_supported_languages().await.unwrap_err();
     assert_error_prefix(
@@ -80,7 +75,6 @@ async fn interrupted_body_never_echoes_the_query_key() {
         &server.base_url,
         Duration::from_secs(5),
         Some(SENTINEL_KEY),
-        "",
     );
     let error = adapter.get_supported_languages().await.unwrap_err();
     assert_error_prefix(

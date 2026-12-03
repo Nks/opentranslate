@@ -10,7 +10,7 @@ use super::test_support::{assert_error, build_api_key_adapter};
 #[tokio::test]
 async fn capabilities_are_static_and_make_no_requests_ipc() {
     let server = fake_server(vec![]).await;
-    let (adapter, _reads) = build_api_key_adapter(&server.base_url, Some("k"), "");
+    let (adapter, _reads) = build_api_key_adapter(&server.base_url, Some("k"));
     let capabilities = adapter.get_capabilities().await.unwrap();
     assert!(capabilities.text_translation);
     assert!(capabilities.language_detection);
@@ -23,7 +23,7 @@ async fn capabilities_are_static_and_make_no_requests_ipc() {
 #[tokio::test]
 async fn capabilities_derive_document_flag_from_the_support_function() {
     let server = fake_server(vec![]).await;
-    let (adapter, _reads) = build_api_key_adapter(&server.base_url, None, "");
+    let (adapter, _reads) = build_api_key_adapter(&server.base_url, None);
     let capabilities = adapter.get_capabilities().await.unwrap();
     assert_eq!(
         capabilities.document_translation,
@@ -36,7 +36,7 @@ async fn capabilities_derive_document_flag_from_the_support_function() {
 #[tokio::test]
 async fn document_methods_report_no_support_adapter_ts() {
     let server = fake_server(vec![]).await;
-    let (adapter, _reads) = build_api_key_adapter(&server.base_url, None, "");
+    let (adapter, _reads) = build_api_key_adapter(&server.base_url, None);
     let formats = adapter.get_supported_document_formats().await.unwrap();
     assert!(matches!(formats.as_slice(), []));
     let error = adapter
@@ -63,7 +63,7 @@ async fn health_runs_languages_once_and_reports_the_outcome_ipc() {
         ScriptedResponse::status(500).text("<html>"),
     ])
     .await;
-    let (adapter, _reads) = build_api_key_adapter(&ok_server.base_url, None, "");
+    let (adapter, _reads) = build_api_key_adapter(&ok_server.base_url, None);
     let healthy = adapter.get_health().await;
     assert!(healthy.ok);
     assert_eq!(healthy.details, None);
@@ -79,7 +79,7 @@ async fn http_errors_run_through_the_google_mapper_ipc() {
         r#"{"error":{"code":400,"message":"Language not supported","status":"INVALID_ARGUMENT"}}"#,
     )])
     .await;
-    let (adapter, _reads) = build_api_key_adapter(&server.base_url, None, "");
+    let (adapter, _reads) = build_api_key_adapter(&server.base_url, None);
     let error = adapter.get_supported_languages().await.unwrap_err();
     assert_error(
         &error,
@@ -94,7 +94,7 @@ async fn empty_translated_text_is_accepted_unlike_libre_trap() {
         ScriptedResponse::status(200).json(r#"{"data":{"translations":[{"translatedText":""}]}}"#),
     ])
     .await;
-    let (adapter, _reads) = build_api_key_adapter(&server.base_url, None, "");
+    let (adapter, _reads) = build_api_key_adapter(&server.base_url, None);
     let output = adapter
         .translate_text(ProviderTranslationInput {
             text: "hola".to_owned(),
@@ -115,7 +115,7 @@ async fn translated_text_is_forwarded_verbatim_trap() {
         r#"{"data":{"translations":[{"translatedText":"&#39;  spaced  &amp; text ","detectedSourceLanguage":"en"}]}}"#,
     )])
     .await;
-    let (adapter, _reads) = build_api_key_adapter(&server.base_url, None, "");
+    let (adapter, _reads) = build_api_key_adapter(&server.base_url, None);
     let output = adapter
         .translate_text(ProviderTranslationInput {
             text: "x".to_owned(),

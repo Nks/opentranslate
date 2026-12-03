@@ -65,10 +65,10 @@ fn snapshot_round_trips_app_and_provider_slices() {
 #[test]
 fn provider_structs_round_trip_their_written_field_names() {
     assert_round_trips::<GoogleSettings>(
-        r#"{"enabled":true,"authMode":"api-key","projectId":"p","credentialsJsonPath":"/tmp/sa.json","apiKey":"k","edition":"advanced","location":"eu","requestTimeoutMs":25000}"#,
+        r#"{"enabled":true,"authMode":"api-key","projectId":"p","credentialsJsonPath":"/tmp/sa.json","edition":"advanced","location":"eu","requestTimeoutMs":25000}"#,
     );
     assert_round_trips::<LibreSettings>(
-        r#"{"enabled":true,"endpoint":"http://localhost:5000","apiKey":null,"requestTimeoutMs":30000,"allowSelfSignedTls":true}"#,
+        r#"{"enabled":true,"endpoint":"http://localhost:5000","requestTimeoutMs":30000,"allowSelfSignedTls":true}"#,
     );
     assert_round_trips::<AdvancedSettings>(r#"{"requestTimeoutMs":15000}"#);
     assert_round_trips::<ShortcutsSettings>(
@@ -241,37 +241,34 @@ fn provider_values_have_the_json_wire_forms_the_runner_reads_back() {
 }
 
 #[test]
-fn debug_output_never_shows_a_stored_api_key() {
+fn provider_settings_print_with_no_key_field_at_all() {
     let google = GoogleSettings {
         enabled: true,
         auth_mode: GoogleAuthMode::ApiKey,
         project_id: "keep-me".to_owned(),
         credentials_json_path: String::new(),
-        api_key: Some("zv-top-secret-value".to_owned()),
         edition: GoogleEdition::Advanced,
         location: None,
         request_timeout_ms: 25_000,
     };
-    let text = format!("{google:?}");
-    assert!(!text.contains("zv-top-secret-value"), "{text}");
-    assert!(text.contains("[redacted]"), "{text}");
-    assert!(text.contains("keep-me"), "{text}");
+    let google_text = format!("{google:?}");
+    assert!(google_text.contains("keep-me"), "{google_text}");
+    assert!(
+        !google_text.contains("api_key") && !google_text.contains("apiKey"),
+        "{google_text} gained a key field"
+    );
     let libre = LibreSettings {
         enabled: true,
         endpoint: "https://x.example".to_owned(),
-        api_key: Some("zv-top-secret-value".to_owned()),
         request_timeout_ms: 30_000,
         allow_self_signed_tls: true,
     };
-    let text = format!("{libre:?}");
-    assert!(!text.contains("zv-top-secret-value"), "{text}");
-    assert!(text.contains("[redacted]"), "{text}");
-    assert!(text.contains("https://x.example"), "{text}");
-    let cleared = LibreSettings {
-        api_key: None,
-        ..libre
-    };
-    assert!(!format!("{cleared:?}").contains("[redacted]"));
+    let libre_text = format!("{libre:?}");
+    assert!(libre_text.contains("https://x.example"), "{libre_text}");
+    assert!(
+        !libre_text.contains("api_key") && !libre_text.contains("apiKey"),
+        "{libre_text} gained a key field"
+    );
 }
 
 #[test]

@@ -11,7 +11,8 @@ use crate::types::settings::{
 
 const BOOL_TAIL: &str = "must be true or false";
 const STRING_TAIL: &str = "must be a string";
-const API_KEY_TAIL: &str = "must be a non-empty string or null";
+const SECRET_FIELD_KEY: &str = "apiKey";
+const SECRET_FIELD_TAIL: &str = "must be saved through the key field, not settings";
 const LOCATION_TAIL: &str = "must be a string or null";
 const TIMEOUT_TAIL: &str = "must be a whole number of milliseconds greater than 0";
 const AUTH_MODE_TAIL: &str = "must be service-account or api-key";
@@ -39,6 +40,7 @@ fn merge_google(
     google: &mut GoogleSettings,
 ) -> Result<(), SliceIssue> {
     let values = &patch.values;
+    reject_secret_in_patch(values)?;
     if let Some(enabled) = boolean(values, "enabled")? {
         google.enabled = enabled;
     }
@@ -51,7 +53,6 @@ fn merge_google(
     if let Some(path) = plain_string(values, "credentialsJsonPath")? {
         google.credentials_json_path = path;
     }
-    nullable_non_empty(values, "apiKey", &mut google.api_key)?;
     if let Some(edition) = edition(values)? {
         google.edition = edition;
     }
@@ -67,13 +68,13 @@ fn merge_libretranslate(
     libre: &mut LibreSettings,
 ) -> Result<(), SliceIssue> {
     let values = &patch.values;
+    reject_secret_in_patch(values)?;
     if let Some(enabled) = boolean(values, "enabled")? {
         libre.enabled = enabled;
     }
     if let Some(endpoint) = endpoint(values)? {
         libre.endpoint = endpoint;
     }
-    nullable_non_empty(values, "apiKey", &mut libre.api_key)?;
     if let Some(timeout) = timeout(values, "requestTimeoutMs")? {
         libre.request_timeout_ms = timeout;
     }
@@ -102,23 +103,11 @@ fn plain_string(
     }
 }
 
-fn nullable_non_empty(
-    values: &HashMap<String, ProviderValue>,
-    key: &'static str,
-    target: &mut Option<String>,
-) -> Result<(), SliceIssue> {
-    match values.get(key) {
-        None => Ok(()),
-        Some(ProviderValue::Clear) => {
-            target.take();
-            Ok(())
-        }
-        Some(ProviderValue::Text { text }) if !text.is_empty() => {
-            *target = Some(text.clone());
-            Ok(())
-        }
-        Some(_) => Err(format!("{key} {API_KEY_TAIL}")),
+fn reject_secret_in_patch(values: &HashMap<String, ProviderValue>) -> Result<(), SliceIssue> {
+    if values.contains_key(SECRET_FIELD_KEY) {
+        return Err(format!("{SECRET_FIELD_KEY} {SECRET_FIELD_TAIL}"));
     }
+    Ok(())
 }
 
 fn nullable_any(
@@ -240,13 +229,33 @@ mod tests {
     }
 
     #[test]
-    fn nullable_and_number_fields_follow_the_same_rules_as_the_app_patch() {
-        let libre = merged(&[("apiKey", ProviderValue::Clear)]);
-        assert!(libre.api_key.is_none());
-        assert_eq!(
-            tail(&[("apiKey", ProviderValue::text(""))]),
-            "apiKey must be a non-empty string or null"
+    fn a_patch_carrying_the_secret_field_is_rejected_toward_the_key_field() {
+        for value in [ProviderValue::text("typed-value"), ProviderValue::Clear] {
+            assert_eq!(
+                tail(&[("apiKey", value.clone())]),
+                "apiKey must be saved through the key field, not settings"
+            );
+        }
+    }
+
+    #[test]
+    fn a_field_merging_the_secret_field_never_stores_it() {
+        let mut google = crate::types::settings::GoogleSettings::default();
+        let patch = crate::types::settings::ProviderSettingsPatch {
+            values: HashMap::from([
+                ("enabled".to_owned(), ProviderValue::from(true)),
+                ("apiKey".to_owned(), ProviderValue::text("typed-value")),
+            ]),
+        };
+        super::merge_google(&patch, &mut google).expect_err("secret field must be rejected");
+        assert!(
+            !google.enabled,
+            "the patch must not merge any of its fields"
         );
+    }
+
+    #[test]
+    fn number_fields_keep_their_own_messages() {
         assert_eq!(
             tail(&[("requestTimeoutMs", ProviderValue::from(0_u32))]),
             "requestTimeoutMs must be a whole number of milliseconds greater than 0"

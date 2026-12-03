@@ -93,16 +93,14 @@ pub(crate) fn fixed_secret(value: Option<&'static str>) -> (SecretReader, Arc<Mu
 pub(crate) fn build_api_key_adapter(
     base_url: &str,
     vault_key: Option<&'static str>,
-    inline_key: &'static str,
 ) -> (Arc<dyn TranslationProvider>, Arc<Mutex<usize>>) {
-    build_api_key_adapter_with_timeout(base_url, Duration::from_secs(5), vault_key, inline_key)
+    build_api_key_adapter_with_timeout(base_url, Duration::from_secs(5), vault_key)
 }
 
 pub(crate) fn build_api_key_adapter_with_timeout(
     base_url: &str,
     timeout: Duration,
     vault_key: Option<&'static str>,
-    inline_key: &'static str,
 ) -> (Arc<dyn TranslationProvider>, Arc<Mutex<usize>>) {
     let (get_secret, reads) = fixed_secret(vault_key);
     let client = GoogleHttpClient::new(
@@ -110,7 +108,6 @@ pub(crate) fn build_api_key_adapter_with_timeout(
         timeout,
         GoogleAuth::ApiKey {
             get_secret,
-            inline_key: inline_key.to_owned(),
             resolved_key: OnceCell::new(),
         },
     )

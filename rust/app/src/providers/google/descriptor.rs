@@ -39,13 +39,12 @@ fn create_adapter(deps: AdapterDeps) -> Result<Arc<dyn TranslationProvider>, Cor
         .as_deref()
         .unwrap_or(PRODUCTION_BASE_URL);
     match settings.auth_mode {
-        GoogleAuthMode::ApiKey { inline_key } => {
+        GoogleAuthMode::ApiKey => {
             let client = GoogleHttpClient::new(
                 base_url,
                 settings.request_timeout,
                 GoogleAuth::ApiKey {
                     get_secret: deps.get_secret,
-                    inline_key,
                     resolved_key: OnceCell::new(),
                 },
             )?;

@@ -237,14 +237,13 @@ fn update_merges_two_provider_slices_in_one_patch() {
         &fixture
             .update(json!({
                 "providers": {
-                    "google": {"enabled": true, "apiKey": "k", "authMode": "api-key"},
+                    "google": {"enabled": true, "authMode": "api-key"},
                     "libretranslate": {"endpoint": "http://localhost:5000", "allowSelfSignedTls": true}
                 }
             }))
             .expect("update"),
     );
     assert_eq!(snapshot["providers"]["google"]["enabled"], json!(true));
-    assert_eq!(snapshot["providers"]["google"]["apiKey"], json!("k"));
     assert_eq!(
         snapshot["providers"]["libretranslate"]["endpoint"],
         json!("http://localhost:5000")
