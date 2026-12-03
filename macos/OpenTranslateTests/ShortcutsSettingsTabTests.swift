@@ -169,12 +169,9 @@ final class ShortcutsSettingsTabTests: XCTestCase {
 
     func testRejectedSaveKeepsTheRecordedComboDisplayed() async {
         let (core, bridge, viewModel, _) = await makeSetup()
-        core.settingsUpdateError = CoreError.Unknown(ErrorParts(
-            name: "Error",
-            message: "Invalid settings update at app.shortcuts.quickTranslate: ",
-            appText: "Invalid settings update at app.shortcuts.quickTranslate: ",
-            detail: nil
-        ))
+        core.settingsUpdateError = CoreError.InternalAppError(
+            message: "Invalid settings update at app.shortcuts.quickTranslate: "
+        )
         await viewModel.apply(accelerator: "Meta+K+K")
         XCTAssertEqual(bridge.app.shortcuts.quickTranslate, "Meta+K+K")
         XCTAssertEqual(viewModel.recorder.displayValue, "⌘+K+K")

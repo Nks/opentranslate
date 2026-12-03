@@ -3,12 +3,7 @@ import XCTest
 final class ErrorCategoryLabelTests: XCTestCase {
     func testRateLimitedErrorShowsRateLimitedCategoryLabel() {
         let formatted = formatError(
-            error: CoreError.RateLimited(ErrorParts(
-                name: "AppError",
-                message: "Rate limited by the provider",
-                appText: "Rate limited by the provider",
-                detail: "HTTP 429 from the endpoint"
-            ))
+            error: CoreError.RateLimited(message: "Rate limited by the provider")
         )
         XCTAssertEqual(formatted.category, "rate_limited")
         XCTAssertEqual(errorCategoryLabel(categoryId: formatted.category), "Rate limited")
@@ -20,12 +15,7 @@ final class ErrorCategoryLabelTests: XCTestCase {
 
     func testUnreachableErrorShowsEndpointUnreachableCategoryLabel() {
         let formatted = formatError(
-            error: CoreError.EndpointUnreachable(ErrorParts(
-                name: "AppError",
-                message: "Provider endpoint unreachable",
-                appText: "Provider endpoint unreachable",
-                detail: "Connection refused by 127.0.0.1:5000"
-            ))
+            error: CoreError.EndpointUnreachable(message: "Provider endpoint unreachable")
         )
         XCTAssertEqual(formatted.category, "endpoint_unreachable")
         XCTAssertEqual(errorCategoryLabel(categoryId: formatted.category), "Endpoint unreachable")

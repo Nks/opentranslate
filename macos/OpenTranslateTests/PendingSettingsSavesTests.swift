@@ -99,12 +99,9 @@ final class PendingSettingsSavesTests: XCTestCase {
         core.settingsUpdateError = makeBlockError(unreadable: true)
         let bridge = makeBridge(core: core)
         await bridge.saveAppKeys([.theme])
-        core.settingsUpdateError = CoreError.Unknown(ErrorParts(
-            name: "AppError",
-            message: "Invalid settings update at app.debounceMs: ",
-            appText: "Invalid settings update at app.debounceMs: ",
-            detail: "Expected type `integer`."
-        ))
+        core.settingsUpdateError = CoreError.InternalAppError(
+            message: "Invalid settings update at app.debounceMs: "
+        )
         await bridge.saveAppKeys([.debounceMs])
         core.settingsUpdateError = nil
         await bridge.saveAppKeys([.historyEnabled])

@@ -176,7 +176,7 @@ final class SettingsDataBridge {
                 self.session.settingsSaved(.reset, snapshot: snapshot)
                 return .applied
             } catch {
-                return .refused(errorParts(of: error).message)
+                return .refused(errorMessage(of: error))
             }
         }
     }
@@ -259,12 +259,11 @@ final class SettingsDataBridge {
     }
 
     private func noteSettingsSaveFailure(_ failure: Error, sent: SettingsSaveItems) {
-        let parts = errorParts(of: failure)
-        if SettingsWriteNote.isWriteBlock(parts.appText) {
-            readOnlyNote = parts.message
+        if case CoreError.SettingsReadOnly(let message)? = failure as? CoreError {
+            readOnlyNote = message
             pendingSaves.retain(sent: sent)
         }
-        saveMessage = "Error: \(parts.message)"
+        saveMessage = "Error: \(errorMessage(of: failure))"
     }
 
     private func scheduleSaveMessageClear() {

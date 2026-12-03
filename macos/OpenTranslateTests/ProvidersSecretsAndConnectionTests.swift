@@ -119,21 +119,18 @@ final class ProvidersSecretsAndConnectionTests: XCTestCase {
         core.secretsSetError = makeCoreError(message: "vault encrypt failed")
         await viewModel.changeSecret(providerId: "libre", field: secret, text: "k")
         XCTAssertEqual(bridge.alertPresentations, 1)
-        XCTAssertEqual(
-            bridge.alertNotice?.message,
-            "[rate_limited] AppError: vault encrypt failed"
-        )
+        XCTAssertEqual(bridge.alertNotice?.message, "vault encrypt failed")
         core.secretsSetError = makeCoreError(message: "vault locked")
         await viewModel.changeSecret(providerId: "libre", field: secret, text: "kk")
         XCTAssertEqual(bridge.alertPresentations, 1)
-        XCTAssertEqual(bridge.alertNotice?.message, "[rate_limited] AppError: vault locked")
+        XCTAssertEqual(bridge.alertNotice?.message, "vault locked")
         XCTAssertEqual(bridge.session.surfacedFailures.count, 2)
         bridge.dismissAlert()
         XCTAssertNil(bridge.alertNotice)
         core.secretsSetError = makeCoreError(message: "vault gone")
         await viewModel.changeSecret(providerId: "libre", field: secret, text: "kkk")
         XCTAssertEqual(bridge.alertPresentations, 2)
-        XCTAssertEqual(bridge.alertNotice?.message, "[rate_limited] AppError: vault gone")
+        XCTAssertEqual(bridge.alertNotice?.message, "vault gone")
     }
 
     func testInBandErrorTextStartingWithOKIsNotGreen() async {

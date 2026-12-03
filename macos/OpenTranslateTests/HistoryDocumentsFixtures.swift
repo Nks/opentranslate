@@ -108,12 +108,7 @@ final class StubRevealer: DocumentRevealing, @unchecked Sendable {
 }
 
 func makeUnsupportedDocumentTypeError(message: String) -> CoreError {
-    CoreError.UnsupportedDocumentType(ErrorParts(
-        name: "AppError",
-        message: message,
-        appText: message,
-        detail: nil
-    ))
+    CoreError.UnsupportedDocumentType(message: message)
 }
 
 @MainActor

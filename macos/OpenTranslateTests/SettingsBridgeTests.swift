@@ -80,13 +80,10 @@ final class SettingsBridgeTests: XCTestCase {
 
     func testValidationErrorIsShownVerbatimWithNoAlert() async {
         let core = FakeCore()
-        core.settingsUpdateError = CoreError.Unknown(ErrorParts(
-            name: "AppError",
+        core.settingsUpdateError = CoreError.InternalAppError(
             message:
-                "Invalid settings update at app.debounceMs: Expected type `integer`. Received type `float`.",
-            appText: "Invalid settings update at app.debounceMs: ",
-            detail: "Expected type `integer`. Received type `float`."
-        ))
+                "Invalid settings update at app.debounceMs: Expected type `integer`. Received type `float`."
+        )
         let bridge = makeBridge(core: core)
         await bridge.saveAppKeys([.theme])
         XCTAssertEqual(
@@ -256,7 +253,7 @@ final class SettingsBridgeTests: XCTestCase {
         core.settingsResetError = failure
         let bridge = makeBridge(core: core)
         let result = await bridge.resetSavedSettings()
-        XCTAssertEqual(result, .refused(errorParts(of: failure).message))
+        XCTAssertEqual(result, .refused("settings reset rejected by the core"))
     }
 
     func testKeyedPatchCarriesOnlyAskedKeys() {

@@ -26,14 +26,9 @@ final class DocumentsViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.statusMessage, "Document translation available")
     }
 
-    func testUnknownStatusFailureShowsUnableThenItsOwnText() async {
+    func testInternalStatusFailureShowsUnableThenItsOwnText() async {
         let core = FakeCore()
-        let boom = CoreError.Unknown(ErrorParts(
-            name: "Error",
-            message: "document: boom",
-            appText: "document: boom",
-            detail: nil
-        ))
+        let boom = CoreError.InternalAppError(message: "document: boom")
         core.documentOps.statusError = boom
         let session = ProviderSessionModel(core: core)
         let viewModel = DocumentsViewModel(
@@ -49,7 +44,7 @@ final class DocumentsViewModelTests: XCTestCase {
         )
         XCTAssertEqual(viewModel.checkFailureText, viewModel.statusMessage)
         XCTAssertEqual(viewModel.statusError, failure)
-        XCTAssertEqual(viewModel.statusError?.category, "unknown")
+        XCTAssertEqual(viewModel.statusError?.category, "internal_app_error")
         XCTAssertNil(viewModel.error)
         XCTAssertNil(session.providerError)
         XCTAssertFalse(viewModel.supported)

@@ -166,12 +166,7 @@ func makeBlockError(unreadable: Bool) -> CoreError {
     let detail = unreadable
         ? "/data/settings.json: PermissionDenied"
         : "schemaVersion 2"
-    return CoreError.InternalAppError(ErrorParts(
-        name: "AppError",
-        message: "\(appText) \(detail)",
-        appText: appText,
-        detail: detail
-    ))
+    return CoreError.SettingsReadOnly(message: "\(appText) \(detail)")
 }
 
 func makeCapabilities(textTranslation: Bool = true) -> ProviderCapabilities {
@@ -270,16 +265,10 @@ func makeOutput(
     TranslationOutput(
         translatedText: translatedText,
         detectedSourceLanguage: detected,
-        provider: provider,
-        rawMetadata: nil
+        provider: provider
     )
 }
 
 func makeCoreError(message: String) -> CoreError {
-    CoreError.RateLimited(ErrorParts(
-        name: "AppError",
-        message: message,
-        appText: message,
-        detail: nil
-    ))
+    CoreError.RateLimited(message: message)
 }

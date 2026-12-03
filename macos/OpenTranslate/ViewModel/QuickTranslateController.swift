@@ -134,7 +134,7 @@ final class QuickTranslateController: QuickTranslateTrustRechecking {
         } catch {
             alerts.present(notAppliedAlert(
                 previous: formatPrevious(),
-                reason: errorParts(of: error).message
+                reason: errorMessage(of: error)
             ))
             return
         }
@@ -177,7 +177,7 @@ final class QuickTranslateController: QuickTranslateTrustRechecking {
         do {
             try core.setShortcut(accelerator: accelerator, enabled: true)
         } catch {
-            alerts.present(unavailableAlert(reason: errorParts(of: error).message))
+            alerts.present(unavailableAlert(reason: errorMessage(of: error)))
             return false
         }
         startKeys()
@@ -194,7 +194,7 @@ final class QuickTranslateController: QuickTranslateTrustRechecking {
             do {
                 try core.chordKeyDown(event: event)
             } catch {
-                let reason = errorParts(of: error).message
+                let reason = errorMessage(of: error)
                 Task { @MainActor [weak self] in
                     self?.handleChordForwardingFailure(reason: reason)
                 }
@@ -226,7 +226,7 @@ final class QuickTranslateController: QuickTranslateTrustRechecking {
                 platform: platform
             )
         } catch {
-            return errorParts(of: error).message
+            return errorMessage(of: error)
         }
         if !ChordKeyTable.supports(key: parsed.key) {
             return "Unsupported key \"\(parsed.key)\" for global shortcut"

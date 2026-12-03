@@ -46,7 +46,7 @@ final class HistoryViewModel {
                 )
             }
         } catch let failure {
-            error = errorParts(of: failure).message
+            error = errorMessage(of: failure)
         }
     }
 
@@ -60,7 +60,7 @@ final class HistoryViewModel {
             try await core.historyDelete(request: HistoryDeleteRequest(id: id))
             entries.removeAll { entry in entry.id == id }
         } catch let failure {
-            error = errorParts(of: failure).message
+            error = errorMessage(of: failure)
         }
     }
 
@@ -69,7 +69,7 @@ final class HistoryViewModel {
             try await core.historyClear()
             entries = []
         } catch let failure {
-            error = errorParts(of: failure).message
+            error = errorMessage(of: failure)
         }
     }
 

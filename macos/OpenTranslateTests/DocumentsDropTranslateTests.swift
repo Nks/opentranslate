@@ -208,12 +208,9 @@ final class DocumentsDropTranslateTests: XCTestCase {
 
     func testRevealFailureShowsErrorAndRevealsNothing() async {
         let (viewModel, core, _, revealer) = await makeDocumentSetup()
-        core.documentOps.revealError = CoreError.InternalAppError(ErrorParts(
-            name: "AppError",
-            message: "document:reveal: no translated file to show yet",
-            appText: "document:reveal: no translated file to show yet",
-            detail: nil
-        ))
+        core.documentOps.revealError = CoreError.InternalAppError(
+            message: "document:reveal: no translated file to show yet"
+        )
         await viewModel.revealDocument()
         XCTAssertTrue(revealer.revealedPaths.isEmpty)
         XCTAssertEqual(

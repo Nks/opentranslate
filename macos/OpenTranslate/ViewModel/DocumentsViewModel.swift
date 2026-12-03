@@ -55,7 +55,7 @@ final class DocumentsViewModel {
             return "Checking provider capability..."
         }
         if let statusError {
-            if statusError.category == "unknown" {
+            if statusError.category == "internal_app_error" {
                 return "Unable to check document support. \(statusError.short)"
             }
             return statusError.short

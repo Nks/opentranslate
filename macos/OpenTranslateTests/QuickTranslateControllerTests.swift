@@ -28,12 +28,7 @@ final class QuickTranslateControllerTests: XCTestCase {
     }
 
     private func setShortcutError(_ reason: String) -> CoreError {
-        CoreError.Unknown(ErrorParts(
-            name: "Error",
-            message: reason,
-            appText: reason,
-            detail: nil
-        ))
+        CoreError.InternalAppError(message: reason)
     }
 
     func testStartEnabledRegistersShortcutAndBeginsKeyMonitor() {

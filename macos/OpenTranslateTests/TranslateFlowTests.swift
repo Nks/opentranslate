@@ -83,7 +83,7 @@ final class TranslateFlowTests: XCTestCase {
         )
         XCTAssertEqual(
             viewModel.translationErrorDetail,
-            "[rate_limited] AppError: libretranslate: http 429 \u{2014} Too Many Requests"
+            "libretranslate: http 429 \u{2014} Too Many Requests"
         )
     }
 

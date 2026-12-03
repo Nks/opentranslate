@@ -1,41 +1,35 @@
 import Foundation
 
 extension CoreError {
-    var errorParts: ErrorParts {
+    var message: String {
         switch self {
-        case let .NetworkUnavailable(parts),
-             let .EndpointUnreachable(parts),
-             let .TlsError(parts),
-             let .AuthenticationFailure(parts),
-             let .UnsupportedLanguage(parts),
-             let .UnsupportedDocumentType(parts),
-             let .QuotaExceeded(parts),
-             let .RateLimited(parts),
-             let .InvalidProviderResponse(parts),
-             let .InternalAppError(parts),
-             let .Unknown(parts):
-            return parts
+        case let .NetworkUnavailable(message),
+             let .EndpointUnreachable(message),
+             let .TlsError(message),
+             let .AuthenticationFailure(message),
+             let .UnsupportedLanguage(message),
+             let .UnsupportedDocumentType(message),
+             let .QuotaExceeded(message),
+             let .RateLimited(message),
+             let .InvalidProviderResponse(message),
+             let .InternalAppError(message),
+             let .SettingsReadOnly(message):
+            return message
         }
     }
 }
 
-func formattedError(_ error: Error) -> FormattedError {
+func coreError(of error: Error) -> CoreError {
     if let coreError = error as? CoreError {
-        return formatError(error: coreError)
+        return coreError
     }
-    let text = String(describing: error)
-    return formatError(error: CoreError.Unknown(ErrorParts(
-        name: "Error",
-        message: text,
-        appText: "",
-        detail: text
-    )))
+    return CoreError.InternalAppError(message: String(describing: error))
 }
 
-func errorParts(of error: Error) -> ErrorParts {
-    if let coreError = error as? CoreError {
-        return coreError.errorParts
-    }
-    let text = String(describing: error)
-    return ErrorParts(name: "Error", message: text, appText: "", detail: text)
+func errorMessage(of error: Error) -> String {
+    coreError(of: error).message
+}
+
+func formattedError(_ error: Error) -> FormattedError {
+    formatError(error: coreError(of: error))
 }

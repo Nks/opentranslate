@@ -152,7 +152,7 @@ final class ProvidersSettingsViewModel {
             }
         } catch {
             testOutcomes[providerId] = ProviderTestOutcome(
-                text: errorParts(of: error).message,
+                text: errorMessage(of: error),
                 succeeded: false
             )
         }

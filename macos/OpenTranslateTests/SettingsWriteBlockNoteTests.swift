@@ -139,9 +139,29 @@ final class SettingsWriteBlockNoteTests: XCTestCase {
         XCTAssertEqual(bridge.readOnlyNote, block.message)
     }
 
-    func testNoteTextComesFromTheCoreBlock() {
-        XCTAssertTrue(SettingsWriteNote.isWriteBlock(unreadableBlock().appText))
-        XCTAssertTrue(SettingsWriteNote.isWriteBlock(newerVersionBlock().appText))
-        XCTAssertFalse(SettingsWriteNote.isWriteBlock("Invalid settings update at app.debounceMs: "))
+    func testReadOnlyCaseMarksSettingsReadOnlyWhateverItsMessageSays() async {
+        let core = FakeCore()
+        core.settingsUpdateError = CoreError.SettingsReadOnly(
+            message: "The core refuses every settings write now."
+        )
+        let bridge = makeBridge(core: core)
+        await bridge.saveAppKeys([.theme])
+        XCTAssertTrue(bridge.isReadOnly)
+        XCTAssertEqual(bridge.readOnlyNote, "The core refuses every settings write now.")
+    }
+
+    func testOldBlockPrefixInAnotherCaseDoesNotMarkSettingsReadOnly() async {
+        let core = FakeCore()
+        core.settingsUpdateError = CoreError.InternalAppError(
+            message: "Settings can't be saved: this text only looks like a block."
+        )
+        let bridge = makeBridge(core: core)
+        await bridge.saveAppKeys([.theme])
+        XCTAssertFalse(bridge.isReadOnly)
+        XCTAssertNil(bridge.readOnlyNote)
+        XCTAssertEqual(
+            bridge.saveMessage,
+            "Error: Settings can't be saved: this text only looks like a block."
+        )
     }
 }
