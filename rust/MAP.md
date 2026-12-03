@@ -362,3 +362,5 @@ The quick-translate overlay below stays after cutover (owner S13); every other i
 - Shortcut recorder "Clear shortcut" cannot clear.
 
 macOS hosted unit tests (2026-12-02): AppKit moved the titled stage window of the hosted tests back onto the screen; AccessibilityHostingProbe's OffscreenStageWindow now keeps it off screen. ShotCapture's window has the same pull-back and is used only when screenshots are captured.
+
+Facts that left the code with its comments (R23, 2026-12-03): the core calls CoreEvents while it holds its settings write lock, so an event handler must never call settings_update or settings_reset on the same thread and hands the work over instead; on_quick_translate_text is its own trait because UniFFI 0.33 rejects default method bodies on exported callback traits; chord text arrives on a bridge runtime thread and quick_translate_now text on the calling thread; the keyring crate has no macOS lookup that answers presence without reading the password, so contains is a fetch there; a corrupt secrets.json may be set aside and rebuilt because it holds only lastUpdated values.

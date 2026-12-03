@@ -129,6 +129,7 @@
     "S12",
     "M14",
     "L15",
+    "N6",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -986,6 +987,95 @@
       "title": "No comments: core and FFI",
       "status": "progress",
       "branch": "rn/nocom1",
+      "criteria": [
+        0,
+        1
+      ],
+      "mr": "https://github.com/Nks/opentranslate/commit/7f876cb356194d4932e77c9499e14153691e1c18"
+    },
+    {
+      "id": "NC2",
+      "ticket": "RN-28",
+      "title": "Core: the parity-harness feature, CoreEndpoints and call attribution go",
+      "status": "progress",
+      "branch": "rn/ncore2",
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "NC3",
+      "ticket": "RN-28",
+      "title": "Core: settings endpoint check with reqwest::Url instead of the copied URL parser",
+      "status": "progress",
+      "branch": "rn/ncore3",
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "NLA",
+      "ticket": "RN-28",
+      "title": "Linux: accessible names by GTK itself; markup builder, hidden helper labels and the app's AT-SPI client go",
+      "status": "progress",
+      "branch": "rn/nlin1",
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "NLB",
+      "ticket": "RN-28",
+      "title": "Linux: no reload and no translation on returning from Settings, History or Documents",
+      "status": "progress",
+      "branch": "rn/nlin2",
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "NMA",
+      "ticket": "RN-28",
+      "title": "macOS: placeholder bridge and hosted accessibility tests go, fixed sleeps go",
+      "status": "progress",
+      "branch": "rn/nmac1",
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "NMB",
+      "ticket": "RN-28",
+      "title": "macOS: close, hide and quit without a delegate swap; default window fits 1024 x 768",
+      "status": "progress",
+      "branch": "rn/nmac2",
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "NMC",
+      "ticket": "RN-28",
+      "title": "macOS: toasts become inline status, settings notification bus goes",
+      "status": "progress",
+      "branch": "rn/nmac3",
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "NMD",
+      "ticket": "RN-28",
+      "title": "macOS: DisclosureGroup, alert, native trim, typed comparisons, pasteboard service",
+      "status": "progress",
+      "branch": "rn/nmac4",
       "criteria": [
         0,
         1
