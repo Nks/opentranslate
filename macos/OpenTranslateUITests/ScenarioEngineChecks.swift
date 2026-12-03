@@ -41,9 +41,10 @@ extension ScenarioEngine {
         if !found {
             let element = driver.resolve(target)
             let reads = driver.texts(of: element).map { text in text.count }
+            let valueLength = driver.value(of: element)?.count ?? -1
             throw ScenarioFailure.appFinding(
                 "expect-value target \"\(target.name)\" expected-length=\(expected.count) "
-                    + "matches=false read-lengths=\(reads)"
+                    + "matches=false value-length=\(valueLength) read-lengths=\(reads)"
             )
         }
     }
@@ -58,9 +59,11 @@ extension ScenarioEngine {
             element.exists && element.isEnabled == enabled
         }
         if !reached {
+            let existsRead = element.exists
+            let enabledRead = existsRead ? element.isEnabled : false
             throw ScenarioFailure.appFinding(
                 "expect-enabled target \"\(target.name)\" expected-enabled=\(enabled) "
-                    + "exists=\(element.exists) actual-enabled=\(element.isEnabled)"
+                    + "exists=\(existsRead) actual-enabled=\(enabledRead)"
             )
         }
         let reason = step.string("reason") ?? ""

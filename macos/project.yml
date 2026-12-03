@@ -69,6 +69,10 @@ targets:
       - path: OpenTranslate/Bridge
         excludes:
           - CoreHost.swift
+      - path: OpenTranslateUITests/ScenarioModel.swift
+      - path: OpenTranslateUITests/ScenarioGate.swift
+      - path: OpenTranslateUITests/JSONValue.swift
+      - path: OpenTranslateUITests/ExpectValueRule.swift
       - path: build/generated/opentranslate_ffi.swift
       - path: build/generated/opentranslate_core.swift
     settings:

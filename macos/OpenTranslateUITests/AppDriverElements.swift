@@ -68,22 +68,33 @@ extension AppDriver {
             let childCount = element.staticTexts.count
             for position in 0..<min(childCount, 8) {
                 let child = element.staticTexts.element(boundBy: position)
-                texts.append(child.label)
-                texts.append(child.value as? String ?? "")
+                if child.exists {
+                    texts.append(child.label)
+                    texts.append(child.value as? String ?? "")
+                }
             }
         }
         return texts.map { text in text.trimmingCharacters(in: .whitespacesAndNewlines) }
     }
 
+    func value(of element: XCUIElement) -> String? {
+        guard element.exists else {
+            return nil
+        }
+        return element.value as? String
+    }
+
     func elementTextMatches(target: StepTarget, expected: String, exact: Bool) -> Bool {
         let element = resolve(target)
-        let read = texts(of: element)
         if exact {
-            if read.contains(expected) {
-                return true
-            }
-            return expected.isEmpty && element.exists && read.allSatisfy { text in text.isEmpty }
+            return ExpectValueRule.matched(
+                expected: expected,
+                exists: element.exists,
+                channels: texts(of: element),
+                value: value(of: element)
+            )
         }
+        let read = texts(of: element)
         return element.exists && element.isHittable
             && read.contains { text in text.contains(expected) }
     }

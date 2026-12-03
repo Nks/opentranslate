@@ -59,10 +59,16 @@ final class OpenTranslateScenarioTests: XCTestCase {
         let fakeOrigin = OpenTranslateScenarioTests.fakeOrigin()
         for scenario in library.scenarios
         where ResultsReporter.shared.outcome(for: scenario.id) == nil {
-            let reason = ScenarioGate.skipReason(for: scenario, fakeOrigin: fakeOrigin)
-                ?? "not yet covered: the scenario runner did not execute it"
             ResultsReporter.shared.record(
-                ScenarioOutcome(status: .skip, step: nil, reason: reason, differences: []),
+                ScenarioOutcome(
+                    status: .skip,
+                    step: nil,
+                    reason: ScenarioGate.outcomeMissingReason(
+                        for: scenario,
+                        fakeOrigin: fakeOrigin
+                    ),
+                    differences: []
+                ),
                 for: scenario.id
             )
         }
@@ -84,6 +90,12 @@ final class OpenTranslateScenarioTests: XCTestCase {
         let scenarioDirectory = FileManager.default.temporaryDirectory
             .appendingPathComponent("opentranslate-scenario-\(id)-\(UUID().uuidString)")
         let driver = AppDriver()
+        addTeardownBlock {
+            await MainActor.run {
+                driver.terminate()
+            }
+            try? FileManager.default.removeItem(at: scenarioDirectory)
+        }
         let fake = fakeOrigin.map { origin in FakeControl(origin: origin) }
         let core = CoreBridge(dataDirectory: scenarioDirectory)
         let engine = ScenarioEngine(
@@ -139,18 +151,6 @@ final class OpenTranslateScenarioTests: XCTestCase {
         add(attachment)
     }
 
-    func testMain05() async throws {
-        try await runScenario(id: "main-05")
-    }
-
-    func testMain13() async throws {
-        try await runScenario(id: "main-13")
-    }
-
-    func testMain27() async throws {
-        try await runScenario(id: "main-27")
-    }
-
     func testZzzResultsReport() throws {
         let (library, _) = try OpenTranslateScenarioTests.artifacts()
         OpenTranslateScenarioTests.recordScenariosWithoutOutcomeAsSkipped(library: library)
@@ -171,6 +171,19 @@ final class OpenTranslateScenarioTests: XCTestCase {
                 XCTFail(
                     "covered scenario \(id) did not pass: status=\(outcome.status.rawValue) "
                         + "reason=\(outcome.reason ?? "none")"
+                )
+            }
+        }
+        for scenario in library.scenarios
+        where ScenarioGate.group(of: scenario.id) == ScenarioGate.coveredGroup {
+            let reason = ScenarioGate.skipReason(
+                for: scenario,
+                fakeOrigin: OpenTranslateScenarioTests.fakeOrigin()
+            )
+            if let reason, ScenarioGate.isUncoveredMainGap(reason) {
+                XCTFail(
+                    "main-group scenario \(scenario.id) is neither covered nor skippable: "
+                        + reason
                 )
             }
         }

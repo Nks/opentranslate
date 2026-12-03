@@ -174,9 +174,8 @@ jobs:
     name: macOS scenario runner (XCUITest)
     runs-on: macos-15
     timeout-minutes: 75
-    # continue-on-error: round 1 of the macOS scenario runner. The first
-    # scenarios are not yet proven on the GitHub runner; flip this to absent
-    # once the job is green across repeated runs. See docs/rust-next/STATE.md.
+    # continue-on-error: the whole main group is covered now; keep this until
+    # the group is green across repeated runs. See docs/rust-next/STATE.md.
     continue-on-error: true
     env:
       RESULTS_RUN_DIR: tests/parity/results/macos-${{ github.run_id }}-${{ github.run_attempt }}

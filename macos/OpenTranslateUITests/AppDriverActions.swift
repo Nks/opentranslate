@@ -33,10 +33,12 @@ extension AppDriver {
         _ = waitUntil(RunTimeBudgets.step) {
             element.exists && element.isHittable && element.isEnabled
         }
-        guard element.exists, element.isEnabled else {
+        let existsRead = element.exists
+        let enabledRead = existsRead ? element.isEnabled : false
+        guard existsRead, enabledRead else {
             throw ScenarioFailure.appFinding(
-                "press: element \"\(target.name)\" usable=false exists=\(element.exists) "
-                    + "enabled=\(element.isEnabled) \(readyContext())"
+                "press: element \"\(target.name)\" usable=false exists=\(existsRead) "
+                    + "enabled=\(enabledRead) \(readyContext())"
             )
         }
         element.tap()

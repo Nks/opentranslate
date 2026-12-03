@@ -54,6 +54,9 @@ extension AppDriver {
         let windowCount = min(app.windows.count, 8)
         for position in 0..<windowCount {
             let window = app.windows.element(boundBy: position)
+            guard window.exists else {
+                continue
+            }
             let name = window.identifier.isEmpty ? window.title : window.identifier
             let key = !name.isEmpty && snapshotHasFocusedWindow(in: snapshot) { line in
                 line.contains("'\(name)'")

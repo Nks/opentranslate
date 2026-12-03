@@ -6,6 +6,7 @@ struct EmptyProviderStateView: View {
     var body: some View {
         ContentUnavailableView {
             Label("Configure a provider to start translating", systemImage: "cloud.slash")
+                .accessibilityIdentifier("Configure a provider to start translating")
         } description: {
             Text(
                 """

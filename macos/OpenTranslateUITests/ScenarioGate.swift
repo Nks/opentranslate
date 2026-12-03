@@ -1,9 +1,15 @@
 import Foundation
 
 enum ScenarioGate {
-    static let coveredIds: Set<String> = [
-        "main-05", "main-13", "main-27",
+    static let coveredGroup = "main"
+
+    static let coveredMainIds: Set<String> = [
+        "main-01", "main-02", "main-03", "main-05", "main-06", "main-07",
+        "main-08", "main-09", "main-10", "main-11", "main-12", "main-13",
+        "main-14", "main-27", "main-28", "main-29", "main-30",
     ]
+
+    static let coveredIds: Set<String> = coveredMainIds
 
     static let unsupportedVerbs: Set<String> = [
         "clipboard-set", "pick-file", "expect-file-exists",
@@ -16,6 +22,10 @@ enum ScenarioGate {
     static let googleGapReason = "runner gap: the macOS app has no hermetic fake endpoint for "
         + "Google (the core settings expose a configurable endpoint only for LibreTranslate; "
         + "see rust/scenario-linux gating and rust/research/parity-harness.md open question 3)"
+
+    static func group(of scenarioId: String) -> String {
+        String(scenarioId.prefix { character in character.isLetter })
+    }
 
     static func skipReason(for scenario: Scenario, fakeOrigin: String?) -> String? {
         if scenario.tags.contains("env-dependent") {
@@ -33,11 +43,36 @@ enum ScenarioGate {
         if !scenario.routes.isEmpty, fakeOrigin == nil {
             return "runner gap: no fake provider origin in the test environment"
         }
-        if !coveredIds.contains(scenario.id) {
-            return "not yet covered: the macOS round 1 runner covers "
-                + "\(coveredIds.sorted().joined(separator: ", ")) from the main group"
+        let scenarioGroup = group(of: scenario.id)
+        if scenarioGroup == coveredGroup {
+            if coveredMainIds.contains(scenario.id) {
+                return nil
+            }
+            return uncoveredMainGapPrefix
+                + "\(scenario.id) is neither covered nor skippable; "
+                + "add it to the covered list or skip it with a quotable reason"
         }
-        return nil
+        return "not yet covered: the macOS scenario runner covers the \(coveredGroup) group; "
+            + "\(scenario.id) is in the \(scenarioGroup) group"
+    }
+
+    static let uncoveredMainGapPrefix = "runner gap: main scenario "
+
+    static func isUncoveredMainGap(_ reason: String) -> Bool {
+        reason.hasPrefix(uncoveredMainGapPrefix) && reason.contains("neither covered nor skippable")
+    }
+
+    static let abortedOutcomePrefix = "runner: covered scenario "
+
+    static func outcomeMissingReason(for scenario: Scenario, fakeOrigin: String?) -> String {
+        if coveredIds.contains(scenario.id) {
+            return abortedOutcomePrefix + "\(scenario.id) did not record an outcome "
+                + "(the test aborted before completion)"
+        }
+        if let reason = skipReason(for: scenario, fakeOrigin: fakeOrigin) {
+            return reason
+        }
+        return "not yet covered: the scenario runner did not execute it"
     }
 
     static func usesGoogle(_ scenario: Scenario) -> Bool {
