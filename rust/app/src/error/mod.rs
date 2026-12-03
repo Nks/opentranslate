@@ -156,13 +156,14 @@ mod tests {
         );
         let nested: serde_json::Value =
             serde_json::from_str(&serde_json::to_string(&with_span).unwrap()).unwrap();
-        let keys: Vec<&str> = nested
+        let mut keys: Vec<&str> = nested
             .as_object()
             .unwrap()
             .keys()
             .map(String::as_str)
             .collect();
-        assert_eq!(keys, ["name", "message", "appText", "detail"]);
+        keys.sort_unstable();
+        assert_eq!(keys, ["appText", "detail", "message", "name"]);
         assert_eq!(nested["name"], "AppError");
         assert_eq!(nested["message"], with_span.message);
         assert_eq!(nested["appText"], "prefix \u{2014} ");

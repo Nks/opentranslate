@@ -1,4 +1,3 @@
-use opentranslate_core::types::js_number::JsNumber;
 use opentranslate_core::types::providers::{
     ProviderDescriptorDto, ProviderFieldGroup, ProviderFieldType, ProviderSettingsField,
 };
@@ -236,9 +235,7 @@ fn enum_values(field: &ProviderSettingsField) -> Vec<String> {
 fn stored_text(value: Option<&Value>) -> String {
     match value {
         Some(Value::String(text)) => text.clone(),
-        Some(Value::Number(number)) => number
-            .as_f64()
-            .map_or_else(String::new, |value| JsNumber::new(value).to_text()),
+        Some(Value::Number(number)) => number.to_string(),
         _ => String::new(),
     }
 }

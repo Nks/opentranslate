@@ -24,9 +24,7 @@ pub use quick_translate::{
     validate_quick_translate_shortcut,
 };
 pub use secrets::{SecretReadObserver, SecretStore, SecretsService, SecretsVault};
-pub use types::{
-    documents, js_json, js_number, languages, quick_translate as quick_translate_types, translation,
-};
+pub use types::{documents, languages, quick_translate as quick_translate_types, translation};
 
 #[cfg(feature = "ffi")]
 uniffi::setup_scaffolding!();

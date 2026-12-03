@@ -113,6 +113,31 @@ async fn non_json_body_is_invalid_json_response_body_53() {
 }
 
 #[tokio::test]
+async fn json_body_nested_deeper_than_the_parser_limit_is_invalid_json() {
+    let body = format!("{}{}", "[".repeat(200), "]".repeat(200));
+    let server = fake_server(vec![
+        ScriptedResponse::status(200).bytes_body(body.as_bytes()),
+    ])
+    .await;
+    let kernel = kernel_for(&server, None, test_mapper());
+    let error = kernel.execute(get_request("/a")).await.unwrap_err();
+    assert_eq!(error.parts().message, invalid_json_message());
+    assert_eq!(error.category(), ErrorCategory::InvalidProviderResponse);
+}
+
+#[tokio::test]
+async fn json_body_nested_within_the_parser_limit_parses() {
+    let body = format!("{}{}", "[".repeat(100), "]".repeat(100));
+    let server = fake_server(vec![
+        ScriptedResponse::status(200).bytes_body(body.as_bytes()),
+    ])
+    .await;
+    let kernel = kernel_for(&server, None, test_mapper());
+    let value = kernel.execute(get_request("/a")).await.unwrap();
+    assert_eq!(value.as_array().map(Vec::len), Some(1));
+}
+
+#[tokio::test]
 async fn malformed_utf8_body_decodes_with_replacement_characters_response_body_11() {
     let server = fake_server(vec![
         ScriptedResponse::status(200).bytes_body(b"{\"a\":\"\xff\"}"),

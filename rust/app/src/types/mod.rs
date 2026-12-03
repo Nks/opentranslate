@@ -2,8 +2,6 @@
 
 pub mod documents;
 pub mod history;
-pub mod js_json;
-pub mod js_number;
 pub mod languages;
 pub mod providers;
 pub mod quick_translate;
@@ -11,7 +9,6 @@ pub mod secrets;
 pub mod settings;
 pub mod translation;
 
-use crate::types::js_number::JsNumber;
 use serde::de::{Deserialize, Deserializer};
 use serde_json::Value;
 
@@ -36,10 +33,7 @@ fn js_value_to_string(value: &Value) -> String {
         Value::Null => "null".to_owned(),
         Value::Bool(flag) => flag.to_string(),
         Value::String(text) => text.clone(),
-        Value::Number(number) => match number.as_f64() {
-            Some(double) => JsNumber::new(double).to_text(),
-            None => number.to_string(),
-        },
+        Value::Number(number) => number.to_string(),
         Value::Array(values) => js_array_join(values),
         Value::Object(_) => "[object Object]".to_owned(),
     }

@@ -7,7 +7,6 @@ use crate::error::{
 };
 use crate::http::{MESSAGE_SEPARATOR, ProviderErrorMapper, app_message_error};
 use crate::providers::normalize_language::{NormalizeLanguageInput, normalize_language};
-use crate::types::js_number::JsNumber;
 use crate::types::languages::Language;
 use crate::types::translation::{
     LanguageDetectionResult, SourceLanguageSelection, TranslationOutput,
@@ -85,10 +84,7 @@ pub(crate) fn map_libre_detection(native: &Value) -> Result<LanguageDetectionRes
     };
     Ok(LanguageDetectionResult {
         detected_language: language.to_owned(),
-        confidence: first
-            .get("confidence")
-            .and_then(Value::as_f64)
-            .map(JsNumber::new),
+        confidence: first.get("confidence").and_then(Value::as_f64),
     })
 }
 
@@ -129,7 +125,7 @@ pub(crate) fn map_libre_file_formats(native: &Value) -> Result<Vec<String>, Core
         return Ok(Vec::new());
     };
     Ok(normalize_document_formats(
-        formats.iter().filter_map(Value::as_str),
+        formats.iter().filter_map(Value::as_str).map(str::trim),
     ))
 }
 

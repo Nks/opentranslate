@@ -3,7 +3,6 @@ use super::mapper::{
     map_libre_translation, to_libre_source_code,
 };
 use crate::error::ErrorCategory;
-use crate::types::js_number::JsNumber;
 use crate::types::translation::SourceLanguageSelection;
 use serde_json::json;
 
@@ -122,11 +121,11 @@ fn detection_picks_the_first_row_with_optional_confidence_mapper_70() {
     ]))
     .unwrap();
     assert_eq!(result.detected_language, "en");
-    assert_eq!(result.confidence, Some(JsNumber::new(0.9)));
+    assert_eq!(result.confidence, Some(0.9));
     let plain = map_libre_detection(&json!([{ "language": "en" }])).unwrap();
     assert_eq!(plain.confidence, None);
     let numeric = map_libre_detection(&json!([{ "language": "en", "confidence": 1 }])).unwrap();
-    assert_eq!(numeric.confidence, Some(JsNumber::new(1.0)));
+    assert_eq!(numeric.confidence, Some(1.0));
 }
 
 #[test]
@@ -213,6 +212,16 @@ fn frontend_settings_formats_are_normalized_mapper_121() {
     assert_eq!(wrong_type, Vec::<String>::new());
     let array_root = map_libre_file_formats(&json!(["txt"])).unwrap();
     assert_eq!(array_root, Vec::<String>::new());
+}
+
+#[test]
+fn frontend_settings_formats_are_trimmed_before_the_extension_rule() {
+    let formats = map_libre_file_formats(&json!({
+        "filesTranslation": true,
+        "supportedFilesFormat": [" .txt ", "\t.PDF\n", "docx ", " \u{feff}rtf"],
+    }))
+    .unwrap();
+    assert_eq!(formats, [".txt", ".pdf", ".docx"]);
 }
 
 #[test]

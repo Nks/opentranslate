@@ -1,8 +1,6 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::types::js_number::JsNumber;
-
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct TranslationInput {
@@ -54,7 +52,7 @@ pub struct TranslationOutput {
 pub struct LanguageDetectionResult {
     pub detected_language: String,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub confidence: Option<JsNumber>,
+    pub confidence: Option<f64>,
 }
 
 #[cfg_attr(feature = "ffi", derive(uniffi::Enum))]
@@ -72,7 +70,6 @@ mod tests {
     use super::{
         LanguageDetectionResult, SourceLanguageSelection, TranslationInput, TranslationOutput,
     };
-    use crate::types::js_number::JsNumber;
     use crate::types::test_support::assert_round_trips;
     use serde_json::Value;
 
@@ -164,15 +161,12 @@ mod tests {
 
     #[test]
     fn detection_result_integral_confidence_ipc_translation_288() {
-        assert_round_trips::<LanguageDetectionResult>(
-            r#"{"detectedLanguage":"es","confidence":1}"#,
-        );
         let parsed: LanguageDetectionResult =
             serde_json::from_str(r#"{"detectedLanguage":"es","confidence":1}"#).unwrap();
-        assert_eq!(parsed.confidence, Some(JsNumber::new(1.0)));
+        assert_eq!(parsed.confidence, Some(1.0));
         assert_eq!(
             serde_json::to_string(&parsed).unwrap(),
-            r#"{"detectedLanguage":"es","confidence":1}"#
+            r#"{"detectedLanguage":"es","confidence":1.0}"#
         );
     }
 

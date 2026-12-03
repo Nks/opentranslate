@@ -1,7 +1,6 @@
 use serde_json::json;
 
 use crate::error::{CoreError, ErrorCategory};
-use crate::types::js_number::JsNumber;
 
 use super::mapper::{map_google_detection, map_google_languages, map_google_translation};
 
@@ -128,7 +127,7 @@ fn detection_uses_only_the_first_cell_of_the_first_row_mapper_109() {
     }))
     .unwrap();
     assert_eq!(result.detected_language, "en");
-    assert_eq!(result.confidence, Some(JsNumber::new(0.9)));
+    assert_eq!(result.confidence, Some(0.9));
 }
 
 #[test]

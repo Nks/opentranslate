@@ -74,20 +74,21 @@ mod tests {
     #[test]
     fn dto_carries_only_the_ipc_fields_descriptor_101() {
         let dto_value = serde_json::to_value(test_descriptor("x").dto()).unwrap();
-        let keys: Vec<&str> = dto_value
+        let mut keys: Vec<&str> = dto_value
             .as_object()
             .unwrap()
             .keys()
             .map(String::as_str)
             .collect();
+        keys.sort_unstable();
         assert_eq!(
             keys,
             [
-                "id",
-                "displayName",
                 "description",
-                "settingsFields",
-                "secretFields"
+                "displayName",
+                "id",
+                "secretFields",
+                "settingsFields"
             ]
         );
     }

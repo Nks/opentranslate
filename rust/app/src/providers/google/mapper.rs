@@ -6,7 +6,6 @@ use crate::error::{
 };
 use crate::http::{ProviderErrorMapper, app_message_error};
 use crate::providers::normalize_language::{NormalizeLanguageInput, normalize_language};
-use crate::types::js_number::JsNumber;
 use crate::types::languages::Language;
 use crate::types::translation::{LanguageDetectionResult, TranslationOutput};
 
@@ -96,10 +95,7 @@ pub(crate) fn map_google_detection(native: &Value) -> Result<LanguageDetectionRe
     };
     Ok(LanguageDetectionResult {
         detected_language: language.to_owned(),
-        confidence: first
-            .get("confidence")
-            .and_then(Value::as_f64)
-            .map(JsNumber::new),
+        confidence: first.get("confidence").and_then(Value::as_f64),
     })
 }
 

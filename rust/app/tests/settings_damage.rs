@@ -168,3 +168,20 @@ fn app_section_of_the_wrong_type_is_damaged_and_set_aside() {
     );
     assert!(!fixture.exists());
 }
+
+#[test]
+fn a_file_nested_deeper_than_the_parser_limit_is_damaged_and_set_aside() {
+    let fixture = Fixture::new();
+    let nest = "[".repeat(200) + &"]".repeat(200);
+    let deep = format!("{{\"app\":{nest}}}");
+    fixture.seed_text(&deep);
+    let snapshot = fixture.get();
+    assert_eq!(snapshot.app.debounce_ms, 350);
+    assert!(fixture.quarantined());
+    assert_eq!(
+        std::fs::read_to_string(fixture.quarantine_named("")).expect("copy"),
+        deep
+    );
+    assert!(!fixture.exists());
+    assert_eq!(fixture.block(), None);
+}

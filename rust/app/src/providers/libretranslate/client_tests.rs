@@ -4,7 +4,6 @@ use super::test_support::{
 use crate::error::ErrorCategory;
 use crate::http::server::fake_server;
 use crate::http::server_script::ScriptedResponse;
-use crate::types::js_number::JsNumber;
 use crate::types::translation::SourceLanguageSelection;
 
 #[tokio::test]
@@ -42,7 +41,7 @@ async fn detect_sends_urlencoded_q_and_maps_first_row_ipc_545() {
     let (adapter, reads) = build_adapter(libre_settings(&server.base_url), None);
     let detection = adapter.detect_language("hello world").await.unwrap();
     assert_eq!(detection.detected_language, "en");
-    assert_eq!(detection.confidence, Some(JsNumber::new(0.9)));
+    assert_eq!(detection.confidence, Some(0.9));
     let request = &server.requests()[0];
     assert_eq!(request.method, "POST");
     assert_eq!(request.path, "/detect");
