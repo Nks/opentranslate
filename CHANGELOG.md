@@ -4,10 +4,12 @@ All notable changes to **OpenTranslate Desktop** are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-`0.1.x` is the first public alpha and is published as a **GitHub pre-release**.
-The macOS app is ad-hoc signed (not notarized) and the Windows installer is
-unsigned; see [`docs/install.md`](docs/install.md) for the Gatekeeper /
-SmartScreen first-open steps.
+`0.1.x` is the first public alpha and is published as a **GitHub
+pre-release** with three installers: a macOS dmg, a Linux AppImage and a
+Linux deb. The app is a Rust core with native macOS and Linux apps. The
+macOS app is ad-hoc signed (not notarized); see
+[`docs/install.md`](docs/install.md) for the Gatekeeper first-open steps.
+The entries below predate the native rewrite.
 
 ---
 
