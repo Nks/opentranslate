@@ -9,11 +9,21 @@ use crate::types::providers::ProviderValue;
 use crate::types::translation::SourceLanguageSelection;
 
 #[cfg_attr(feature = "ffi", derive(uniffi::Record))]
-#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Default, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct SettingsPatch {
     pub app: Option<AppSettingsPatch>,
     pub providers: HashMap<String, ProviderSettingsPatch>,
+}
+
+impl fmt::Debug for SettingsPatch {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("SettingsPatch")
+            .field("app", &self.app)
+            .field("providers", &self.providers)
+            .finish()
+    }
 }
 
 #[cfg_attr(feature = "ffi", derive(uniffi::Record))]
@@ -60,10 +70,19 @@ pub struct ActiveProviderPatch {
 }
 
 #[cfg_attr(feature = "ffi", derive(uniffi::Record))]
-#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Default, Deserialize, PartialEq, Eq)]
 #[serde(transparent, default)]
 pub struct ProviderSettingsPatch {
     pub values: HashMap<String, ProviderValue>,
+}
+
+impl fmt::Debug for ProviderSettingsPatch {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("ProviderSettingsPatch")
+            .field("values", &self.values)
+            .finish()
+    }
 }
 
 #[cfg_attr(feature = "ffi", derive(uniffi::Enum))]
@@ -170,3 +189,6 @@ impl Serialize for ProviderValue {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

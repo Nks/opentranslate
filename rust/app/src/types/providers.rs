@@ -1,3 +1,5 @@
+use std::fmt;
+
 use serde::{Deserialize, Serialize};
 
 use crate::types::languages::Language;
@@ -101,12 +103,32 @@ pub struct ProviderFieldDependency {
 }
 
 #[cfg_attr(feature = "ffi", derive(uniffi::Enum))]
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub enum ProviderValue {
     Boolean { value: bool },
     Text { text: String },
     Number { value: u32 },
     Clear,
+}
+
+impl fmt::Debug for ProviderValue {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Boolean { value } => formatter
+                .debug_struct("Boolean")
+                .field("value", value)
+                .finish(),
+            Self::Text { .. } => formatter
+                .debug_struct("Text")
+                .field("text", &"[redacted]")
+                .finish(),
+            Self::Number { value } => formatter
+                .debug_struct("Number")
+                .field("value", value)
+                .finish(),
+            Self::Clear => formatter.write_str("Clear"),
+        }
+    }
 }
 
 impl ProviderValue {

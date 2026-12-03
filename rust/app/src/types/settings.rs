@@ -247,3 +247,6 @@ pub struct PickFileValidation {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
 }
+
+#[cfg(test)]
+mod tests;
