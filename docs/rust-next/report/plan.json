@@ -1232,6 +1232,30 @@
       "status": "todo"
     },
     {
+      "id": "NC15",
+      "ticket": "RN-28",
+      "title": "Core: no inline API key in settings, the snapshot or the Google fallback (security)",
+      "status": "todo"
+    },
+    {
+      "id": "NC16",
+      "ticket": "RN-28",
+      "title": "Core: history.db and the data folder owner-only",
+      "status": "todo"
+    },
+    {
+      "id": "NC17",
+      "ticket": "RN-28",
+      "title": "Core: network_unavailable and tls_error from provider failures",
+      "status": "todo"
+    },
+    {
+      "id": "NR3b",
+      "ticket": "RN-28",
+      "title": "CI: prove the shipped FFI library has no test vault",
+      "status": "todo"
+    },
+    {
       "id": "NLC",
       "ticket": "RN-28",
       "title": "Linux: shortcuts as GActions",
@@ -1313,8 +1337,8 @@
     {
       "id": "NR4",
       "ticket": "RN-28",
-      "title": "Repository: documents for the new stack",
-      "status": "progress"
+      "title": "Repository: documents for the new stack (in slices NR4a to NR4d)",
+      "status": "todo"
     },
     {
       "id": "NR4a",
