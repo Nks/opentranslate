@@ -139,6 +139,7 @@ impl ScriptedResponse {
             return raw.clone();
         }
         let mut out = format!("HTTP/1.1 {} Result\r\n", self.status).into_bytes();
+        out.extend(b"connection: close\r\n");
         for (name, value) in &self.headers {
             out.extend(format!("{name}: {value}\r\n").into_bytes());
         }
