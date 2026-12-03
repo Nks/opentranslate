@@ -224,6 +224,7 @@ Native look (owner S22, S23, 2026-12-01; rule R18): both apps follow their platf
 | Linux | Documents | output path as a centered monospace label | output path as the row subtitle under `Translation saved` | GNOME row pattern; same text (R21) |
 | macOS | Settings > Shortcuts, permission note | (none) | Quick translate needs Accessibility permission to watch its shortcut. Grant it in System Settings, then return to this app. | R20: permission state visible in Settings while enabled and missing; replaces dialog spam |
 | macOS | Settings > Shortcuts, button | (none) | Open System Settings… | Same action as the alert button (prompt option + open pane); ellipsis per macOS convention for opening another app |
+| macOS | Settings > Shortcuts, recorder | aria-label hides the recorded shortcut from screen readers | the recorded shortcut (or the hint) is the control's accessibility value | improvement for VoiceOver; label, identifier and visible text unchanged |
 | macOS | Accessibility alert, detail tail | … enable OpenTranslate Desktop, then relaunch the app. | … enable OpenTranslate Desktop. Quick translate turns on as soon as permission is granted. | Relaunch no longer needed: recheck on become-active/registration starts it |
 | Linux | Shortcuts | `...key combo you want. The chord pattern (same key pressed twice) is fixed.` | `...key combination you want. The shortcut is always the same key pressed twice.` | vendor/web wording; matches the macOS row |
 | Linux | Shortcuts | `(not set - click to record)` | `Click to record` | short native hint; matches macOS |
@@ -359,4 +360,4 @@ The quick-translate overlay below stays after cutover (owner S13); every other i
 - Spec 13.3 settings missing: launch at startup, default target language, open-main-window shortcut, diagnostic logs.
 - Shortcut recorder "Clear shortcut" cannot clear.
 
-macOS hosted unit tests, follow-up (2026-12-02): AccessibilityHostingProbe and the older hosted tests order a titled stage window front at x=-30000, but the worker's logged frame starts at x=0 (AppKit constrains a titled window to the screen), so the unit tests may show a window on the Mac that runs them and take key focus; check it and keep the stage off screen.
+macOS hosted unit tests (2026-12-02): AppKit moved the titled stage window of the hosted tests back onto the screen; AccessibilityHostingProbe's OffscreenStageWindow now keeps it off screen. ShotCapture's window has the same pull-back and is used only when screenshots are captured.

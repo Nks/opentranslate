@@ -1,10 +1,13 @@
 import AppKit
+import XCTest
 
 struct AccessibilityProbe {
     let identifier: String
     let role: String?
     let subrole: String?
     let label: String?
+    let value: String?
+    let placeholder: String?
     let depth: Int
     let ancestors: String
     let ancestorIdentifiers: [String]
@@ -58,4 +61,33 @@ func summarizeProbes(_ probes: [AccessibilityProbe]) -> String {
             + probe.ancestorIdentifiers.joined(separator: ",")
     }
     .joined(separator: " ;; ")
+}
+
+@MainActor
+func assertAccessibilityCarriers(
+    in objects: [NSObject],
+    identifier: String,
+    label: String,
+    value: String,
+    file: StaticString = #filePath,
+    line: UInt = #line
+) {
+    let carriers = AccessibilityHostingProbe.carriers(in: objects, identifier: identifier)
+    XCTAssertFalse(carriers.isEmpty, "no carrier for \(identifier)", file: file, line: line)
+    for carrier in carriers {
+        XCTAssertEqual(
+            AccessibilityHostingProbe.stringAttribute(of: carrier, key: "accessibilityLabel"),
+            label,
+            "carrier of \(identifier) must keep its label",
+            file: file,
+            line: line
+        )
+        XCTAssertEqual(
+            AccessibilityHostingProbe.value(of: carrier),
+            value,
+            "carrier of \(identifier) must carry value \(value)",
+            file: file,
+            line: line
+        )
+    }
 }

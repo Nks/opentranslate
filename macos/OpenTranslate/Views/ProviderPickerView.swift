@@ -23,6 +23,7 @@ struct ProviderPickerView: View {
         .menuStyle(.borderlessButton)
         .fixedSize()
         .accessibilityLabel("Translation provider")
+        .accessibilityValue(session.selectedProviderDisplayName ?? "Select provider")
         .accessibilityIdentifier("Translation provider")
     }
 }

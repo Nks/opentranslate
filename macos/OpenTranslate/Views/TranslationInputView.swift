@@ -22,6 +22,9 @@ struct TranslationInputView: View {
                 .focused($focused)
                 .accessibilityLabel("Source text")
                 .accessibilityIdentifier("Source text")
+                .background(
+                    TextEditorPlaceholderBridge(placeholder: placeholder)
+                )
                 if viewModel.sourceText.isEmpty {
                     Text(placeholder)
                         .foregroundStyle(.tertiary)

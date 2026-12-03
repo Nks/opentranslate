@@ -19,6 +19,7 @@ struct DocumentsErrorPanelView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .accessibilityLabel("Error category")
+                        .accessibilityValue(errorCategoryLabel(categoryId: error.category))
                         .accessibilityIdentifier("Error category")
                 }
                 Spacer()
@@ -56,6 +57,7 @@ struct DocumentsErrorPanelView: View {
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityLabel("Full error detail")
+                        .accessibilityValue(error.detail)
                         .accessibilityIdentifier("Full error detail")
                 }
                 .frame(maxHeight: 160)

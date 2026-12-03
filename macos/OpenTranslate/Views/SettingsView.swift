@@ -57,6 +57,7 @@ struct SettingsWindowView: View {
                     .padding(.horizontal, 16)
                     .padding(.bottom, 8)
                     .accessibilityLabel("Settings read-only notice")
+                    .accessibilityValue(note)
                     .accessibilityIdentifier("Settings read-only notice")
             }
             Divider()

@@ -15,6 +15,7 @@ struct ShortcutRecorderView: View {
             }
             .buttonStyle(.bordered)
             .accessibilityLabel(controlName)
+            .accessibilityValue(model.buttonTitle)
             .accessibilityIdentifier(controlName)
             if model.recording {
                 Button {

@@ -41,6 +41,7 @@ struct LanguageSelectorView: View {
         .disabled(isEmptyCatalog)
         .help(isEmptyCatalog ? emptyCatalogReason : "")
         .accessibilityLabel(label)
+        .accessibilityValue(displayText)
         .accessibilityIdentifier(label)
         .popover(isPresented: $isOpen, arrowEdge: .bottom) {
             popoverContent

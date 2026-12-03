@@ -10,6 +10,12 @@ enum AccessibilityHostingProbe {
     private static let pollIntervalNanoseconds: UInt64 = 50_000_000
     private static let settleNanoseconds: UInt64 = 300_000_000
 
+    private final class OffscreenStageWindow: NSWindow {
+        override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
+            frameRect
+        }
+    }
+
     static func stringAttribute(of object: NSObject, key: String) -> String? {
         guard object.responds(to: Selector((key))) else {
             return nil
@@ -17,11 +23,81 @@ enum AccessibilityHostingProbe {
         return object.value(forKey: key) as? String
     }
 
+    static func value(of object: NSObject) -> String? {
+        stringAttribute(of: object, key: "accessibilityValue")
+    }
+
+    static func placeholderValue(of object: NSObject) -> String? {
+        stringAttribute(of: object, key: "accessibilityPlaceholderValue")
+    }
+
     static func children(of object: NSObject) -> [Any] {
         guard object.responds(to: Selector(("accessibilityChildren"))) else {
             return []
         }
         return (object.value(forKey: "accessibilityChildren") as? [Any]) ?? []
+    }
+
+    static func collectObjects(from element: Any, into all: inout [NSObject]) {
+        guard let object = element as? NSObject else {
+            return
+        }
+        all.append(object)
+        for child in children(of: object) {
+            collectObjects(from: child, into: &all)
+        }
+    }
+
+    static func objects(of hosting: NSView) -> [NSObject] {
+        var all: [NSObject] = []
+        collectObjects(from: hosting, into: &all)
+        return all
+    }
+
+    static func carriers(in all: [NSObject], identifier: String) -> [NSObject] {
+        all.filter { object in
+            stringAttribute(of: object, key: "accessibilityIdentifier") == identifier
+        }
+    }
+
+    static func textChannels(of object: NSObject) -> [String] {
+        [
+            stringAttribute(of: object, key: "accessibilityLabel"),
+            stringAttribute(of: object, key: "accessibilityTitle"),
+            value(of: object),
+            placeholderValue(of: object),
+        ].compactMap { text in text }
+    }
+
+    static func channelCounts(of object: NSObject) -> [String: Int] {
+        var counts: [String: Int] = [:]
+        for text in textChannels(of: object) {
+            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmed.isEmpty {
+                continue
+            }
+            counts[trimmed, default: 0] += 1
+        }
+        return counts
+    }
+
+    static func subtreeChannelCounts(of carrier: NSObject) -> [String: Int] {
+        var members: [NSObject] = []
+        collectObjects(from: carrier, into: &members)
+        var counts: [String: Int] = [:]
+        for object in members {
+            for (text, count) in channelCounts(of: object) {
+                counts[text, default: 0] += count
+            }
+        }
+        return counts
+    }
+
+    static func press(_ object: NSObject) {
+        let pressSelector = Selector(("accessibilityPerformPress"))
+        if object.responds(to: pressSelector) {
+            object.perform(pressSelector)
+        }
     }
 
     static func collectProbes(
@@ -43,6 +119,8 @@ enum AccessibilityHostingProbe {
                     role: role,
                     subrole: stringAttribute(of: object, key: "accessibilitySubrole"),
                     label: stringAttribute(of: object, key: "accessibilityLabel"),
+                    value: value(of: object),
+                    placeholder: placeholderValue(of: object),
                     depth: depth,
                     ancestors: ancestors,
                     ancestorIdentifiers: ancestorIdentifiers
@@ -80,15 +158,14 @@ enum AccessibilityHostingProbe {
         return probes
     }
 
-    static func hostedProbes<V: View>(
+    static func hostStage<V: View>(
         rootView: V,
         title: String,
-        size: CGSize,
-        readyIdentifiers: [String]
-    ) async -> [AccessibilityProbe] {
+        size: CGSize
+    ) -> NSHostingView<V> {
         let hosting = NSHostingView(rootView: rootView)
         hosting.frame = NSRect(origin: .zero, size: size)
-        let stage = NSWindow(
+        let stage = OffscreenStageWindow(
             contentRect: NSRect(origin: .zero, size: size),
             styleMask: [.titled, .closable, .miniaturizable],
             backing: .buffered,
@@ -99,8 +176,17 @@ enum AccessibilityHostingProbe {
         stage.contentView = hosting
         stage.setFrameTopLeftPoint(NSPoint(x: -30_000, y: 0))
         stage.makeKeyAndOrderFront(nil)
+        print("STAGEWINDOW title=\(title) frame=\(stage.frame)")
         hosting.layoutSubtreeIfNeeded()
         NSApp.accessibilitySetValue(true, forAttribute: enhancedUserInterface)
+        return hosting
+    }
+
+    @discardableResult
+    static func settle<V: View>(
+        of hosting: NSHostingView<V>,
+        readyIdentifiers: [String]
+    ) async -> [AccessibilityProbe] {
         var probes: [AccessibilityProbe] = []
         var previousSignature = ""
         var firstReadyAttempt = -1
@@ -127,14 +213,43 @@ enum AccessibilityHostingProbe {
             previousSignature = signature
             try? await Task.sleep(nanoseconds: pollIntervalNanoseconds)
         }
-        NSApp.accessibilitySetValue(false, forAttribute: enhancedUserInterface)
-        stage.close()
         return probes
+    }
+
+    static func teardownStage(_ hosting: NSView) {
+        NSApp.accessibilitySetValue(false, forAttribute: enhancedUserInterface)
+        hosting.window?.close()
+    }
+
+    static func hostedProbes<V: View>(
+        rootView: V,
+        title: String,
+        size: CGSize,
+        readyIdentifiers: [String]
+    ) async -> [AccessibilityProbe] {
+        let hosting = hostStage(rootView: rootView, title: title, size: size)
+        let probes = await settle(of: hosting, readyIdentifiers: readyIdentifiers)
+        teardownStage(hosting)
+        return probes
+    }
+
+    static func hostedObjects<V: View>(
+        rootView: V,
+        title: String,
+        size: CGSize,
+        readyIdentifiers: [String]
+    ) async -> (NSHostingView<V>, [NSObject]) {
+        let hosting = hostStage(rootView: rootView, title: title, size: size)
+        await settle(of: hosting, readyIdentifiers: readyIdentifiers)
+        return (hosting, objects(of: hosting))
     }
 
     private static func treeSignature(of probes: [AccessibilityProbe]) -> String {
         probes
-            .map { probe in "\(probe.identifier)|\(probe.role ?? "nil")|\(probe.label ?? "nil")" }
+            .map { probe in
+                "\(probe.identifier)|\(probe.role ?? "nil")|\(probe.label ?? "nil")|"
+                    + "\(probe.value ?? "nil")|\(probe.placeholder ?? "nil")"
+            }
             .joined(separator: ";")
     }
 

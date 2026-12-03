@@ -54,6 +54,7 @@ struct HistoryView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(12)
                 .accessibilityLabel("History error")
+                .accessibilityValue(error)
                 .accessibilityIdentifier("History error")
         } else if !viewModel.hasEntries {
             ContentUnavailableView {

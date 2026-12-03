@@ -12,6 +12,7 @@ struct TranslationOutputView: View {
                         .frame(maxWidth: .infinity, alignment: .topLeading)
                         .padding(5)
                         .accessibilityLabel("Translated text")
+                        .accessibilityValue(viewModel.translatedText)
                         .accessibilityIdentifier("Translated text")
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -21,7 +22,6 @@ struct TranslationOutputView: View {
                         .padding(.top, 8)
                         .padding(.leading, 5)
                         .allowsHitTesting(false)
-                        .accessibilityHidden(true)
                 }
                 if viewModel.translationLoading {
                     ProgressView()

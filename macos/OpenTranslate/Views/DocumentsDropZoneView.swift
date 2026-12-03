@@ -19,6 +19,7 @@ struct DocumentsDropZoneView: View {
                     .fontWeight(.medium)
                     .textSelection(.enabled)
                     .accessibilityLabel("Selected document")
+                    .accessibilityValue(fileName)
                     .accessibilityIdentifier("Selected document")
             }
             Spacer(minLength: 8)

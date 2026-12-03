@@ -14,6 +14,8 @@ final class ToolbarControlCheckUnitTests: XCTestCase {
             role: role,
             subrole: nil,
             label: label,
+            value: nil,
+            placeholder: nil,
             depth: depth,
             ancestors: ancestors,
             ancestorIdentifiers: ancestorIdentifiers

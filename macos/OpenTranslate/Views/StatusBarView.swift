@@ -59,6 +59,7 @@ struct StatusBarView: View {
                             .textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .accessibilityLabel("Full error detail")
+                            .accessibilityValue(errorDetail)
                             .accessibilityIdentifier("Full error detail")
                     }
                     .frame(maxHeight: 160)
