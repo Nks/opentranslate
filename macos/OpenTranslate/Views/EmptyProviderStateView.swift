@@ -21,7 +21,7 @@ struct EmptyProviderStateView: View {
             } label: {
                 Label("Open Settings", systemImage: "gearshape")
             }
-            .accessibilityLabel("Open provider settings")
+            .help("Open provider settings")
             .accessibilityIdentifier("Open provider settings")
         }
     }

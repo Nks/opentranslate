@@ -81,6 +81,11 @@ class OpenTranslateUITestCase: XCTestCase {
             mainWindow.waitForExistence(timeout: launchTimeout),
             "launch: the main window never appeared"
         )
+        app.activate()
+        XCTAssertTrue(
+            app.wait(for: .runningForeground, timeout: launchTimeout),
+            "launch: the app never reached the foreground"
+        )
     }
 
     func restartApp() throws {

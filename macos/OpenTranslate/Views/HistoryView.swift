@@ -19,7 +19,7 @@ struct HistoryView: View {
                             }
                         }
                         .foregroundStyle(.red)
-                        .accessibilityLabel("Clear all history")
+                        .help("Clear all history")
                         .accessibilityIdentifier("Clear all history")
                     }
                 }

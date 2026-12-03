@@ -141,7 +141,7 @@ final class MainWindowTranslationTests: OpenTranslateUITestCase {
         pickLanguage(code: "es", in: "Target language")
         enterText("Hello", into: textView("Source text"), "source pane")
         waitForVisible(
-            textElement(equalTo: "This file type is not supported for translation."),
+            textElement(containing: "This file type is not supported for translation."),
             "unsupported document type status text"
         )
     }

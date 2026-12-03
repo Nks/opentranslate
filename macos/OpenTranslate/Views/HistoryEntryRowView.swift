@@ -24,14 +24,14 @@ struct HistoryEntryRowView: View {
                     onReopen(entry)
                 }
                 .buttonStyle(.borderless)
-                .accessibilityLabel("Reopen in editor")
+                .help("Reopen in editor")
                 .accessibilityIdentifier("Reopen in editor")
                 Button("Delete") {
                     onDelete(entry.id)
                 }
                 .buttonStyle(.borderless)
                 .foregroundStyle(.red)
-                .accessibilityLabel("Delete entry")
+                .help("Delete entry")
                 .accessibilityIdentifier("Delete entry")
             }
         }
