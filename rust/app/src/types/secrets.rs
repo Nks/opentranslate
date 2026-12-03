@@ -1,25 +1,14 @@
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
 pub const REDACTED: &str = "<redacted>";
 
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct SecretsSetRequest {
-    #[serde(
-        default,
-        deserialize_with = "crate::types::deserialize_present_value",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub provider_id: Option<Value>,
-    #[serde(
-        default,
-        deserialize_with = "crate::types::deserialize_present_value",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub secret: Option<Value>,
+    pub provider_id: String,
+    pub secret: String,
 }
 
 impl fmt::Debug for SecretsSetRequest {
@@ -43,12 +32,7 @@ pub struct SecretsSetResponse {
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct SecretsTestRequest {
-    #[serde(
-        default,
-        deserialize_with = "crate::types::deserialize_present_value",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub provider_id: Option<Value>,
+    pub provider_id: String,
 }
 
 #[cfg_attr(feature = "ffi", derive(uniffi::Record))]
@@ -61,7 +45,9 @@ pub struct SecretsTestResponse {
 
 #[cfg(test)]
 mod tests {
-    use super::{SecretsSetRequest, SecretsSetResponse, SecretsTestRequest, SecretsTestResponse};
+    use super::{
+        REDACTED, SecretsSetRequest, SecretsSetResponse, SecretsTestRequest, SecretsTestResponse,
+    };
     use crate::types::test_support::assert_round_trips;
 
     #[test]
@@ -78,17 +64,45 @@ mod tests {
     }
 
     #[test]
-    fn secrets_requests_accept_unvalidated_values_ipc_storage_545() {
-        assert_round_trips::<SecretsSetRequest>(r#"{"providerId":42,"secret":{"a":1}}"#);
-        assert_round_trips::<SecretsSetRequest>(r#"{"providerId":null,"secret":true}"#);
-        assert_round_trips::<SecretsSetRequest>("{}");
-        assert_round_trips::<SecretsTestRequest>(r#"{"providerId":[]}"#);
-        assert_round_trips::<SecretsTestRequest>("{}");
-        let parsed: SecretsSetRequest =
-            serde_json::from_str(r#"{"providerId":42,"secret":7}"#).unwrap();
-        assert_eq!(
-            serde_json::to_value(&parsed).unwrap(),
-            serde_json::json!({ "providerId": 42, "secret": 7 })
-        );
+    fn set_requests_reject_everything_that_is_not_two_strings() {
+        for payload in [
+            r#"{"providerId":42,"secret":"s"}"#,
+            r#"{"providerId":"libretranslate","secret":7}"#,
+            r#"{"providerId":null,"secret":true}"#,
+            r#"{"providerId":"libretranslate","secret":{"a":1}}"#,
+            r#"{"providerId":"libretranslate","secret":[1]}"#,
+            r#"{"providerId":"libretranslate"}"#,
+            r#"{"providerId":"libretranslate","secret":null}"#,
+            r#"{"secret":"s"}"#,
+            r"{}",
+        ] {
+            let parse: Result<SecretsSetRequest, _> = serde_json::from_str(payload);
+            assert!(parse.is_err(), "case: {payload}");
+        }
+    }
+
+    #[test]
+    fn test_requests_reject_everything_that_is_not_one_string() {
+        for payload in [
+            r#"{"providerId":42}"#,
+            r#"{"providerId":[]}"#,
+            r#"{"providerId":null}"#,
+            r"{}",
+        ] {
+            let parse: Result<SecretsTestRequest, _> = serde_json::from_str(payload);
+            assert!(parse.is_err(), "case: {payload}");
+        }
+    }
+
+    #[test]
+    fn the_set_request_debug_never_shows_the_secret() {
+        let request = SecretsSetRequest {
+            provider_id: "libretranslate".to_owned(),
+            secret: "sup3r-secret-material".to_owned(),
+        };
+        let text = format!("{request:?}");
+        assert!(!text.contains("sup3r-secret-material"), "leaked: {text}");
+        assert!(text.contains(REDACTED));
+        assert!(text.contains("libretranslate"));
     }
 }

@@ -179,8 +179,8 @@ mod reset_display_smoke {
             return Err(());
         }
         let secret = SecretsSetRequest {
-            provider_id: Some(json!("libretranslate")),
-            secret: Some(json!("smoke-probe-key")),
+            provider_id: "libretranslate".to_owned(),
+            secret: "smoke-probe-key".to_owned(),
         };
         if core.secrets_set(&secret).is_err() {
             log.check(false, "smoke could not seed a key");
@@ -199,7 +199,7 @@ mod reset_display_smoke {
         );
         let kept = core
             .secrets_test(&SecretsTestRequest {
-                provider_id: Some(json!("libretranslate")),
+                provider_id: "libretranslate".to_owned(),
             })
             .is_ok_and(|response| response.present);
         log.check(kept, "the stored key survived the reset");

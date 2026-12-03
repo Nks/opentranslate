@@ -25,6 +25,8 @@ pub(crate) fn poisoned(what: &str) -> CoreError {
 #[cfg(test)]
 mod metadata_cases;
 #[cfg(test)]
+mod metadata_write_cases;
+#[cfg(test)]
 mod service_cases;
 #[cfg(test)]
 mod vault_cases;

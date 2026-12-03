@@ -11,9 +11,10 @@ const TOKEN_OK: &str = r#"{"access_token":"fake-token","expires_in":3600,"token_
 #[tokio::test]
 async fn a_google_vault_key_is_read_once_under_the_api_key_field_and_reaches_the_query() {
     let harness = google_core(vec![]).await;
-    let store: SecretsSetRequest =
-        serde_json::from_value(json!({ "providerId": "google", "secret": "vault+key" }))
-            .expect("set request");
+    let store = SecretsSetRequest {
+        provider_id: "google".to_owned(),
+        secret: "vault+key".to_owned(),
+    };
     harness.core.secrets_set(&store).expect("store secret");
     harness.push(ScriptedResponse::status(200).json(LANGUAGES_OK));
     let response = harness.switch_google().await;

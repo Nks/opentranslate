@@ -1,21 +1,30 @@
 use std::collections::HashMap;
+use std::fmt;
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard};
-
-use serde_json::{Map, Value};
 
 use crate::Clock;
 use crate::error::CoreError;
 use crate::secrets::backend::SecretBackend;
-use crate::secrets::metadata::MetadataFile;
+use crate::secrets::metadata::{MetadataEntry, MetadataFile};
 use crate::secrets::poisoned;
 use crate::secrets::store::{SecretRead, SecretReadObserver, SecretStore};
+use crate::types::secrets::REDACTED;
 
 #[derive(Clone)]
 struct EphemeralEntry {
-    #[allow(dead_code)]
     secret: String,
     last_updated: String,
+}
+
+impl fmt::Debug for EphemeralEntry {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("EphemeralEntry")
+            .field("secret", &REDACTED)
+            .field("last_updated", &self.last_updated)
+            .finish()
+    }
 }
 
 pub(crate) struct Vault {
@@ -88,8 +97,8 @@ impl SecretStore for Vault {
             return Ok(());
         }
         self.backend.store(provider_id, secret)?;
-        let document = self.metadata.load()?;
-        let entries = document.write_property(provider_id, metadata_entry(&last_updated))?;
+        let mut entries = self.metadata.load()?;
+        entries.insert(provider_id.to_owned(), metadata_entry(&last_updated));
         self.metadata.persist(&entries)
     }
 
@@ -103,8 +112,8 @@ impl SecretStore for Vault {
         }
         let last_updated = {
             let _load = self.write_gate()?;
-            let document = self.metadata.load()?;
-            entry_last_updated(document.read_property(provider_id)?)
+            let entries = self.metadata.load()?;
+            entry_last_updated(entries.get(provider_id))
         };
         if !self.backend.contains(provider_id)? {
             return Ok((false, None));
@@ -119,11 +128,9 @@ impl SecretStore for Vault {
             return Ok(());
         }
         self.backend.remove(provider_id)?;
-        let document = self.metadata.load()?;
-        if let Some(entries) = document.remove_property(provider_id)? {
-            self.metadata.persist(&entries)?;
-        }
-        Ok(())
+        let mut entries = self.metadata.load()?;
+        entries.remove(provider_id);
+        self.metadata.persist(&entries)
     }
 }
 
@@ -138,33 +145,26 @@ impl SecretRead for Vault {
         }
         {
             let _load = self.write_gate()?;
-            let document = self.metadata.load()?;
-            document.read_property(provider_id)?;
+            self.metadata.load()?;
         }
         self.backend.fetch(provider_id)
     }
 }
 
-fn metadata_entry(last_updated: &str) -> Value {
-    let mut entry = Map::new();
-    entry.insert(
-        "lastUpdated".to_owned(),
-        Value::String(last_updated.to_owned()),
-    );
-    Value::Object(entry)
+fn metadata_entry(last_updated: &str) -> MetadataEntry {
+    MetadataEntry {
+        cipher: None,
+        last_updated: Some(last_updated.to_owned()),
+    }
 }
 
-fn entry_last_updated(entry: Option<&Value>) -> Option<String> {
-    entry
-        .and_then(Value::as_object)
-        .and_then(|fields| fields.get("lastUpdated"))
-        .and_then(Value::as_str)
-        .map(str::to_owned)
+fn entry_last_updated(entry: Option<&MetadataEntry>) -> Option<String> {
+    entry.and_then(|fields| fields.last_updated.clone())
 }
 
 #[cfg(test)]
 mod tests {
-    use super::Vault;
+    use super::{EphemeralEntry, Vault};
     use crate::Clock;
     use crate::secrets::backend::InMemoryBackend;
     use crate::secrets::store::{SecretRead, SecretStore};
@@ -255,6 +255,18 @@ mod tests {
             "{}"
         );
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn ephemeral_entry_debug_never_shows_the_secret() {
+        let entry = EphemeralEntry {
+            secret: "plain-secret-material".to_owned(),
+            last_updated: "2023-11-14T22:13:20.000Z".to_owned(),
+        };
+        let text = format!("{entry:?}");
+        assert!(!text.contains("plain-secret-material"), "leaked: {text}");
+        assert!(text.contains("<redacted>"));
+        assert!(text.contains("2023-11-14T22:13:20.000Z"));
     }
 
     #[test]

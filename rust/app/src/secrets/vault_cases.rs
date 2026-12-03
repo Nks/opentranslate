@@ -51,11 +51,28 @@ fn document_of(dir: &Path) -> String {
     std::fs::read_to_string(dir.join("secrets.json")).unwrap()
 }
 
-fn assert_type_error(error: &CoreError, message: &str, case: &str) {
+fn quarantined(dir: &Path) -> PathBuf {
+    dir.join("secrets.json.corrupted-2023-11-14T22-13-20-000Z")
+}
+
+fn assert_cause_failure(error: &CoreError, base: &str, case: &str) {
     assert_eq!(error.category_id(), "unknown", "case: {case}");
-    assert_eq!(error.error_name(), "TypeError", "case: {case}");
-    assert_eq!(error.parts().message, message, "case: {case}");
-    assert_eq!(error.parts().app_text, "", "case: {case}");
+    assert_eq!(error.error_name(), "Error", "case: {case}");
+    assert_eq!(
+        error.parts().app_text,
+        error.parts().message,
+        "case: {case}"
+    );
+    assert_eq!(error.parts().detail, None, "case: {case}");
+    assert!(
+        error
+            .parts()
+            .app_text
+            .strip_prefix(&format!("{base}: "))
+            .is_some_and(|cause| !cause.is_empty()),
+        "case: {case}, text: {}",
+        error.parts().app_text
+    );
 }
 
 struct RefusingBackend;
@@ -145,64 +162,48 @@ fn presence_check_answers_from_attributes_without_reading_or_notifying() {
 }
 
 #[test]
-fn set_throws_on_every_non_object_document_and_writes_nothing() {
+fn set_quarantines_a_non_object_root_and_stores_normally() {
     let dir = scratch("set-shapes");
-    for (text, message) in [
-        ("null", "Cannot set properties of null (setting 'google')"),
-        ("5", "Cannot create property 'google' on number '5'"),
-        ("\"hi\"", "Cannot create property 'google' on string 'hi'"),
-        ("[1,2]", "Cannot create property 'google' on array '1,2'"),
-    ] {
+    for text in ["null", "5", "\"hi\"", "[1,2]"] {
         write_document(&dir, text);
         let vault = vault_over(&dir);
-        let error = vault.set("google", "s").unwrap_err();
-        assert_type_error(&error, message, text);
-        assert_eq!(document_of(&dir), text, "case: {text}");
-        assert!(!dir.join("secrets.json.tmp").exists(), "case: {text}");
+        vault.set("google", "s").unwrap();
+        assert_eq!(
+            std::fs::read_to_string(quarantined(&dir)).unwrap(),
+            text,
+            "case: {text}"
+        );
+        assert_eq!(
+            document_of(&dir),
+            "{\n  \"google\": {\n    \"lastUpdated\": \"2023-11-14T22:13:20.000Z\"\n  }\n}",
+            "case: {text}"
+        );
+        std::fs::remove_file(quarantined(&dir)).unwrap();
+        std::fs::remove_file(dir.join("secrets.json")).unwrap();
     }
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
-fn test_and_read_throw_on_the_null_document_and_write_nothing() {
-    let dir = scratch("null-read");
+fn a_damaged_root_reports_the_key_missing_on_test_and_read() {
+    let dir = scratch("damaged-read");
     write_document(&dir, "null");
     let vault = vault_over(&dir);
-    let message = "Cannot read properties of null (reading 'google')";
-    assert_type_error(&vault.test("google").unwrap_err(), message, "test");
-    assert_type_error(&vault.read_secret("google").unwrap_err(), message, "read");
-    assert_eq!(document_of(&dir), "null");
-    assert!(!dir.join("secrets.json.tmp").exists());
+    assert_eq!(vault.test("google").unwrap(), (false, None));
+    assert_eq!(vault.read_secret("google").unwrap(), None);
+    assert!(!dir.join("secrets.json").exists());
+    assert_eq!(std::fs::read_to_string(quarantined(&dir)).unwrap(), "null");
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
-fn test_read_and_delete_pass_over_number_string_and_array_documents() {
-    let dir = scratch("pass-through-shapes");
-    for text in ["5", "\"hi\"", "[1,2]"] {
-        write_document(&dir, text);
-        let vault = vault_over(&dir);
-        assert_eq!(vault.test("google").unwrap(), (false, None), "case: {text}");
-        assert_eq!(vault.read_secret("google").unwrap(), None, "case: {text}");
-        vault.delete("google").unwrap();
-        assert_eq!(document_of(&dir), text, "case: {text}");
-        assert!(!dir.join("secrets.json.tmp").exists(), "case: {text}");
-    }
-    std::fs::remove_dir_all(&dir).unwrap();
-}
-
-#[test]
-fn delete_throws_on_the_null_document_like_javascript_delete() {
-    let dir = scratch("null-delete");
-    write_document(&dir, "null");
+fn delete_quarantines_a_damaged_root_and_writes_an_empty_document() {
+    let dir = scratch("damaged-delete");
+    write_document(&dir, "[1,2]");
     let vault = vault_over(&dir);
-    let error = vault.delete("google").unwrap_err();
-    assert_type_error(
-        &error,
-        "Cannot convert undefined or null to object",
-        "delete",
-    );
-    assert_eq!(document_of(&dir), "null");
+    vault.delete("google").unwrap();
+    assert_eq!(std::fs::read_to_string(quarantined(&dir)).unwrap(), "[1,2]");
+    assert_eq!(document_of(&dir), "{}");
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -251,14 +252,12 @@ fn foreign_blob_entry_reads_no_plaintext_and_keeps_the_file() {
 fn read_observer_reports_provider_ids_only_and_fires_before_a_failing_read() {
     let dir = scratch("observer");
     let reads = Arc::new(Mutex::new(Vec::new()));
-    write_document(&dir, "null");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::create_dir_all(dir.join("secrets.json")).unwrap();
     let vault = watching_vault(&dir, &reads);
-    assert_type_error(
-        &vault.read_secret("google").unwrap_err(),
-        "Cannot read properties of null (reading 'google')",
-        "failing read",
-    );
-    std::fs::write(dir.join("secrets.json"), "{}").unwrap();
+    let error = vault.read_secret("google").unwrap_err();
+    assert_cause_failure(&error, "The secrets file could not be read", "failing read");
+    std::fs::remove_dir(dir.join("secrets.json")).unwrap();
     vault.set("libretranslate", "topsecret").unwrap();
     assert_eq!(
         vault.read_secret("libretranslate").unwrap().as_deref(),

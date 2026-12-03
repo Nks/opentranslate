@@ -263,8 +263,8 @@ impl From<FfiHistoryToggleRequest> for HistoryToggleRequest {
 impl From<FfiSecretsSetRequest> for SecretsSetRequest {
     fn from(request: FfiSecretsSetRequest) -> Self {
         Self {
-            provider_id: Some(Value::String(request.provider_id)),
-            secret: Some(Value::String(request.secret)),
+            provider_id: request.provider_id,
+            secret: request.secret,
         }
     }
 }
@@ -272,7 +272,7 @@ impl From<FfiSecretsSetRequest> for SecretsSetRequest {
 impl From<FfiSecretsTestRequest> for SecretsTestRequest {
     fn from(request: FfiSecretsTestRequest) -> Self {
         Self {
-            provider_id: Some(Value::String(request.provider_id)),
+            provider_id: request.provider_id,
         }
     }
 }

@@ -245,12 +245,17 @@ pub fn remove(core: &Core, id: Value) {
 }
 
 pub fn store_secret(core: &Core, provider_id: &str, secret: &str) -> SecretsSetResponse {
-    let input: SecretsSetRequest = request(json!({ "providerId": provider_id, "secret": secret }));
+    let input = SecretsSetRequest {
+        provider_id: provider_id.to_owned(),
+        secret: secret.to_owned(),
+    };
     core.secrets_set(&input).unwrap()
 }
 
 pub fn lookup_secret(core: &Core, provider_id: &str) -> SecretsTestResponse {
-    let input: SecretsTestRequest = request(json!({ "providerId": provider_id }));
+    let input = SecretsTestRequest {
+        provider_id: provider_id.to_owned(),
+    };
     core.secrets_test(&input).unwrap()
 }
 

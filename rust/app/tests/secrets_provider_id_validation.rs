@@ -4,7 +4,6 @@ use opentranslate_core::CoreError;
 use secrets_harness::{
     START_ISO, name_and_category, persisted_harness, read_log, set_input, test_input,
 };
-use serde_json::json;
 
 fn assert_rejection(error: &CoreError, text: &str, case: &str) {
     let (name, category) = name_and_category(error);
@@ -24,9 +23,7 @@ fn unknown_and_empty_ids_reject_on_both_channels_and_create_nothing() {
         let h = persisted_harness();
         let set_error = h
             .service
-            .secrets_set(&set_input(
-                json!({"providerId":provider_id,"secret":"hunter2"}),
-            ))
+            .secrets_set(&set_input(provider_id, "hunter2"))
             .unwrap_err();
         assert_rejection(
             &set_error,
@@ -35,7 +32,7 @@ fn unknown_and_empty_ids_reject_on_both_channels_and_create_nothing() {
         );
         let test_error = h
             .service
-            .secrets_test(&test_input(json!({"providerId":provider_id})))
+            .secrets_test(&test_input(provider_id))
             .unwrap_err();
         assert_rejection(
             &test_error,
@@ -52,26 +49,24 @@ fn unknown_and_empty_ids_reject_on_both_channels_and_create_nothing() {
 fn rejected_ids_never_read_or_rewrite_the_metadata_file() {
     let h = persisted_harness();
     h.service
-        .secrets_set(&set_input(
-            json!({"providerId":"libretranslate","secret":"s"}),
-        ))
+        .secrets_set(&set_input("libretranslate", "s"))
         .unwrap();
     let stored = h.dir.file_bytes();
     for provider_id in ["bogus", ""] {
         let expected = format!("Unknown provider: {provider_id}");
         let set_error = h
             .service
-            .secrets_set(&set_input(json!({"providerId":provider_id,"secret":"x"})))
+            .secrets_set(&set_input(provider_id, "x"))
             .unwrap_err();
         assert_eq!(set_error.parts().app_text, expected, "case: set");
         let delete_error = h
             .service
-            .secrets_set(&set_input(json!({"providerId":provider_id,"secret":""})))
+            .secrets_set(&set_input(provider_id, ""))
             .unwrap_err();
         assert_eq!(delete_error.parts().app_text, expected, "case: delete");
         let test_error = h
             .service
-            .secrets_test(&test_input(json!({"providerId":provider_id})))
+            .secrets_test(&test_input(provider_id))
             .unwrap_err();
         assert_eq!(test_error.parts().app_text, expected, "case: test");
         assert_eq!(h.dir.file_bytes(), stored, "provider_id: {provider_id:?}");
@@ -84,15 +79,9 @@ fn rejected_ids_never_read_or_rewrite_the_metadata_file() {
 fn a_rejected_call_does_not_quarantine_a_corrupt_metadata_file() {
     let h = persisted_harness();
     h.dir.write_file("{x");
-    let test_error = h
-        .service
-        .secrets_test(&test_input(json!({"providerId":"bogus"})))
-        .unwrap_err();
+    let test_error = h.service.secrets_test(&test_input("bogus")).unwrap_err();
     assert_rejection(&test_error, "Unknown provider: bogus", "test");
-    let set_error = h
-        .service
-        .secrets_set(&set_input(json!({"providerId":"bogus","secret":"x"})))
-        .unwrap_err();
+    let set_error = h.service.secrets_set(&set_input("bogus", "x")).unwrap_err();
     assert_rejection(&set_error, "Unknown provider: bogus", "set");
     assert_eq!(h.dir.file_bytes(), "{x");
     assert_eq!(h.dir.entries(), 1);
@@ -103,14 +92,12 @@ fn a_registry_id_still_serves_both_channels() {
     let h = persisted_harness();
     let stored = h
         .service
-        .secrets_set(&set_input(
-            json!({"providerId":"libretranslate","secret":"hunter2"}),
-        ))
+        .secrets_set(&set_input("libretranslate", "hunter2"))
         .unwrap();
     assert_eq!((stored.stored, stored.ephemeral), (true, false));
     let presence = h
         .service
-        .secrets_test(&test_input(json!({"providerId":"libretranslate"})))
+        .secrets_test(&test_input("libretranslate"))
         .unwrap();
     assert!(presence.present);
     assert_eq!(presence.last_updated.as_deref(), Some(START_ISO));

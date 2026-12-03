@@ -215,7 +215,7 @@ mod reset_edits_smoke {
         log.check(back_to_defaults, "settings did not return to defaults");
         let kept = core
             .secrets_test(&SecretsTestRequest {
-                provider_id: Some(json!("libretranslate")),
+                provider_id: "libretranslate".to_owned(),
             })
             .is_ok_and(|response| response.present);
         log.check(kept, "the typed api key did not survive the reset");

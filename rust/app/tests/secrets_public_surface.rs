@@ -31,17 +31,13 @@ impl SecretStore for PublicVaultStub {
 fn service_over_public_stub_answers_without_the_secret() {
     let service = SecretsService::new(Arc::new(PublicVaultStub));
     let stored = service
-        .secrets_set(&set_input(
-            json!({"providerId":"libretranslate","secret":"topsecret"}),
-        ))
+        .secrets_set(&set_input("libretranslate", "topsecret"))
         .unwrap();
     assert_eq!(
         serde_json::to_value(&stored).unwrap(),
         json!({"stored": true, "ephemeral": false})
     );
-    let presence = service
-        .secrets_test(&test_input(json!({"providerId":"libretranslate"})))
-        .unwrap();
+    let presence = service.secrets_test(&test_input("libretranslate")).unwrap();
     assert_eq!(
         serde_json::to_value(&presence).unwrap(),
         json!({"present": true, "lastUpdated": "2023-11-14T22:13:20.000Z"})
@@ -61,13 +57,9 @@ fn public_surface_constructs_serves_and_never_reads_plaintext() {
     let vault = Arc::new(SecretsVault::in_memory(dir.path(), clock, Some(observer)));
     let service = SecretsService::new(vault.clone());
     service
-        .secrets_set(&set_input(
-            json!({"providerId":"libretranslate","secret":"topsecret"}),
-        ))
+        .secrets_set(&set_input("libretranslate", "topsecret"))
         .unwrap();
-    let presence = service
-        .secrets_test(&test_input(json!({"providerId":"libretranslate"})))
-        .unwrap();
+    let presence = service.secrets_test(&test_input("libretranslate")).unwrap();
     assert!(presence.present);
     vault.delete("libretranslate").unwrap();
     assert_eq!(read_log(&reads), Vec::<String>::new());
@@ -83,14 +75,10 @@ fn ephemeral_public_vault_stores_without_disk_and_without_reads() {
     let vault = Arc::new(SecretsVault::ephemeral(dir.path(), clock, None));
     let service = SecretsService::new(vault);
     let stored = service
-        .secrets_set(&set_input(
-            json!({"providerId":"libretranslate","secret":"topsecret"}),
-        ))
+        .secrets_set(&set_input("libretranslate", "topsecret"))
         .unwrap();
     assert!(stored.ephemeral);
-    let presence = service
-        .secrets_test(&test_input(json!({"providerId":"libretranslate"})))
-        .unwrap();
+    let presence = service.secrets_test(&test_input("libretranslate")).unwrap();
     assert!(presence.present);
     assert_eq!(dir.entries(), 0);
 }

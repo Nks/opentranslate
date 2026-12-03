@@ -127,8 +127,8 @@ impl SettingsPort for CorePort {
         let core = Arc::clone(&self.core);
         let bridge = Rc::clone(&self.bridge);
         let request = SecretsSetRequest {
-            provider_id: Some(json!(provider_id)),
-            secret: Some(json!(secret)),
+            provider_id,
+            secret,
         };
         queue.submit(move |queue| {
             bridge.submit(async move { core.secrets_set(&request) }, move |outcome| {
@@ -140,9 +140,7 @@ impl SettingsPort for CorePort {
 
     fn secrets_test(&self, provider_id: String, done: SecretTestDone) {
         let core = Arc::clone(&self.core);
-        let request = SecretsTestRequest {
-            provider_id: Some(json!(provider_id)),
-        };
+        let request = SecretsTestRequest { provider_id };
         self.bridge
             .submit(async move { core.secrets_test(&request) }, done);
     }

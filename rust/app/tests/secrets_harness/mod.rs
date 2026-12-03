@@ -8,7 +8,6 @@ use std::sync::{Arc, Mutex};
 use opentranslate_core::history::iso_utc;
 use opentranslate_core::types::secrets::{SecretsSetRequest, SecretsTestRequest};
 use opentranslate_core::{Clock, CoreError, SecretReadObserver, SecretsService, SecretsVault};
-use serde_json::Value;
 
 pub const START_MS: i64 = 1_700_000_000_000;
 pub const START_ISO: &str = "2023-11-14T22:13:20.000Z";
@@ -115,12 +114,17 @@ pub fn read_log(reads: &Arc<Mutex<Vec<String>>>) -> Vec<String> {
     reads.lock().unwrap().clone()
 }
 
-pub fn set_input(payload: Value) -> SecretsSetRequest {
-    serde_json::from_value(payload).unwrap()
+pub fn set_input(provider_id: &str, secret: &str) -> SecretsSetRequest {
+    SecretsSetRequest {
+        provider_id: provider_id.to_owned(),
+        secret: secret.to_owned(),
+    }
 }
 
-pub fn test_input(payload: Value) -> SecretsTestRequest {
-    serde_json::from_value(payload).unwrap()
+pub fn test_input(provider_id: &str) -> SecretsTestRequest {
+    SecretsTestRequest {
+        provider_id: provider_id.to_owned(),
+    }
 }
 
 pub fn name_and_category(error: &CoreError) -> (String, &'static str) {
