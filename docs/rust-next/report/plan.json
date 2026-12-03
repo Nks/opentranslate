@@ -1018,6 +1018,17 @@
       "mr": "https://github.com/Nks/opentranslate/commit/4e725342350c3ee744f36959d42595cccc14a60b"
     },
     {
+      "id": "S14",
+      "ticket": "RN-25",
+      "title": "Layer 3: macOS runner fixes after the first full main-group run (window on screen, open pickers, visible titles, tooltips)",
+      "status": "progress",
+      "branch": "rn/macscen2",
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
       "id": "S3",
       "ticket": "RN-29",
       "title": "Layer 3: Linux AT-SPI scenario runner",
