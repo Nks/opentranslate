@@ -151,6 +151,7 @@
     "NR3",
     "NC7",
     "NR4b",
+    "NR4a",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -1292,6 +1293,13 @@
       "mr": "https://github.com/Nks/opentranslate/commit/af17cd85fe6a3a12eaf6b1ac12a3e5fa63ac8fa4"
     },
     {
+      "id": "NMAC10",
+      "ticket": "RN-28",
+      "title": "macOS: UI test failures of the first CI run",
+      "status": "progress",
+      "branch": "rn/nmac10"
+    },
+    {
       "id": "NME2",
       "ticket": "RN-28",
       "title": "macOS: plain XCUITest suite, settings and documents windows",
@@ -1345,7 +1353,8 @@
       "ticket": "RN-28",
       "title": "Docs: AGENTS.md, CLAUDE.md, README for the native stack; old ledgers go",
       "status": "progress",
-      "branch": "rn/nr4a"
+      "branch": "rn/nr4a",
+      "mr": "https://github.com/Nks/opentranslate/commit/9d1b5503dc092c4b41ebef77f9c01734086cc276"
     },
     {
       "id": "NR4b",
