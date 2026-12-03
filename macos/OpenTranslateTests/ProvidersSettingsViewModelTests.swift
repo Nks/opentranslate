@@ -77,27 +77,6 @@ final class ProvidersSettingsViewModelTests: XCTestCase {
         XCTAssertEqual(core.settingsPatches.count, 2)
     }
 
-    func testProviderSaveNeverCarriesTheStoredApiKey() async {
-        let descriptor = makeGoogleLikeDescriptor()
-        let authMode = descriptor.settingsFields[1]
-        let (core, bridge) = makeProvidersSetup(
-            descriptors: [descriptor],
-            providers: makeProvidersFile(
-                google: makeGoogleSettings(
-                    enabled: true,
-                    authMode: .serviceAccount,
-                    apiKey: "test-only-key"
-                )
-            )
-        )
-        await bridge.loadIfNeeded()
-        let viewModel = ProvidersSettingsViewModel(bridge: bridge)
-        await viewModel.changeEnum(providerId: "google", field: authMode, value: "api-key")
-        let values = core.settingsPatches.first?.providers["google"]?.values
-        XCTAssertNotNil(values?["authMode"])
-        XCTAssertNil(values?["apiKey"])
-    }
-
     func testInactiveProviderChangeDoesNotSwitch() async {
         let descriptor = makeDescriptor(
             id: "libretranslate",

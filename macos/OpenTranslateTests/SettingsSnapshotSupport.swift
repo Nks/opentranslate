@@ -17,7 +17,6 @@ func makeGoogleSettings(
     authMode: GoogleAuthMode = .serviceAccount,
     projectId: String = "",
     credentialsJsonPath: String = "",
-    apiKey: String? = nil,
     edition: GoogleEdition = .basic,
     location: String? = nil,
     requestTimeoutMs: UInt32 = 30_000
@@ -27,7 +26,6 @@ func makeGoogleSettings(
         authMode: authMode,
         projectId: projectId,
         credentialsJsonPath: credentialsJsonPath,
-        apiKey: apiKey,
         edition: edition,
         location: location,
         requestTimeoutMs: requestTimeoutMs
@@ -37,14 +35,12 @@ func makeGoogleSettings(
 func makeLibreSettings(
     enabled: Bool = false,
     endpoint: String = "",
-    apiKey: String? = nil,
     requestTimeoutMs: UInt32 = 30_000,
     allowSelfSignedTls: Bool = false
 ) -> LibreSettings {
     LibreSettings(
         enabled: enabled,
         endpoint: endpoint,
-        apiKey: apiKey,
         requestTimeoutMs: requestTimeoutMs,
         allowSelfSignedTls: allowSelfSignedTls
     )
