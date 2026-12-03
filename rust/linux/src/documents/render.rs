@@ -2,15 +2,11 @@ use gtk::Label;
 use gtk::prelude::*;
 use libadwaita::prelude::*;
 
-use crate::a11y::set_named_button_text;
-use crate::copy;
 use crate::documents::copy as docs_copy;
-use crate::documents::state::{
-    DocumentsState, category_label, target_label, translate_button_label,
-};
+use crate::documents::state::{DocumentsState, category_label, target_label};
 use crate::documents::widgets::DocumentsWidgets;
 use crate::model::state::UiState;
-use crate::render::{PickerHeader, render_picker_header, show_button_pair};
+use crate::render::{PickerHeader, render_picker_header};
 
 pub fn render_all(w: &DocumentsWidgets, session: &UiState, docs: &DocumentsState) {
     render_picker_header(
@@ -91,32 +87,22 @@ fn render_format_badges(w: &DocumentsWidgets, formats: &[String]) {
 
 fn render_drop_zone(w: &DocumentsWidgets, docs: &DocumentsState) {
     let disabled = !docs.supported() || docs.translating;
-    w.drop_zone.choose.set_sensitive(!disabled);
     let has_file = docs.selection.is_some();
-    if has_file {
-        w.drop_zone.row.set_title(&docs.file_name());
-        w.drop_zone.row.set_subtitle(&docs.file_folder());
-    } else {
-        w.drop_zone.row.set_title(if disabled {
+    for choose in [&w.drop_zone.hint_choose, &w.drop_zone.choose] {
+        choose.set_sensitive(!disabled);
+    }
+    w.drop_zone.hint_row.set_visible(!has_file);
+    if !has_file {
+        w.drop_zone.hint_row.set_title(if disabled {
             docs_copy::DROP_DISABLED_HINT
         } else {
             docs_copy::DROP_HINT
         });
-        w.drop_zone.row.set_subtitle("");
     }
-    w.drop_zone.name_source.set_label(if has_file {
-        docs_copy::SELECTED_DOCUMENT_ACCESSIBLE
-    } else {
-        ""
-    });
-    set_named_button_text(
-        &w.drop_zone.choose,
-        if has_file {
-            docs_copy::CHOOSE_ANOTHER_LABEL
-        } else {
-            docs_copy::CHOOSE_LABEL
-        },
-    );
+    w.drop_zone.row.set_visible(has_file);
+    if has_file {
+        w.drop_zone.row.set_subtitle(&docs.file_name());
+    }
 }
 
 fn render_action(
@@ -125,7 +111,15 @@ fn render_action(
     target_code: Option<&str>,
     target_label: Option<&str>,
 ) {
-    set_named_button_text(&w.action.button, &translate_button_label(target_label));
+    if let Some(label) = target_label {
+        w.action
+            .target_label
+            .set_label(&docs_copy::target_suffix(label));
+        w.action.target_label.set_visible(true);
+    } else {
+        w.action.target_label.set_label("");
+        w.action.target_label.set_visible(false);
+    }
     w.action
         .button
         .set_sensitive(docs.can_translate(target_code));
@@ -154,11 +148,7 @@ fn render_result(w: &DocumentsWidgets, docs: &DocumentsState) {
     if let Some(path) = &docs.output_path {
         w.result.row.set_subtitle(path);
     }
-    if docs.copied_path {
-        show_button_pair(&w.result.copy, &w.result.copied, has_result);
-    } else {
-        show_button_pair(&w.result.copied, &w.result.copy, has_result);
-    }
+    w.result.copy.set_visible(has_result);
 }
 
 fn render_error(w: &DocumentsWidgets, docs: &DocumentsState) {
@@ -169,22 +159,9 @@ fn render_error(w: &DocumentsWidgets, docs: &DocumentsState) {
     w.error.root.set_visible(true);
     w.error.short_label.set_label(&error.short);
     w.error
-        .category_label
+        .category_value
         .set_label(&category_label(&error.category));
-    let (hidden, shown) = if docs.details_open {
-        (&w.error.toggle_show, &w.error.toggle_hide)
-    } else {
-        (&w.error.toggle_hide, &w.error.toggle_show)
-    };
-    show_button_pair(hidden, shown, true);
-    w.error.detail_panel.set_visible(docs.details_open);
-    w.error.detail_label.set_label(&error.detail);
-    set_named_button_text(
-        &w.error.copy_detail,
-        if docs.copied_detail {
-            copy::COPIED_LABEL
-        } else {
-            copy::COPY_LABEL
-        },
-    );
+    w.error.details.set_visible(true);
+    w.error.details.set_expanded(docs.details_open);
+    w.error.detail_value.set_label(&error.detail);
 }

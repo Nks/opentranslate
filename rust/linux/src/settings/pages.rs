@@ -3,9 +3,7 @@ use gtk::{Align, Label, MessageType};
 use libadwaita::prelude::*;
 use libadwaita::{ActionRow, PreferencesGroup, PreferencesPage};
 
-use crate::a11y::{
-    named_action_row, named_button, named_message_dialog, named_spin_button, named_switch,
-};
+use crate::a11y::{described_text_button, named_message_dialog, named_spin_button, named_switch};
 use crate::settings::about::about_lines;
 use crate::settings::copy;
 use crate::settings::recorder::RecorderModel;
@@ -29,29 +27,32 @@ pub fn build_shortcuts_page(recorder: &RecorderModel) -> ShortcutsControls {
     page.add(&notes_group);
 
     let fields_group = PreferencesGroup::new();
-    let recorder_row = named_action_row(copy::RECORDER_ROW_LABEL, copy::RECORDER_ROW_LABEL);
+    let recorder_row = ActionRow::builder().title(copy::RECORDER_ROW_LABEL).build();
     recorder_row.set_subtitle(copy::RECORDER_HELP);
-    let recorder_button = named_button(&recorder.button_text(), copy::RECORDER_ROW_LABEL);
+    let recorder_button = described_text_button(&recorder.button_text(), copy::RECORDER_ROW_LABEL);
     recorder_button.add_css_class("flat");
     recorder_button.set_valign(Align::Center);
+    recorder_button.set_focusable(false);
     let side_box = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     side_box.set_valign(Align::Center);
-    let cancel_button = named_button(
-        copy::CANCEL_RECORDING_LABEL,
-        copy::CANCEL_RECORDING_ACCESSIBLE,
-    );
+    let cancel_button = gtk::Button::builder()
+        .label(copy::CANCEL_RECORDING_LABEL)
+        .build();
     cancel_button.add_css_class("flat");
     cancel_button.set_visible(false);
-    let clear_button = named_button(copy::CLEAR_LABEL, copy::CLEAR_ACCESSIBLE);
+    let clear_button = gtk::Button::builder().label(copy::CLEAR_LABEL).build();
     clear_button.add_css_class("flat");
     clear_button.set_visible(false);
     side_box.append(&cancel_button);
     side_box.append(&clear_button);
     recorder_row.add_suffix(&recorder_button);
     recorder_row.add_suffix(&side_box);
+    recorder_row.set_activatable(true);
+    let recorder_for_activate = recorder_button.clone();
+    recorder_row.connect_activate(move |_| recorder_for_activate.emit_clicked());
     fields_group.add(&recorder_row);
 
-    let enable_row = named_action_row(copy::ENABLE_LABEL, copy::ENABLE_LABEL);
+    let enable_row = ActionRow::builder().title(copy::ENABLE_LABEL).build();
     let enabled_switch = named_switch(copy::ENABLE_LABEL);
     enabled_switch.set_valign(Align::Center);
     enable_row.add_suffix(&enabled_switch);
@@ -106,7 +107,9 @@ pub fn build_advanced_page() -> AdvancedControls {
     let reset_group = PreferencesGroup::new();
     reset_group.set_title(copy::RESET_GROUP);
     reset_group.set_description(Some(copy::RESET_HELPER));
-    let reset_button = named_button(copy::RESET_BUTTON_LABEL, copy::RESET_BUTTON_ACCESSIBLE);
+    let reset_button = gtk::Button::builder()
+        .label(copy::RESET_BUTTON_LABEL)
+        .build();
     reset_button.add_css_class("flat");
     reset_button.set_halign(Align::Start);
     reset_group.add(&reset_button);
@@ -152,9 +155,13 @@ pub fn build_reset_dialog(
     dialog.set_message_type(MessageType::Question);
     dialog.set_text(Some(copy::RESET_DIALOG_TITLE));
     dialog.set_secondary_text(Some(copy::RESET_DIALOG_BODY));
-    let cancel = named_button(copy::RESET_CANCEL_LABEL, copy::RESET_CANCEL_ACCESSIBLE);
+    let cancel = gtk::Button::builder()
+        .label(copy::RESET_CANCEL_LABEL)
+        .build();
     dialog.add_action_widget(&cancel, gtk::ResponseType::Cancel);
-    let confirm = named_button(copy::RESET_CONFIRM_LABEL, copy::RESET_CONFIRM_ACCESSIBLE);
+    let confirm = gtk::Button::builder()
+        .label(copy::RESET_CONFIRM_LABEL)
+        .build();
     confirm.add_css_class("destructive-action");
     dialog.add_action_widget(&confirm, gtk::ResponseType::Ok);
     (dialog, cancel)

@@ -25,8 +25,6 @@ pub struct DocumentsState {
     pub translating: bool,
     pub error: Option<FormattedError>,
     pub details_open: bool,
-    pub copied_path: bool,
-    pub copied_detail: bool,
 }
 
 impl DocumentsState {
@@ -41,8 +39,6 @@ impl DocumentsState {
             translating: false,
             error: None,
             details_open: false,
-            copied_path: false,
-            copied_detail: false,
         }
     }
 
@@ -81,15 +77,6 @@ impl DocumentsState {
         self.selection
             .as_ref()
             .map_or_else(String::new, |picked| picked.file_name.clone())
-    }
-
-    #[must_use]
-    pub fn file_folder(&self) -> String {
-        self.selection.as_ref().map_or_else(String::new, |picked| {
-            std::path::Path::new(&picked.file_path)
-                .parent()
-                .map_or_else(String::new, |folder| folder.to_string_lossy().into_owned())
-        })
     }
 
     #[must_use]
@@ -133,14 +120,6 @@ impl DocumentsState {
         self.selection = None;
         self.output_path = None;
         self.error = None;
-    }
-}
-
-#[must_use]
-pub fn translate_button_label(target_label: Option<&str>) -> String {
-    match target_label {
-        Some(label) => copy::translate_to(label),
-        None => copy::TRANSLATE_LABEL.to_owned(),
     }
 }
 

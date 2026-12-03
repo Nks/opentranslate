@@ -52,6 +52,12 @@ pub(super) fn wire_documents(window: &Rc<DocumentsWindow>) {
     window
         .widgets
         .drop_zone
+        .hint_choose
+        .connect_clicked(move |_| pressed(&this, |this| this.open_file_picker()));
+    let this = Rc::downgrade(window);
+    window
+        .widgets
+        .drop_zone
         .choose
         .connect_clicked(move |_| pressed(&this, |this| this.open_file_picker()));
     let this = Rc::downgrade(window);
@@ -73,12 +79,6 @@ pub(super) fn wire_documents(window: &Rc<DocumentsWindow>) {
         .result
         .copy
         .connect_clicked(move |_| pressed(&this, DocumentsWindow::copy_path));
-    let this = Rc::downgrade(window);
-    window
-        .widgets
-        .result
-        .copied
-        .connect_clicked(move |_| pressed(&this, DocumentsWindow::copy_path));
 
     let this = Rc::downgrade(window);
     window
@@ -90,14 +90,11 @@ pub(super) fn wire_documents(window: &Rc<DocumentsWindow>) {
     window
         .widgets
         .error
-        .toggle_show
-        .connect_clicked(move |_| pressed(&this, DocumentsWindow::toggle_details));
-    let this = Rc::downgrade(window);
-    window
-        .widgets
-        .error
-        .toggle_hide
-        .connect_clicked(move |_| pressed(&this, DocumentsWindow::toggle_details));
+        .details
+        .connect_expanded_notify(move |details| {
+            let open = details.is_expanded();
+            pressed(&this, move |this| this.set_details_open(open));
+        });
     let this = Rc::downgrade(window);
     window
         .widgets

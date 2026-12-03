@@ -4,7 +4,7 @@ use gtk::prelude::*;
 use gtk::{Align, Box, Label, ListBoxRow, Orientation};
 use opentranslate_core::types::history::HistoryEntry;
 
-use crate::a11y::named_button;
+use crate::a11y::text_button;
 use crate::history::build::HistoryWidgets;
 use crate::history::copy;
 use crate::history::state::{EntryRowSnapshot, HistoryContent};
@@ -84,14 +84,14 @@ fn build_row(snapshot: &EntryRowSnapshot, handlers: &HistoryHandlers) -> ListBox
     texts.append(&source);
     texts.append(&translated);
 
-    let open = named_button(copy::OPEN_LABEL, copy::OPEN_ACCESSIBLE);
+    let open = text_button(copy::OPEN_LABEL);
     open.add_css_class("flat");
     open.set_valign(Align::Center);
     let entry_for_open = snapshot.entry.clone();
     let reopen = Rc::clone(&handlers.reopen);
     open.connect_clicked(move |_| reopen(entry_for_open.clone()));
 
-    let delete = named_button(copy::DELETE_LABEL, copy::DELETE_ACCESSIBLE);
+    let delete = text_button(copy::DELETE_LABEL);
     delete.add_css_class("flat");
     delete.set_valign(Align::Center);
     let id_for_delete = snapshot.entry.id.clone();

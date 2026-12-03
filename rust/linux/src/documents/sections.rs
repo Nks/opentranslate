@@ -3,9 +3,8 @@ use gtk::{Align, Box, Image, Label, Orientation, Spinner};
 use libadwaita::prelude::*;
 
 use crate::a11y::{
-    named_action_row, named_action_row_with_helper, named_box, named_button,
-    named_button_with_expanded, named_icon_button, named_label_with_source,
-    named_preferences_group, named_status_preferences_group, role_only_box,
+    named_group_box, named_icon_button, named_status_region, named_text_button, role_only_box,
+    text_button,
 };
 use crate::copy;
 use crate::documents::copy as docs_copy;
@@ -18,7 +17,7 @@ const ICON_CLOSE: &str = "window-close-symbolic";
 
 #[must_use]
 pub fn build_capability() -> CapabilityWidgets {
-    let (container, group) = named_status_preferences_group(docs_copy::CAPABILITY_ACCESSIBLE);
+    let (container, group) = named_status_region(docs_copy::CAPABILITY_ACCESSIBLE);
 
     let checking_row = Box::new(Orientation::Horizontal, 8);
     checking_row.set_margin_start(6);
@@ -29,7 +28,7 @@ pub fn build_capability() -> CapabilityWidgets {
     checking_row.append(&spinner);
     checking_row.append(&checking_label);
 
-    let formats_box = named_box(docs_copy::SUPPORTED_FORMATS_ACCESSIBLE);
+    let formats_box = named_group_box(docs_copy::SUPPORTED_FORMATS_ACCESSIBLE);
     formats_box.set_spacing(6);
     formats_box.set_margin_start(6);
     formats_box.set_margin_bottom(6);
@@ -58,19 +57,28 @@ pub fn build_capability() -> CapabilityWidgets {
 
 #[must_use]
 pub fn build_drop_zone() -> DropZoneWidgets {
-    let group = named_preferences_group(docs_copy::DROP_ZONE_ACCESSIBLE);
-    let (row, name_source) =
-        named_action_row_with_helper("", docs_copy::SELECTED_DOCUMENT_ACCESSIBLE);
-    let choose = named_button(docs_copy::CHOOSE_LABEL, docs_copy::CHOOSE_ACCESSIBLE);
+    let group = libadwaita::PreferencesGroup::new();
+    let hint_row = libadwaita::ActionRow::new();
+    let hint_choose = text_button(docs_copy::CHOOSE_LABEL);
+    hint_choose.add_css_class("flat");
+    hint_choose.set_valign(Align::Center);
+    hint_row.add_suffix(&hint_choose);
+    let row = libadwaita::ActionRow::builder()
+        .title(docs_copy::SELECTED_DOCUMENT_TITLE)
+        .build();
+    row.set_visible(false);
+    let choose = text_button(docs_copy::CHOOSE_LABEL);
     choose.add_css_class("flat");
     choose.set_valign(Align::Center);
     row.add_suffix(&choose);
+    group.add(&hint_row);
     group.add(&row);
     DropZoneWidgets {
         group,
+        hint_row,
+        hint_choose,
         row,
         choose,
-        name_source,
     }
 }
 
@@ -80,15 +88,23 @@ pub fn build_action() -> ActionWidgets {
     container.set_halign(Align::Center);
     container.set_margin_bottom(8);
 
-    let button = named_button(docs_copy::TRANSLATE_LABEL, docs_copy::TRANSLATE_ACCESSIBLE);
+    let button = text_button(docs_copy::TRANSLATE_LABEL);
     button.add_css_class("suggested-action");
     button.add_css_class("pill");
+
+    let button_row = Box::new(Orientation::Horizontal, 8);
+    button_row.set_halign(Align::Center);
+    let target_label = Label::new(None);
+    target_label.add_css_class("dim-label");
+    target_label.set_valign(Align::Center);
+    target_label.set_visible(false);
+    button_row.append(&button);
+    button_row.append(&target_label);
 
     let status_row = Box::new(Orientation::Horizontal, 8);
     status_row.set_halign(Align::Center);
     let spinner = Spinner::new();
-    let (status_label, status_label_source) =
-        named_label_with_source(docs_copy::TRANSLATING_PROGRESS_ACCESSIBLE);
+    let status_label = Label::new(None);
     status_row.append(&spinner);
     status_row.append(&status_label);
 
@@ -96,54 +112,118 @@ pub fn build_action() -> ActionWidgets {
     reason_label.add_css_class("dim-label");
     reason_label.set_halign(Align::Center);
 
-    container.append(&button);
+    container.append(&button_row);
     container.append(&status_row);
     container.append(&reason_label);
     ActionWidgets {
         container,
         button,
+        target_label,
         spinner,
         status_label,
-        status_label_source,
         reason_label,
     }
 }
 
 #[must_use]
 pub fn build_result() -> ResultWidgets {
-    let group = named_preferences_group(docs_copy::RESULT_ACCESSIBLE);
-    let row = named_action_row(docs_copy::RESULT_TITLE, docs_copy::RESULT_ACCESSIBLE);
+    let group = libadwaita::PreferencesGroup::new();
+    let row = libadwaita::ActionRow::builder()
+        .title(docs_copy::RESULT_TITLE)
+        .build();
 
-    let reveal = named_button(
-        docs_copy::SHOW_IN_FOLDER_LABEL,
-        docs_copy::SHOW_IN_FOLDER_ACCESSIBLE,
-    );
+    let reveal = gtk::Button::builder()
+        .label(docs_copy::SHOW_IN_FOLDER_LABEL)
+        .build();
     reveal.add_css_class("flat");
     reveal.set_valign(Align::Center);
-    let copy_button = named_button(docs_copy::COPY_PATH_LABEL, docs_copy::COPY_PATH_ACCESSIBLE);
+    let copy_button = text_button(docs_copy::COPY_PATH_LABEL);
     copy_button.add_css_class("flat");
     copy_button.set_valign(Align::Center);
-    let copied_button = named_button(copy::COPIED_LABEL, docs_copy::COPY_PATH_ACCESSIBLE);
-    copied_button.add_css_class("flat");
-    copied_button.set_valign(Align::Center);
-    copied_button.set_visible(false);
+    copy_button.set_visible(false);
 
     row.add_suffix(&reveal);
     row.add_suffix(&copy_button);
-    row.add_suffix(&copied_button);
     group.add(&row);
     ResultWidgets {
         group,
         row,
         reveal,
         copy: copy_button,
-        copied: copied_button,
     }
+}
+
+#[derive(Clone, Copy)]
+enum ErrorValueStyle {
+    Plain,
+    SelectableMonospace,
+}
+
+fn value_markup(style: ErrorValueStyle) -> &'static str {
+    match style {
+        ErrorValueStyle::Plain => "",
+        ErrorValueStyle::SelectableMonospace => {
+            "<property name=\"selectable\">true</property><style><class name=\"monospace\"/></style>"
+        }
+    }
+}
+
+fn captioned_row(caption_text: &str, style: ErrorValueStyle) -> (gtk::ListBox, Label) {
+    let document = format!(
+        "<interface><object class=\"GtkListBox\" id=\"list\"><property name=\"selection-mode\">none</property><style><class name=\"boxed-list\"/></style><child><object class=\"GtkListBoxRow\" id=\"row\"><accessibility><relation name=\"labelled-by\">caption</relation></accessibility><child><object class=\"GtkBox\"><property name=\"orientation\">vertical</property><property name=\"spacing\">2</property><property name=\"margin-start\">12</property><property name=\"margin-end\">12</property><property name=\"margin-top\">6</property><property name=\"margin-bottom\">6</property><child><object class=\"GtkLabel\" id=\"caption\"><property name=\"label\">{caption}</property><property name=\"xalign\">0</property><property name=\"halign\">start</property><style><class name=\"dim-label\"/></style></object></child><child><object class=\"GtkLabel\" id=\"value\"><property name=\"xalign\">0</property><property name=\"halign\">start</property><property name=\"wrap\">true</property>{value}<accessibility><relation name=\"labelled-by\">caption</relation></accessibility></object></child></object></child></object></child></object></interface>",
+        caption = glib::markup_escape_text(caption_text),
+        value = value_markup(style),
+    );
+    let builder = gtk::Builder::new();
+    let built: Option<(gtk::ListBox, Label)> =
+        builder.add_from_string(&document).ok().and_then(|()| {
+            let list = builder.object::<gtk::ListBox>("list")?;
+            let value = builder.object::<Label>("value")?;
+            Some((list, value))
+        });
+    if let Some(list_value) = built {
+        return list_value;
+    }
+    glib::g_warning!(
+        "opentranslate",
+        "captioned row markup failed for {caption_text}"
+    );
+    captioned_row_fallback(caption_text, style)
+}
+
+fn captioned_row_fallback(caption_text: &str, style: ErrorValueStyle) -> (gtk::ListBox, Label) {
+    let list = gtk::ListBox::builder()
+        .selection_mode(gtk::SelectionMode::None)
+        .build();
+    list.add_css_class("boxed-list");
+    let row = gtk::ListBoxRow::new();
+    let body = Box::new(Orientation::Vertical, 2);
+    body.set_margin_start(12);
+    body.set_margin_end(12);
+    body.set_margin_top(6);
+    body.set_margin_bottom(6);
+    let caption = Label::new(Some(caption_text));
+    caption.add_css_class("dim-label");
+    caption.set_xalign(0.0);
+    caption.set_halign(Align::Start);
+    let value = Label::new(None);
+    value.set_xalign(0.0);
+    value.set_halign(Align::Start);
+    value.set_wrap(true);
+    if matches!(style, ErrorValueStyle::SelectableMonospace) {
+        value.set_selectable(true);
+        value.add_css_class("monospace");
+    }
+    body.append(&caption);
+    body.append(&value);
+    row.set_child(Some(&body));
+    list.append(&row);
+    (list, value)
 }
 
 #[must_use]
 pub fn build_error() -> ErrorWidgets {
-    let root = role_only_box("alert");
+    let root = role_only_box(gtk::AccessibleRole::Alert);
     root.set_orientation(Orientation::Vertical);
     root.set_spacing(6);
     root.add_css_class("frame");
@@ -160,62 +240,39 @@ pub fn build_error() -> ErrorWidgets {
     short_label.set_hexpand(true);
     short_label.set_halign(Align::Start);
     short_label.set_xalign(0.0);
-    let (category_label, category_label_source) =
-        named_label_with_source(docs_copy::ERROR_CATEGORY_ACCESSIBLE);
-    category_label.add_css_class("caption");
-    category_label.add_css_class("dim-label");
-    category_label.set_valign(Align::Center);
-    let dismiss = named_icon_button(ICON_CLOSE, copy::DISMISS_ACCESSIBLE);
+    let (category_list, category_value) =
+        captioned_row(docs_copy::ERROR_CATEGORY_LABEL, ErrorValueStyle::Plain);
+    category_list.set_valign(Align::Center);
+    let dismiss = named_icon_button(ICON_CLOSE, copy::DISMISS_LABEL);
     dismiss.add_css_class("flat");
     row.append(&warning);
     row.append(&short_label);
-    row.append(&category_label);
+    row.append(&category_list);
     row.append(&dismiss);
 
-    let toggles = Box::new(Orientation::Horizontal, 8);
-    let toggle_show = named_button_with_expanded(
-        copy::SHOW_DETAILS_LABEL,
-        copy::SHOW_DETAILS_ACCESSIBLE,
-        false,
-    );
-    toggle_show.add_css_class("flat");
-    let toggle_hide = named_button_with_expanded(
-        copy::HIDE_DETAILS_LABEL,
-        copy::HIDE_DETAILS_ACCESSIBLE,
-        true,
-    );
-    toggle_hide.add_css_class("flat");
-    toggle_hide.set_visible(false);
-    toggles.append(&toggle_show);
-    toggles.append(&toggle_hide);
+    let details = gtk::Expander::builder().label(copy::DETAILS_LABEL).build();
+    details.set_visible(false);
 
     let detail_panel = Box::new(Orientation::Vertical, 8);
-    let (detail_label, detail_label_source) =
-        named_label_with_source(copy::FULL_ERROR_DETAIL_LABEL);
-    detail_label.set_wrap(true);
-    detail_label.set_selectable(true);
-    detail_label.set_xalign(0.0);
-    detail_label.add_css_class("monospace");
-    detail_label.add_css_class("caption");
-    let copy_detail = named_button(copy::COPY_LABEL, docs_copy::COPY_DETAILS_ACCESSIBLE);
+    let (detail_list, detail_value) = captioned_row(
+        docs_copy::FULL_ERROR_DETAIL_LABEL,
+        ErrorValueStyle::SelectableMonospace,
+    );
+    let copy_detail = named_text_button(copy::COPY_LABEL, docs_copy::COPY_DETAILS_ACCESSIBLE);
     copy_detail.set_halign(Align::End);
-    detail_panel.append(&detail_label);
+    detail_panel.append(&detail_list);
     detail_panel.append(&copy_detail);
+    details.set_child(Some(&detail_panel));
 
     root.append(&row);
-    root.append(&toggles);
-    root.append(&detail_panel);
+    root.append(&details);
     ErrorWidgets {
         root,
         short_label,
-        category_label,
-        category_label_source,
+        category_value,
         dismiss,
-        toggle_show,
-        toggle_hide,
-        detail_panel,
-        detail_label,
-        detail_label_source,
+        details,
+        detail_value,
         copy_detail,
     }
 }

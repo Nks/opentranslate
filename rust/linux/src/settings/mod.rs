@@ -31,17 +31,11 @@ mod smoke;
 #[cfg(test)]
 pub(crate) mod smoke_endpoint;
 #[cfg(test)]
-mod smoke_field_visibility;
-#[cfg(test)]
-mod smoke_names;
-#[cfg(test)]
 mod smoke_recorder_press;
 #[cfg(test)]
 mod smoke_reset_edits;
 #[cfg(test)]
 mod smoke_return_rows;
-#[cfg(test)]
-mod smoke_rows;
 #[cfg(test)]
 mod smoke_translate_rows;
 #[cfg(test)]

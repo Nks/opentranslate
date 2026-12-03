@@ -14,22 +14,85 @@ fn linux_binding() -> Binding {
 #[test]
 fn error_flow_buttons_resolve_to_the_accessible_names_the_app_sets() {
     let binding = linux_binding();
-    let accessible_names: [&str; 6] = [
-        "Open provider settings",
-        "Dismiss error",
-        "Retry translation",
-        "Show error details",
-        "Hide error details",
-        "Copy error detail",
+    let resolved_names: [(&str, &str); 6] = [
+        ("Open provider settings", "Open Settings"),
+        ("Dismiss error", "Dismiss"),
+        ("Retry translation", "Retry"),
+        ("Show error details", "Details"),
+        ("Hide error details", "Details"),
+        ("Copy error detail", "Copy error detail"),
     ];
-    for name in accessible_names {
+    for (scenario_name, app_name) in resolved_names {
         let resolved = binding.resolve_target(&StepTarget {
             role: "button".to_owned(),
-            name: name.to_owned(),
+            name: scenario_name.to_owned(),
         });
-        assert_eq!(resolved.role, "button", "role for {name}");
-        assert_eq!(resolved.name, name, "binding for {name}");
+        assert_eq!(resolved.role, "button", "role for {scenario_name}");
+        assert_eq!(resolved.name, app_name, "binding for {scenario_name}");
     }
+}
+
+#[test]
+fn the_provider_test_buttons_resolve_to_their_visible_labels_with_the_provider_named() {
+    let binding = linux_binding();
+    let resolved_names: [(&str, &str); 2] = [
+        (
+            "Test LibreTranslate connection",
+            "Test Connection, LibreTranslate",
+        ),
+        (
+            "Test Google Cloud Translation connection",
+            "Test Connection, Google Cloud Translation",
+        ),
+    ];
+    for (scenario_name, app_name) in resolved_names {
+        let resolved = binding.resolve_target(&StepTarget {
+            role: "button".to_owned(),
+            name: scenario_name.to_owned(),
+        });
+        assert_eq!(resolved.role, "button", "role for {scenario_name}");
+        assert_eq!(resolved.name, app_name, "binding for {scenario_name}");
+        assert!(
+            app_name.starts_with("Test Connection"),
+            "the visible text leads the name for {scenario_name}"
+        );
+    }
+}
+
+#[test]
+fn the_reset_dialog_resolves_to_its_own_title() {
+    let binding = linux_binding();
+    let resolved = binding.resolve_target(&StepTarget {
+        role: "dialog".to_owned(),
+        name: "Reset all local data?".to_owned(),
+    });
+    assert_eq!(resolved.role, "dialog");
+    assert_eq!(resolved.name, "Reset settings?");
+}
+
+#[test]
+fn the_documents_error_texts_resolve_to_their_list_rows_named_by_their_captions() {
+    let binding = linux_binding();
+    let category = binding.resolve_target(&StepTarget {
+        role: "text".to_owned(),
+        name: "Error category".to_owned(),
+    });
+    assert_eq!(category.role, "list item");
+    assert_eq!(category.name, "Error category");
+    let detail = binding.resolve_target(&StepTarget {
+        role: "text".to_owned(),
+        name: "Full error detail".to_owned(),
+    });
+    assert_eq!(detail.role, "list item");
+    assert_eq!(detail.name, "Full error detail");
+    assert_eq!(binding.resolve_text("Show details"), "Details");
+    assert_eq!(binding.resolve_text("Hide details"), "Details");
+    assert_eq!(binding.resolve_text("Choose another file"), "Choose file");
+    assert_eq!(binding.resolve_text("Translate to Russian"), "Translate");
+    assert_eq!(
+        binding.resolve_text("(not set \u{2014} click to record)"),
+        "Click to record"
+    );
 }
 
 #[test]
@@ -39,35 +102,33 @@ fn history_and_settings_row_targets_resolve_to_the_accessible_names_the_app_sets
         role: "button".to_owned(),
         name: "Reopen in editor".to_owned(),
     });
-    assert_eq!(resolved_open.name, "Reopen in editor");
+    assert_eq!(resolved_open.name, "Open");
     let resolved_delete = binding.resolve_target(&StepTarget {
         role: "button".to_owned(),
         name: "Delete entry".to_owned(),
     });
-    assert_eq!(resolved_delete.name, "Delete entry");
+    assert_eq!(resolved_delete.name, "Delete");
     let resolved_recorder = binding.resolve_target(&StepTarget {
         role: "button".to_owned(),
         name: "Quick translate shortcut".to_owned(),
     });
-    assert_eq!(resolved_recorder.name, "Quick translate shortcut");
+    assert_eq!(resolved_recorder.role, "button");
+    assert_eq!(
+        resolved_recorder.name, "Ctrl+C+C",
+        "the recorder button answers to its visible shortcut text"
+    );
     let resolved_retention = binding.resolve_target(&StepTarget {
         role: "combobox".to_owned(),
         name: "History retention mode".to_owned(),
     });
     assert_eq!(resolved_retention.role, "combo box");
-    assert_eq!(resolved_retention.name, "History retention mode");
+    assert_eq!(resolved_retention.name, "History retention");
 }
 
 #[test]
 fn documents_targets_resolve_to_the_accessible_names_the_app_sets() {
     let binding = linux_binding();
-    for name in [
-        "Choose file",
-        "Translate document",
-        "Show in folder",
-        "Copy output path",
-        "Copy error details",
-    ] {
+    for name in ["Choose file", "Show in folder", "Copy error details"] {
         let resolved = binding.resolve_target(&StepTarget {
             role: "button".to_owned(),
             name: name.to_owned(),
@@ -75,6 +136,18 @@ fn documents_targets_resolve_to_the_accessible_names_the_app_sets() {
         assert_eq!(resolved.role, "button", "role for {name}");
         assert_eq!(resolved.name, name, "binding for {name}");
     }
+    let resolved_translate = binding.resolve_target(&StepTarget {
+        role: "button".to_owned(),
+        name: "Translate document".to_owned(),
+    });
+    assert_eq!(resolved_translate.role, "button");
+    assert_eq!(resolved_translate.name, "Translate");
+    let resolved_copy = binding.resolve_target(&StepTarget {
+        role: "button".to_owned(),
+        name: "Copy output path".to_owned(),
+    });
+    assert_eq!(resolved_copy.role, "button");
+    assert_eq!(resolved_copy.name, "Copy path");
     let resolved_nav = binding.resolve_target(&StepTarget {
         role: "link".to_owned(),
         name: "Documents".to_owned(),
@@ -124,7 +197,7 @@ fn documents_group_records_no_differences_so_findings_fail() {
             let index = u64::try_from(step).unwrap_or(u64::MAX);
             assert!(
                 binding.difference_for(&scenario.id, index).is_none(),
-                "{} step {index}: the missing capability status and the always-shown selected document rows must fail as app findings",
+                "{} step {index}: every documents check must run as written so app findings fail",
                 scenario.id
             );
         }

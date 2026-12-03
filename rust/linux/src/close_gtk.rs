@@ -7,7 +7,7 @@ use gtk::prelude::*;
 use opentranslate_core::Core;
 use opentranslate_core::types::settings::{AppSettingsPatch, CloseBehavior, SettingsPatch};
 
-use crate::a11y;
+use crate::a11y::named_message_dialog;
 use crate::bridge::AsyncBridge;
 use crate::controller::TranslatorApp;
 use crate::copy;
@@ -72,18 +72,20 @@ impl GtkCloseActions {
     }
 
     fn show_dialog(&self, on_choice: ChoiceCallback) {
-        let dialog = a11y::named_message_dialog(copy::CLOSE_TITLE);
+        let dialog = named_message_dialog(copy::CLOSE_TITLE);
         dialog.set_transient_for(Some(&self.main.widgets.window));
         dialog.set_modal(true);
         dialog.set_text(Some(copy::CLOSE_TITLE));
         dialog.set_secondary_text(Some(copy::CLOSE_BODY));
-        let remember = a11y::named_check_button(copy::CLOSE_REMEMBER, copy::CLOSE_REMEMBER);
+        let remember = gtk::CheckButton::builder()
+            .label(copy::CLOSE_REMEMBER)
+            .build();
         if let Ok(area) = dialog.message_area().downcast::<gtk::Box>() {
             area.append(&remember);
         }
-        let hide = a11y::named_button(copy::CLOSE_HIDE_LABEL, copy::CLOSE_HIDE_ACCESSIBLE);
+        let hide = gtk::Button::builder().label(copy::CLOSE_HIDE_LABEL).build();
         dialog.add_action_widget(&hide, gtk::ResponseType::Accept);
-        let quit = a11y::named_button(copy::CLOSE_QUIT_LABEL, copy::CLOSE_QUIT_ACCESSIBLE);
+        let quit = gtk::Button::builder().label(copy::CLOSE_QUIT_LABEL).build();
         dialog.add_action_widget(&quit, gtk::ResponseType::Yes);
         *self.pending.borrow_mut() = PendingClose {
             dialog: Some(dialog.clone()),

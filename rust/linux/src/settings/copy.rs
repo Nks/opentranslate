@@ -22,7 +22,6 @@ pub const DEBOUNCE_ACCESSIBLE: &str = "Debounce milliseconds";
 pub const HISTORY_LABEL: &str = "Translation history";
 
 pub const RETENTION_LABEL: &str = "History retention";
-pub const RETENTION_ACCESSIBLE: &str = "History retention mode";
 pub const RETENTION_FOREVER: &str = "Keep forever";
 pub const RETENTION_30_DAYS: &str = "Last 30 days";
 pub const RETENTION_100_ENTRIES: &str = "Last 100 entries";
@@ -42,9 +41,7 @@ pub const RECORDER_HELP: &str = "Click the field, then press the key combination
 pub const RECORDER_UNSET: &str = "Click to record";
 pub const RECORDER_RECORDING: &str = "Press shortcut\u{2026} (Esc to cancel)";
 pub const CANCEL_RECORDING_LABEL: &str = "Cancel";
-pub const CANCEL_RECORDING_ACCESSIBLE: &str = "Cancel recording";
 pub const CLEAR_LABEL: &str = "Clear";
-pub const CLEAR_ACCESSIBLE: &str = "Clear shortcut";
 pub const ENABLE_LABEL: &str = "Enable quick translate";
 pub const RECORDER_MISSING_MODIFIER: &str =
     "Shortcut must include at least one modifier (Win, Ctrl, Alt, or Shift).";
@@ -71,15 +68,12 @@ pub const TIMEOUT_LABEL: &str = "Request timeout (ms)";
 pub const TIMEOUT_ACCESSIBLE: &str = "Request timeout";
 pub const RESET_GROUP: &str = "Reset";
 pub const RESET_BUTTON_LABEL: &str = "Reset Settings\u{2026}";
-pub const RESET_BUTTON_ACCESSIBLE: &str = "Reset all local data";
 pub const RESET_HELPER: &str =
     "Erases saved settings. Translation history and keys in the keyring are kept.";
 pub const RESET_DIALOG_TITLE: &str = "Reset settings?";
 pub const RESET_DIALOG_BODY: &str = "This erases the settings saved on this computer, including cached languages and the last-used provider. Translation history and keys in the keyring are not affected.";
 pub const RESET_CANCEL_LABEL: &str = "Cancel";
-pub const RESET_CANCEL_ACCESSIBLE: &str = "Cancel reset";
 pub const RESET_CONFIRM_LABEL: &str = "Reset Settings";
-pub const RESET_CONFIRM_ACCESSIBLE: &str = "Confirm reset local data";
 pub const RESET_SUCCESS_TOAST: &str =
     "Settings cleared. History and keyring keys were not affected.";
 
@@ -100,8 +94,8 @@ pub const SAVE_ERROR_PREFIX: &str = "Error: ";
 pub const SAVED: &str = "Saved";
 
 #[must_use]
-pub fn test_connection_name(display_name: &str) -> String {
-    format!("Test {display_name} connection")
+pub fn test_connection_label(display_name: &str) -> String {
+    format!("{TEST_LABEL}, {display_name}")
 }
 
 #[must_use]

@@ -3,7 +3,7 @@ use gtk::{Button, TextView};
 
 use crate::a11y::set_named_button_text;
 use crate::copy;
-use crate::model::controls::{self, CopyButton, DetailsToggle};
+use crate::model::controls::{self, CopyButton};
 use crate::model::flow::character_count;
 use crate::model::language_rows::{AUTO_PAYLOAD, PickRow, language_rows};
 use crate::model::state::UiState;
@@ -195,16 +195,12 @@ fn render_status(w: &TranslatorWidgets, state: &UiState) {
         .error
         .set_label(state.status_error.as_deref().unwrap_or(""));
     w.status.error.set_visible(has_error);
-    let show_toggle = controls::details_toggle_shown(state);
-    let (hidden, shown) = match controls::details_toggle_active(state) {
-        DetailsToggle::Show => (&w.status.toggle_hide, &w.status.toggle_show),
-        DetailsToggle::Hide => (&w.status.toggle_show, &w.status.toggle_hide),
-    };
-    show_button_pair(hidden, shown, show_toggle);
+    w.status
+        .details
+        .set_visible(controls::details_toggle_shown(state));
+    w.status.details.set_expanded(state.details_open);
     w.status.retry.set_visible(has_error);
     w.status.ready.set_visible(!busy && !has_error);
-    let panel_visible = show_toggle && state.details_open;
-    w.status.detail_panel.set_visible(panel_visible);
     w.status
         .detail
         .set_label(state.status_detail.as_deref().unwrap_or(""));

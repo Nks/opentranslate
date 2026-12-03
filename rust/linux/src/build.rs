@@ -3,7 +3,7 @@ use gtk::{
     Align, Box, Image, Label, Overlay, PolicyType, ScrolledWindow, Spinner, TextView, WrapMode,
 };
 
-use crate::a11y::{named_button, named_icon_button, named_text_view};
+use crate::a11y::{named_icon_button, named_text_view};
 use crate::copy;
 use crate::picker::Picker;
 use crate::status_bar::build_status_bar;
@@ -216,7 +216,9 @@ fn build_output() -> BuiltPane<OutputWidgets> {
 }
 
 fn build_empty_provider() -> EmptyProviderWidgets {
-    let open_settings = named_button(copy::OPEN_SETTINGS_LABEL, copy::OPEN_SETTINGS_ACCESSIBLE);
+    let open_settings = gtk::Button::builder()
+        .label(copy::OPEN_SETTINGS_LABEL)
+        .build();
     open_settings.add_css_class("suggested-action");
     let container = libadwaita::StatusPage::builder()
         .icon_name(ICON_EMPTY)
@@ -247,7 +249,7 @@ pub(crate) fn build_banner() -> BannerWidgets {
     text.set_xalign(0.0);
     text.add_css_class("error");
     text.add_css_class("monospace");
-    let dismiss = named_button(copy::DISMISS_LABEL, copy::DISMISS_ACCESSIBLE);
+    let dismiss = gtk::Button::builder().label(copy::DISMISS_LABEL).build();
     dismiss.add_css_class("flat");
     container.append(&warning);
     container.append(&text);

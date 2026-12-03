@@ -157,13 +157,10 @@ impl TranslatorApp {
         let app = Rc::clone(self);
         self.widgets
             .status
-            .toggle_show
-            .connect_clicked(move |_| app.toggle_details());
-        let app = Rc::clone(self);
-        self.widgets
-            .status
-            .toggle_hide
-            .connect_clicked(move |_| app.toggle_details());
+            .details
+            .connect_expanded_notify(move |details| {
+                app.set_details_open(details.is_expanded());
+            });
         let app = Rc::clone(self);
         self.widgets
             .status

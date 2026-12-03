@@ -4,7 +4,6 @@ use gtk::prelude::*;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
 use super::machine::ChordNotice;
-use crate::a11y;
 use crate::controller::TranslatorApp;
 use crate::copy;
 
@@ -31,14 +30,14 @@ pub(crate) fn attach_chord_notice(
 }
 
 fn show_chord_notice(parent: &gtk::ApplicationWindow, notice: &ChordNotice) {
-    let dialog = a11y::named_message_dialog(notice.title);
+    let dialog = gtk::MessageDialog::builder().build();
     dialog.set_title(Some(notice.title));
     dialog.set_message_type(gtk::MessageType::Warning);
     dialog.set_transient_for(Some(parent));
     dialog.set_modal(true);
     dialog.set_text(Some(notice.title));
     dialog.set_secondary_text(Some(&format!("{}\n\n{}", notice.message, notice.detail)));
-    let ok = a11y::named_button(copy::DIALOG_OK_LABEL, copy::DIALOG_OK_LABEL);
+    let ok = gtk::Button::builder().label(copy::DIALOG_OK_LABEL).build();
     dialog.add_action_widget(&ok, gtk::ResponseType::Accept);
     dialog.connect_response(move |dialog, _response| {
         dialog.destroy();

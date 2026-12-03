@@ -1,10 +1,6 @@
 mod a11y;
 mod actions;
 mod app;
-#[cfg(test)]
-mod atspi_reader;
-#[cfg(test)]
-mod atspi_visible;
 mod bridge;
 mod build;
 #[cfg(test)]

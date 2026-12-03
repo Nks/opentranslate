@@ -136,11 +136,11 @@ impl TranslatorApp {
         self.render();
     }
 
-    pub fn toggle_details(self: &Rc<Self>) {
-        {
-            let mut state = self.state.borrow_mut();
-            state.details_open = !state.details_open;
+    pub fn set_details_open(self: &Rc<Self>, open: bool) {
+        if self.state.borrow().details_open == open {
+            return;
         }
+        self.state.borrow_mut().details_open = open;
         self.render();
     }
 

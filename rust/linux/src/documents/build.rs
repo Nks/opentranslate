@@ -2,7 +2,6 @@ use gtk::prelude::*;
 use gtk::{Box, Label, Orientation};
 use libadwaita::{Clamp, HeaderBar, StatusPage, ToastOverlay};
 
-use crate::a11y::named_button;
 use crate::build::build_banner;
 use crate::copy;
 use crate::documents::copy as docs_copy;
@@ -43,7 +42,9 @@ pub fn build_documents_window(application: &libadwaita::Application) -> Document
     clamp.set_vexpand(true);
     clamp.set_child(Some(&workspace));
 
-    let open_settings = named_button(copy::OPEN_SETTINGS_LABEL, copy::OPEN_SETTINGS_ACCESSIBLE);
+    let open_settings = gtk::Button::builder()
+        .label(copy::OPEN_SETTINGS_LABEL)
+        .build();
     let empty_page = StatusPage::builder()
         .title(copy::EMPTY_HEADING)
         .description(copy::EMPTY_BODY)

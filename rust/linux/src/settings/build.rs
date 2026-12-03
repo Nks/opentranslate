@@ -3,7 +3,7 @@ use gtk::{Align, Label};
 use libadwaita::prelude::*;
 use libadwaita::{ActionRow, PreferencesGroup, PreferencesPage, PreferencesWindow};
 
-use crate::a11y::{named_combo_row, named_spin_button, named_switch};
+use crate::a11y::{named_spin_button, named_switch};
 use crate::settings::copy;
 use crate::settings::form::build_provider_form;
 use crate::settings::pages::{build_about_page, build_advanced_page, build_shortcuts_page};
@@ -77,7 +77,9 @@ fn build_general_page() -> GeneralControls {
     page.add(&notes_group);
 
     let fields_group = PreferencesGroup::new();
-    let theme_combo = named_combo_row(copy::THEME_LABEL, copy::THEME_LABEL);
+    let theme_combo = libadwaita::ComboRow::builder()
+        .title(copy::THEME_LABEL)
+        .build();
     theme_combo.set_model(Some(&gtk::StringList::new(&[
         copy::THEME_SYSTEM,
         copy::THEME_LIGHT,
@@ -97,7 +99,9 @@ fn build_general_page() -> GeneralControls {
     history_row.set_activatable_widget(Some(&history_switch));
     fields_group.add(&history_row);
 
-    let retention_combo = named_combo_row(copy::RETENTION_LABEL, copy::RETENTION_ACCESSIBLE);
+    let retention_combo = libadwaita::ComboRow::builder()
+        .title(copy::RETENTION_LABEL)
+        .build();
     retention_combo.set_model(Some(&gtk::StringList::new(&[
         copy::RETENTION_FOREVER,
         copy::RETENTION_30_DAYS,

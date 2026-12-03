@@ -43,11 +43,9 @@ pub struct StatusWidgets {
     pub container: gtk::Box,
     pub spinner: Spinner,
     pub error: Label,
-    pub toggle_show: Button,
-    pub toggle_hide: Button,
+    pub details: gtk::Expander,
     pub retry: Button,
     pub ready: Label,
-    pub detail_panel: gtk::Box,
     pub detail: Label,
     pub copy_detail: Button,
 }

@@ -5,9 +5,7 @@ pub const SEARCH_PLACEHOLDER: &str = "Search history...";
 pub const SEARCH_ACCESSIBLE: &str = "Search history";
 pub const EMPTY_TITLE: &str = "No translation history yet";
 pub const OPEN_LABEL: &str = "Open";
-pub const OPEN_ACCESSIBLE: &str = "Reopen in editor";
 pub const DELETE_LABEL: &str = "Delete";
-pub const DELETE_ACCESSIBLE: &str = "Delete entry";
 
 #[must_use]
 pub fn no_results_for(query: &str) -> String {

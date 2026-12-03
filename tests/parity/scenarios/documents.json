@@ -61,7 +61,7 @@
       { "do": "wait-for", "target": { "role": "button", "name": "Show in folder" } },
       { "do": "expect-file-exists", "name": "notes.ru.translated.txt" },
       { "do": "press", "target": { "role": "button", "name": "Copy output path" } },
-      { "do": "expect-text", "target": { "role": "button", "name": "Copy output path" }, "text": "Copied" }
+      { "do": "expect-text", "text": "Copied" }
     ]
   },
   {

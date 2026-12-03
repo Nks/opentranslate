@@ -21,18 +21,18 @@ pub struct CapabilityWidgets {
 
 pub struct DropZoneWidgets {
     pub group: PreferencesGroup,
+    pub hint_row: ActionRow,
+    pub hint_choose: Button,
     pub row: ActionRow,
     pub choose: Button,
-    pub name_source: Label,
 }
 
 pub struct ActionWidgets {
     pub container: Box,
     pub button: Button,
+    pub target_label: Label,
     pub spinner: Spinner,
     pub status_label: Label,
-    #[cfg_attr(not(test), allow(dead_code))]
-    pub status_label_source: glib::WeakRef<Label>,
     pub reason_label: Label,
 }
 
@@ -41,22 +41,15 @@ pub struct ResultWidgets {
     pub row: ActionRow,
     pub reveal: Button,
     pub copy: Button,
-    pub copied: Button,
 }
 
 pub struct ErrorWidgets {
     pub root: Box,
     pub short_label: Label,
-    pub category_label: Label,
-    #[cfg_attr(not(test), allow(dead_code))]
-    pub category_label_source: glib::WeakRef<Label>,
+    pub category_value: Label,
     pub dismiss: Button,
-    pub toggle_show: Button,
-    pub toggle_hide: Button,
-    pub detail_panel: Box,
-    pub detail_label: Label,
-    #[cfg_attr(not(test), allow(dead_code))]
-    pub detail_label_source: glib::WeakRef<Label>,
+    pub details: gtk::Expander,
+    pub detail_value: Label,
     pub copy_detail: Button,
 }
 

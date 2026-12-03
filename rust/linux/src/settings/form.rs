@@ -4,8 +4,8 @@ use libadwaita::prelude::*;
 use libadwaita::{ActionRow, PreferencesGroup};
 
 use crate::a11y::{
-    named_action_row, named_button, named_combo_row, named_entry, named_icon_button,
-    named_secret_entry, named_spin_button, named_switch,
+    named_entry, named_icon_button, named_secret_entry, named_spin_button, named_switch,
+    text_button,
 };
 use crate::settings::copy;
 use crate::settings::widgets::{FieldControls, FieldEntry, ProviderControls, SecretControls};
@@ -80,7 +80,7 @@ pub fn build_provider_form(descriptor: &ProviderDescriptorDto) -> ProviderContro
 fn build_field(field: &ProviderSettingsField) -> FieldControls {
     match field.r#type {
         ProviderFieldType::Boolean => {
-            let row = named_action_row(&field.label, &field.label);
+            let row = ActionRow::builder().title(&field.label).build();
             let switch = named_switch(&field.label);
             switch.set_valign(Align::Center);
             row.add_suffix(&switch);
@@ -89,7 +89,7 @@ fn build_field(field: &ProviderSettingsField) -> FieldControls {
             FieldControls::Switch { row, switch }
         }
         ProviderFieldType::Enum => {
-            let combo = named_combo_row(&field.label, &field.label);
+            let combo = libadwaita::ComboRow::builder().title(&field.label).build();
             combo.set_use_subtitle(true);
             let options = field.enum_options.clone().unwrap_or_default();
             let model = gtk::StringList::new(&[]);
@@ -105,7 +105,7 @@ fn build_field(field: &ProviderSettingsField) -> FieldControls {
             FieldControls::Combo { combo, values }
         }
         ProviderFieldType::Number => {
-            let row = named_action_row(&field.label, &field.label);
+            let row = ActionRow::builder().title(&field.label).build();
             let adjustment =
                 gtk::Adjustment::new(0.0, -SPIN_UNBOUNDED, SPIN_UNBOUNDED, 1.0, 10.0, 0.0);
             let spin = named_spin_button(&field.label);
@@ -117,7 +117,7 @@ fn build_field(field: &ProviderSettingsField) -> FieldControls {
             FieldControls::Spin { row, spin }
         }
         ProviderFieldType::FilePath => {
-            let row = named_action_row(&field.label, &field.label);
+            let row = ActionRow::builder().title(&field.label).build();
             let placeholder = field
                 .placeholder
                 .as_deref()
@@ -136,7 +136,7 @@ fn build_field(field: &ProviderSettingsField) -> FieldControls {
             }
         }
         _ => {
-            let row = named_action_row(&field.label, &field.label);
+            let row = ActionRow::builder().title(&field.label).build();
             let entry = named_entry(field.placeholder.as_deref(), &field.label);
             style_row_entry(&entry);
             row.add_suffix(&entry);
@@ -154,7 +154,7 @@ fn style_row_entry(entry: &gtk::Entry) {
 }
 
 fn build_secret(field: &ProviderSecretField) -> SecretControls {
-    let row = named_action_row(&field.label, &field.label);
+    let row = ActionRow::builder().title(&field.label).build();
     let placeholder = field.placeholder.as_deref().unwrap_or(copy::ENTER_SECRET);
     let entry = named_secret_entry(Some(placeholder), &field.label);
     style_row_entry(&entry);
@@ -189,7 +189,7 @@ fn build_test_row(display_name: &str) -> (PreferencesGroup, gtk::Button, gtk::Sp
     let row_box = Box::new(gtk::Orientation::Horizontal, 8);
     row_box.set_margin_top(4);
     row_box.set_margin_bottom(4);
-    let button = named_button(copy::TEST_LABEL, &copy::test_connection_name(display_name));
+    let button = text_button(&copy::test_connection_label(display_name));
     let spinner = gtk::Spinner::new();
     spinner.set_visible(false);
     spinner.set_valign(Align::Center);

@@ -1,9 +1,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 use std::sync::Arc;
-use std::time::Duration;
 
-use glib::timeout_add_local_once;
 use gtk::prelude::*;
 use opentranslate_core::Core;
 
@@ -18,9 +16,7 @@ use super::wiring::wire_documents;
 use crate::actions::copy_to_clipboard;
 use crate::bridge::AsyncBridge;
 use crate::controller::TranslatorApp;
-use crate::model::notice::failure_toast;
-
-const COPIED_DURATION: Duration = Duration::from_millis(2000);
+use crate::model::notice::{copied_toast, failure_toast};
 
 pub(super) fn attach_pick_filters(native: &gtk::FileChooserNative, formats: &[String]) {
     for filter in pick_filters(formats) {
@@ -67,7 +63,6 @@ pub struct DocumentsWindow {
     pub(super) syncing: Rc<Cell<bool>>,
     picking_native: Rc<RefCell<Option<gtk::FileChooserNative>>>,
     open_settings: Rc<dyn Fn()>,
-    weak: Weak<DocumentsWindow>,
 }
 
 impl DocumentsWindow {
@@ -101,7 +96,6 @@ impl DocumentsWindow {
                 syncing: Rc::new(Cell::new(false)),
                 picking_native: Rc::new(RefCell::new(None)),
                 open_settings,
-                weak: weak.clone(),
             }
         })
     }
@@ -186,16 +180,7 @@ impl DocumentsWindow {
             return;
         };
         copy_to_clipboard(&path);
-        self.session.state.borrow_mut().copied_path = true;
-        self.render();
-        let session = Rc::clone(&self.session);
-        let window = self.weak.clone();
-        timeout_add_local_once(COPIED_DURATION, move || {
-            session.state.borrow_mut().copied_path = false;
-            if let Some(window) = window.upgrade() {
-                window.render();
-            }
-        });
+        self.widgets.toasts.add_toast(copied_toast());
     }
 
     pub(super) fn copy_detail(self: &Rc<Self>) {
@@ -210,16 +195,7 @@ impl DocumentsWindow {
             return;
         };
         copy_to_clipboard(&detail);
-        self.session.state.borrow_mut().copied_detail = true;
-        self.render();
-        let session = Rc::clone(&self.session);
-        let window = self.weak.clone();
-        timeout_add_local_once(COPIED_DURATION, move || {
-            session.state.borrow_mut().copied_detail = false;
-            if let Some(window) = window.upgrade() {
-                window.render();
-            }
-        });
+        self.widgets.toasts.add_toast(copied_toast());
     }
 
     pub(super) fn dismiss_error(self: &Rc<Self>) {
@@ -227,10 +203,11 @@ impl DocumentsWindow {
         self.render();
     }
 
-    pub(super) fn toggle_details(self: &Rc<Self>) {
-        let mut state = self.session.state.borrow_mut();
-        state.details_open = !state.details_open;
-        drop(state);
+    pub(super) fn set_details_open(self: &Rc<Self>, open: bool) {
+        if self.session.state.borrow().details_open == open {
+            return;
+        }
+        self.session.state.borrow_mut().details_open = open;
         self.render();
     }
 

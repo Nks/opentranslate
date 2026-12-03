@@ -1,7 +1,7 @@
 use libadwaita::prelude::*;
 
 use super::render_field;
-use crate::a11y::{named_action_row, named_icon_button};
+use crate::a11y::named_icon_button;
 use crate::settings::copy;
 use crate::settings::view::{ControlSnapshot, FieldSnapshot};
 use crate::settings::widgets::{FieldControls, FieldEntry};
@@ -13,7 +13,7 @@ fn file_path_entry() -> FieldEntry {
     FieldEntry {
         field_key: "credentialsFile".to_owned(),
         controls: FieldControls::FilePath {
-            row: named_action_row(FIELD_LABEL, FIELD_LABEL),
+            row: libadwaita::ActionRow::builder().title(FIELD_LABEL).build(),
             browse: named_icon_button("document-open-symbolic", copy::BROWSE_LABEL),
             error_label: gtk::Label::new(None),
         },

@@ -1,6 +1,6 @@
 use super::{
     DocumentsState, category_label, document_source_language, file_patterns, pick_filters,
-    selection_error, target_label, translate_button_label, translate_request,
+    selection_error, target_label, translate_request,
 };
 use crate::documents::copy::status_line;
 use crate::documents::test_support::{pick, status};
@@ -106,7 +106,7 @@ fn drop_zone_is_disabled_while_unsupported_or_translating_documents_vue_122_127(
 }
 
 #[test]
-fn translate_label_names_the_target_language_documents_vue_53_65() {
+fn target_label_names_the_target_language_documents_vue_53_65() {
     let languages = vec![language("de", "German")];
     assert_eq!(
         target_label(&languages, Some("de")).as_deref(),
@@ -114,11 +114,6 @@ fn translate_label_names_the_target_language_documents_vue_53_65() {
     );
     assert_eq!(target_label(&languages, Some("fr")).as_deref(), Some("fr"));
     assert_eq!(target_label(&languages, None), None);
-    assert_eq!(
-        translate_button_label(Some("German")),
-        "Translate to German"
-    );
-    assert_eq!(translate_button_label(None), "Translate");
 }
 
 #[test]

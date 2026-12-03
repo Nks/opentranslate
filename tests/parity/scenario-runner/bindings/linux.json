@@ -26,15 +26,31 @@
     },
     "button|Open provider settings": {
       "role": "button",
-      "name": "Open provider settings"
+      "name": "Open Settings"
     },
     "button|Reopen in editor": {
       "role": "button",
-      "name": "Reopen in editor"
+      "name": "Open"
     },
     "button|Delete entry": {
       "role": "button",
-      "name": "Delete entry"
+      "name": "Delete"
+    },
+    "button|Translate document": {
+      "role": "button",
+      "name": "Translate"
+    },
+    "button|Copy output path": {
+      "role": "button",
+      "name": "Copy path"
+    },
+    "button|Test LibreTranslate connection": {
+      "role": "button",
+      "name": "Test Connection, LibreTranslate"
+    },
+    "button|Test Google Cloud Translation connection": {
+      "role": "button",
+      "name": "Test Connection, Google Cloud Translation"
     },
     "textbox|Debounce milliseconds": {
       "role": "spin button",
@@ -50,7 +66,7 @@
     },
     "combobox|History retention mode": {
       "role": "combo box",
-      "name": "History retention mode"
+      "name": "History retention"
     },
     "heading|OpenTranslate Desktop": {
       "role": "label",
@@ -66,27 +82,27 @@
     },
     "button|Clear shortcut": {
       "role": "button",
-      "name": "Clear shortcut"
+      "name": "Clear"
     },
     "button|Cancel recording": {
       "role": "button",
-      "name": "Cancel recording"
+      "name": "Cancel"
     },
     "button|Quick translate shortcut": {
       "role": "button",
-      "name": "Quick translate shortcut"
+      "name": "Ctrl+C+C"
     },
     "button|Reset all local data": {
       "role": "button",
-      "name": "Reset all local data"
+      "name": "Reset Settings…"
     },
     "button|Cancel reset": {
       "role": "button",
-      "name": "Cancel reset"
+      "name": "Cancel"
     },
     "button|Confirm reset local data": {
       "role": "button",
-      "name": "Confirm reset local data"
+      "name": "Reset Settings"
     },
     "dialog|Reset all local data?": {
       "role": "dialog",
@@ -94,15 +110,15 @@
     },
     "button|Dismiss error": {
       "role": "button",
-      "name": "Dismiss error"
+      "name": "Dismiss"
     },
     "button|Retry translation": {
       "role": "button",
-      "name": "Retry translation"
+      "name": "Retry"
     },
     "button|Show error details": {
       "role": "button",
-      "name": "Show error details"
+      "name": "Details"
     },
     "link|History": {
       "role": "button",
@@ -130,7 +146,7 @@
     },
     "button|Hide error details": {
       "role": "button",
-      "name": "Hide error details"
+      "name": "Details"
     },
     "button|Copy error detail": {
       "role": "button",
@@ -143,6 +159,14 @@
     "status|Document capability": {
       "role": "panel",
       "name": "Document capability"
+    },
+    "text|Error category": {
+      "role": "list item",
+      "name": "Error category"
+    },
+    "text|Full error detail": {
+      "role": "list item",
+      "name": "Full error detail"
     },
     "list|Supported formats": {
       "role": "panel",
@@ -160,7 +184,12 @@
     "This will erase stored settings and the renderer cache (cached languages, last-used provider). Translation history and provider credentials in the OS keychain are not affected.": "This erases the settings saved on this computer, including cached languages and the last-used provider. Translation history and keys in the keyring are not affected.",
     "Local data reset": "Settings cleared. History and keyring keys were not affected.",
     "Stored settings cleared. History and keychain credentials were not affected.": "Settings cleared. History and keyring keys were not affected.",
-    "Built with Electron, Nuxt 4, and Nuxt UI.": "Built with Rust, GTK 4, and libadwaita."
+    "Built with Electron, Nuxt 4, and Nuxt UI.": "Built with Rust, GTK 4, and libadwaita.",
+    "Show details": "Details",
+    "Hide details": "Details",
+    "Choose another file": "Choose file",
+    "Translate to Russian": "Translate",
+    "(not set — click to record)": "Click to record"
   },
   "differences": [
     {
