@@ -1,8 +1,8 @@
 # rust-next map
 
-Goal: OpenTranslate Desktop rewritten as a Rust core + Swift macOS app + GTK4 Linux app, proven to behave as the Electron app does (ADR-001, ADR-003). Live state: `docs/rust-next/STATE.md`. Decisions: `DECISIONS.md`. Terms: `GLOSSARY.md`. Research: `research/`.
+Goal: OpenTranslate Desktop as a Rust core + Swift macOS app + GTK4 Linux app. The proof is `cargo test --workspace`, the AT-SPI scenario groups and the macOS XCUITest lane (ADR-001; the Electron comparison oracle retired with the old stack, ADR-003 superseded). Live state: `docs/rust-next/STATE.md`. Decisions: `DECISIONS.md`. Research: `research/` (history: the old app's behavior inventory and the port-era notes; every file there cites the deleted old app).
 
-States: `open`, `claimed by <session> <date>`, `done (<commit>)`.
+States: `open`, `claimed by <session> <date>`, `done (<commit> or <path>)`, `dropped (<reason>)`. Table states refreshed 2026-12-03 against the tree.
 
 ## Wave 0 - inventory and research
 
@@ -27,60 +27,59 @@ States: `open`, `claimed by <session> <date>`, `done (<commit>)`.
 
 | Task | Unit | State |
 |---|---|---|
-| RN-06 | Node oracle harness + fake providers | open |
-| RN-07 | Contract case corpus per channel, recorded twice | open |
+| RN-06 | Node oracle harness + fake providers | dropped (2026-12-03: the Node oracle went with the old stack; the scripted provider survives as the `rust/fake-provider` crate, started inside the scenario runner's one command) |
+| RN-07 | Contract case corpus per channel, recorded twice | dropped (2026-12-03: the contract replay retired with ADR-003; the proof is the crate's tests plus the scenario JSON in `tests/parity/scenarios`) |
 
 ## Wave 2 - Rust core (`rust/app`)
 
 | Task | Unit | State |
 |---|---|---|
-| RN-11 | settings store | open |
-| RN-12 | secrets vault | open |
-| RN-13 | history store | done (rust/app/src/history). For the replay: ties at one pinned millisecond order by the query plan, and the bundled SQLite differs (better-sqlite3 13.0.3 ships 3.53.4, libsqlite3-sys 0.40 ships 3.54.1): add a tie case to the corpus and compare; a null history:add payload with history off answers null, list/search/delete answer a TypeError in today's app, while the core answers a null payload as an empty request (CONTRACT section 9 conventions, ADR-016; known differences in rust/app-cases/known-differences.json); statements prepare per call (Electron prepares at open), visible only with a tampered database |
-| RN-14 | http client + LibreTranslate adapter | open |
-| RN-15 | Google adapter | open |
-| RN-16 | provider registry, switching, capability gate, language catalog; language pair rules (shared/translation/language-pair.ts: not bridgeable, its types sit in shared/types/, so hand-ported into rust/app with its unit tests ported and the UI scenarios as proof) | open |
-| RN-17 | translation service: translate, cancel, detect | open |
-| RN-18 | documents workflow: the limits.ts constants (MEBIBYTE, MAX_DOCUMENT_UPLOAD_BYTES, MAX_DOCUMENT_DOWNLOAD_BYTES, DOCUMENT_REQUEST_TIMEOUT_MS) and MAX_DOCUMENT_FORMATS become core constants with the same values; the request's string checks live in the service (filePath 1-4096 chars without NUL; language code regex, max 35, on code and targetLanguage) and answer `document:translate: invalid request payload` like the zod schema (shared/schemas/document-request.ts, handlers.ts:157-162); serde rejects duplicate JSON keys where JSON.parse keeps the last (unreachable from the UIs) | open |
-| RN-20 | `rust/harness` binary, contract replay 100% | open |
+| RN-11 | settings store | done (rust/app/src/settings) |
+| RN-12 | secrets vault | done (rust/app/src/secrets) |
+| RN-13 | history store | done (rust/app/src/history) |
+| RN-14 | http client + LibreTranslate adapter | done (rust/app/src/http, rust/app/src/providers/libretranslate) |
+| RN-15 | Google adapter | done (rust/app/src/providers/google) |
+| RN-16 | provider registry, descriptors, switching, capability gate, language catalog | done (rust/app/src/providers, rust/app/src/core/catalog.rs) |
+| RN-17 | translation service: translate, cancel, detect | done (rust/app/src/core/translation.rs) |
+| RN-18 | documents workflow: the size/format constants are core constants (`MAX_DOCUMENT_UPLOAD_BYTES` in rust/app/src/documents/screening.rs, `MAX_DOCUMENT_DOWNLOAD_BYTES` in rust/app/src/providers/libretranslate/mod.rs, `DOCUMENT_REQUEST_TIMEOUT` in rust/app/src/http/provider.rs, `MAX_DOCUMENT_FORMATS` in rust/app/src/documents/mod.rs); the payload checks answer `document:translate: invalid request payload` / `document:drop: invalid request payload` (rust/app/src/core/document_payload.rs, core/documents.rs) | done (rust/app/src/documents, rust/app/src/core/documents.rs) |
+| RN-20 | `rust/harness` binary, contract replay 100% | dropped (2026-12-03: `rust/harness` is deleted; ADR-003 superseded) |
 
 ## Wave 3 - macOS app (`macos/`)
 
 | Task | Unit | State |
 |---|---|---|
-| RN-21 | UniFFI surface + Swift package build | open |
-| RN-22 | main window: two panes, provider + language controls | open |
-| RN-23 | history, settings, documents screens | open |
-| RN-24 | quick-translate (shipped main-window path, owner S13), global shortcut, menu bar, app menu; macOS 15 floor (owner S14); project generated by xcodegen (owner S16) | open |
-| RN-25 | XCUITest parity scenarios | open |
+| RN-21 | UniFFI surface + Swift package build | done (rust/ffi, macos/project.yml + macos/Scripts) |
+| RN-22 | main window: two panes, provider + language controls | done (macos/OpenTranslate/Views, ViewModel) |
+| RN-23 | history, settings, documents screens | done (macos/OpenTranslate/Views, ViewModel) |
+| RN-24 | quick-translate (shipped main-window path, owner S13), global shortcut, menu bar, app menu; macOS 15 floor (owner S14); project generated by xcodegen (owner S16) | done (macos/OpenTranslate; floors set in macos/project.yml) |
+| RN-25 | XCUITest scenarios | done (macos/OpenTranslateUITests; the scenarios-macos job in .github/workflows/ci.yml) |
 
 ## Wave 4 - Linux app (`rust/linux`)
 
 | Task | Unit | State |
 |---|---|---|
-| RN-26 | main window | open |
-| RN-27 | history, settings, documents screens | open |
-| RN-28 | quick-translate (shipped main-window path), global shortcut, tray; floor Ubuntu 22.04 = GTK 4.6, libadwaita 1.1 API only, built against 22.04 libraries (owner S15) | open |
-| RN-29 | AT-SPI parity scenarios | open |
+| RN-26 | main window | done (rust/linux/src) |
+| RN-27 | history, settings, documents screens | done (rust/linux/src/history, settings, documents) |
+| RN-28 | quick-translate (shipped main-window path), global shortcut, tray; floor Ubuntu 22.04 = GTK 4.6, libadwaita 1.1 API only, built against 22.04 libraries (owner S15) | done (rust/linux/src/quick_translate, tray; floor pinned by the gtk4 `v4_6` / libadwaita `v1_1` features and the ci.yml floor checks) |
+| RN-29 | AT-SPI scenarios | done (rust/scenario-linux over tests/parity/scenarios; the linux-ui job in .github/workflows/ci.yml) |
 
 ## Wave 5 - parity, packaging, cutover
 
 | Task | Unit | State |
 |---|---|---|
-| RN-30 | Electron Playwright runner on the shared scenario list | open |
-| RN-31 | parity matrix across all three layers | open |
-| RN-32 | packaging: macOS dmg (ad-hoc signed, macOS 15+), Linux AppImage + deb built on Ubuntu 22.04 (owner S17); CI | open |
-| RN-33 | cutover: delete Electron/Nuxt, rewrite AGENTS.md, spec, docs, CI | open |
+| RN-30 | Electron Playwright runner on the shared scenario list | dropped (2026-12-03: the Electron app is deleted; the scenario list runs on the native lanes only) |
+| RN-31 | parity matrix across all three layers | dropped (2026-12-03: ADR-003 superseded; the scenario groups, the crate tests and the macOS unit/UI jobs in ci.yml are the proof) |
+| RN-32 | packaging: macOS dmg (ad-hoc signed, macOS 15+), Linux AppImage + deb built on Ubuntu 22.04 (owner S17); CI | done (rust/packaging/linux, macos/Scripts/build-dmg.sh; .github/workflows/package.yml + release.yml; docs/packaging.md) |
+| RN-33 | cutover: delete Electron/Nuxt, rewrite AGENTS.md, spec, docs, CI | done (ledger: docs/rust-next/STATE.md; native docs set complete in NR4) |
 | RN-34 | final PR `feature/rust-next` -> develop | open |
 
 ## Open questions
 
-- Port rule (from the types reviews): a request field that today's Electron handler does not validate is never stricter in Rust: type it `Option<serde_json::Value>` and convert in the service exactly as JavaScript would. Any JSON the core writes (store files, harness lines) goes through one JavaScript-style serializer, so `1.0` prints `1` and `1e21` prints `1e+21`.
-
-- Number output: `serde_json` writes `350.0` for an f64 where `JSON.stringify` writes `350`, and the replay compares `3` and `3.0` as different. Every number the core writes (settings file, harness lines) must be formatted as JavaScript does (integer types where the value is an integer, or JS-compatible float formatting). Applies to RN-11 and RN-20 (found by T1, 2026-11-30).
+- Port rule (settled 2026-12-03): the harness-era rule of mirroring unvalidated JavaScript field-by-field is gone with the harness. The core types every record at the boundary (typed serde records; AGENTS.md security rule 7), old settings files load with plain native parsing where a missing or wrong field gets its default (`docs/security.md` storage table), and writes carry only the fields the typed record owns.
+- Number output (settled 2026-12-03): moot for the shipped code: the settings and history numeric fields are integer types at the record (`debounce_ms`/`requestTimeoutMs`/`limit`/`offset` are `u32`/`Option<u32>` in `rust/app/src/types`), so new writes print integers; the JS-number byte comparison was a contract-replay need and ADR-003 is superseded.
 
 - Rust floor: `rust-version = "1.100"`, toolchain 1.100.1 (coordinator default, 57c5291); record as an ADR together with the libadwaita floor (Q15).
-- `uniffi` default features pull its bindgen into the dependency graph: trim in RN-21. The harness placeholder output follows no protocol: replace in RN-20.
+- `uniffi` feature use (settled 2026-12-03): the core pulls `uniffi` as optional with `default-features = false, features = ["macro-scaffolding"]` (`rust/app/Cargo.toml`); only `rust/ffi` enables `cli` + `tokio`, for the `uniffi-bindgen` binary `macos/Scripts/build-core.sh` runs. The harness placeholder went with its tool (RN-20 dropped).
 
 - Linux global shortcut on Wayland: after `research/desktop-integration.md`.
 
@@ -140,7 +139,7 @@ Rust harness, final read (2026-12-01, MERGE): follow-ups: no SIGTERM handler (a 
 
 Known difference (translation channels, 2026-12-01, coordinator ruling, ADR-016): a non-string providerId is coerced with JavaScript's template conversion before the registry lookup, the cache key and the adapter-id comparison; today's app looks up the raw value (`["google"]` misses in TS, matches in Rust). Unreachable from the native UIs.
 
-Packaging note (2026-12-01): the core's cargo feature `parity-harness` (endpoint overrides, harness-only constructor) is enabled by rust/harness and by the core's own dev-dependency for tests. Cargo unifies features across packages built together, so release builds of the app crates (FFI library, Linux app) must build their package alone (`cargo build --release -p <crate>`), never the whole workspace; CI checks that `parity-harness` is off in those artifacts.
+Packaging note (updated 2026-12-03): the `parity-harness` feature and `rust/harness` this note described are gone; the shipped equivalent is `rust/ffi`'s `test-vault` dev feature. Cargo unifies features across packages built together, so every release build stays a single-package build (`cargo build --release --locked -p <crate>`, as in rust/packaging/linux/linux-package-common.sh, macos/Scripts/build-core.sh and the scenario release build), and .github/workflows/ci.yml plus package.yml prove the shipped artifacts with an `nm` check: the plain UniFFI constructor symbol present, the `test-vault` constructor symbol absent (gap G-7 closed this way).
 
 Translation channels, final read (2026-12-01, MERGE): core/providers.rs ~64 falls back to null where handlers.ts uses the descriptor's defaultSettings (unreachable: the settings merge fills every registered provider's slice).
 
@@ -289,7 +288,7 @@ Flaky test (2026-12-01, CI run 46793930581, macos-15): macos/OpenTranslateTests/
 
 Flaky test (2026-12-01, my gate on b86126a): tests/unit/parity/oracle-bundle.test.ts "removes the boot userData directory on SIGTERM" failed once in the full `pnpm test` run (`SyntaxError: Unexpected end of JSON input` at tests/unit/parity/oracle-lines.ts:53 via oracle-bundle.test.ts:206: an empty stdout read), then passed 5 of 5 runs alone. Load-dependent: the test parses a line before the child wrote one. Fix later: wait for a complete line (or the data_dir side-channel line) before sending SIGTERM.
 
-Harness provider lines, final read (2026-12-01, MERGE, 2f28ed0): follow-ups: (1) Google service-account mode with no fake running: Rust blocks on the API host before the token request (rust/app/src/http/provider.rs:137 runs before the auth headers at :150), Node blocks on oauth2.googleapis.com first; no case covers it yet: add a case and align the block order. (2) `cargo build --workspace` unifies `parity-harness` into ffi: ship builds use `-p opentranslate-ffi` / `-p` per app (packaging note above).
+Harness provider lines, final read (2026-12-01, MERGE, 2f28ed0): closed by removal (2026-12-03): item (1) ordered the two blocked hosts inside the parity harness's egress gate; the harness is deleted, and both hosts now surface through the transport's chain walk (network_unavailable / endpoint_unreachable, `rust/app/src/http/transport.rs`). Item (2) stands as current practice: shipped builds are single-package `-p` builds, stated in the packaging note.
 
 Oracle error split, final read (2026-12-01, MERGE): follow-up: tests/parity/oracle/protocol.ts `splitAppErrorDetail` (marker loop, about line 108) is not anchored: accept a marker only when its index equals `message.indexOf(': ')` (provider ids have no colon), so a caught text or a scripted provider body containing a marker cannot be split inside the detail. Only false failures, never a false pass; no current case triggers it.
 

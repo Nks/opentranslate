@@ -1,9 +1,21 @@
 # Packaging
 
-OpenTranslate Desktop uses [electron-builder](https://www.electron.build/)
-to produce platform-specific installers. Every release target is built
-natively, verified by inspecting its native binaries, and smoke-tested as
-a packaged app before upload.
+OpenTranslate Desktop ships two native apps built from one Rust core. This
+document covers the packaging scripts and the workflows that run them.
+The old Electron packaging pipeline (electron-builder with its Node build
+scripts) is gone from this branch with the old stack.
+
+| Piece | Lives in | Run by |
+|---|---|---|
+| Linux deb + AppImage | `rust/packaging/linux/` | `.github/workflows/package.yml` (ubuntu-22.04) or the scripts by hand on Ubuntu 22.04 |
+| macOS dmg | `macos/Scripts/build-dmg.sh` | `.github/workflows/package.yml` (macos-15) or the script by hand on macOS |
+| Release publish | `.github/workflows/release.yml` | a `v*` tag push |
+
+All artifacts take their version from a single place: `[workspace.package]
+version` in `rust/Cargo.toml` (the Linux scripts) and the app `Info.plist`
+`CFBundleShortVersionString` (the dmg), which the release bump keeps equal
+to the workspace version. `release.yml` refuses a tag that does not equal
+`v` + the workspace version.
 
 ---
 
@@ -11,297 +23,208 @@ a packaged app before upload.
 
 | Platform | Arch | CI runner | Artifacts |
 |---|---|---|---|
-| macOS | arm64 | `macos-latest` (Apple Silicon) | `opentranslate-desktop-<ver>-mac-arm64.dmg` |
-| macOS | x64 | `macos-26-intel` (native Intel) | `opentranslate-desktop-<ver>-mac-x64.dmg` |
-| Windows | x64 | `windows-latest` | `opentranslate-desktop-<ver>-win-x64-setup.exe`, `opentranslate-desktop-<ver>-win-x64.zip` |
-| Linux | x64 | `ubuntu-latest` | `opentranslate-desktop-<ver>-linux-x86_64.AppImage`, `opentranslate-desktop-<ver>-linux-amd64.deb` |
+| macOS 15+ | arm64 | `macos-15` | `opentranslate-desktop-<ver>-mac-arm64.dmg` |
+| Linux (Ubuntu 22.04+) | x86_64 | `ubuntu-22.04` | `OpenTranslate_Desktop_<ver>-x86_64.AppImage`, `opentranslate-desktop_<ver>_amd64.deb` |
 
-The supported set lives in `scripts/packaging/targets.ts`
-(`SUPPORTED_TARGETS`). Any other platform-arch pair is rejected by both
-`package.mjs` and `verify-package.mjs`. Linux arm64 is deliberately absent:
-`uiohook-napi@1.5.5` ships an x86-64 ELF in its `prebuilds/linux-arm64`
-folder.
+Every script prints the artifact path it wrote; the Linux AppImage script
+also prints its size. The names come from the scripts themselves:
 
-Artifact names come from `artifactName` in `electron-builder.yml`
-(`${name}-${version}-${os}-${arch}.${ext}`, NSIS adds `-setup`). The
-`${arch}` macro is electron-builder's per-format arch name, so AppImage
-uses `x86_64` and deb uses `amd64`. Every name contains the arch, so the
-four CI jobs can be merged into one release without collisions. No
-platform- or target-level `artifactName` override is allowed; a unit test
-enforces this.
+- dmg: `${PACKAGE_BASE_NAME}-${version}-mac-${ARCHITECTURE}.dmg` in
+  `macos/Scripts/build-dmg.sh`, so today `macos/build/dmg/
+  opentranslate-desktop-0.1.1-mac-arm64.dmg`. The app bundle inside is
+  `OpenTranslate.app` on a volume named `OpenTranslate Desktop <version>`.
+- AppImage: `${PRODUCT_NAME// /_}-<version>-x86_64.AppImage` in
+  `rust/packaging/linux/build-appimage.sh`, so today `rust/packaging/
+  linux/out/OpenTranslate_Desktop_0.1.1-x86_64.AppImage`.
+- deb: `${PACKAGE_NAME}_<version>_<arch>.deb` in
+  `rust/packaging/linux/build-deb.sh`, `arch` from
+  `dpkg --print-architecture` (amd64; the script refuses other hosts),
+  so today `rust/packaging/linux/out/opentranslate-desktop_0.1.1_amd64.deb`.
 
-All output lands in `release/<version>/`. Unpacked apps sit next to the
-installers: `mac/`, `mac-arm64/`, `win-unpacked/`, `linux-unpacked/`.
+The binary the Linux packages carry is `opentranslate-linux`
+(`/usr/bin/opentranslate-linux` after install; the desktop entry and the
+AppRun start it). The package name is `opentranslate-desktop` and the GTK
+application id is `com.opentranslate.desktop`.
 
----
+Architectures are deliberately narrow:
 
-## Build Pipeline
-
-`pnpm run package` runs `scripts/package.mjs`, which executes the plan
-from `scripts/packaging/package-plan.ts`:
-
-1. `pnpm run build:electron` — esbuild bundles main + preload to CJS.
-2. `pnpm run build:renderer` — Nuxt generates the static SPA in `.output/public/`.
-3. For each arch: `electron-builder --<platform> --<arch> --publish never`.
-
-No native module is rebuilt at any step (see [Native Modules](#native-modules)).
-
-`--publish never` is always passed. `package.json` declares a GitHub
-`repository`, so electron-builder would otherwise auto-publish on tag
-builds that have `GH_TOKEN` and race the release job.
-
-### Flags
-
-| Command | Result |
-|---|---|
-| `pnpm run package` | Host platform, default arches (macOS: x64 then arm64; Windows/Linux: x64) |
-| `node scripts/package.mjs --arch=arm64` | Host platform, single arch |
-| `pnpm run package:dir` | Unpacked app only (`--dir`), no installers |
-
-`pnpm run package --arch=x64` and `pnpm run package -- --arch=x64` work
-too. Unknown flags fail fast.
+- macOS: arm64 only. The Rust core is built for
+  `aarch64-apple-darwin` alone; a universal build needs a second cargo
+  build, a lipo step and project changes (`macos/Scripts/build-dmg.sh`
+  usage text). Not done.
+- Linux: x86_64 in the releases, because the AppImage script refuses
+  non-amd64 hosts and the deb builder runs on the amd64 22.04 CI
+  runner (its `Architecture` is the host's Debian arch). Linux arm64 is
+  deferred (B-059 in the "Deferred from the old backlog" section of
+  `docs/rust-next/STATE.md`).
 
 ---
 
-## Native Modules
+## Linux: `rust/packaging/linux/`
 
-`better-sqlite3` and `uiohook-napi` are the runtime native modules.
+Both builders share `linux-package-common.sh`: the constants above, the
+Ubuntu 22.04 and non-root refusals (`require_ubuntu_2204`,
+`require_nonroot`), the release build
+(`cargo build --release --locked -p opentranslate-linux` into
+`rust/target`), the desktop entry, the icon staging from
+`rust/linux/assets/icons`, and the third-party notices generator
+(`cargo tree -p opentranslate-linux --locked -e normal,no-proc-macro`,
+license texts from the cargo registry sources, and the MPL-2.0 text
+vendored at `rust/packaging/linux/MPL-2.0.txt`).
 
-Both are N-API modules with prebuilt binaries for every release target, so
-nothing is compiled or rebuilt: there is no `postinstall`, no per-arch
-`electron-rebuild` (`@electron/rebuild` is not a dependency) and
-`npmRebuild: false`. The same binary loads in Node (Vitest) and in every
-Electron version.
+### The deb (`build-deb.sh`)
 
-- **better-sqlite3** (v13+) ships `prebuilds/<platform>-<arch>.node` (plus
-  `linuxmusl-*`) and loads the one for `process.platform`/`process.arch`
-  before falling back to `build/Release`. Its `binding.gyp` only checks for
-  that prebuild, so pnpm's install-time `node-gyp` run is a no-op that needs
-  a C++ toolchain and leaves a `build/` dir; `package.json` lists it under
-  `pnpm.ignoredBuiltDependencies` to skip it.
-- **uiohook-napi** ships `prebuilds/<platform>-<arch>/uiohook-napi.node`,
-  loaded by `node-gyp-build`. `node-gyp-build` prefers a compiled
-  `build/Release` binary over prebuilds, and pnpm's side-effects cache can
-  restore a host-arch compile there.
-- `electron-builder.yml` therefore excludes `uiohook-napi/{build,bin}`,
-  `better-sqlite3/{build,deps,src}` and `binding.gyp`, and every prebuild
-  except `${platform}-${arch}`. Each packaged app carries exactly one
-  binary per module, and a host-arch compile can never shadow it.
-- Both modules plus `node-gyp-build` are unpacked from `app.asar`
-  (`asarUnpack`).
+1. Builds the release binary and strips it.
+2. Stages `/usr/bin/opentranslate-linux`, the GNOME desktop entry, every
+   sized icon under `usr/share/icons/hicolor`, and under
+   `/usr/share/doc/opentranslate-desktop` a gzipped Debian changelog, the
+   license as `copyright`, `CHANGELOG.md` and the crate notices file.
+3. Computes `Depends` from the binary's real shared libraries with
+   `dpkg-shlibdeps`, pinned to the Ubuntu 22.04 library versions.
+   Nothing is bundled.
+4. Writes `DEBIAN/md5sums` and dates every staged file from
+   `SOURCE_DATE_EPOCH` (or the last commit's timestamp), so two builds of
+   the same tree are byte-identical.
+5. Packs with `dpkg-deb --root-owner-group` and prints the path.
 
-Vitest never loads the SQLite native module. Unit tests inject a fake
-`HistoryStore` at the interface boundary, so the unit suite needs no ABI
-rebuild.
+The build needs build-essential, pkg-config, libgtk-4-dev,
+libadwaita-1-dev, dpkg-dev and desktop-file-utils; the script's usage
+text also names `lintian` and `desktop-file-validate` as the tools that
+verify the result. `.github/workflows/package.yml` inspects each build
+(`dpkg-deb -I` and `-c` for the deb, an extract-and-list of `usr/lib`
+for the AppImage).
 
----
+### The AppImage (`build-appimage.sh`, `appimage-libraries.sh`)
 
-## Verify a Package
+The AppImage is self-contained except for the libraries the AppImage
+project's excludelist expects the host to provide (the GNU C library
+family, the dynamic loader and the listed X11/font/harfbuzz family).
 
-```bash
-node scripts/verify-package.mjs --platform <mac|win|linux> --arch <x64|arm64>
-```
+1. Builds and strips the release binary, then sets its RPATH to
+   `$ORIGIN/../lib` with `patchelf`, so no `LD_LIBRARY_PATH` is needed.
+2. Downloads three pinned inputs, each verified against a SHA-256 and a
+   byte size written in the script, into a reusable cache
+   (`APPIMAGE_TOOL_CACHE`): appimagetool 1.9.1, the type2 runtime
+   20251108, and the excludelist pinned to a pkg2appimage commit.
+3. Stages an AppDir: the library closure of the binary, GIO modules,
+   GdkPixbuf loaders, the dconf GSettings module, compiled GSettings
+   schemas, fontconfig configuration, the shared MIME database, the
+   Adwaita icon theme, the app icons, the desktop entry, and the same
+   docs set the deb carries (plus a notice listing every bundled Ubuntu
+   package with its copyright). A library that cannot be resolved, a
+   missing copyright file, or a bundled shared object carrying its own
+   RUNPATH is a build failure.
+4. Writes an AppRun that points GTK at the bundled data, keeps host GTK
+   4 modules from loading into the bundled one, generates the Pixbuf
+   loader cache in a private per-launch directory it cleans up, and
+   stops the app on SIGINT/SIGTERM (130/143).
+5. Packs it (zstd squashfs, the pinned runtime) and prints the path and
+   size, then prints the excludelist entries the build relies on.
 
-It reads `name`/`version` from `package.json` and `productName`, the output
-dir and the artifact name patterns from `electron-builder.yml`. Then it checks:
-
-- Every expected installer exists and is non-empty.
-- The main executable exists and its binary header matches the target, so
-  an x64 Electron inside the mac-arm64 app fails.
-- On mac, `codesign --verify --deep --strict` accepts the `.app` bundle
-  (code signature seals its resources;
-  `scripts/packaging/code-signature.ts`).
-- `app.asar` exists.
-- The `better-sqlite3` and `uiohook-napi` prebuilds for the target
-  platform-arch are present in `app.asar.unpacked` and match the target,
-  judged by their binary headers (Mach-O `cputype`, including universal
-  slices; PE `Machine`; ELF `e_machine`).
-- Every other loadable `.node` in `app.asar.unpacked` matches too. That
-  catches a host-arch compile leaking into a cross-arch build.
-
-Binaries the target never loads are not checked: prebuilds for other
-platforms (directory, single-file or combined `darwin-x64+arm64` layout)
-are skipped, and npm platform packages whose `os`/`cpu` exclude the target
-are listed with `–`.
-
-Each check prints `✓` or `✗`. Any failure exits 1.
-
-`--print executable` and `--print installers` print absolute paths, one per
-line, and exit 1 if any are missing. CI uses them to set the smoke test's
-executable and the upload list.
-
-`verify-package.mjs` only resolves paths and prints. The checks themselves
-(`scripts/packaging/verify-checks.ts`, with an injected read-only file
-system), the header parser (`binary-arch.ts`), naming and layout rules
-(`artifact-layout.ts`) and native-binary selection (`native-binaries.ts`)
-are unit-tested under `tests/unit/packaging/`. That includes the real
-uiohook-napi prebuilds for darwin, win32 and linux.
-
-The `.mjs` entry points import the `.ts` modules directly through Node 24's
-built-in type stripping. Inside `scripts/packaging/` the modules import
-each other as `./sibling.ts` (never through the `@scripts` alias, which
-Node cannot resolve). `scripts/tsconfig.json` enables `erasableSyntaxOnly`,
-`verbatimModuleSyntax` and `allowImportingTsExtensions`, and
-`pnpm typecheck` runs it, so non-erasable syntax or an unloadable import
-fails typecheck instead of breaking `node scripts/*.mjs`.
+Both scripts refuse to run outside Ubuntu 22.04 (jammy) or as root; the
+AppImage script additionally refuses a non-amd64 host, and the deb's
+`Architecture` comes from the host's `dpkg --print-architecture`. The
+pinned GTK 4.6 / libadwaita 1.1 floor (see `docs/architecture.md`) is
+what makes the 22.04 build host the right one.
 
 ---
 
-## Packaged Smoke Test
+## macOS: `macos/Scripts/`
 
-`tests/e2e/packaged-app.e2e.ts` launches the **packaged** executable through
-Playwright's `_electron.launch({ executablePath })`. It runs with a fresh
-`--user-data-dir` in the OS temp dir, so it never touches a real profile and
-never collides with a running instance's single-instance lock.
-`--use-mock-keychain` / `--password-store=basic` keep it off the OS keyring.
-Without them, an unsigned rebuild blocks startup on a macOS Keychain access
-prompt for "OpenTranslate Desktop Safe Storage". It asserts:
+- `bootstrap.sh` runs `build-core.sh`, then `xcodegen generate --spec
+  project.yml` (`macos/OpenTranslate.xcodeproj` is generated, never
+  committed).
+- `build-core.sh` runs `cargo build --release --locked -p
+  opentranslate-ffi --lib --target aarch64-apple-darwin`, copies
+  `libopentranslate_ffi.a` to `macos/build/core/production` (or
+  `macos/build/core/test-vault` with `--test-vault`, the UITest lane's
+  core that swaps the keyring for an in-memory vault), and generates the
+  Swift UniFFI bindings into `macos/build/generated`. The Xcode prebuild
+  script calls it per configuration.
+- `build-dmg.sh` runs the bootstrap, builds the app with `xcodebuild
+  -configuration Release`, stages `OpenTranslate.app` with an
+  `Applications` symlink, writes the third-party notices for the crates
+  behind `libopentranslate_ffi.a` into the bundle's `Contents/Resources`,
+  signs the staged app **ad hoc** (`codesign --force --deep --sign -`)
+  and verifies it (`codesign --verify --deep --strict`), then builds a
+  compressed read-only dmg with `hdiutil`. The dmg itself is not signed.
+  Output: `macos/build/dmg/opentranslate-desktop-<version>-mac-arm64.dmg`.
 
-- `app.isPackaged` is true and `userData` is the temp dir.
-- The window is on `app://app/`, the SPA renders (top bar plus the
-  first-run "Configure a provider" empty state), so the window is not blank.
-- `window.api.history.add` → `history.list` round-trips through the preload
-  bridge and `history.db` appears in the temp profile. This proves
-  better-sqlite3 loads inside the packaged app.
-- `uiohook-napi` loads from `app.asar.unpacked` in the main process.
+The signing state is ad-hoc only: no Developer ID, no hardened runtime,
+no notarization. That is a tracked gap (G-1 in `docs/threat-model.md`),
+not a step this script can take; see `docs/apple-signing.md` for the
+future path and `docs/install.md` for what users do today.
 
-```bash
-OPENTRANSLATE_PACKAGED_APP="$(node scripts/verify-package.mjs --platform mac --arch arm64 --print executable)" \
-  pnpm run test:e2e:packaged
-```
-
-The test lives in its own Playwright project (`electron-packaged`).
-`pnpm test:e2e` runs only `electron-dev`. The packaged test also skips
-itself when `OPENTRANSLATE_PACKAGED_APP` is unset. On Linux, wrap the
-command in `xvfb-run`. The mac x64 build can be smoke-tested on Apple
-Silicon, where it runs under Rosetta.
-
-### Linux from an Apple Silicon Mac (Docker)
-
-```bash
-docker run --rm --platform linux/amd64 \
-  -v "$PWD":/project \
-  -v opentranslate-linux-nm:/project/node_modules \
-  -v opentranslate-electron-cache:/root/.cache/electron \
-  -v opentranslate-builder-cache:/root/.cache/electron-builder \
-  node:24-bookworm bash -c '
-    corepack enable && corepack prepare pnpm@10.34.7 --activate &&
-    pnpm install --frozen-lockfile --store-dir=/project/node_modules/.pnpm-store &&
-    node scripts/package.mjs --arch=x64 &&
-    node scripts/verify-package.mjs --platform linux --arch x64'
-```
-
-`node_modules` must be a named volume, so the Linux install never clobbers
-the host's macOS `node_modules`. The pnpm store must live on that same
-volume. Otherwise pnpm cannot hardlink across filesystems and the emulated
-container dies with `ERR_PNPM_ENOMEM`.
-
-To smoke-test inside the container, install `xvfb` plus the Electron
-runtime libraries. Copy `linux-unpacked` to a container-local path and make
-`chrome-sandbox` `root:root 4755`, as the deb postinst does. Then run the
-Playwright command as a non-root user under `xvfb-run`, because Electron
-refuses to run as root without `--no-sandbox`.
+Known differences from the retired dmg: no background picture or fixed
+icon positions (they need a Finder-written `.DS_Store`), and arm64 only.
 
 ---
 
-## CI and Release Flow
+## Workflows
 
 | Workflow | Trigger | Does |
 |---|---|---|
-| `checks.yml` | `workflow_call` | Lint, typecheck, unit + integration, dev e2e on ubuntu/macos/windows |
-| `package.yml` | `workflow_call`, `workflow_dispatch` | 4-target matrix: install → package → verify → packaged smoke → upload `package-<platform>-<arch>` |
-| `ci.yml` | push to `master`/`develop`; PRs to `master`/`develop` (one run per PR) | `checks.yml`, then `package.yml` |
-| `release.yml` | tag `v*` | version guard → `checks.yml` → `package.yml` (no dependency cache) → publish |
+| `ci.yml` | push to `develop`/`feature/rust-next`, PRs to `develop`, `workflow_call` | `rust` job (ubuntu-22.04): workflow policy check, fmt, clippy, `cargo test --workspace`, release build, GTK/libadwaita feature-floor checks. `linux-ui`: the AT-SPI scenario groups. `macos`: xcodegen build + `OpenTranslateTests`. `scenarios-macos`: XCUITest against the fake provider |
+| `package.yml` | `workflow_call`, `workflow_dispatch` | `linux` (ubuntu-22.04): `build-deb.sh`, `build-appimage.sh`, `dpkg-deb -I/-c`, an extract-and-list check of the AppImage, upload `package-linux`. `macos` (macos-15): `build-dmg.sh`, upload `package-macos` |
+| `release.yml` | tag `v*` | version guard -> `ci.yml` -> `package.yml` -> publish |
 
-The release publish job:
+- `package.yml` and `ci.yml` both run a symbol check on the shipped
+  artifacts (`nm` over the built app binary and
+  `macos/build/core/production/libopentranslate_ffi.a`): the plain
+  UniFFI constructor must be present and the `test-vault` constructor
+  absent, proving the shipped core was built without the `test-vault`
+  dev feature. The packaging scripts avoid feature unification by
+  building one package at a time with `-p`.
+- Both builders install their apt prerequisites through the composite
+  action `.github/actions/linux-native-deps` (`kind: package` matches
+  the scripts' usage texts).
+- Every `actions/checkout` sets `persist-credentials: false`; the
+  third-party actions are pinned to full commit SHAs; every job sets
+  `timeout-minutes`. `.github/scripts/check-workflows.sh` is the first
+  step of the `rust` job.
 
-1. Refuses to run when the tag already has a published (non-draft)
+### The release publish job
+
+1. Refuses to modify a tag that already has a published (non-draft)
    release; a draft is updated in place.
-2. Downloads every `package-*` artifact into one folder.
-3. Asserts exactly 6 installers are present (a unit test ties the count to
-   `SUPPORTED_TARGETS`).
-4. Writes `SHA256SUMS.txt`.
-5. Attests build provenance (`actions/attest-build-provenance`) for the six
-   installers and `SHA256SUMS.txt`; verify with `gh attestation verify`
-   (see [install.md](install.md#verify-download)).
-6. Creates a **draft pre-release** (`draft: true`, `prerelease: true`,
-   `generate_release_notes: true`). It attaches only `.dmg`, `.exe`, `.zip`,
-   `.AppImage`, `.deb` and `SHA256SUMS.txt`, with no `latest*.yml` update
-   metadata and no blockmaps. Auto-update is not wired yet (backlog B-G-19).
-
-The version guard fails the run when the tag is not `v` + the
-`package.json` version.
-
-### Workflow hardening
-
-- Every workflow defaults the token to `contents: read`. Only the release
-  publish job gets `contents: write` (plus `id-token: write` and
-  `attestations: write` for provenance), the scanning jobs get
-  `security-events: write`, and gitleaks gets `pull-requests: read` with
-  PR comments off.
-- Every `actions/checkout` sets `persist-credentials: false`.
-- Every third-party action is pinned to a full commit SHA with a trailing
-  `# vX.Y.Z` comment, including inside the composite actions. The Semgrep
-  image is pinned by digest to a release at least 7 days old, and the
-  license checker by version. Dependabot updates both the npm and
-  github-actions ecosystems (workflows and `.github/actions/*`) with a
-  7-day cooldown; it does not track the Semgrep image (B-063).
-- Shared setup lives in composite actions: `setup-workspace` (pnpm from
-  `packageManager`, Node from `.nvmrc`, frozen install, `cache` input) and
-  `linux-electron-deps` (xvfb + Electron/uiohook runtime libraries).
-- Every runner job sets `timeout-minutes` (checks 30, package 45).
-- No `run:` script interpolates `${{ … }}`; matrix values and paths reach
-  scripts through `env` (zizmor template-injection).
-- `pnpm/action-setup` has no `version` input. It reads `packageManager`
-  from `package.json`.
-- Release builds skip the Actions dependency cache to avoid cache poisoning.
-- `package.yml` runs its steps under `bash` on every runner, including
-  Windows (`defaults.run.shell`). `checks.yml` keeps each runner's default
-  shell because its steps are plain `pnpm` commands; composite action steps
-  always declare `shell: bash`.
+2. Downloads the `package-linux` and `package-macos` artifacts into one
+   folder and asserts exactly 3 installers (`*.dmg`, `*.AppImage`,
+   `*.deb`), then writes `SHA256SUMS.txt` over them.
+3. Attests build provenance for the three installers and the sums file;
+   verify with `gh attestation verify` (see
+   [install.md](install.md#verify-download)).
+4. Creates a **draft pre-release** with `generate_release_notes: true`,
+   attaching only the three installers and `SHA256SUMS.txt`. No
+   auto-update metadata: auto-update is deferred (B-G-19 in
+   `docs/rust-next/STATE.md`).
 
 ### Creating a release
 
 ```bash
-pnpm version 0.2.0 --no-git-tag-version   # bump package.json
+# bump [workspace.package] version in rust/Cargo.toml
+# and CFBundleShortVersionString/CFBundleVersion in
+# macos/OpenTranslate/Info.plist to the same value
 git commit -am "chore(release): 0.2.0"
 git tag v0.2.0
 git push origin v0.2.0
 ```
 
-Review the draft on the GitHub releases page, then publish it.
+The version guard compares the tag with
+`cargo metadata --no-deps` (all members must share one version). Review
+the draft on the GitHub releases page, then publish it manually.
 
 ---
 
-## Code Signing
+## Manual builds
 
-macOS bundles are **ad-hoc signed** (`mac.identity: '-'`; in
-electron-builder 26 `mac.sign` is a custom-sign hook, the v27
-`mac.sign.identity` key does not exist yet), with `hardenedRuntime: false`,
-`notarize: false` and an unsigned DMG (`dmg.sign: false`). Ad-hoc signing
-seals `Info.plist` and every resource, so a quarantined download gets the
-regular "cannot verify" prompt with **Open Anyway** instead of "damaged" (an
-unsealed bundle with only the linker's ad-hoc executable signature fails
-`codesign --verify --deep --strict` with "code has no resources but
-signature indicates they must be present"). `verify-package` runs that
-`codesign` check on every mac target. electron-builder skips signing on
-pull-request builds, so `package.yml` sets `CSC_FOR_PULL_REQUEST=true`
-and PR artifacts get the same ad-hoc seal as releases. No signing
-certificate secrets exist; revisit that flag when Developer ID signing
-lands (B-032), since same-repo PRs would then sign with the real
-certificate. Windows NSIS stays unsigned. See
-[install.md](install.md) for the Gatekeeper/SmartScreen bypass and
-checksum verification, and [apple-signing.md](apple-signing.md) for the
-future signing path. For Windows, set `WIN_CSC_LINK` and
-`WIN_CSC_KEY_PASSWORD` with an Authenticode certificate. Linux needs no
-signing.
+```bash
+# on Ubuntu 22.04, non-root, from the repo root:
+bash rust/packaging/linux/build-deb.sh        # -> rust/packaging/linux/out
+bash rust/packaging/linux/build-appimage.sh   # -> rust/packaging/linux/out
 
-### Future hardening
-
-Flipping Electron fuses (`RunAsNode`, `EnableNodeCliInspectArguments`, …)
-would harden release binaries. It would also stop Playwright from attaching
-to the packaged app, so the packaged smoke test would need a fuse-free
-variant first. This is not done yet.
+# on macOS (needs xcodegen and the pinned Rust toolchain):
+bash macos/Scripts/build-dmg.sh               # -> macos/build/dmg
+```
 
 ---
 
@@ -310,20 +233,26 @@ variant first. This is not done yet.
 ### macOS Gatekeeper blocks the app, or says it is "damaged"
 
 The ad-hoc signed app is not notarized: open it once, then **System
-Settings → Privacy & Security → Open Anyway**, or run
-`xattr -dr com.apple.quarantine "/Applications/OpenTranslate Desktop.app"`
-(see [install.md](install.md#first-open-gatekeeper)). "Damaged" means the
-bundle is not sealed; `verify-package` fails such a build on its
-`code signature` check.
+Settings -> Privacy & Security -> Open Anyway**, or clear the quarantine
+attribute (see [install.md](install.md#first-open-gatekeeper)).
+"Damaged" means the bundle seal is missing or broken; `build-dmg.sh`
+fails such a build before writing the dmg, and `package.yml` re-runs
+`codesign --verify --deep --strict` on the mounted dmg.
 
-### `verify-package` reports an arch mismatch
+### The publish job says the installer count is wrong
 
-The package contains a native binary built for another arch. Usually a
-host-arch compile leaked in. Check that the `files` exclusions for
-`better-sqlite3` and `uiohook-napi` in `electron-builder.yml` are intact,
-then re-run `node scripts/package.mjs --arch=<arch>`.
+`release.yml` expects exactly one `.dmg`, one `.AppImage` and one `.deb`
+(`EXPECTED_INSTALLERS: 3`). A count mismatch means a package job wrote
+nothing or wrote a duplicate; check `package.yml` job logs before
+re-running.
 
-### Large installer size
+### Artifact sizes
 
-The Nuxt renderer, the Electron framework and the native modules add up to
-~150-200 MB per installer. That is normal for Electron apps.
+The native packages carry the app binary and, for the AppImage, the
+library closure: there is no embedded browser or runtime to ship.
+
+### Developer ID signing and notarization
+
+Not configured; the app is ad-hoc signed. Gap G-1
+(`docs/threat-model.md`), intent B-032 (`docs/rust-next/STATE.md`,
+"Deferred from the old backlog"). See `docs/apple-signing.md`.

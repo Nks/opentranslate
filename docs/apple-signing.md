@@ -1,274 +1,146 @@
-# Apple Code Signing & Notarization Guide
+# Apple Code Signing & Notarization
 
-This guide covers signing and notarizing OpenTranslate Desktop for macOS
-distribution outside the Mac App Store.
+This document describes the **actual** signing state of the native
+macOS app, and the path to proper Developer ID signing when that becomes
+a project decision.
 
-> **Current state:** Signing is disabled (`identity: null` in
-> `electron-builder.yml`). Follow this guide to enable it when ready.
-
----
-
-## 1. Enroll in Apple Developer Program
-
-**URL:** https://developer.apple.com/programs/enroll/
-
-- Cost: **$99 USD/year**
-- Individual or organization account
-- Organization enrollment requires a D-U-N-S number
-- Enrollment takes 24–48 hours to process
+> **Current state:** the app is **ad-hoc signed** (`codesign --force
+> --deep --sign -`). There is no Developer ID identity, no hardened
+> runtime, no entitlements file in this repository, and **no
+> notarization**. This is a tracked gap: G-1 in
+> `docs/threat-model.md`, deferred intent B-032 in
+> `docs/rust-next/STATE.md` ("Deferred from the old backlog"). Nothing
+> below is wired into a build today; sections 3 onward describe the
+> future change only.
 
 ---
 
-## 2. Create Certificates
+## 1. What the build does today
 
-**URL:** https://developer.apple.com/account/resources/certificates/list
+- `macos/project.yml` sets `CODE_SIGN_IDENTITY: "-"` with
+  `CODE_SIGN_STYLE: Manual` and `ENABLE_HARDENED_RUNTIME: NO` for every
+  configuration. The deployment target is macOS 15.0 and `ARCHS: arm64`.
+  No `com.apple.security.*` entitlements are attached: an ad-hoc
+  signature carries none, and the app is not sandboxed.
+- `macos/Scripts/build-dmg.sh` signs the staged `OpenTranslate.app` ad
+  hoc, prints the signature description with `codesign -dvv`, and fails
+  the build unless `codesign --verify --deep --strict` accepts the
+  bundle. The dmg container itself is not signed.
+- `.github/workflows/package.yml` mounts the built dmg and re-runs
+  `codesign --verify --deep --strict` on `OpenTranslate.app` inside it.
 
-Navigate to **Certificates, Identifiers & Profiles > Certificates**.
+An ad-hoc signature seals `Info.plist` and the bundle resources: the
+first-open warning Gatekeeper shows offers the normal bypass instead of
+reporting the app as damaged. What it cannot do is pass Gatekeeper
+silently: the signature has no team identity behind it, so it is not
+notarizable and the first open still requires the user bypass described
+in [install.md](install.md).
 
-### 2.1 Generate a Certificate Signing Request (CSR)
+### Why an identity would also help the Keychain
 
-1. Open **Keychain Access** on your Mac
-2. Menu: **Keychain Access > Certificate Assistant > Request a Certificate
-   from a Certificate Authority**
-3. Enter your email and common name
-4. Select **Saved to disk**
-5. Save the `.certSigningRequest` file
-
-### 2.2 Create Developer ID Application certificate
-
-1. Click the **+** button in the Certificates portal
-2. Under **Software**, select **Developer ID Application**
-3. Upload your CSR file
-4. Download the `.cer` file
-5. Double-click to install into Keychain Access
-
-### 2.3 Create Developer ID Installer certificate (optional)
-
-Only needed if distributing via `.pkg` format. Not required for DMG-only.
-
-Same steps as 2.2, but select **Developer ID Installer**.
-
-> Do **not** use "Mac App Distribution" or "Mac Installer Distribution" —
-> those are for Mac App Store only.
+The core stores provider keys as generic password items in the macOS
+Keychain through the `keyring` crate. Keychain access control binds an
+item to the code signature that created it: with an ad-hoc identity,
+every rebuild is a "different app", so a key saved by one build can
+prompt the user again in another (`rust/MAP.md`, secrets-fixes entry of
+2026-12-01, and the facts note of 2026-12-03). A stable Developer ID
+signature removes that churn.
 
 ---
 
-## 3. Export .p12 Certificate
-
-Needed for CI/CD and electron-builder.
-
-1. Open **Keychain Access**
-2. Left sidebar: **login** keychain, category **My Certificates**
-3. Find **"Developer ID Application: Your Name (TEAM_ID)"**
-4. Expand the triangle — confirm the private key is attached
-5. Right-click the certificate > **Export...**
-6. Format: **Personal Information Exchange (.p12)**
-7. Set a strong password (this becomes `CSC_KEY_PASSWORD`)
-8. Save the file
-
-For CI, base64-encode it:
+## 2. Verify the current signature
 
 ```bash
-base64 -i certificate.p12 -o certificate-base64.txt
+# the built bundle (path from macos/Scripts/build-dmg.sh):
+codesign --verify --deep --strict \
+  "macos/build/dd/Build/Products/Release/OpenTranslate.app"
+codesign -dvv "macos/build/dd/Build/Products/Release/OpenTranslate.app"
 ```
 
----
-
-## 4. Find Your Team ID
-
-**URL:** https://developer.apple.com/account > **Membership Details**
-
-The Team ID is a 10-character alphanumeric string (e.g., `ABC1234DEF`).
-It also appears in parentheses in your certificate name in Keychain Access.
+`codesign -dvv` reports `Signature=adhoc`. `spctl --assess` **fails** on
+this build and that is expected: without Developer ID plus
+notarization, Gatekeeper assessment cannot pass, which is exactly the
+bypass the install guide documents.
 
 ---
 
-## 5. Create App-Specific Password
+## 3. The future path to Developer ID (not configured)
 
-Required for notarization. Apple ID two-factor authentication must be enabled.
+Every step here is work that has not been done in this repository.
 
-**URL:** https://appleid.apple.com/account/manage
+### 3.1 Prerequisites (outside the repo)
 
-1. Sign in
-2. Go to **Sign-In and Security > App-Specific Passwords**
-3. Click **+** (Generate)
-4. Label: `electron-notarize`
-5. Copy the password (format: `xxxx-xxxx-xxxx-xxxx`)
+- An Apple Developer Program membership ($99/year).
+- A **Developer ID Application** certificate (not "Mac App
+  Distribution"; that is App Store only), with its private key exported
+  as a `.p12`. A **Developer ID Installer** certificate is only needed
+  for `.pkg` distribution; this project ships a dmg.
+- The Team ID (10-character string from the Membership details page).
+- An app-specific password (with two-factor auth on the Apple ID) for
+  notarization.
 
----
+Never commit the `.p12`, its password, the Apple ID or the
+app-specific password: they live in CI secrets or environment variables.
 
-## 6. Configure electron-builder
+### 3.2 Repository changes the build would need
 
-### 6.1 Update `electron-builder.yml`
+- `macos/project.yml`: set `CODE_SIGN_IDENTITY` to the Developer ID
+  identity and `ENABLE_HARDENED_RUNTIME` to `YES`, and add an
+  entitlements file (none exists today). For this app the honest
+  minimum is a sandbox-off, non-hardened-runtime-optional set: a
+  `com.apple.security.network.client` entry if the sandbox is ever
+  enabled; the app needs no JIT, no unsigned executable memory and no
+  library-validation bypass, because the Rust core is statically linked
+  into the binary and no interpreter loads code at runtime. Do not
+  copy hardened-runtime boilerplate that enables more than the app
+  uses.
+- The signing/notarization steps belong in the script, in this order:
+  build the app, sign with the Developer ID identity (the same
+  `codesign` invocation site `build-dmg.sh` has today), create the dmg,
+  notarize the dmg with `xcrun notarytool submit --wait`, staple the
+  ticket (`xcrun stapler staple`), sign the dmg container itself, then
+  re-run the `codesign --verify --deep --strict` check.
+- CI would need the certificate and notarization credentials as
+  secrets, and a decision on whether pull-request builds sign with them
+  (same-repo pull requests can read repository secrets; the packaging
+  pipeline retired with the old stack had flagged this as a question to
+  re-answer once a real certificate exists).
 
-Replace the current unsigned config:
-
-```yaml
-# Before (unsigned)
-mac:
-  identity: null
-  hardenedRuntime: false
-
-# After (signed + notarized)
-mac:
-  target:
-    - target: dmg
-      arch:
-        - x64
-        - arm64
-  category: public.app-category.productivity
-  hardenedRuntime: true
-  gatekeeperAssess: false
-  entitlements: build/entitlements.mac.plist
-  entitlementsInherit: build/entitlements.mac.plist
-
-notarize:
-  teamId: "YOUR_TEAM_ID"
-```
-
-Key points:
-
-- `hardenedRuntime: true` — **mandatory** for notarization
-- `entitlements` — required for Electron (JIT, unsigned memory, network)
-- `notarize.teamId` — electron-builder v24+ handles notarization natively
-
-### 6.2 Verify entitlements
-
-`build/entitlements.mac.plist` must include:
-
-```xml
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
-  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-  <dict>
-    <key>com.apple.security.cs.allow-jit</key>
-    <true/>
-    <key>com.apple.security.cs.allow-unsigned-executable-memory</key>
-    <true/>
-    <key>com.apple.security.cs.disable-library-validation</key>
-    <true/>
-    <key>com.apple.security.network.client</key>
-    <true/>
-  </dict>
-</plist>
-```
-
-Already present in the repository.
-
----
-
-## 7. Set Environment Variables
-
-### Local builds
+### 3.3 Notarization commands (for when the identity exists)
 
 ```bash
-export CSC_LINK="/path/to/certificate.p12"
-export CSC_KEY_PASSWORD="your-p12-password"
-export APPLE_ID="you@example.com"
-export APPLE_APP_SPECIFIC_PASSWORD="xxxx-xxxx-xxxx-xxxx"
-export APPLE_TEAM_ID="ABC1234DEF"
+xcrun notarytool submit "macos/build/dmg/opentranslate-desktop-<ver>-mac-arm64.dmg" \
+  --apple-id "<apple-id>" --team-id "<team-id>" \
+  --password "<app-specific-password>" --wait
 
-pnpm package
-```
-
-### GitHub Actions (CI)
-
-Add these as **repository secrets** in GitHub:
-
-| Secret                        | Value                         |
-|-------------------------------|-------------------------------|
-| `CSC_LINK`                    | Base64-encoded `.p12` content |
-| `CSC_KEY_PASSWORD`            | `.p12` export password        |
-| `APPLE_ID`                    | Apple ID email                |
-| `APPLE_APP_SPECIFIC_PASSWORD` | App-specific password         |
-| `APPLE_TEAM_ID`               | 10-character Team ID          |
-
-The `release.yml` workflow passes `GH_TOKEN` already. electron-builder auto-reads
-the signing/notarization env vars when present.
-
-To skip signing in CI (e.g., for PRs): set `CSC_IDENTITY_AUTO_DISCOVERY=false`.
-
----
-
-## 8. Manual Notarization (debugging)
-
-If automated notarization fails, use `notarytool` directly:
-
-```bash
-# Submit
-xcrun notarytool submit "OpenTranslate Desktop.dmg" \
-  --apple-id "you@example.com" \
-  --team-id "ABC1234DEF" \
-  --password "xxxx-xxxx-xxxx-xxxx" \
-  --wait
-
-# View rejection log
 xcrun notarytool log <submission-id> \
-  --apple-id "you@example.com" \
-  --team-id "ABC1234DEF" \
-  --password "xxxx-xxxx-xxxx-xxxx"
+  --apple-id "<apple-id>" --team-id "<team-id>" \
+  --password "<app-specific-password>"
 
-# Staple ticket to DMG (enables offline verification)
-xcrun stapler staple "OpenTranslate Desktop.dmg"
+xcrun stapler staple "macos/build/dmg/opentranslate-desktop-<ver>-mac-arm64.dmg"
 ```
 
-### Store credentials in keychain (avoids repeating)
+`xcrun altool` is retired; `notarytool` is the only submission route.
+Credentials can be kept once in the keychain with `xcrun notarytool
+store-credentials` and referenced by profile name instead of typed.
 
-```bash
-xcrun notarytool store-credentials "opentranslate-profile" \
-  --apple-id "you@example.com" \
-  --team-id "ABC1234DEF" \
-  --password "xxxx-xxxx-xxxx-xxxx"
+### 3.4 CI wiring shape
 
-# Then use:
-xcrun notarytool submit "OpenTranslate Desktop.dmg" \
-  --keychain-profile "opentranslate-profile" \
-  --wait
-```
+The signing secrets would feed the `macos` job of
+`.github/workflows/package.yml` only; local and pull-request builds can
+keep the ad-hoc path (`build-dmg.sh` stays runnable without any
+identity). A hardened-runtime build is only shippable together with a
+notarization step: a hardened binary without a notarization ticket is
+worse than today's plain ad-hoc build.
 
 ---
 
-## 9. Verify Signing
+## 4. Decision record
 
-After packaging:
-
-```bash
-# Check signature
-codesign --verify --deep --strict "release/0.1.0/mac-arm64/OpenTranslate Desktop.app"
-
-# Display signing details
-codesign -dv --verbose=4 "release/0.1.0/mac-arm64/OpenTranslate Desktop.app"
-
-# Check notarization status
-spctl --assess --type execute --verbose "release/0.1.0/mac-arm64/OpenTranslate Desktop.app"
-```
-
----
-
-## 10. Important Notes
-
-- **macOS 15 Sequoia:** Gatekeeper no longer allows Control-click bypass for
-  unsigned apps. Proper signing + notarization is effectively mandatory for
-  distribution.
-- **altool retired:** Apple retired `xcrun altool` in November 2023. All
-  notarization must use `notarytool`. electron-builder v24+ handles this.
-- **Universal binaries:** Consider building `arch: [universal]` instead of
-  separate x64/arm64 DMGs for simpler distribution.
-- **Never commit certificates:** `.p12` files, passwords, and Apple IDs must
-  be environment variables or CI secrets. Never in the repository.
-
----
-
-## Quick Checklist
-
-- [ ] Apple Developer Program enrolled ($99/year)
-- [ ] Developer ID Application certificate created
-- [ ] Certificate exported as `.p12`
-- [ ] App-specific password generated
-- [ ] Team ID noted
-- [ ] `electron-builder.yml` updated (hardenedRuntime, entitlements, notarize)
-- [ ] Environment variables set (local or CI secrets)
-- [ ] `pnpm package` — verify signed DMG output
-- [ ] `codesign --verify` — confirms valid signature
-- [ ] `spctl --assess` — confirms Gatekeeper acceptance
+- Ad-hoc signing is the shipped state; provenance attestation on the
+  GitHub release (plus `SHA256SUMS.txt`) is the interim verification
+  path (`docs/threat-model.md`, T-S-01 and gap G-1).
+- Developer ID signing and notarization stay deferred until a signing
+  identity exists for the project (B-032 in `docs/rust-next/STATE.md`).
+  Until then, no document, script or workflow in this repository may
+  claim signing, notarization or a stable code identity as present.

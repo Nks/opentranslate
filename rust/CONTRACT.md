@@ -1,6 +1,6 @@
 # CONTRACT: `opentranslate_core` public API
 
-Crate `opentranslate_core` (dir `rust/app`, ADR-009). macOS calls it through UniFFI, the Linux GTK app calls it directly, `rust/harness` drives it over JSON lines for the parity replay (ADR-003). It replaces the IPC channel registry. No network use here; this file is a contract document, not Rust source.
+Crate `opentranslate_core` (dir `rust/app`). macOS calls it through UniFFI (`rust/ffi`), the Linux GTK app (`rust/linux`) calls it directly. The JSON-lines parity harness that drove it during the port (ADR-003) went with the old stack; the proof today is `cargo test --workspace`, the AT-SPI scenario groups (`rust/scenario-linux` against `rust/fake-provider`) and the macOS XCUITest lane (`.github/workflows/ci.yml`). This file is a contract document, not Rust source; lines marked 2026-12-03 describe the code as built.
 
 Citations are `path:line` in this worktree (code) or `rust/research/<file>.md:<line>` (the behavior inventory opened for this run, which itself cites code). Strings in backticks are byte-exact from the cited source unless a "Characters" note below says otherwise.
 
@@ -44,7 +44,7 @@ Channel strings verbatim from `electron/ipc/channels.ts:55-81`. Request/response
 | `app:get-version` | `app_get_version()` | no | () | `String` | none | none |
 | `app:get-platform` | `app_get_platform()` | no | () | `String` (`"darwin"`/`"linux"`, Node spelling) | none | none |
 
-`app:get-version` value is the app version; the harness stubs it (Electron `app.getVersion()` is external, `ipc-storage.md:413-416`). `app:get-platform` maps `std::env::consts::OS` `macos` -> `"darwin"`, else pass through `linux` (`ipc-storage.md:424-425,813-814`).
+(2026-12-03) `app_get_version()` returns the core version compiled into the library (`opentranslate_core::version()`, `rust/app/src/lib.rs`, exported at `rust/ffi/src/lib.rs`); there is no external app-metadata source and no harness stub. `app_get_platform()` answers the Node spelling of the running build: `"darwin"` on macOS, `"linux"` otherwise (`current_platform`, `rust/ffi/src/deps.rs`).
 
 ### 3.2 settings, secrets, credentials picker
 
@@ -54,7 +54,7 @@ Channel strings verbatim from `electron/ipc/channels.ts:55-81`. Request/response
 | `settings:update` | `settings_update(patch)` | yes | `SettingsPatch` | `SettingsSnapshot` (raw merged) | `unknown`: `Invalid settings update at app.${path}: ${msg}` / `Invalid settings patch for provider "${id}": ${msg}`; `unknown` on fs errors | writes settings.json atomically via the serialized write chain; then re-applies shortcut + tray/close to live app state (note 1) |
 | `settings:reset` | `settings_reset()` | yes | () | `SettingsSnapshot` (defaults) | `unknown` on fs errors | rewrites defaults to settings.json (file kept, not deleted); re-applies shortcut + tray/close; does NOT touch secrets/history/quarantine |
 | `settings:pick-file` | `pick_credentials_file(path, validate)` | yes | `Option<String>`, `Option<CredentialProfile>` | `PickFileResponse` | none (in-band `validation`; dialog-layer rejections only) | reads the picked file, bounded by a pre-stat cap; writes nothing; no path persisted here |
-| `secrets:set` | `secrets_set(req)` | yes | `SecretsSetRequest` | `SecretsSetResponse` (`stored` always `true`, `ephemeral` = vault unavailable at construction) | `unknown` on corrupt secrets.json (raw `SyntaxError`), on vault encrypt, on fs | creates/rewrites secrets.json (persisted mode only); never logs/echoes the secret |
+| `secrets:set` | `secrets_set(req)` | yes | `SecretsSetRequest` | `SecretsSetResponse` (2026-12-03: `stored` true when a non-blank secret reached the vault; a blank or whitespace-only secret deletes the entry and answers `stored: false`; `ephemeral` = keystore unavailable, decided at vault construction, the value then living in memory only) | `internal_app_error`: `Unknown provider: <id>` for any id outside the registry (2026-12-03) | keystore set/delete; keystore mode also rewrites secrets.json metadata (`lastUpdated` only); ephemeral mode keeps that in memory; never logs/echoes the secret |
 | `secrets:test` | `secrets_test(req)` | yes | `SecretsTestRequest` | `SecretsTestResponse` | `unknown` on corrupt secrets.json | none (pure read); no secret material in output |
 
 Note 1 (settings re-apply). On a successful `settings:update`/`settings:reset` the handler re-registers the quick-translate shortcut from `result.app.shortcuts.quickTranslate`/`quickTranslateEnabled` and re-applies `showTray`/`closeBehavior`; failures there also surface as `unknown` (`ipc-storage.md:472-479`, `main-process.md:214-219`). The core emits these as `CoreEvent` (section 7): `ApplyShortcuts { accelerator, enabled }`, `ApplyTray { show_tray }`, `ApplyCloseBehavior { behavior }` after the write resolves; the UI acts on them.
@@ -63,7 +63,7 @@ UI note for the picker: the native open dialog is UI-only. The UI runs it (valid
 
 ### 3.3 history
 
-All six share the init-failure rule: if the DB could not open at startup, every call throws `unknown`: `History store is unavailable. better-sqlite3 failed to initialise: ${cause}. Reinstall (pnpm install) - postinstall rebuilds the native module against the current Electron ABI.` (the ` - ` separator is a U+2014 in code; `ipc-storage.md:605-614`).
+(2026-12-03) All six share the init-failure rule: if the database could not open when the history service is built, every call answers `internal_app_error`: `History is unavailable: the history database could not be opened: <rusqlite text>` (`UNAVAILABLE_PREFIX`, `rust/app/src/history/channels.rs`). The database is bundled SQLite (rusqlite `bundled`), opened in WAL mode at construction (`rust/app/src/history/store.rs`); there is no native module build step to recommend.
 
 | Channel | Core fn | async | In | Out | Returns errors (category) | Side effects |
 |---|---|---|---|---|---|---|
@@ -74,7 +74,7 @@ All six share the init-failure rule: if the DB could not open at startup, every 
 | `history:clear` | `history_clear()` | yes | () | `()` | `unknown` | deletes every row; no VACUUM, settings untouched |
 | `history:toggle` | `history_toggle(request)` | yes | `HistoryToggleRequest { enabled: Option<Value> }` (loose; a non-boolean fails in settings validation) | `()` | `unknown` (`Invalid settings update at app.historyEnabled: ...` on non-bool) | writes settings.json through the write chain; does NOT run re-apply (that is `settings:update`/`reset` only) |
 
-`id` = lowercase UUIDv4 from the injected `IdSource`; `createdAt` = injected clock as `YYYY-MM-DDTHH:mm:ss.sssZ` (3 fractional digits, always `Z`) (`ipc-storage.md:595,753-758`). Search is SQL `LIKE` with the pattern `%<query>%` and NO `ESCAPE`: `%`/`_` act as live wildcards, ASCII-only case fold, non-string query coerced to text (`ipc-storage.md:351-359`). Retention runs after EVERY insert (`ipc-storage.md:365-373`).
+(2026-12-03) `id` = lowercase UUIDv4 from the injected `IdSource`; `createdAt` = injected clock as `YYYY-MM-DDTHH:mm:ss.sssZ` (3 fractional digits, always `Z`; `iso_utc`, `rust/app/src/history/deps.rs`). Search is SQL `LIKE` with the pattern `%<query>%` and `ESCAPE '\'`: `%`, `_` and `\` in the query are backslash-escaped and match as literal characters (`search_pattern`, `rust/app/src/history/store.rs`); SQLite's default ASCII case-insensitive matching applies; the query is a typed `String` at the boundary, so non-string payloads never reach the store. Retention runs after EVERY insert (`apply_retention`, `rust/app/src/history/channels.rs`).
 
 ### 3.4 providers, languages, translation
 
@@ -249,67 +249,47 @@ The drop-safety audit stays: a Rust future can still be dropped mid-flight for r
 
 ### 6.1 `CoreError` and categories
 
-```rust
-// Every error carries the shipped string plus the ADR-011 split of that string.
-#[derive(uniffi::Record, Debug, Clone)] #[serde(rename_all="camelCase")]
-pub struct ErrorParts {
-    pub name: String,             // "AppError" for the ten categories; else the thrown error's name
-    pub message: String,          // the shipped string, byte-exact
-    pub app_text: String,         // the app-authored span(s) of message
-    pub detail: Option<String>,   // the span whose text came from a caught underlying library/OS error
-}
+(2026-12-03, as built.) The core carries one message per error; the earlier `ErrorParts` app-text/underlying-detail split existed for the contract-replay comparison and went with it. `rust/app/src/error/mod.rs`:
 
-#[derive(uniffi::Error, Debug, thiserror::Error)]
+```rust
+#[cfg_attr(feature = "ffi", derive(uniffi::Error))]
+#[derive(thiserror::Error, Debug, Clone, PartialEq, Eq)]
 pub enum CoreError {
-    // shared categories (ids verbatim, shared/types/errors.ts:1-12)
-    #[error("{0.name}: {0.message}")] NetworkUnavailable(ErrorParts),        // name "AppError"
-    #[error("{0.name}: {0.message}")] EndpointUnreachable(ErrorParts),
-    #[error("{0.name}: {0.message}")] TlsError(ErrorParts),
-    #[error("{0.name}: {0.message}")] AuthenticationFailure(ErrorParts),
-    #[error("{0.name}: {0.message}")] UnsupportedLanguage(ErrorParts),
-    #[error("{0.name}: {0.message}")] UnsupportedDocumentType(ErrorParts),
-    #[error("{0.name}: {0.message}")] QuotaExceeded(ErrorParts),
-    #[error("{0.name}: {0.message}")] RateLimited(ErrorParts),
-    #[error("{0.name}: {0.message}")] InvalidProviderResponse(ErrorParts),
-    #[error("{0.name}: {0.message}")] InternalAppError(ErrorParts),
-    // the bucket safeHandler assigns when a throw carries no category
-    // (every settings/secrets/history error; the normalizeLanguage plain Error)
-    #[error("{0.message}")] Unknown(ErrorParts),
+    // the ten shared categories, each carrying only its user-facing message:
+    #[error("{message}")] NetworkUnavailable { message: String },
+    #[error("{message}")] EndpointUnreachable { message: String },
+    #[error("{message}")] TlsError { message: String },
+    #[error("{message}")] AuthenticationFailure { message: String },
+    #[error("{message}")] UnsupportedLanguage { message: String },
+    #[error("{message}")] UnsupportedDocumentType { message: String },
+    #[error("{message}")] QuotaExceeded { message: String },
+    #[error("{message}")] RateLimited { message: String },
+    #[error("{message}")] InvalidProviderResponse { message: String },
+    #[error("{message}")] InternalAppError { message: String },
+    // the S21 read-only block: its own variant, shown as internal_app_error:
+    #[error("{message}")] SettingsReadOnly { message: String },
 }
 impl CoreError {
-    pub fn parts(&self) -> &ErrorParts;
-    pub fn category_id(&self) -> &'static str { /* "network_unavailable" ... "unknown" */ }
-    pub fn error_name(&self) -> &str { /* "AppError" for the ten; parts.name for Unknown */ }
-}
-impl ErrorParts {
-    // templates 6.4 leaves unmarked: detail None, app_text == message
-    pub fn app(name: &str, message: &str) -> ErrorParts;
-    // templates 6.4 marks [detail]: the throw site owns message's exact bytes
-    pub fn with_detail(name: &str, message: &str, app_text: &str, detail: &str) -> ErrorParts;
+    pub fn new(category: ErrorCategory, message: String) -> Self;
+    pub fn message(&self) -> &str;
+    pub fn category(&self) -> ErrorCategory;   // SettingsReadOnly -> InternalAppError
+    pub fn category_id(&self) -> &'static str; // "network_unavailable" ... "internal_app_error"
 }
 ```
 
-Rules for the split (ADR-011):
-- `message` is what ships. The UIs and `format_error` (6.3) read only `message`, `category_id()` and `error_name()`, so the bytes they see are unchanged from today. Nothing reassembles `message` from the parts: each throw site formats `message` itself, so the shipped string never depends on how the split is drawn.
-- `detail` is the exact span of `message` whose text the app took from a caught underlying library or OS error (`err.message`, `String(err)`, or a library/OS error code). `None` when the throw's template has no such span; then `app_text == message`.
-- When `detail` is `Some`, `app_text` is `message` with that span deleted, and for the two shipped templates whose span sits mid-message (history init, `electron/main/ipc-setup.ts:228`; document output write, `electron/services/documents/output-file.ts:54`) `app_text` is the two remaining app spans joined in order. Both implementations derive it at their own throw site, so the value is identical without a shared position field.
-- A throw the app never authored (raw `SyntaxError` out of `JSON.parse`, a raw `fs` error) carries `app_text` = `""` and `detail` = the whole message; `name` holds `SyntaxError` / `Error`.
-- Interpolated values that are app data or provider-response data (a provider id, an HTTP status, a zod path label, a format list, a byte cap) are NOT `detail`: the fake providers script them, so they are deterministic and stay inside `app_text`, compared exactly. Section 6.4 marks every real `detail` site.
-- `ErrorParts.detail` is unrelated to `FormattedError.detail` (6.3, the category-prefixed full text); same word, different field, do not merge them.
-- No new secret exposure (ADR-010): `safeHandler` already sends the whole `message` to the caller today, so `detail` is text the shipped app already transmits.
+There is no `unknown` variant and no error `name`: every error is one of the eleven above, each throw site formats the shipped `message` itself, and the boundary never invents a category. The category ids and enum names are unchanged from the port inventory: `network_unavailable`/`NetworkUnavailable`, `endpoint_unreachable`/`EndpointUnreachable`, `tls_error`/`TlsError`, `authentication_failure`/`AuthenticationFailure`, `unsupported_language`/`UnsupportedLanguage`, `unsupported_document_type`/`UnsupportedDocumentType`, `quota_exceeded`/`QuotaExceeded`, `rate_limited`/`RateLimited`, `invalid_provider_response`/`InvalidProviderResponse`, `internal_app_error`/`InternalAppError` (`rust/app/src/error/category.rs`).
 
-Category ids and their code names (`shared/types/errors.ts:1-12`): `network_unavailable`/`NetworkUnavailable`, `endpoint_unreachable`/`EndpointUnreachable`, `tls_error`/`TlsError`, `authentication_failure`/`AuthenticationFailure`, `unsupported_language`/`UnsupportedLanguage`, `unsupported_document_type`/`UnsupportedDocumentType`, `quota_exceeded`/`QuotaExceeded`, `rate_limited`/`RateLimited`, `invalid_provider_response`/`InvalidProviderResponse`, `internal_app_error`/`InternalAppError`. Note `network_unavailable` and `tls_error` never appear on the provider channels: the shared HTTP kernel wraps every transport throw as `endpoint_unreachable` (`ipc-translation.md:374-378,845`); keep them in the enum for the shared surface only.
+(2026-12-03) `network_unavailable` and `tls_error` are produced now (the old note that the kernel could never emit them is fixed): the HTTP transport classifies a caught failure by walking its error chain (`rust/app/src/http/transport.rs`): a rustls certificate failure anywhere in the chain is `tls_error`; an io error of kind `NetworkDown`/`NetworkUnreachable` is `network_unavailable`; `ConnectionRefused`/`ConnectionReset`/`TimedOut`/`HostUnreachable` and anything unrecognized are `endpoint_unreachable`. HTTP status mapping is the shared table in `rust/app/src/error/http.rs` (`401|403` auth, `402` quota, `429` rate, `404` and `5xx` endpoint, rest invalid-response; providers refine further, 6.4 group P).
 
-### 6.2 Serialization to the harness, exactly as safe-handler sends errors
+### 6.2 How the UIs consume errors (2026-12-03)
 
-`safeHandler` (`electron/services/ipc/safe-handler.ts:26-41`) turns any throw into `new Error(\`[${category}] ${name}: ${message}\`)` (stack appended only in dev), dropping `cause`. The harness drives main handlers directly, so the comparison point is THIS string, not the Electron `Error invoking remote method ...` / preload `[channel]` wrapping (those never appear at the handler boundary, `ipc-storage.md:704-706`). The error response line therefore carries the parts, the ADR-011 split, and the rendered string. First line: a template with no underlying span (`app_text` = `message`, `detail` null). Second line: the transport template, which appends a caught error's message (`electron/services/http/provider-http.ts:131`); `<underlying text>` is a placeholder for whatever that error said, never a fixed byte string:
+The JSON-lines error serialization this section described drove the retired harness. The live path:
 
-```json
-{"t":"error","id":7,"category":"rate_limited","name":"AppError","message":"libretranslate: http 429 - Too Many Requests","app_text":"libretranslate: http 429 - Too Many Requests","detail":null,"rendered":"[rate_limited] AppError: libretranslate: http 429 - Too Many Requests"}
-{"t":"error","id":8,"category":"endpoint_unreachable","name":"AppError","message":"libretranslate: network error - <underlying text>","app_text":"libretranslate: network error - ","detail":"<underlying text>","rendered":"[endpoint_unreachable] AppError: libretranslate: network error - <underlying text>"}
-```
-
-Rules: `name` is `"AppError"` for the ten categories, else the thrown error's name (settings/secrets/history use `"Error"`; a corrupt secrets file is `"SyntaxError"`). A non-AppError throw renders `[unknown] <Name>: <message>` (`ipc-storage.md:683-698`). `app_text` and `detail` come straight from `ErrorParts` (6.1); `detail` is JSON `null` when the template embeds no underlying span. Comparison per ADR-011: `category`, `name` and `app_text` compare exactly, and `detail` compares as `null` versus non-`null` only; `message` and `rendered` compare exactly only where `detail` is `null` and are carried for humans otherwise (a Node `ECONNREFUSED` string is not a byte the Rust side can be held to). For every ` - ` separator inside `message`/`app_text`/`rendered` the shipped byte is U+2014; copy it from code (section 1 Characters).
+- `CoreError` crosses the UniFFI boundary as the exported error type (the core's `ffi` feature derives `uniffi::Error`); Swift code receives it as a thrown error, the GTK app matches it directly. The boundary adds a `[category] label: message` rendering nowhere: the apps get the enum plus `format_error`.
+- `format_error(CoreError) -> FormattedError` (`rust/app/src/error/format.rs`, exported from `rust/ffi/src/lib.rs`) builds the user-facing pair: `short` is the category's friendly sentence, with the provider hint appended when the message carries the U+2014 spaced separator after it, `detail` is the core's message verbatim, `category` is the category id.
+- `error_category_label(String) -> String` answers the display label for a category id; an id string the core does not define labels "Unknown error" (`rust/app/src/error/category.rs`) - only foreign callers can hit that, since a `CoreError` always has a defined category.
+- Nothing re-serializes errors for tests: the AT-SPI scenarios and XCUITest read the on-screen text a real user sees.
+- The security rule stands unchanged (ADR-010): the message crossing the boundary is display text the user already sees, and secret material never enters a message.
 
 ### 6.3 Formatter (core-owned, so UIs and parity share one copy)
 
@@ -414,19 +394,18 @@ impl Core {
     // tray Quick Translate entry = same chord-then-clipboard flow, no delay:
     fn quick_translate_now(&self);
 }
-#[derive(uniffi::Enum)] pub enum ChordCapability { NativePassive, PortalSingle, None }
 ```
 
-Quick-translate in the core (2026-12-01), settling the sketch above:
-- The quick-translate text event is its own callback trait, `QuickTranslateEvents::on_quick_translate_text(text)`, registered once through `Core::set_quick_translate_events`, not a `CoreEvents` method (2026-12-01, from the implementation: UniFFI 0.33 rejects a default method body on an exported callback trait, and a required one would change every existing `CoreEvents` implementer). The callback rule above applies to it too.
-- `Core::set_clipboard(Arc<dyn Clipboard>)` registers the clipboard once at start (no `CoreDeps` field, so the harness and the apps add it without changing their deps); without one, a chord reads nothing and emits nothing.
-- `set_shortcut(accelerator, enabled)` checks the accelerator with the registrar's constraints and, on success, becomes the accelerator `chord_key_down` matches; on failure it returns the registrar's reason and the previous accelerator stays active (quick-translate-controller.ts:169-180). Disabled means `chord_key_down` ignores every key. The OS key hook, the Accessibility gate and the failure dialogs stay in the apps.
-- `set_shortcut` checks the grammar and the registrar's modifier constraints; the registrar's key-support check (uiohook's key map, quick-translate-registrar.ts:71-85) is a property of the OS key path, so it moves to the apps, each against its own hook (2026-12-01, ADR-016 deliberate difference: the core accepts an accelerator today's app rejects as `Unsupported key "<key>" for global shortcut`, and the app answers that check).
+(2026-12-03, as built.) Of the sketch above, `chord_capability()`, the `ChordCapability` enum and `window_close_response` were NOT built: the core answers nothing about what the platform's key path can do, and no `on_window_close_request` event exists either. What exists on `Core` (`rust/app/src/core/quick_translate.rs`, `rust/app/src/core/window_close.rs`): `set_clipboard`, `set_quick_translate_events`, `set_shortcut`, `chord_key_down(&KeyEvent) -> bool`, `chord_clipboard_read()` (async), `quick_translate_now()`, `window_close_decision(is_quitting, tray_active) -> CloseDecision`. `KeyEvent` is `{ key, meta, ctrl, alt, shift }` (`rust/app/src/quick_translate/chord.rs`).
+
+- Chord capability (2026-12-03, settled): each app decides what its own key path can observe and renders the disabled-with-reason state itself (Linux: the X11 RECORD observer vs the Wayland note, `rust/linux/src/quick_translate/availability.rs`; macOS: the `NSEvent` monitor behind the Accessibility gate). `rust/research/desktop-integration.md` was the research input to that call; the core keeps no capability enum.
+- The quick-translate text event is its own callback trait, `QuickTranslateEvents::on_quick_translate_text(text)`, registered through `Core::set_quick_translate_events`, not a `CoreEvents` method (`rust/app/src/deps.rs`; UniFFI 0.33 rejects a default method body on an exported callback trait, and a required one would change every existing `CoreEvents` implementer). The callback rule above applies to it too.
+- `Core::set_clipboard(Arc<dyn Clipboard>)` registers the clipboard once at start; without one, a chord reads nothing and emits nothing.
+- `set_shortcut(accelerator, enabled)` checks the grammar and the modifier constraints for the build's platform (`check_accelerator`); on success it installs the detector `chord_key_down` matches; a disabled state stores the accelerator with no detector, so `chord_key_down` ignores every key; a rejected accelerator returns the reason `String` and the previous state stays active. The OS key hook, the Accessibility gate and the failure dialogs stay in the apps.
+- The key-support question (which physical keys the OS hook can observe) is a property of the key path, so it lives in the apps, each against its own table (ADR-016 deliberate difference: the core accepts accelerators an app's key map rejects, and the app answers `Unsupported key "<key>" for global shortcut`).
 - The UI forwards keydowns serially from its one key tap (`chord_key_down` is not meant to be called concurrently: two concurrent calls could stamp out of order).
-- (As built, 2026-12-01.) `chord_key_down(KeyEvent) -> bool` stamps the clock and runs the detector synchronously on the caller's thread and returns whether a chord fired; the FFI then spawns `chord_clipboard_read()` (the 100 ms wait, the read on the blocking pool, trim, empty skip, emit). `window_close_decision` answers from the close behavior last applied in memory (set at construction and on every successful settings write or reset), not from the settings file. The original sketch follows.
-- `chord_key_down(KeyEvent)` stamps the injected clock, runs the chord detector, and on a chord waits 100 ms through the injected `Sleeper`, reads the clipboard, trims, skips empty, else emits `on_quick_translate_text`. A newer chord's read supersedes nothing: each chord reads once, as the TypeScript's timers do. `quick_translate_now()` (tray entry) reads at once, no delay.
-- Window close: `window_close_decision(is_quitting, tray_active) -> CloseDecision { Allow, Hide, Ask }` applies main-window-close.ts:29-58 to the current settings' `closeBehavior`; `Ask` is the UI's cue to show the dialog. `window_close_response` is UI-only: the UI persists `closeBehavior` through `settings_update` when remember is set, then hides or quits itself, so the core has no such method and no `on_window_close_request` event.
-- `chord_capability()` reports what the platform's key path can do (rust/research/desktop-integration.md); if that file does not settle it, the core leaves it out and the apps decide.
+- `chord_key_down(&KeyEvent) -> bool` stamps the injected clock and runs the detector synchronously on the caller's thread; when it answers that a chord fired, the boundary spawns `chord_clipboard_read()` (100 ms through the injected `Sleeper`, the clipboard read on the blocking pool, trim, skip empty, else emit). Each fired chord reads once; a later chord's read supersedes nothing. `quick_translate_now()` (tray entry) reads at once, no delay.
+- Window close: `window_close_decision(is_quitting, tray_active) -> CloseDecision { Allow, Hide, Ask }` answers from the close behavior last applied in memory (set at construction and on every successful settings write or reset); `Ask` is the UI's cue to show the dialog. Persisting a remembered choice is UI-only: the UI writes `closeBehavior` through `settings_update`, then hides or quits itself.
 
 Quick-translate types (parse/format are pure fns, chord/window/clipboard orchestration on `Core`):
 

@@ -15,7 +15,7 @@ Decision: rust-next targets macOS (arm64, x64) and Linux x64. Windows is dropped
 Consequences: Windows CI, packaging and code paths are removed at cutover (ADR-006).
 
 ## ADR-003: Equivalence bar - three-layer parity
-Status: accepted (2026-11-30, S4); comparison details proposed by the coordinator
+Status: superseded (2026-12-03) by the native proof set: `cargo test --workspace`, the AT-SPI scenario groups (`rust/scenario-linux` over `tests/parity/scenarios` against `rust/fake-provider`) and the macOS XCUITest lane (`.github/workflows/ci.yml`). The Electron unit gating and the contract replay below could not outlive the old stack; the scenario layer survives in that runner form. Historical text kept for the record.
 Context: the owner wants proof the rewrite behaves the same.
 Decision:
 1. Unit layer: rust-anything `bridge`/`record`/`diff`/`gate` per pure unit (shared/, normalization, error mapping, schemas, shortcut parsing).
@@ -39,15 +39,15 @@ Status: accepted (2026-11-30, S9)
 Decision: Electron/Nuxt stays as the oracle until the full parity run is green; then the last commits delete it with its CI and packaging, and AGENTS.md and the spec are rewritten for the Rust/Swift/GTK stack.
 
 ## ADR-007: Where gates run
-Status: accepted (2026-11-30, S6)
-Decision: Swift builds and macOS UI tests run on the owner's Mac, including the cargo build of the core for Apple targets that the macOS app build needs. cargo test/clippy/fmt, the GTK app, the Node oracle and the parity replays run on the homelab. GitHub Actions macOS + Linux jobs are the gate of record before the final merge.
+Status: updated 2026-12-03 (the Node oracle and parity replays it placed are gone with the old stack; the macOS UI test move is owner-stated in AGENTS.md "Build, Test & Dev")
+Decision: the cargo gates (fmt, clippy `all` + `pedantic`, `cargo test --workspace`, the release build, the GTK/libadwaita floor checks) run on Linux: GitHub Actions `ubuntu-22.04`, mirrored on the homelab container with the pinned toolchain. The AT-SPI scenario groups run in CI (the quick-translate and window groups skip there: every scenario in them is env-dependent). The macOS app build and the hostless `OpenTranslateTests` run with the pinned Xcode, locally on the owner's Mac and in CI on `macos-15`; the macOS UI tests (XCUITest) run only on GitHub Actions, never on the owner's Mac. The GitHub Actions run of a macOS change is the gate of record.
 
 ## ADR-008: Flow
 Status: accepted (2026-11-30, S5, S7)
 Decision: no tickets, no issues, no per-task PRs. Each task: Qwen writes, Codex reviews, gates green, the coordinator commits to `feature/rust-next` and pushes. One final PR into develop after the full parity run and the owner's approval.
 
 ## ADR-009: Repository layout
-Status: proposed (2026-11-30, coordinator default)
+Status: superseded (2026-12-03) by the built workspace in `rust/Cargo.toml`: members `app` (the core), `ffi` (UniFFI surface for macOS), `linux` (GTK4 app), `scenario-linux` (AT-SPI runner), `fake-provider` (scripted provider server); plus `macos/` for the Swift app and `tests/parity/` for the scenario JSON, the runner's bindings and fixtures. There is no `rust/harness`, no `rust/<unit>-rs` crates and no Node oracle. Historical text kept for the record.
 Decision: `rust/` is a cargo workspace. `rust/app`: the core library crate (`opentranslate_core`), also rust-anything's front door. `rust/ffi`: UniFFI bindings. `rust/harness`: the parity binary. `rust/linux`: the GTK4 app. `macos/`: the Swift app. `tests/parity/`: the Node oracle, fake providers and the scenario list. rust-anything unit crates sit in `rust/<unit>-rs` until the lift folds them into `rust/app`.
 
 ## ADR-010: Security boundary carried over
@@ -55,7 +55,7 @@ Status: accepted (2026-11-30, AGENTS.md "Security Rules")
 Decision: the core never hands a secret to a UI (no get-secret in the FFI, as there is no `secrets:get` channel); UIs never call providers; logs redact secrets and translation content by default; the clipboard is read only after an explicit quick-translate; every value crossing the FFI is validated in the core; file paths are screened in the core; no telemetry.
 
 ## ADR-011: Parity harness design
-Status: accepted (2026-11-30, owner S19; was proposed as a coordinator default)
+Status: superseded (2026-12-03) by `rust/scenario-linux` (the AT-SPI scenario runner, which drives the real apps in a throwaway lane with its own Xvfb/dbus/fake provider) and by the unit and integration tests under `cargo test --workspace`; the esbuild oracle bundle and the JSON-lines protocol it designed went with the old stack. The deterministic-run principle (injected clock and ids, no wall-clock waits) carries over. Historical text kept for the record.
 Context: ADR-003 needs one protocol both implementations speak, a fake provider both call, and deterministic runs. rust-anything's `--effects http` cannot see the provider traffic: the Node client builds its own undici Agent and ignores proxy variables (research/parity-harness.md, section d).
 Decision:
 - The oracle (`tests/parity/oracle/`) bundles the Electron main-process handler graph with esbuild, with `electron` stubbed, and speaks JSON lines on stdin/stdout. `rust-anything app record` records it as a CLI (one stdin transcript per case, trycmd files in `rust/app-cases/`); `app replay --build <rust/harness binary>` replays the Rust side.
@@ -81,7 +81,7 @@ JavaScript object-prototype lookups (a key such as `toString` or `__proto__` res
 Consequences: each spec-versus-shipped gap is listed under "After cutover" in MAP.md, to fix one change at a time once parity holds.
 
 ## ADR-013: Fake provider wiring for the contract replay
-Status: accepted (2026-11-30, owner S19; was proposed as a coordinator default)
+Status: superseded (2026-12-03) by the Rust crate `rust/fake-provider` (`opentranslate-fake-provider`): the same scripted Google v2, Google token and LibreTranslate server on loopback, now started and stopped inside the single scenario-runner command that uses it; the TypeScript `server.ts` and the oracle/harness wiring it served are gone. One-fake-provider and script-per-lane carry over. Historical text kept for the record.
 Context: CONTRACT.md section 9 has an `endpoint_override` line with fixed ports and says each harness emits `http` lines, but not who records the provider requests. Two recorders (one in Node, one in Rust) would each normalize requests their own way.
 Decision:
 - One fake provider, `tests/parity/fake-provider/server.ts`: strict TypeScript that Node 24 runs directly (type stripping, erasable syntax only), no build step, grown from `tests/support/libre-emulator.ts`. It serves the LibreTranslate paths, the Google v2 paths and the Google token path, on 127.0.0.1 with port 0, and prints `{"port":N}` as its first stdout line. Routes use the scenario `fake_provider` shape (`match`, `status`, `headers`, `body`, plus optional `delay_ms`, `gzip`, `raw`). Control paths: `POST /__routes` replaces the script, `GET /__log?since=N` returns the ordered request log, each entry already normalized (method, path, query, the request headers that matter, form or JSON body, a structural multipart summary, whether auth was sent).
@@ -92,13 +92,13 @@ Harness rules (from the fake provider final review, 2026-11-30): spawn the fake 
 Amended 2026-12-01 (harness details, no change of decision): the `fake` line may carry `jwt_public_key`; requests carry `x-parity-call` and `x-parity-host`, which the fake records as `call` and `host` and leaves out of the logged headers; `POST /token` entries log `sig_ok`; unattributed entries fail the drain. rust/CONTRACT.md section 9 is the authoritative wording.
 
 ## ADR-014: Shape of the rust-anything unit crates
-Status: accepted (2026-11-30, owner S19; was proposed as a coordinator default)
+Status: superseded (2026-12-03) by the shipped workspace: the `rust/<unit>-rs` scaffolding crates are deleted, `rust/Cargo.toml` carries exactly the five shipped members, and every crate builds under the workspace lints. Historical text kept for the record.
 Context: the first unit crate (`rust/errors-rs`) joined the cargo workspace. Its generated manifest enables serde_json features (`preserve_order`, `float_roundtrip`, `unbounded_depth`) that cargo then unifies into every workspace build, so the core would behave differently under `cargo test --workspace` than when built alone; it does not inherit the workspace lints (its generated bindings use `unsafe`); and ESLint lints its generated JavaScript (`pnpm lint` fails with 438 errors).
 Decision: unit crates `rust/<unit>-rs` stay outside the cargo workspace (`exclude` in `rust/Cargo.toml`, each with its own lockfile) and are built, diffed and gated only by rust-anything; the workspace gates cover `rust/app`, `rust/harness`, `rust/ffi` and `rust/linux`. ESLint ignores `rust/**`. Each `port.rs` meets the core's lints when the lift folds it into `rust/app`.
 Consequences: no feature or lint leakage between scaffolding and the shipped crates; the lift is where port code meets pedantic clippy.
 
 ## ADR-015: Fold unit ports into the core by hand
-Status: accepted (2026-11-30, owner S19; was proposed as a coordinator default)
+Status: superseded (2026-12-03): the folding finished. The core reads as its modules (`rust/app/src`: core, providers, settings, secrets, history, documents, quick_translate, http, error, types) with its tests in the same crate; there is no `ported/` layer and no per-unit `cases.jsonl` left. Historical text kept for the record.
 Context: rust-anything's `app front-door`, `app wire` and `app lift` want their own `rust/app` crate (package named after package.json, Node shadows, kill switches) and refuse or overwrite our hand-built core (research/unit-wiring.md sections 1-5).
 Decision: no tool command runs against `rust/app`. Each gated unit is folded by hand: its `port.rs` (and shared helpers such as `utf16.rs` once) moves to `rust/app/src/ported/<unit>.rs` under the core's lints; its `cases.jsonl` is copied to `rust/app/tests/cases/<unit>.jsonl` and replayed by a Rust test; the core maps the ports' `Result<_, String>` to `CoreError` at its edge. The unit crate stays gated and outside the workspace until the core's replay test covers its cases, and is deleted at cutover.
 Consequences: a port exists twice between its review and its fold; each `port.rs` is frozen after its final review and folded once.

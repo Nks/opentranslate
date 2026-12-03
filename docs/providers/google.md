@@ -1,50 +1,76 @@
 # Google Cloud Translation Provider
 
-OpenTranslate Desktop supports Google Cloud Translation as a built-in provider.
+OpenTranslate Desktop supports Google Cloud Translation as a built-in
+provider. The adapter lives in the core (`rust/app/src/providers/
+google`); neither app talks to Google directly.
 
 ---
 
 ## Authentication modes
 
-Pick one of two authentication modes in **Settings > Providers > Google Cloud
-Translation > Authentication**:
+Pick one of two authentication modes in **Settings > Providers > Google
+Cloud Translation > Authentication**:
 
-| Mode | Identity | Editions unlocked | Document translation |
+| Mode | Identity | API used today | Document translation |
 |---|---|---|---|
-| **Service account JSON** | Service account key (`client_email`, `private_key`, `project_id`) | Basic (v2) + Advanced (v3) | Not yet — pending v3 flow (architecture §8.2.5 / §8.7.1) |
-| **API key** | A v2-scoped API key string | Basic (v2) only | No |
+| **Service account JSON** | Service account key (`client_email`, `private_key`, `project_id`) | Basic (v2), through an OAuth bearer token | No |
+| **API key** | A v2-scoped API key string | Basic (v2), through the `?key=` query parameter | No |
 
-Mode-specific fields show or hide automatically: `credentialsJsonPath` and the
-`edition` selector only appear in service-account mode; the API key field
-under **Credentials** only takes effect when API-key mode is active.
+Mode-specific fields show or hide from the field dependencies the core
+reports (`rust/app/src/providers/google/descriptor.rs`):
+`credentialsJsonPath` and the `edition` selector only appear in
+service-account mode, and `location` only under Advanced.
 
 ---
 
-## Editions
+## Editions: what the native core does today
 
-| Edition | API | Document Translation | Location Required |
-|---|---|---|---|
-| **Basic** | Cloud Translation v2 | No | No |
-| **Advanced** | Cloud Translation v3 | Not yet — v3 doc flow stubbed | Yes (for text translation) |
+The settings carry an `edition` (`basic` or `advanced`) and an optional
+`location`, and the Settings screens expose both. The adapter as built
+today sends **all requests to the Cloud Translation v2 endpoints**: the
+production base URL is the v2 host
+(`PRODUCTION_BASE_URL`, `rust/app/src/providers/google/mod.rs`), and no
+request path uses `edition` or `location`. Advanced (v3) text flow and
+the v3 document flow are not implemented; the v3 gap is recorded in the
+"Deferred from the old backlog" section of `docs/rust-next/STATE.md`.
+Choosing Advanced today changes stored settings, not request routing.
 
-Advanced is only reachable in service-account mode; API-key mode is locked to
-Basic / v2.
+| Edition | API implemented | Text | Detect | Languages | Documents |
+|---|---|---|---|---|---|
+| **Basic** | v2 | Yes | Yes | Yes | No |
+| **Advanced** | (not routed; requests still go to v2) | Yes via v2 | Yes via v2 | Yes via v2 | No |
 
 ---
 
 ## Configuration
 
-Settings are managed in **Settings > Providers > Google Cloud Translation**.
+Settings are managed in **Settings > Providers > Google Cloud
+Translation**. Fields and defaults come from the core's descriptor and
+`rust/app/src/types/settings.rs`.
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `authMode` | `service-account` or `api-key` | Yes | Default: `service-account` |
-| `projectId` | string | Yes | Google Cloud project ID |
-| `credentialsJsonPath` | file path | Service account only | Picked via Browse… button |
-| `apiKey` | secret string | API-key mode only | Stored in `safeStorage` |
+| `projectId` | string | Yes | Stored in settings; validated as part of the picked JSON file. The native token and request paths do not read it today |
+| `credentialsJsonPath` | file path | Service account only | Picked via the native file dialog; only the path is stored |
+| API key | secret string | API-key mode only | Entered in the Settings **key field**, never in the settings file (see below) |
 | `edition` | `basic` or `advanced` | Service account only | Default: `basic` |
-| `location` | string | Advanced only | GCP region, e.g. `us-central1` |
-| `requestTimeoutMs` | number | No | HTTP timeout in ms (default: 15000) |
+| `location` | string | Advanced only | GCP region, e.g. `us-central1`; not used by v2 calls |
+| `requestTimeoutMs` | number | Yes | HTTP timeout in ms; default 15000 (`rust/app/src/settings/defaults.rs`) |
+
+### Where secrets live
+
+The API key is not a settings field. The apps save it through the
+core's `secrets_set` service (`rust/app/src/secrets/service.rs`): the
+core writes it to the OS keystore through the `keyring` crate (macOS
+Keychain; freedesktop Secret Service on Linux), as one generic entry
+per provider under the service name `opentranslate-desktop`
+(`rust/app/src/secrets/keyring_store.rs`). A settings patch that
+carries an `apiKey` is rejected with "apiKey must be saved through the
+key field, not settings" (`rust/app/src/settings/slices.rs`); the
+settings file never stores a key, and no API returns a stored key to a
+UI (`docs/security.md`). If the system keystore is unavailable the key
+is held in memory only until the app quits, and Settings says so.
 
 ### Service account JSON
 
@@ -53,36 +79,48 @@ Settings are managed in **Settings > Providers > Google Cloud Translation**.
 3. Grant the **Cloud Translation API User** role.
 4. Create a JSON key and download it to your machine.
 5. In **Settings > Providers > Google Cloud Translation**, choose
-   **Authentication: Service account JSON**, then click **Browse…** next to
-   **Service account credentials**. The file picker validates the JSON in the
-   main process and rejects files that fail to parse or are missing any of
-   the required keys: `client_email`, `private_key`, `project_id`.
+   **Authentication: Service account JSON**, then click **Browse…** next
+   to **Service account credentials**. The app runs its native open
+   dialog and hands the chosen path to the core's picker validation
+   (`rust/app/src/settings/pick_file.rs`): the file must be at most
+   1,000,000 bytes, parse as a JSON object, and carry non-empty
+   `client_email`, `private_key` and `project_id`. Problems come back as
+   in-band validation verdicts (`too-large`, `permission-denied`,
+   `not-a-file`, `unreadable`, "File is not valid JSON.", "JSON root
+   must be an object.", and "Missing required key: ..." or "Missing
+   required keys: ..." listing the absent or empty ones) that the app
+   shows in place.
 
-Only the **file path** is persisted in settings today; the JSON contents stay
-on disk. A future change (backlog **B-052**, section "Deferred from the old
-backlog" of `docs/rust-next/STATE.md`) will persist the parsed
-credentials through `safeStorage` and stop tracking the source path.
-
-To switch from API-key back to service-account, re-Browse the JSON file
-(the path is cleared when the auth mode changes).
+Only the **file path** is persisted in settings; the JSON contents stay
+on disk and the core reads the file each time it mints an access token
+(`rust/app/src/providers/google/auth/service_account.rs`). A missing or
+unusable file at token time surfaces as the typed authentication-failure
+notice, never as a raw error. The deferred intent **B-052** (section
+"Deferred from the old backlog" of `docs/rust-next/STATE.md`) is to keep
+the parsed service-account contents in the OS keystore instead of
+reading the file on every token.
 
 ### API key
 
 1. Go to [Google Cloud Console > APIs & Services > Credentials](https://console.cloud.google.com/apis/credentials)
    and create an API key. Restrict it to the **Cloud Translation API**.
 2. In **Settings > Providers > Google Cloud Translation**, choose
-   **Authentication: API key (Basic / v2 only)** and paste the key into the
-   **Google Cloud API key** field under Credentials. The key is encrypted
-   through `safeStorage` and never crosses back to the renderer.
+   **Authentication: API key (Basic / v2 only)** and paste the key into
+   the **Google Cloud API key** field under Credentials. It goes into
+   the OS keystore as described above and never travels back to the UI.
 
-API-key mode appends `?key=<APIKEY>` to every Cloud Translation v2 request and
-skips the bearer Authorization header. Editions and location selectors are
-hidden because v3 (Advanced) does not accept API-key auth.
+API-key mode appends `?key=<APIKEY>` (percent-encoded) to every Cloud
+Translation v2 request and sends no Authorization header
+(`rust/app/src/providers/google/client.rs`). The key is read from the
+keystore once per adapter; when no key is stored the request goes
+without the parameter and Google's rejection reaches the user as the
+normalized authentication-failure notice. Editions and location
+selectors are hidden because v3 does not accept API-key auth and no v3
+routing exists yet.
 
-A second future change (backlog **B-053**, section "Deferred from the old
-backlog" of `docs/rust-next/STATE.md`) will add OAuth client JSON support
-(installed-app flow with consent screen, loopback redirect, code exchange,
-refresh-token storage) as a third authentication option.
+A second deferred intent, **B-053** (same "Deferred from the old
+backlog" section of `docs/rust-next/STATE.md`), is a Google OAuth
+installed-app flow as a third authentication option.
 
 ### Enable the API
 
@@ -95,48 +133,48 @@ The Cloud Translation API must be enabled in your Google Cloud project:
 
 ## Capabilities
 
-| Capability | Basic (SA or API key) | Advanced (SA only) |
-|---|---|---|
-| Text translation | Yes | Yes |
-| Language detection | Yes | Yes |
-| Supported languages discovery | Yes | Yes |
-| Document translation | No | Not yet — v3 doc flow stubbed |
-
-The Google adapter currently reports `documentTranslation: false` for every
-authentication mode + edition combination. The v3 Advanced document endpoint
-is a "not yet implemented" stub (architecture §8.2.5 / §8.7.1); enabling the
-capability without the actual call would expose a fake capability per
-AGENTS.md provider rule 6.
-
-When the v3 doc flow lands the gate will check: `authMode = service-account`,
-`edition = advanced`, `location` set to a valid GCP region, and a successful
-probe of the Advanced document endpoint.
+The adapter's capability report is honest about the gap: text
+translation, language detection and supported-languages discovery are
+enabled; document translation reports `false` for every authentication
+mode and edition, and a document request fails with the
+unsupported-document-type category (`rust/app/src/providers/google/
+adapter.rs`). Both apps show the Documents screen disabled with that
+reason rather than faking support.
 
 ---
 
 ## Error Mapping
 
-Google-specific errors are mapped to shared error categories:
+Google errors are normalized in the core before any UI sees them
+(`rust/app/src/providers/google/mapper.rs` and the shared status map in
+`rust/app/src/error/http.rs`; provider detail is truncated at 200
+characters). The message form is `google: <body error message or http
+status>`.
 
-| Google Error | Error Category |
+| Condition | Error category |
 |---|---|
-| `PERMISSION_DENIED` | `AuthenticationFailed` |
-| `UNAUTHENTICATED` | `AuthenticationFailed` |
-| `RESOURCE_EXHAUSTED` | `QuotaExceeded` |
-| `INVALID_ARGUMENT` | `UnsupportedLanguage` or `InvalidProviderResponse` |
-| `UNAVAILABLE` | `EndpointUnreachable` |
+| HTTP 400, status `INVALID_ARGUMENT` naming a language or "not supported" | `unsupported_language` |
+| HTTP 400, other | `invalid_provider_response` |
+| HTTP 400, status `PERMISSION_DENIED` or `UNAUTHENTICATED` | `authentication_failure` |
+| HTTP 400, status `RESOURCE_EXHAUSTED` | `quota_exceeded` |
+| HTTP 401 or 403 | `authentication_failure` |
+| HTTP 402 | `quota_exceeded` |
+| HTTP 429 | `rate_limited` |
+| HTTP 404 or 5xx (including 503 `UNAVAILABLE`) | `endpoint_unreachable` |
+| Token mint failure (bad file, rejected assertion) | `authentication_failure` |
 
 ---
 
 ## Limitations
 
-- API-key mode is restricted to v2 Basic; Advanced and document translation
-  require service-account mode.
-- The picked service-account JSON path is persisted, not the file contents.
-  See backlog **B-052**, section "Deferred from the old backlog" of
-  `docs/rust-next/STATE.md`, for the planned switch to `safeStorage`-encrypted
-  credential contents.
-- OAuth installed-app authentication is not yet supported; see backlog
-  **B-053**, section "Deferred from the old backlog" of
+- The native adapter speaks Cloud Translation **v2 only** today:
+  Advanced (v3) routing, its `location` requirement, and the v3
+  document endpoint are not implemented.
+- Document translation is reported unsupported by the capability model
+  for every mode.
+- The service-account path is persisted, not the file contents; see
+  **B-052**, section "Deferred from the old backlog" of
   `docs/rust-next/STATE.md`.
+- OAuth installed-app authentication is not yet supported; see
+  **B-053**, same section.
 - Billing must be enabled on the Google Cloud project.
