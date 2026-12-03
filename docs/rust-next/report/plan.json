@@ -145,6 +145,7 @@
     "NC9",
     "NC6",
     "NLB",
+    "NME",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -1192,7 +1193,12 @@
       "id": "NC8",
       "ticket": "RN-28",
       "title": "Core: typed requests and records",
-      "status": "todo"
+      "status": "progress",
+      "branch": "rn/ncore8",
+      "criteria": [
+        0,
+        1
+      ]
     },
     {
       "id": "NC9",
@@ -1239,13 +1245,20 @@
     {
       "id": "NME",
       "ticket": "RN-28",
-      "title": "macOS: plain XCUITest suite",
+      "title": "macOS: plain XCUITest suite, main and history windows",
       "status": "progress",
       "branch": "rn/nmac5",
       "criteria": [
         0,
         1
-      ]
+      ],
+      "mr": "https://github.com/Nks/opentranslate/commit/b880c189892d7cc56f28d2a04abeee976e881449"
+    },
+    {
+      "id": "NME2",
+      "ticket": "RN-28",
+      "title": "macOS: plain XCUITest suite, settings and documents windows",
+      "status": "todo"
     },
     {
       "id": "NMF",
