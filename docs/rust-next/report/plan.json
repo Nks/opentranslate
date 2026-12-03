@@ -1085,6 +1085,17 @@
       ]
     },
     {
+      "id": "S10",
+      "ticket": "RN-29",
+      "title": "Layer 3: Linux runner drives the GTK 4.6 pickers, combo rows and file chooser",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
       "id": "S11",
       "ticket": "RN-29",
       "title": "Electron ground truth for the env-dependent scenarios (evidence)",
