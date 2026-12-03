@@ -163,3 +163,64 @@ fn widget_contains_label(widget: &gtk::Widget, text: &str) -> bool {
     }
     false
 }
+
+pub(crate) fn toplevels_containing_text(text: &str) -> Vec<gtk::Widget> {
+    gtk::Window::list_toplevels()
+        .into_iter()
+        .filter(|widget| widget_contains_text(widget, text))
+        .collect()
+}
+
+pub(crate) fn toplevel_contains_text(text: &str) -> bool {
+    !toplevels_containing_text(text).is_empty()
+}
+
+pub(crate) fn toplevel_button(host_text: &str, label_text: &str) -> Option<gtk::Button> {
+    let host = toplevels_containing_text(host_text).into_iter().next()?;
+    find_button_in(&host, label_text)
+}
+
+pub(crate) fn toplevel_shows_title(host_text: &str, title: &str) -> bool {
+    toplevels_containing_text(host_text)
+        .into_iter()
+        .filter_map(|widget| widget.downcast::<gtk::MessageDialog>().ok())
+        .any(|dialog| {
+            dialog.text().is_some_and(|text| text.as_str() == title)
+                && dialog.title().is_some_and(|value| value.as_str() == title)
+        })
+}
+
+fn widget_contains_text(widget: &gtk::Widget, text: &str) -> bool {
+    if let Some(label) = widget.downcast_ref::<gtk::Label>()
+        && label.text().contains(text)
+    {
+        return true;
+    }
+    let mut child = widget.first_child();
+    while let Some(node) = child {
+        if widget_contains_text(&node, text) {
+            return true;
+        }
+        child = node.next_sibling();
+    }
+    false
+}
+
+fn find_button_in(widget: &gtk::Widget, label_text: &str) -> Option<gtk::Button> {
+    if let Some(button) = widget.downcast_ref::<gtk::Button>()
+        && button
+            .child()
+            .and_downcast::<gtk::Label>()
+            .is_some_and(|label| label.text() == label_text)
+    {
+        return Some(button.clone());
+    }
+    let mut child = widget.first_child();
+    while let Some(node) = child {
+        if let Some(button) = find_button_in(&node, label_text) {
+            return Some(button);
+        }
+        child = node.next_sibling();
+    }
+    None
+}

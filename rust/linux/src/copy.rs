@@ -48,8 +48,20 @@ pub const CLOSE_HIDE_LABEL: &str = "Hide to tray";
 pub const CLOSE_QUIT_LABEL: &str = "Quit";
 pub const CLOSE_HIDE_ACCESSIBLE: &str = "Hide window to tray";
 pub const CLOSE_QUIT_ACCESSIBLE: &str = "Quit OpenTranslate";
+pub const QT_NOT_APPLIED_TITLE: &str = "Quick Translate shortcut not applied";
+pub const QT_NOT_APPLIED_MESSAGE: &str = "The new quick-translate shortcut could not be registered";
+pub const QT_UNAVAILABLE_TITLE: &str = "Quick Translate unavailable";
+pub const QT_UNAVAILABLE_MESSAGE: &str = "Quick translate shortcut could not be registered";
+pub const QT_UNAVAILABLE_DETAIL: &str = "Could not start the global key observer. The quick-translate shortcut will be unavailable until the app is restarted.";
+pub const QT_NO_PREVIOUS_SHORTCUT: &str = "(none)";
+pub const DIALOG_OK_LABEL: &str = "OK";
 
 #[must_use]
 pub fn characters_label(count: usize) -> String {
     format!("{count} characters")
+}
+
+#[must_use]
+pub fn qt_not_applied_detail(previous: &str, reason: &str) -> String {
+    format!("The previous shortcut \"{previous}\" remains active.\n\nDetails: {reason}")
 }

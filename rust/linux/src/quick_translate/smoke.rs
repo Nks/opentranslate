@@ -50,6 +50,10 @@ mod chord_smoke {
         if std::env::var(SMOKE_ENV).is_err() {
             return;
         }
+        assert!(
+            crate::smoke_press::running_in_own_smoke_xvfb(),
+            "smoke key injection refuses to run outside its own Xvfb (OPENTRANSLATE_SMOKE_DISPLAY must equal DISPLAY)"
+        );
         let data_dir = smoke_data_dir();
         let log = Rc::new(SmokeLog::default());
         let application = libadwaita::Application::new(
@@ -115,10 +119,12 @@ mod chord_smoke {
                 return;
             }
         };
+        let (notice_sender, notice_receiver) = crate::quick_translate::notices::notice_channel();
         let runtime = Arc::new(QuickTranslateRuntime::new(
             Arc::clone(&core),
             bridge.runtime_handle(),
             availability,
+            notice_sender,
         ));
         if chord_events.attach(Arc::clone(&runtime)).is_err() {
             log.check(false, "smoke chord events attached twice");
@@ -126,6 +132,11 @@ mod chord_smoke {
             return;
         }
         let translator = TranslatorApp::new(Arc::clone(&core), Rc::clone(&bridge), app);
+        crate::quick_translate::notices::attach_chord_notice(
+            &glib::MainContext::default(),
+            notice_receiver,
+            &translator,
+        );
         wire_quick_translate(&core, &translator);
         log.check(
             server_supports_record(),

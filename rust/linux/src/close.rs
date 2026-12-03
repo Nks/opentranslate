@@ -160,6 +160,22 @@ pub fn quitting_app_quit_handler(
     })
 }
 
+pub(crate) fn install_main_window_shortcuts(
+    window: &gtk::ApplicationWindow,
+    coordinator: &Rc<CloseCoordinator>,
+    on_settings: Handler,
+) {
+    let coordinator_for_quit = Rc::clone(coordinator);
+    let coordinator_for_close = Rc::clone(coordinator);
+    crate::shortcuts::Shortcuts::default()
+        .with_quit(Rc::new(move || coordinator_for_quit.quit()))
+        .with_close(Rc::new(move || {
+            let _ignored = coordinator_for_close.handle_close_request();
+        }))
+        .with_settings(on_settings)
+        .install(window);
+}
+
 #[cfg(test)]
 #[path = "close_choice_tests.rs"]
 mod choice_tests;

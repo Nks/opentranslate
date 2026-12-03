@@ -15,6 +15,7 @@ use crate::documents::DocumentsWindow;
 use crate::history::HistoryWindow;
 use crate::quick_translate::availability::availability_at_startup;
 use crate::quick_translate::clipboard::{attach_clipboard_reader, default_clipboard};
+use crate::quick_translate::notices;
 use crate::quick_translate::{
     ChordShortcutEvents, QuickTranslateRuntime, attach_text_delivery, delivery_channel,
 };
@@ -157,7 +158,7 @@ fn on_activate(session: &Rc<Session>, app: &libadwaita::Application) {
     }
     session.wire_nav_buttons(&translator, app);
     wire_main_shortcuts(session, &translator, &coordinator);
-    start_quick_translate_runtime(session);
+    start_quick_translate_runtime(session, &translator);
     wire_quick_translate(session, &translator);
     apply_saved_startup_settings(session);
     translator.boot();
@@ -171,31 +172,34 @@ fn wire_main_shortcuts(
     translator: &Rc<TranslatorApp>,
     coordinator: &Rc<CloseCoordinator>,
 ) {
-    let coordinator_for_quit = Rc::clone(coordinator);
     let settings_session = Rc::clone(session);
     let settings_translator = Rc::clone(translator);
-    crate::shortcuts::Shortcuts::default()
-        .with_quit(Rc::new(move || coordinator_for_quit.quit()))
-        .with_settings(Rc::new(move || {
+    crate::close::install_main_window_shortcuts(
+        &translator.widgets.window,
+        coordinator,
+        Rc::new(move || {
             settings_session.open_empty_settings(&settings_translator);
-        }))
-        .install(&translator.widgets.window);
+        }),
+    );
 }
 
-fn start_quick_translate_runtime(session: &Rc<Session>) {
+fn start_quick_translate_runtime(session: &Rc<Session>, translator: &Rc<TranslatorApp>) {
     let already_running = session.quick_translate.borrow().is_some();
     if already_running {
         return;
     }
+    let (notice_sender, notice_receiver) = notices::notice_channel();
     let runtime = Arc::new(QuickTranslateRuntime::new(
         Arc::clone(&session.core),
         session.bridge.runtime_handle(),
         availability_at_startup(),
+        notice_sender,
     ));
     if let Err(message) = session.chord_events.attach(Arc::clone(&runtime)) {
         eprintln!("quick translate attach failed: {message}");
         return;
     }
+    notices::attach_chord_notice(&glib::MainContext::default(), notice_receiver, translator);
     *session.quick_translate.borrow_mut() = Some(runtime);
 }
 

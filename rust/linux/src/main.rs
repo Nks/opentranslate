@@ -31,6 +31,10 @@ mod shots;
 #[cfg(test)]
 mod smoke_bus;
 #[cfg(test)]
+mod smoke_main_close;
+#[cfg(test)]
+mod smoke_press;
+#[cfg(test)]
 mod smoke_support;
 mod status_bar;
 mod tray;
