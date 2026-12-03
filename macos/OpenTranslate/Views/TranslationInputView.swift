@@ -59,6 +59,9 @@ struct TranslationInputView: View {
     }
 
     var placeholder: String {
+        if viewModel.session.providerLoading, viewModel.session.targetLanguage == nil {
+            return "Loading languages…"
+        }
         if viewModel.session.targetLanguage == nil {
             return "Choose a target language to translate"
         }

@@ -22,8 +22,18 @@ final class MainViewModel {
     }
 
     var surfacedFailures: [FormattedError] { session.surfacedFailures }
-    var providerError: String? { session.providerError }
-    var providerErrorDetail: String? { session.providerErrorDetail }
+    var providerError: String? {
+        if case .providerUnavailable = workspaceState {
+            return nil
+        }
+        return session.providerError
+    }
+    var providerErrorDetail: String? {
+        if case .providerUnavailable = workspaceState {
+            return nil
+        }
+        return session.providerErrorDetail
+    }
     var appError: String? { session.appError }
     var appErrorDetail: String? { session.appErrorDetail }
     var statusLoading: Bool { translationLoading || session.providerLoading }

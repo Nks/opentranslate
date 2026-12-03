@@ -29,7 +29,7 @@ final class InputPlaceholderTests: XCTestCase {
         }
         XCTAssertEqual(
             view.placeholder,
-            "Choose a target language to translate"
+            "Loading languages…"
         )
         await boot.value
         XCTAssertEqual(

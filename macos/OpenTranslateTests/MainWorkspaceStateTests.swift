@@ -82,6 +82,39 @@ final class MainWorkspaceStateTests: XCTestCase {
             viewModel.workspaceState,
             .providerUnavailable(reason: "Provider rate-limited the request. Wait a moment and retry.")
         )
+        XCTAssertNil(viewModel.providerError)
+    }
+
+    func testRetryingSwitchShowsLoadingThenTheNewUnavailableReason() async {
+        let core = makeCore(
+            languages: [makeLanguage(code: "en")],
+            switchError: makeCoreError(message: "libretranslate: endpoint refused")
+        )
+        let (viewModel, session) = makeMainFlow(core: core)
+        await viewModel.bootstrap()
+        XCTAssertEqual(
+            viewModel.workspaceState,
+            .providerUnavailable(reason: "Provider rate-limited the request. Wait a moment and retry.")
+        )
+        core.switchErrors = [:]
+        core.switchDelayNanoseconds = 120_000_000
+        core.switchResponses = [
+            "libretranslate": makeSwitchResponse(
+                languages: [makeLanguage(code: "en")],
+                capabilities: makeCapabilities(textTranslation: false),
+                error: "still refusing"
+            ),
+        ]
+        let retry = Task {
+            await viewModel.switchProvider("libretranslate")
+        }
+        await waitUntil("the retry switch is loading") {
+            session.providerLoading
+        }
+        XCTAssertNil(session.providerUnavailableReason)
+        XCTAssertEqual(viewModel.workspaceState, .editor)
+        await retry.value
+        XCTAssertEqual(viewModel.workspaceState, .providerUnavailable(reason: "still refusing"))
     }
 
     func testSuccessfulReswitchClearsProviderUnavailableState() async {

@@ -124,6 +124,7 @@ final class ProviderSessionModel {
         }
         providerLoading = true
         clearProviderNotice()
+        providerUnavailableReason = nil
 
         let previousTarget = targetLanguage
         let previousSource = sourceSelection
