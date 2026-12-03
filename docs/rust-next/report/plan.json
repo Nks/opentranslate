@@ -130,6 +130,9 @@
     "M14",
     "L15",
     "N6",
+    "NC2",
+    "NC3",
+    "NC11",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -1002,7 +1005,8 @@
       "criteria": [
         0,
         1
-      ]
+      ],
+      "mr": "https://github.com/Nks/opentranslate/commit/a2c6fc80c139efc3cd1bfc7d60265d727ae3953a"
     },
     {
       "id": "NC3",
@@ -1013,7 +1017,8 @@
       "criteria": [
         0,
         1
-      ]
+      ],
+      "mr": "https://github.com/Nks/opentranslate/commit/a2a7da202e7845009c1158344cde066182b0e200"
     },
     {
       "id": "NC4",
@@ -1032,6 +1037,18 @@
       "title": "Core: Google service-account tokens read with typed Rust",
       "status": "progress",
       "branch": "rn/ncore11",
+      "criteria": [
+        0,
+        1
+      ],
+      "mr": "https://github.com/Nks/opentranslate/commit/4098508914fb88f4f5f8ad42d51bf1015bb003c3"
+    },
+    {
+      "id": "NC13",
+      "ticket": "RN-28",
+      "title": "Core: a connection check that does not make the provider the active one",
+      "status": "progress",
+      "branch": "rn/ncore13",
       "criteria": [
         0,
         1
