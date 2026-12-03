@@ -973,7 +973,7 @@
       "title": "Layer 3: macOS XCUITest scenario runner (CI only)",
       "status": "progress",
       "branch": "feature/rust-next",
-      "mr": "https://github.com/Nks/opentranslate/commit/08a83893373fb666a4624ce5e0615989b1df006b",
+      "mr": "https://github.com/Nks/opentranslate/commit/ad0ceea7b52118ca2234c75c7a558c2803dae089",
       "criteria": [
         0,
         1
