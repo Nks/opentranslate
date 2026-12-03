@@ -18,8 +18,7 @@ pub struct RunOptions {
     pub group_file: PathBuf,
     pub include: Vec<String>,
     pub app_bin: PathBuf,
-    pub node_binary: String,
-    pub server_file: PathBuf,
+    pub fake_provider_bin: PathBuf,
     pub bindings_file: PathBuf,
     pub results_path: PathBuf,
     pub dbus_binary: String,
@@ -51,6 +50,12 @@ async fn run_all(
     temp: &TempRunDir,
     ledger: &GroupLedger,
 ) -> Result<(), String> {
+    if !options.fake_provider_bin.exists() {
+        return Err(format!(
+            "fake provider binary is missing: {}",
+            options.fake_provider_bin.display()
+        ));
+    }
     let raw_text = std::fs::read_to_string(&options.group_file)
         .map_err(|error| format!("cannot read {}: {error}", options.group_file.display()))?;
     let scenarios = parse_scenarios(&raw_text, &file_name(&options.group_file))?;
@@ -167,8 +172,7 @@ async fn run_one(
         "dumpSteps": options.dump_steps,
         "paths": {
             "app": options.app_bin.to_string_lossy(),
-            "node": options.node_binary,
-            "server": options.server_file.to_string_lossy(),
+            "fake_provider": options.fake_provider_bin.to_string_lossy(),
             "xdg": lane.join("xdg").to_string_lossy(),
             "fixtures": options
                 .root

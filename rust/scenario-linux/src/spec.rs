@@ -10,8 +10,7 @@ pub(crate) struct Spec {
     pub scenario_raw: Value,
     pub binding: Binding,
     pub app_bin: PathBuf,
-    pub node_binary: String,
-    pub server_file: String,
+    pub fake_provider_bin: PathBuf,
     pub xdg_dir: PathBuf,
     pub fixture_source_dir: Option<PathBuf>,
     pub dump_steps: bool,
@@ -49,12 +48,7 @@ pub(crate) fn parse_spec(text: &str) -> Result<Spec, String> {
         scenario,
         binding,
         app_bin: path_of("app")?,
-        node_binary: paths
-            .get("node")
-            .and_then(Value::as_str)
-            .unwrap_or("node")
-            .to_owned(),
-        server_file: path_of("server")?.to_string_lossy().into_owned(),
+        fake_provider_bin: path_of("fake_provider")?,
         xdg_dir: path_of("xdg")?,
         fixture_source_dir: paths
             .get("fixtures")
@@ -80,12 +74,15 @@ mod tests {
                 "id": "x", "title": "t", "spec": "1", "sources": [], "tags": [],
                 "steps": [{ "do": "launch", "fresh": true }]
             },
-            "paths": { "app": "/bin/app", "server": "/srv.ts", "xdg": "/tmp/xdg" },
+            "paths": { "app": "/bin/app", "fake_provider": "/bin/fake", "xdg": "/tmp/xdg" },
         });
         let parsed = parse_spec(&spec.to_string()).expect("valid spec");
         assert_eq!(parsed.scenario.id, "x");
         assert_eq!(parsed.app_bin.as_path().to_str(), Some("/bin/app"));
-        assert_eq!(parsed.node_binary, "node");
+        assert_eq!(
+            parsed.fake_provider_bin.as_path().to_str(),
+            Some("/bin/fake")
+        );
         assert!(!parsed.dump_steps);
     }
 

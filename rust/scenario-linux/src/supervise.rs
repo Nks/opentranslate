@@ -107,8 +107,7 @@ async fn execute(spec: Spec, display: &str) -> ExecOutcome {
         scenario_raw,
         binding,
         app_bin,
-        node_binary,
-        server_file,
+        fake_provider_bin,
         xdg_dir,
         fixture_source_dir,
         dump_steps,
@@ -117,7 +116,7 @@ async fn execute(spec: Spec, display: &str) -> ExecOutcome {
         "start",
         &json!({ "scenario": scenario.id, "title": scenario.title, "raw": scenario_raw }),
     );
-    let mut fake = FakeProvider::start(&node_binary, &server_file, &scenario.routes)
+    let mut fake = FakeProvider::start(&fake_provider_bin, &scenario.routes)
         .await
         .map_err(|error| (failure(&scenario.id, None, error), String::new()))?;
     let lane = Lane {

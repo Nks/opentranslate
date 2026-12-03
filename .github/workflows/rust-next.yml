@@ -169,36 +169,31 @@ jobs:
       - name: Bootstrap the generated project and Rust core
         run: bash macos/Scripts/bootstrap.sh
 
-      - name: Set up Node for the fake provider
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: '24'
+      - name: Build the fake provider
+        working-directory: rust
+        run: cargo build --release -p opentranslate-fake-provider
 
       - name: Start the fake LibreTranslate provider
         run: |
           mkdir -p /tmp/ot-fake
-          mkfifo /tmp/ot-fake/stdin.fifo
-          node tests/parity/fake-provider/server.ts \
-            < /tmp/ot-fake/stdin.fifo \
+          ./rust/target/release/opentranslate-fake-provider \
             > /tmp/ot-fake/hello.json \
             2> /tmp/ot-fake/error.log &
           echo "$!" > /tmp/ot-fake/provider.pid
-          sleep 100000000 > /tmp/ot-fake/stdin.fifo &
-          echo "$!" > /tmp/ot-fake/stdin-holder.pid
-          port=""
+          origin=""
           for attempt in $(seq 1 30); do
             if [[ -s /tmp/ot-fake/hello.json ]]; then
-              port="$(grep -oE '"port":[0-9]+' /tmp/ot-fake/hello.json | grep -oE '[0-9]+')"
-              [[ -n "$port" ]] && break
+              origin="$(grep -oE 'http://127\.0\.0\.1:[0-9]+' /tmp/ot-fake/hello.json | head -n 1)"
+              [[ -n "$origin" ]] && break
             fi
             sleep 1
           done
-          if [[ -z "$port" ]]; then
-            echo 'fake provider did not announce a port' >&2
+          if [[ -z "$origin" ]]; then
+            echo 'fake provider did not announce an origin' >&2
             cat /tmp/ot-fake/error.log >&2
             exit 1
           fi
-          echo "OPENTRANSLATE_FAKE_ORIGIN=http://127.0.0.1:${port}" >> "$GITHUB_ENV"
+          echo "OPENTRANSLATE_FAKE_ORIGIN=${origin}" >> "$GITHUB_ENV"
 
       - name: Run the macOS scenario runner
         run: >
@@ -252,15 +247,6 @@ jobs:
           if-no-files-found: warn
           retention-days: 3
 
-      - name: Stop the fake LibreTranslate provider
-        if: always()
-        run: |
-          for pid_file in /tmp/ot-fake/provider.pid /tmp/ot-fake/stdin-holder.pid; do
-            if [[ -f "$pid_file" ]]; then
-              kill "$(cat "$pid_file")" 2>/dev/null || true
-            fi
-          done
-
       - name: Fail when a scenario failed or none passed
         run: |
           results="$RESULTS_RUN_DIR/macos.json"
@@ -285,3 +271,10 @@ jobs:
           path: ${{ env.RESULTS_RUN_DIR }}
           if-no-files-found: warn
           retention-days: 7
+
+      - name: Stop the fake LibreTranslate provider
+        if: always()
+        run: |
+          if [[ -f /tmp/ot-fake/provider.pid ]]; then
+            kill "$(cat /tmp/ot-fake/provider.pid)" 2>/dev/null || true
+          fi

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["app", "ffi", "linux", "scenario-linux"]
+members = ["app", "fake-provider", "ffi", "linux", "scenario-linux"]
 exclude = ["errors-rs", "shortcuts-rs", "docformats-rs"]
 
 [workspace.package]

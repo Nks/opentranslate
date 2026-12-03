@@ -1,3 +1,4 @@
+use std::path::Path;
 use std::process::Stdio;
 use std::time::Duration;
 
@@ -16,19 +17,20 @@ pub struct FakeProvider {
 }
 
 impl FakeProvider {
-    pub async fn start(
-        node_binary: &str,
-        server_file: &str,
-        routes: &[FakeRoute],
-    ) -> Result<Self, String> {
-        let mut child = Command::new(node_binary)
-            .arg(server_file)
+    pub async fn start(fake_binary: &Path, routes: &[FakeRoute]) -> Result<Self, String> {
+        let mut child = Command::new(fake_binary)
+            .arg("--stop-with-stdin")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .kill_on_drop(true)
             .spawn()
-            .map_err(|error| format!("fake provider spawn failed: {error}"))?;
+            .map_err(|error| {
+                format!(
+                    "fake provider spawn failed for {}: {error}",
+                    fake_binary.display()
+                )
+            })?;
         let stdout = child
             .stdout
             .take()
@@ -43,13 +45,14 @@ impl FakeProvider {
         .ok_or_else(|| "fake provider: stdout closed before hello".to_owned())?;
         let parsed: Value = serde_json::from_str(&hello)
             .map_err(|_| format!("fake provider: bad hello line {hello:?}"))?;
-        let port = parsed
-            .get("port")
-            .and_then(Value::as_u64)
+        let origin = parsed
+            .get("origin")
+            .and_then(Value::as_str)
+            .filter(|text| text.starts_with("http://127.0.0.1:"))
             .ok_or_else(|| format!("fake provider: bad hello line {hello:?}"))?;
         let provider = Self {
             child,
-            origin: format!("http://127.0.0.1:{port}"),
+            origin: origin.to_owned(),
         };
         provider.apply_routes(routes).await?;
         Ok(provider)
@@ -61,13 +64,19 @@ impl FakeProvider {
             "POST /__routes HTTP/1.1\r\nhost: 127.0.0.1\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
             body.len()
         );
-        self.exchange(&request).await.map(|_| ())
+        let (status, response_body) = self.exchange(&request).await?;
+        if (200..=299).contains(&status) {
+            return Ok(());
+        }
+        Err(format!(
+            "fake provider rejected the script: POST /__routes status {status}: {response_body}"
+        ))
     }
 
     pub async fn request_paths(&self) -> Vec<String> {
         let request = "GET /__log?since=0 HTTP/1.1\r\nhost: 127.0.0.1\r\nconnection: close\r\n\r\n";
         match self.exchange(request).await {
-            Ok(body) => parse_log_paths(&body),
+            Ok((_status, body)) => parse_log_paths(&body),
             Err(error) => {
                 eprintln!("fake provider log: {error}");
                 Vec::new()
@@ -75,7 +84,7 @@ impl FakeProvider {
         }
     }
 
-    async fn exchange(&self, request: &str) -> Result<String, String> {
+    async fn exchange(&self, request: &str) -> Result<(u16, String), String> {
         let port = self
             .origin
             .rsplit(':')
@@ -99,7 +108,7 @@ impl FakeProvider {
         let response = call
             .await
             .map_err(|_| "fake provider: request timed out".to_owned())??;
-        Ok(extract_body(&response))
+        Ok((extract_status(&response), extract_body(&response)))
     }
 
     pub async fn stop(&mut self) {
@@ -117,6 +126,16 @@ async fn wait_grace(child: &mut Child, grace: Duration) -> bool {
     tokio::time::timeout(grace, child.wait())
         .await
         .is_ok_and(|result| result.is_ok())
+}
+
+#[must_use]
+pub fn extract_status(response: &[u8]) -> u16 {
+    String::from_utf8_lossy(response)
+        .lines()
+        .next()
+        .and_then(|line| line.split_whitespace().nth(1))
+        .and_then(|code| code.parse::<u16>().ok())
+        .unwrap_or(0)
 }
 
 #[must_use]
@@ -213,7 +232,15 @@ pub fn serialize_routes(routes: &[FakeRoute]) -> Vec<Value> {
 
 #[cfg(test)]
 mod tests {
-    use super::{extract_body, parse_log_paths};
+    use super::{extract_body, extract_status, parse_log_paths};
+
+    #[test]
+    fn status_line_code_is_read_and_garbage_reads_zero() {
+        assert_eq!(extract_status(b"HTTP/1.1 404 Not Found\r\n\r\n"), 404);
+        assert_eq!(extract_status(b"HTTP/1.1 200 OK\r\na: b\r\n\r\n"), 200);
+        assert_eq!(extract_status(b"not a response"), 0);
+        assert_eq!(extract_status(b""), 0);
+    }
 
     #[test]
     fn parses_method_and_path_from_log_body() {

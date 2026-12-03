@@ -117,7 +117,7 @@ fn main() -> std::process::ExitCode {
         },
         other => {
             eprintln!(
-                "usage: opentranslate-scenario-linux run --root <dir> [--group main] [--include a,b] [--app <bin>] | supervise --spec <file> [--watch <pid>] | inspect-history --xdg <dir>"
+                "usage: opentranslate-scenario-linux run --root <dir> [--group main] [--include a,b] [--app <bin>] [--fake-provider <bin>] | supervise --spec <file> [--watch <pid>] | inspect-history --xdg <dir>"
             );
             let _ = other;
             std::process::ExitCode::FAILURE
@@ -160,8 +160,10 @@ async fn main_run(args: Args) -> Result<(), String> {
             || root.join("rust/target/release/opentranslate-linux"),
             PathBuf::from,
         ),
-        node_binary: flag(&args.flags, "node").unwrap_or_else(|| "node".to_owned()),
-        server_file: root.join("tests/parity/fake-provider/server.ts"),
+        fake_provider_bin: match flag(&args.flags, "fake-provider") {
+            Some(path) => PathBuf::from(path),
+            None => default_fake_provider_path()?,
+        },
         bindings_file: root
             .join("tests/parity/scenario-runner/bindings")
             .join("linux.json"),
@@ -170,6 +172,15 @@ async fn main_run(args: Args) -> Result<(), String> {
         dump_steps: flag(&args.flags, "dump-steps").is_some_and(|value| value == "true"),
     };
     run::run(options).await
+}
+
+fn default_fake_provider_path() -> Result<PathBuf, String> {
+    let own_exe =
+        std::env::current_exe().map_err(|error| format!("cannot resolve own path: {error}"))?;
+    let own_dir = own_exe
+        .parent()
+        .ok_or_else(|| "cannot resolve own directory".to_owned())?;
+    Ok(own_dir.join("opentranslate-fake-provider"))
 }
 
 fn resolve_results_path(flags: &[(String, String)], root: &std::path::Path) -> PathBuf {
