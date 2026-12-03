@@ -1,6 +1,9 @@
 import SwiftUI
 
 struct LanguageSelectorView: View {
+    static let emptyCatalogReason =
+        "Active provider returned no languages \u{2014} pick another provider in Settings"
+
     let label: String
     let languages: [Language]
     let selectedCode: String?
@@ -49,7 +52,8 @@ struct LanguageSelectorView: View {
         }
         .buttonStyle(.borderless)
         .disabled(isEmptyCatalog)
-        .help(isEmptyCatalog ? emptyCatalogReason : "")
+        .help(isEmptyCatalog ? Self.emptyCatalogReason : "")
+        .accessibilityHint(Text(Self.emptyCatalogReason), isEnabled: isEmptyCatalog)
         .accessibilityLabel(label)
         .accessibilityValue(displayText)
         .accessibilityIdentifier(label)
@@ -62,10 +66,6 @@ struct LanguageSelectorView: View {
                 highlighted = nil
             }
         }
-    }
-
-    private var emptyCatalogReason: String {
-        "Active provider returned no languages \u{2014} pick another provider in Settings"
     }
 
     private var initialHighlight: String? {

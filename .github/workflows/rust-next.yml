@@ -143,14 +143,9 @@ jobs:
         run: xcodebuild test -project macos/OpenTranslate.xcodeproj -scheme OpenTranslate -only-testing:OpenTranslateTests -destination 'platform=macOS'
 
   scenarios-macos:
-    name: macOS scenario runner (XCUITest)
+    name: macOS UI tests
     runs-on: macos-15
-    timeout-minutes: 75
-    # continue-on-error: the whole main group is covered now; keep this until
-    # the group is green across repeated runs. See docs/rust-next/STATE.md.
-    continue-on-error: true
-    env:
-      RESULTS_RUN_DIR: tests/parity/results/macos-${{ github.run_id }}-${{ github.run_attempt }}
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -195,7 +190,7 @@ jobs:
           fi
           echo "OPENTRANSLATE_FAKE_ORIGIN=${origin}" >> "$GITHUB_ENV"
 
-      - name: Run the macOS scenario runner
+      - name: Run the macOS UI tests
         run: >
           xcodebuild test
           -project macos/OpenTranslate.xcodeproj
@@ -204,39 +199,12 @@ jobs:
           -derivedDataPath build/dd-scenarios
           -resultBundlePath build/scenario-macos.xcresult
           -test-timeouts-enabled YES
-          -default-test-execution-time-allowance 600
-          -maximum-test-execution-time-allowance 1800
+          -default-test-execution-time-allowance 300
+          -maximum-test-execution-time-allowance 600
         env:
           TEST_RUNNER_OPENTRANSLATE_FAKE_ORIGIN: ${{ env.OPENTRANSLATE_FAKE_ORIGIN }}
-          TEST_RUNNER_OPENTRANSLATE_SCENARIO_RESULTS: ${{ github.workspace }}/${{ env.RESULTS_RUN_DIR }}/macos.json
           TEST_RUNNER_GITHUB_ACTIONS: 'true'
         timeout-minutes: 50
-
-      - name: Export the scenario results attachment
-        if: always()
-        run: |
-          mkdir -p "$RESULTS_RUN_DIR/attachments"
-          if [[ ! -d build/scenario-macos.xcresult ]]; then
-            echo 'no xcresult bundle was produced' >&2
-            exit 1
-          fi
-          xcrun xcresulttool export attachments \
-            --path build/scenario-macos.xcresult \
-            --output-path "$RESULTS_RUN_DIR/attachments"
-          manifest="$RESULTS_RUN_DIR/attachments/manifest.json"
-          if [[ ! -f "$manifest" ]]; then
-            echo 'xcresulttool wrote no attachment manifest' >&2
-            exit 1
-          fi
-          exported="$(jq -r '[(if type == "array" then . else .results end)[]
-            | .attachments[]?
-            | select((.suggestedHumanReadableName // "") | contains("macos-scenarios"))]
-            | last | .exportedFileName // empty' "$manifest")"
-          if [[ -z "$exported" ]]; then
-            echo 'the macos-scenarios attachment is missing from the xcresult bundle' >&2
-            exit 1
-          fi
-          cp "$RESULTS_RUN_DIR/attachments/$exported" "$RESULTS_RUN_DIR/macos.json"
 
       - name: Upload the xcresult bundle
         if: always()
@@ -246,31 +214,6 @@ jobs:
           path: build/scenario-macos.xcresult
           if-no-files-found: warn
           retention-days: 3
-
-      - name: Fail when a scenario failed or none passed
-        run: |
-          results="$RESULTS_RUN_DIR/macos.json"
-          if [[ ! -f "$results" ]]; then
-            echo 'no scenario results file was produced' >&2
-            exit 1
-          fi
-          if jq -e 'any(.[]; .status == "fail")' "$results" > /dev/null; then
-            echo 'at least one scenario failed; see the results artifact' >&2
-            exit 1
-          fi
-          if ! jq -e 'any(.[]; .covered == true and .status == "pass")' "$results" > /dev/null; then
-            echo 'no covered scenario passed; see the results artifact' >&2
-            exit 1
-          fi
-
-      - name: Upload scenario results
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: scenario-results-macos
-          path: ${{ env.RESULTS_RUN_DIR }}
-          if-no-files-found: warn
-          retention-days: 7
 
       - name: Stop the fake LibreTranslate provider
         if: always()

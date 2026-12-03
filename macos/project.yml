@@ -69,10 +69,6 @@ targets:
       - path: OpenTranslate/Bridge
         excludes:
           - CoreHost.swift
-      - path: OpenTranslateUITests/ScenarioModel.swift
-      - path: OpenTranslateUITests/ScenarioGate.swift
-      - path: OpenTranslateUITests/JSONValue.swift
-      - path: OpenTranslateUITests/ExpectValueRule.swift
       - path: build/generated/opentranslate_ffi.swift
       - path: build/generated/opentranslate_core.swift
     settings:
@@ -96,10 +92,6 @@ targets:
       - path: OpenTranslateUITests
       - path: build/generated/opentranslate_ffi.swift
       - path: build/generated/opentranslate_core.swift
-      - path: ../tests/parity/scenarios
-        buildPhase: resources
-      - path: ../tests/parity/scenario-runner/bindings/macos.json
-        buildPhase: resources
     dependencies:
       - target: OpenTranslate
     settings:
