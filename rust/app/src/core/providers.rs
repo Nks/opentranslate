@@ -14,8 +14,8 @@ use crate::providers::{AdapterDeps, ProviderDescriptor, SecretReader, Translatio
 use crate::types::js_template_string;
 use crate::types::languages::Language;
 use crate::types::providers::{
-    LanguageListRequest, ProviderCapabilities, ProviderDescriptorDto, ProviderSwitchRequest,
-    ProviderSwitchResponse, Selection,
+    LanguageListRequest, ProviderCapabilities, ProviderCheckResponse, ProviderDescriptorDto,
+    ProviderSwitchRequest, ProviderSwitchResponse, Selection,
 };
 
 impl Core {
@@ -29,19 +29,7 @@ impl Core {
         request: &ProviderSwitchRequest,
     ) -> Result<ProviderSwitchResponse, CoreError> {
         let provider_id = js_template_string(request.provider_id.as_ref());
-        let Some(descriptor) = self.registry.get(&provider_id) else {
-            return Err(app_message_error(
-                ErrorCategory::InternalAppError,
-                &format!("unknown provider \"{provider_id}\""),
-            ));
-        };
-        let settings = self
-            .settings_get()?
-            .providers
-            .get(&provider_id)
-            .cloned()
-            .unwrap_or(Value::Null);
-        let adapter = self.build_adapter(descriptor, settings)?;
+        let adapter = self.open_adapter(&provider_id)?;
         self.install_adapter(Arc::clone(&adapter));
         let (languages, capabilities, error) = self.connect(&adapter).await;
         let selection = self.revalidate_current_selection(&languages);
@@ -50,6 +38,19 @@ impl Core {
             capabilities,
             selection,
             error,
+        })
+    }
+
+    pub async fn provider_check(
+        &self,
+        provider_id: &str,
+    ) -> Result<ProviderCheckResponse, CoreError> {
+        let adapter = self.open_adapter(provider_id)?;
+        let probe = probe(&adapter, |_| {}).await;
+        Ok(ProviderCheckResponse {
+            language_count: probe.language_count(),
+            capabilities: probe.capabilities,
+            error: probe.error,
         })
     }
 
@@ -68,6 +69,22 @@ impl Core {
             return self.refresh_languages(&adapter).await;
         }
         Ok(Vec::new())
+    }
+
+    fn open_adapter(&self, provider_id: &str) -> Result<Arc<dyn TranslationProvider>, CoreError> {
+        let Some(descriptor) = self.registry.get(provider_id) else {
+            return Err(app_message_error(
+                ErrorCategory::InternalAppError,
+                &format!("unknown provider \"{provider_id}\""),
+            ));
+        };
+        let settings = self
+            .settings_get()?
+            .providers
+            .get(provider_id)
+            .cloned()
+            .unwrap_or(Value::Null);
+        self.build_adapter(descriptor, settings)
     }
 
     fn build_adapter(
@@ -104,28 +121,23 @@ impl Core {
         &self,
         adapter: &Arc<dyn TranslationProvider>,
     ) -> (Vec<Language>, ProviderCapabilities, Option<String>) {
-        match self.refresh_languages(adapter).await {
-            Ok(languages) => match adapter.get_capabilities().await {
-                Ok(capabilities) => (languages, capabilities, None),
-                Err(error) => (
-                    languages,
-                    disabled_capabilities(),
-                    Some(error.parts().message.clone()),
-                ),
-            },
-            Err(error) => (
-                Vec::new(),
-                disabled_capabilities(),
-                Some(error.parts().message.clone()),
-            ),
-        }
+        let provider_id = adapter.id();
+        let probe = probe(adapter, |languages| {
+            self.cache_languages(provider_id, languages);
+        })
+        .await;
+        (
+            probe.languages.unwrap_or_default(),
+            probe.capabilities,
+            probe.error,
+        )
     }
 
     async fn refresh_languages(
         &self,
         adapter: &Arc<dyn TranslationProvider>,
     ) -> Result<Vec<Language>, CoreError> {
-        let fresh = adapter.get_supported_languages().await?;
+        let fresh = fetch_languages(adapter).await?;
         self.cache_languages(adapter.id(), &fresh);
         Ok(fresh)
     }
@@ -159,6 +171,54 @@ impl Core {
         self.current_selection
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+struct ProviderProbe {
+    languages: Option<Vec<Language>>,
+    capabilities: ProviderCapabilities,
+    error: Option<String>,
+}
+
+impl ProviderProbe {
+    fn language_count(&self) -> u32 {
+        self.languages.as_ref().map_or(0, |languages| {
+            u32::try_from(languages.len()).unwrap_or(u32::MAX)
+        })
+    }
+}
+
+async fn fetch_languages(
+    adapter: &Arc<dyn TranslationProvider>,
+) -> Result<Vec<Language>, CoreError> {
+    adapter.get_supported_languages().await
+}
+
+async fn probe(
+    adapter: &Arc<dyn TranslationProvider>,
+    on_languages: impl FnOnce(&[Language]),
+) -> ProviderProbe {
+    match fetch_languages(adapter).await {
+        Ok(languages) => {
+            on_languages(&languages);
+            match adapter.get_capabilities().await {
+                Ok(capabilities) => ProviderProbe {
+                    languages: Some(languages),
+                    capabilities,
+                    error: None,
+                },
+                Err(error) => ProviderProbe {
+                    languages: Some(languages),
+                    capabilities: disabled_capabilities(),
+                    error: Some(error.parts().message.clone()),
+                },
+            }
+        }
+        Err(error) => ProviderProbe {
+            languages: None,
+            capabilities: disabled_capabilities(),
+            error: Some(error.parts().message.clone()),
+        },
     }
 }
 

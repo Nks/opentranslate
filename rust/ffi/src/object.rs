@@ -16,7 +16,7 @@ use opentranslate_core::types::documents::{
 };
 use opentranslate_core::types::languages::Language;
 use opentranslate_core::types::providers::{
-    LanguageListRequest, ProviderSwitchRequest, ProviderSwitchResponse,
+    LanguageListRequest, ProviderCheckResponse, ProviderSwitchRequest, ProviderSwitchResponse,
 };
 use opentranslate_core::types::secrets::{SecretsSetResponse, SecretsTestResponse};
 use opentranslate_core::types::settings::CredentialProfile;
@@ -201,6 +201,14 @@ impl CoreObject {
         let core = Arc::clone(&self.core);
         let request: ProviderSwitchRequest = request.into();
         spawn_core(async move { core.provider_switch(&request).await }).await
+    }
+
+    pub async fn provider_check(
+        &self,
+        provider_id: String,
+    ) -> Result<ProviderCheckResponse, CoreError> {
+        let core = Arc::clone(&self.core);
+        spawn_core(async move { core.provider_check(&provider_id).await }).await
     }
 
     pub async fn language_list(

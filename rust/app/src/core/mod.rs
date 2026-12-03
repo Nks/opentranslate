@@ -10,6 +10,8 @@ mod events;
 #[cfg(test)]
 mod google_tests;
 mod history;
+#[cfg(test)]
+mod provider_check_tests;
 mod providers;
 mod quick_translate;
 mod secrets;
