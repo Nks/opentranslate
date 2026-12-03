@@ -121,7 +121,7 @@ struct SettingsGeneralTabView: View {
         )
     }
 
-    private var debounceOptionalBinding: Binding<Double?> {
+    private var debounceOptionalBinding: Binding<UInt32?> {
         Binding(
             get: { viewModel.debounceValue },
             set: { newValue in
@@ -132,7 +132,7 @@ struct SettingsGeneralTabView: View {
         )
     }
 
-    private var debounceStepperBinding: Binding<Double> {
+    private var debounceStepperBinding: Binding<UInt32> {
         Binding(
             get: { viewModel.debounceValue ?? 0 },
             set: { newValue in

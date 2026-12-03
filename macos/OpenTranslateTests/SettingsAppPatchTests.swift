@@ -1,54 +1,64 @@
 import XCTest
 
 final class SettingsAppPatchTests: XCTestCase {
-    func testActiveProviderJSONCarriesNullsAndAutoMode() {
-        let json = SettingsAppPatch.activeProviderJSON(
+    func testSelectionPatchCarriesClearValuesAndAutoMode() {
+        let patch = AppSettingsPatch.selection(
             providerId: nil,
             source: .auto,
             target: nil
         )
-        let decoded = SettingsAppPatch.decodedObject(from: json)
-        let selection = decoded?["activeProvider"] as? [String: Any]
-        XCTAssertTrue(selection?["providerId"] is NSNull)
-        XCTAssertTrue(selection?["targetLanguage"] is NSNull)
-        let sourceSelection = selection?["sourceSelection"] as? [String: Any]
-        XCTAssertEqual(sourceSelection?["mode"] as? String, "auto")
-        XCTAssertNil(sourceSelection?["code"])
+        XCTAssertEqual(patch.activeProvider, ActiveProviderPatch(
+            providerId: .clear,
+            sourceSelection: .auto,
+            targetLanguage: .clear
+        ))
+        XCTAssertEqual(patch.defaultTargetLanguage, .keep)
+        XCTAssertNil(patch.theme)
+        XCTAssertNil(patch.shortcuts)
     }
 
-    func testActiveProviderJSONCarriesExplicitSelection() {
-        let json = SettingsAppPatch.activeProviderJSON(
+    func testSelectionPatchCarriesExplicitSelection() {
+        let patch = AppSettingsPatch.selection(
             providerId: "libretranslate",
             source: .explicit(code: "fr"),
             target: "de"
         )
-        let decoded = SettingsAppPatch.decodedObject(from: json)
-        let selection = decoded?["activeProvider"] as? [String: Any]
-        XCTAssertEqual(selection?["providerId"] as? String, "libretranslate")
-        let sourceSelection = selection?["sourceSelection"] as? [String: Any]
-        XCTAssertEqual(sourceSelection?["mode"] as? String, "explicit")
-        XCTAssertEqual(sourceSelection?["code"] as? String, "fr")
-        XCTAssertEqual(selection?["targetLanguage"] as? String, "de")
+        XCTAssertEqual(patch.activeProvider, ActiveProviderPatch(
+            providerId: .set(text: "libretranslate"),
+            sourceSelection: .explicit(code: "fr"),
+            targetLanguage: .set(text: "de")
+        ))
+        XCTAssertEqual(patch.defaultTargetLanguage, .keep)
     }
 
-    func testTargetHistoryJSONCarriesFullList() {
-        let json = SettingsAppPatch.targetHistoryJSON(["es", "fr"])
-        let decoded = SettingsAppPatch.decodedObject(from: json)
-        XCTAssertEqual(decoded?["targetHistory"] as? [String], ["es", "fr"])
+    func testTargetHistoryPatchCarriesFullList() {
+        let patch = AppSettingsPatch.targetHistory(["es", "fr"])
+        XCTAssertEqual(patch.targetHistory, ["es", "fr"])
+        XCTAssertNil(patch.activeProvider)
+        XCTAssertEqual(patch.defaultTargetLanguage, .keep)
     }
 
     func testEnabledProviderIdsReadsTrueFlagsOnly() {
-        let enabled = SettingsAppPatch.enabledProviderIds(
-            fromProvidersJSON: """
-            {"google":{"enabled":true},"libretranslate":{"enabled":false},\
-            "other":{"enabled":"yes"},"broken":{"endpoint":"x"}}
-            """
-        )
+        let enabled = makeProvidersFile(
+            google: makeGoogleSettings(enabled: true),
+            libretranslate: makeLibreSettings(enabled: false)
+        ).enabledProviderIds()
         XCTAssertEqual(enabled, ["google"])
     }
 
-    func testEnabledProviderIdsTolerateGarbage() {
-        XCTAssertEqual(SettingsAppPatch.enabledProviderIds(fromProvidersJSON: "not json"), [])
-        XCTAssertEqual(SettingsAppPatch.enabledProviderIds(fromProvidersJSON: "[]"), [])
+    func testNoChangesPatchKeepsEveryFieldUntouched() {
+        let patch = AppSettingsPatch.noChanges()
+        XCTAssertEqual(patch.defaultTargetLanguage, .keep)
+        XCTAssertNil(patch.launchAtStartup)
+        XCTAssertNil(patch.theme)
+        XCTAssertNil(patch.debounceMs)
+        XCTAssertNil(patch.historyEnabled)
+        XCTAssertNil(patch.historyRetentionMode)
+        XCTAssertNil(patch.showTray)
+        XCTAssertNil(patch.closeBehavior)
+        XCTAssertNil(patch.shortcuts)
+        XCTAssertNil(patch.advanced)
+        XCTAssertNil(patch.activeProvider)
+        XCTAssertNil(patch.targetHistory)
     }
 }

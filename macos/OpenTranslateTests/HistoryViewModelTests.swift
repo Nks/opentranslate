@@ -142,14 +142,12 @@ final class HistoryViewModelTests: XCTestCase {
         XCTAssertEqual(main.translatedText, "Hola")
         XCTAssertEqual(session.selectedSourceCode, "en")
         XCTAssertEqual(session.targetLanguage, "es")
-        let patch = core.settingsPatches.last?.app ?? ""
-        let selection = SettingsAppPatch.decodedObject(from: patch)?["activeProvider"]
-            as? [String: Any]
-        XCTAssertEqual(selection?["providerId"] as? String, "libretranslate")
-        let sourceSelection = selection?["sourceSelection"] as? [String: Any]
-        XCTAssertEqual(sourceSelection?["mode"] as? String, "explicit")
-        XCTAssertEqual(sourceSelection?["code"] as? String, "en")
-        XCTAssertEqual(selection?["targetLanguage"] as? String, "es")
+        let selection = core.settingsPatches.last?.app?.activeProvider
+        XCTAssertEqual(selection, ActiveProviderPatch(
+            providerId: .set(text: "libretranslate"),
+            sourceSelection: .explicit(code: "en"),
+            targetLanguage: .set(text: "es")
+        ))
 
         await main.loadHistoryEntry(makeHistoryEntry(sourceLanguageCode: ""))
         XCTAssertEqual(session.selectedSourceCode, "en")
@@ -189,13 +187,12 @@ final class HistoryViewModelTests: XCTestCase {
             sourceLanguageCode: "en",
             targetLanguageCode: "es"
         ))
-        let patch = core.settingsPatches.last?.app ?? ""
-        let selection = SettingsAppPatch.decodedObject(from: patch)?["activeProvider"]
-            as? [String: Any]
-        let sourceSelection = selection?["sourceSelection"] as? [String: Any]
-        XCTAssertEqual(sourceSelection?["mode"] as? String, "explicit")
-        XCTAssertEqual(sourceSelection?["code"] as? String, "en")
-        XCTAssertEqual(selection?["targetLanguage"] as? String, "es")
+        let selection = core.settingsPatches.last?.app?.activeProvider
+        XCTAssertEqual(selection, ActiveProviderPatch(
+            providerId: .set(text: "libretranslate"),
+            sourceSelection: .explicit(code: "en"),
+            targetLanguage: .set(text: "es")
+        ))
 
         var savedSnapshot = core.snapshotValue
         savedSnapshot.app.activeProvider = makeSelection(

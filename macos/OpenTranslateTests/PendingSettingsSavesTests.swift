@@ -10,20 +10,6 @@ final class PendingSettingsSavesTests: XCTestCase {
         )
     }
 
-    private func decodedApp(of patch: SettingsPatch?) -> [String: Any] {
-        guard let app = patch?.app else {
-            return [:]
-        }
-        return SettingsSliceJSON.decodedObject(from: app) ?? [:]
-    }
-
-    private func decodedProviders(of patch: SettingsPatch?) -> [String: Any] {
-        guard let providers = patch?.providers else {
-            return [:]
-        }
-        return SettingsSliceJSON.decodedObject(from: providers) ?? [:]
-    }
-
     func testRefusedThemeIsResentWithTheNextSave() async {
         let core = FakeCore()
         core.settingsUpdateError = makeBlockError(unreadable: true)
@@ -32,9 +18,12 @@ final class PendingSettingsSavesTests: XCTestCase {
         core.settingsUpdateError = nil
         await bridge.saveAppKeys([.debounceMs])
 
-        XCTAssertEqual(Set(decodedApp(of: core.settingsPatches.first).keys), ["theme"])
-        XCTAssertEqual(Set(decodedApp(of: core.settingsPatches.last).keys), ["theme", "debounceMs"])
-        XCTAssertNil(core.settingsPatches.last?.providers)
+        XCTAssertEqual(sentAppKeys(of: core.settingsPatches.first?.app), [.theme])
+        XCTAssertEqual(
+            sentAppKeys(of: core.settingsPatches.last?.app),
+            [.theme, .debounceMs]
+        )
+        XCTAssertTrue(core.settingsPatches.last?.providers.isEmpty ?? false)
         XCTAssertNil(bridge.readOnlyNote)
     }
 
@@ -47,9 +36,9 @@ final class PendingSettingsSavesTests: XCTestCase {
         core.settingsUpdateError = nil
         await viewModel.changeTheme(to: .dark)
 
-        let finalSlice = decodedApp(of: core.settingsPatches.last)
-        XCTAssertEqual(finalSlice["closeBehavior"] as? String, "hide")
-        XCTAssertEqual(Set(finalSlice.keys), ["closeBehavior", "theme"])
+        let finalPatch = core.settingsPatches.last?.app
+        XCTAssertEqual(finalPatch?.closeBehavior, .hide)
+        XCTAssertEqual(sentAppKeys(of: finalPatch), [.closeBehavior, .theme])
     }
 
     func testSuccessiveRefusalsAccumulateUntilOneSaveCarriesThemAll() async {
@@ -61,9 +50,12 @@ final class PendingSettingsSavesTests: XCTestCase {
         core.settingsUpdateError = nil
         await bridge.saveAppKeys([.debounceMs])
 
-        let finalSlice = decodedApp(of: core.settingsPatches.last)
-        XCTAssertEqual(Set(finalSlice.keys), ["theme", "historyEnabled", "debounceMs"])
-        XCTAssertEqual(finalSlice["theme"] as? String, "system")
+        let finalPatch = core.settingsPatches.last?.app
+        XCTAssertEqual(
+            sentAppKeys(of: finalPatch),
+            [.theme, .historyEnabled, .debounceMs]
+        )
+        XCTAssertEqual(finalPatch?.theme, .system)
         XCTAssertEqual(core.settingsPatches.count, 3)
     }
 
@@ -78,7 +70,7 @@ final class PendingSettingsSavesTests: XCTestCase {
         core.settingsUpdateError = nil
         await bridge.saveAppKeys([.debounceMs])
 
-        XCTAssertEqual(decodedApp(of: core.settingsPatches.last)["theme"] as? String, "dark")
+        XCTAssertEqual(core.settingsPatches.last?.app?.theme, .dark)
     }
 
     func testReloadFromTheCoreDropsTheRefusedKeys() async {
@@ -91,7 +83,7 @@ final class PendingSettingsSavesTests: XCTestCase {
         await bridge.loadIfNeeded()
         await bridge.saveAppKeys([.debounceMs])
 
-        XCTAssertEqual(Set(decodedApp(of: core.settingsPatches.last).keys), ["debounceMs"])
+        XCTAssertEqual(sentAppKeys(of: core.settingsPatches.last?.app), [.debounceMs])
     }
 
     func testValidationFailureKeepsOlderRefusedKeysWithoutAddingItsOwn() async {
@@ -106,7 +98,10 @@ final class PendingSettingsSavesTests: XCTestCase {
         core.settingsUpdateError = nil
         await bridge.saveAppKeys([.historyEnabled])
 
-        XCTAssertEqual(Set(decodedApp(of: core.settingsPatches.last).keys), ["theme", "historyEnabled"])
+        XCTAssertEqual(
+            sentAppKeys(of: core.settingsPatches.last?.app),
+            [.theme, .historyEnabled]
+        )
         XCTAssertEqual(core.settingsPatches.count, 3)
     }
 
@@ -114,14 +109,19 @@ final class PendingSettingsSavesTests: XCTestCase {
         let core = FakeCore()
         core.settingsUpdateError = makeBlockError(unreadable: true)
         let bridge = makeBridge(core: core)
-        bridge.storeProviderSlice(providerId: "libre", slice: ["enabled": true])
-        await bridge.saveProviderSlice(providerId: "libre")
+        bridge.storeProviderSlice(
+            providerId: "libretranslate",
+            slice: ["enabled": .boolean(value: true)]
+        )
+        await bridge.saveProviderSlice(providerId: "libretranslate")
 
         core.settingsUpdateError = nil
         await bridge.saveAppKeys([.theme])
-        let providers = decodedProviders(of: core.settingsPatches.last)
-        XCTAssertEqual((providers["libre"] as? [String: Any])?["enabled"] as? Bool, true)
-        XCTAssertEqual(Set(decodedApp(of: core.settingsPatches.last).keys), ["theme"])
+        XCTAssertEqual(
+            core.settingsPatches.last?.providers["libretranslate"]?.values["enabled"],
+            .boolean(value: true)
+        )
+        XCTAssertEqual(sentAppKeys(of: core.settingsPatches.last?.app), [.theme])
     }
 
     func testRefusedAppKeysAreResentWithTheNextProviderSliceSave() async {
@@ -131,35 +131,52 @@ final class PendingSettingsSavesTests: XCTestCase {
         await bridge.saveAppKeys([.theme])
 
         core.settingsUpdateError = nil
-        bridge.storeProviderSlice(providerId: "libre", slice: ["endpoint": "http://host"])
-        await bridge.saveProviderSlice(providerId: "libre")
-        XCTAssertEqual(Set(decodedApp(of: core.settingsPatches.last).keys), ["theme"])
-        let providers = decodedProviders(of: core.settingsPatches.last)
-        XCTAssertEqual((providers["libre"] as? [String: Any])?["endpoint"] as? String, "http://host")
+        bridge.storeProviderSlice(
+            providerId: "libretranslate",
+            slice: ["endpoint": .text(text: "http://host")]
+        )
+        await bridge.saveProviderSlice(providerId: "libretranslate")
+        XCTAssertEqual(sentAppKeys(of: core.settingsPatches.last?.app), [.theme])
+        XCTAssertEqual(
+            core.settingsPatches.last?.providers["libretranslate"]?.values["endpoint"],
+            .text(text: "http://host")
+        )
     }
 
     func testTwoRefusedProviderSlicesAreBothCarriedIntoOnePatch() async {
         let core = FakeCore()
         core.settingsUpdateError = makeBlockError(unreadable: true)
         let bridge = makeBridge(core: core)
-        bridge.storeProviderSlice(providerId: "google", slice: ["enabled": true])
-        bridge.storeProviderSlice(providerId: "libre", slice: ["enabled": false])
+        bridge.storeProviderSlice(
+            providerId: "google",
+            slice: ["enabled": .boolean(value: true)]
+        )
+        bridge.storeProviderSlice(
+            providerId: "libretranslate",
+            slice: ["enabled": .boolean(value: false)]
+        )
         await bridge.saveProviderSlice(providerId: "google")
-        await bridge.saveProviderSlice(providerId: "libre")
+        await bridge.saveProviderSlice(providerId: "libretranslate")
 
         core.settingsUpdateError = nil
-        bridge.storeProviderSlice(providerId: "libre", slice: ["enabled": true])
-        await bridge.saveProviderSlice(providerId: "libre")
-        let providers = decodedProviders(of: core.settingsPatches.last)
-        XCTAssertEqual(Set(providers.keys), ["google", "libre"])
-        XCTAssertEqual((providers["libre"] as? [String: Any])?["enabled"] as? Bool, true)
+        bridge.storeProviderSlice(
+            providerId: "libretranslate",
+            slice: ["enabled": .boolean(value: true)]
+        )
+        await bridge.saveProviderSlice(providerId: "libretranslate")
+        let patch = core.settingsPatches.last?.providers
+        XCTAssertEqual(Set((patch ?? [:]).keys), ["google", "libretranslate"])
+        XCTAssertEqual(
+            patch?["libretranslate"]?.values["enabled"],
+            .boolean(value: true)
+        )
     }
 
     func testRefusedSaveSurvivesALaterSaveThatSucceededFirst() async {
         let core = FakeCore()
         let (themeArrivedStream, themeArrived) = AsyncStream<Void>.makeStream()
         core.settingsUpdateResponder = { patch in
-            if (patch.app ?? "").contains("\"theme\"") {
+            if patch.app?.theme != nil {
                 themeArrived.yield(())
                 try? await Task.sleep(nanoseconds: 150_000_000)
                 throw makeBlockError(unreadable: true)
@@ -177,11 +194,11 @@ final class PendingSettingsSavesTests: XCTestCase {
         core.settingsUpdateResponder = nil
         await bridge.saveAppKeys([.historyEnabled])
 
-        XCTAssertEqual(Set(decodedApp(of: core.settingsPatches.first).keys), ["theme"])
-        XCTAssertEqual(Set(decodedApp(of: core.settingsPatches[1]).keys), ["debounceMs"])
+        XCTAssertEqual(sentAppKeys(of: core.settingsPatches.first?.app), [.theme])
+        XCTAssertEqual(sentAppKeys(of: core.settingsPatches[1].app), [.debounceMs])
         XCTAssertEqual(
-            Set(decodedApp(of: core.settingsPatches[2]).keys),
-            ["historyEnabled", "theme"]
+            sentAppKeys(of: core.settingsPatches[2].app),
+            [.historyEnabled, .theme]
         )
         XCTAssertNil(bridge.readOnlyNote)
     }
@@ -190,9 +207,12 @@ final class PendingSettingsSavesTests: XCTestCase {
         let core = FakeCore()
         let bridge = makeBridge(core: core)
         await bridge.saveAppKeys([.theme])
-        XCTAssertNil(core.settingsPatches.last?.providers)
-        bridge.storeProviderSlice(providerId: "libre", slice: ["enabled": true])
-        await bridge.saveProviderSlice(providerId: "libre")
+        XCTAssertTrue(core.settingsPatches.last?.providers.isEmpty ?? false)
+        bridge.storeProviderSlice(
+            providerId: "libretranslate",
+            slice: ["enabled": .boolean(value: true)]
+        )
+        await bridge.saveProviderSlice(providerId: "libretranslate")
         XCTAssertNil(core.settingsPatches.last?.app)
     }
 

@@ -70,13 +70,10 @@ final class DockLifecycleTests: XCTestCase {
         XCTAssertFalse(OpenTranslateAppDelegate().handleShouldTerminateAfterLastWindowClosed())
     }
 
-    func testCloseBehaviorWireTextRoundTrips() {
-        for behavior in [CloseBehavior.ask, .hide, .quit] {
-            XCTAssertEqual(
-                CloseBehavior(wireText: SettingsSliceJSON.closeBehaviorText(behavior)),
-                behavior
-            )
-        }
+    func testCloseBehaviorWireTextMapsEveryCoreBehavior() {
+        XCTAssertEqual(CloseBehavior(wireText: "ask"), .ask)
+        XCTAssertEqual(CloseBehavior(wireText: "hide"), .hide)
+        XCTAssertEqual(CloseBehavior(wireText: "quit"), .quit)
     }
 
     func testUnknownCloseBehaviorWireTextFallsBackToAsk() {

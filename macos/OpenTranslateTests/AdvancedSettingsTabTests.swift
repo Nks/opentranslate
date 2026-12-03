@@ -19,9 +19,8 @@ final class AdvancedSettingsTabTests: XCTestCase {
         return (core, bridge, viewModel)
     }
 
-    private func advanced(of patch: SettingsPatch) -> [String: Any] {
-        let decoded = SettingsSliceJSON.decodedObject(from: patch.app ?? "")
-        return decoded?["advanced"] as? [String: Any] ?? [:]
+    private func advanced(of patch: SettingsPatch) -> AdvancedPatch? {
+        patch.app?.advanced
     }
 
     func testStoredTimeoutIsShown() async {
@@ -33,9 +32,8 @@ final class AdvancedSettingsTabTests: XCTestCase {
         let (core, bridge, viewModel) = await makeSetup()
         await viewModel.changeTimeout(value: 2500)
         XCTAssertEqual(core.settingsPatches.count, 1)
-        let patch = SettingsSliceJSON.decodedObject(from: core.settingsPatches[0].app ?? "")
-        XCTAssertEqual(Set((patch ?? [:]).keys), ["advanced"])
-        XCTAssertEqual(advanced(of: core.settingsPatches[0])["requestTimeoutMs"] as? Double, 2500)
+        XCTAssertEqual(sentAppKeys(of: core.settingsPatches[0].app), [.advanced])
+        XCTAssertEqual(advanced(of: core.settingsPatches[0]), AdvancedPatch(requestTimeoutMs: 2500))
         XCTAssertEqual(bridge.app.advanced.requestTimeoutMs, 2500)
         XCTAssertEqual(bridge.saveMessage, "Saved")
     }
@@ -209,13 +207,9 @@ final class AdvancedSettingsTabTests: XCTestCase {
         core.snapshotValue.app.shortcuts = ShortcutsSettings(
             quickTranslate: "Meta+K+K",
             openMain: "CommandOrControl+Shift+T",
-            quickTranslateEnabled: false,
-            unknown: "{}"
+            quickTranslateEnabled: false
         )
-        core.snapshotValue.app.advanced = AdvancedSettings(
-            requestTimeoutMs: 9000,
-            unknown: "{}"
-        )
+        core.snapshotValue.app.advanced = AdvancedSettings(requestTimeoutMs: 9000)
         let session = ProviderSessionModel(core: core)
         let bridge = SettingsDataBridge(
             core: core,
@@ -230,13 +224,9 @@ final class AdvancedSettingsTabTests: XCTestCase {
         core.snapshotValue.app.shortcuts = ShortcutsSettings(
             quickTranslate: "CommandOrControl+C+C",
             openMain: "CommandOrControl+Shift+T",
-            quickTranslateEnabled: true,
-            unknown: "{}"
+            quickTranslateEnabled: true
         )
-        core.snapshotValue.app.advanced = AdvancedSettings(
-            requestTimeoutMs: 30_000,
-            unknown: "{}"
-        )
+        core.snapshotValue.app.advanced = AdvancedSettings(requestTimeoutMs: 30_000)
         await model.advanced.confirmReset()
 
         XCTAssertEqual(model.shortcuts.recorder.accelerator, "CommandOrControl+C+C")

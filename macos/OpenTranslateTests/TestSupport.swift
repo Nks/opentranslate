@@ -74,8 +74,8 @@ func makeEnumOption(value: String, label: String) -> ProviderFieldEnumOption {
     ProviderFieldEnumOption(value: value, label: label)
 }
 
-func makeDependency(key: String, equals: String) -> ProviderFieldDependency {
-    ProviderFieldDependency(key: key, equals: "\"\(equals)\"")
+func makeDependency(key: String, equals: ProviderValue) -> ProviderFieldDependency {
+    ProviderFieldDependency(key: key, equals: equals)
 }
 
 func makeGoogleLikeDescriptor() -> ProviderDescriptorDto {
@@ -97,7 +97,7 @@ func makeGoogleLikeDescriptor() -> ProviderDescriptorDto {
                 key: "credentialsJsonPath",
                 label: "Service account credentials (JSON file)",
                 type: .filePath,
-                dependsOn: makeDependency(key: "authMode", equals: "service-account"),
+                dependsOn: makeDependency(key: "authMode", equals: .text(text: "service-account")),
                 validate: .googleServiceAccount
             ),
             makeField(
@@ -111,12 +111,12 @@ func makeGoogleLikeDescriptor() -> ProviderDescriptorDto {
                         label: "Advanced (v3) \u{2014} required for documents"
                     ),
                 ],
-                dependsOn: makeDependency(key: "authMode", equals: "service-account")
+                dependsOn: makeDependency(key: "authMode", equals: .text(text: "service-account"))
             ),
             makeField(
                 key: "location",
                 label: "Location (Advanced only)",
-                dependsOn: makeDependency(key: "edition", equals: "advanced")
+                dependsOn: makeDependency(key: "edition", equals: .text(text: "advanced"))
             ),
             makeField(
                 key: "requestTimeoutMs",
@@ -134,13 +134,13 @@ func makeGoogleLikeDescriptor() -> ProviderDescriptorDto {
 @MainActor
 func makeProvidersSetup(
     descriptors: [ProviderDescriptorDto],
-    providersJSON: String,
+    providers: ProvidersFile,
     activeId: String? = nil,
     pickerPath: String? = nil
 ) -> (FakeCore, SettingsDataBridge) {
     let core = FakeCore()
     core.descriptorsValue = descriptors
-    core.snapshotValue.providers = providersJSON
+    core.snapshotValue.providers = providers
     if let activeId {
         core.snapshotValue.app.activeProvider = makeSelection(providerId: activeId)
     }
@@ -202,58 +202,6 @@ func makeProviderCheckResponse(
         languageCount: languageCount,
         capabilities: capabilities,
         error: error
-    )
-}
-
-func makeSelection(
-    providerId: String?,
-    source: SourceLanguageSelection = .auto,
-    target: String? = nil
-) -> ActiveProviderSelection {
-    ActiveProviderSelection(
-        providerId: providerId,
-        sourceSelection: source,
-        targetLanguage: target,
-        unknown: "{}"
-    )
-}
-
-func makeSnapshot(
-    enabled: [String: Bool] = [:],
-    active: ActiveProviderSelection = makeSelection(providerId: nil),
-    targetHistory: [String] = [],
-    debounceMs: Double = 40
-) -> SettingsSnapshot {
-    var entries: [String] = []
-    for (providerId, isProviderEnabled) in enabled.sorted(by: { first, second in
-        first.key < second.key
-    }) {
-        entries.append(
-            "\"\(providerId)\":{\"enabled\":\(isProviderEnabled ? "true" : "false")}"
-        )
-    }
-    return SettingsSnapshot(
-        app: AppSettings(
-            launchAtStartup: false,
-            theme: .system,
-            defaultTargetLanguage: nil,
-            debounceMs: debounceMs,
-            historyEnabled: true,
-            historyRetentionMode: .forever,
-            showTray: true,
-            closeBehavior: .ask,
-            shortcuts: ShortcutsSettings(
-                quickTranslate: "CommandOrControl+C+C",
-                openMain: "CommandOrControl+Shift+T",
-                quickTranslateEnabled: true,
-                unknown: "{}"
-            ),
-            advanced: AdvancedSettings(requestTimeoutMs: 30_000, unknown: "{}"),
-            activeProvider: active,
-            targetHistory: targetHistory,
-            unknown: "{}"
-        ),
-        providers: "{\(entries.joined(separator: ","))}"
     )
 }
 

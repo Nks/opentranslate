@@ -12,8 +12,7 @@ final class AppActivationTests: XCTestCase {
         core.snapshotValue.app.shortcuts = ShortcutsSettings(
             quickTranslate: "CommandOrControl+C+C",
             openMain: "CommandOrControl+Shift+T",
-            quickTranslateEnabled: true,
-            unknown: "{}"
+            quickTranslateEnabled: true
         )
         let session = ProviderSessionModel(core: core)
         let bridge = SettingsDataBridge(
@@ -58,8 +57,7 @@ final class AppActivationTests: XCTestCase {
         core.snapshotValue.app.shortcuts = ShortcutsSettings(
             quickTranslate: "CommandOrControl+C+C",
             openMain: "CommandOrControl+Shift+T",
-            quickTranslateEnabled: true,
-            unknown: "{}"
+            quickTranslateEnabled: true
         )
         let session = ProviderSessionModel(core: core)
         let bridge = SettingsDataBridge(

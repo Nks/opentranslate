@@ -2,10 +2,6 @@ import XCTest
 
 @MainActor
 final class SettingsKeyPatchTests: XCTestCase {
-    private func decodedApp(of patch: SettingsPatch) -> [String: Any] {
-        SettingsSliceJSON.decodedObject(from: patch.app ?? "") ?? [:]
-    }
-
     private func makeBridge(core: FakeCore) -> SettingsDataBridge {
         SettingsDataBridge(
             core: core,
@@ -16,78 +12,77 @@ final class SettingsKeyPatchTests: XCTestCase {
 
     func testMainWindowSelectionChangeSurvivesLaterSettingsSave() async {
         let core = FakeCore()
-        core.descriptorsValue = [makeDescriptor(id: "libre")]
+        core.descriptorsValue = [makeDescriptor(id: "libretranslate")]
         core.snapshotValue = makeSnapshot(
-            enabled: ["libre": true],
-            active: makeSelection(providerId: "libre", target: "de")
+            enabled: ["libretranslate": true],
+            active: makeSelection(providerId: "libretranslate", target: "de")
         )
         let session = ProviderSessionModel(core: core)
         let bridge = makeBridge(core: core)
         await bridge.loadIfNeeded()
-        await session.switchProvider("libre")
+        await session.switchProvider("libretranslate")
         await session.changeTarget("fr")
         await bridge.saveAppKeys([.theme])
 
         let selectionPatches = core.settingsPatches.filter { patch in
-            decodedApp(of: patch)["activeProvider"] != nil
+            patch.app?.activeProvider != nil
         }
         XCTAssertFalse(selectionPatches.isEmpty)
-        let savedSlice = decodedApp(of: core.settingsPatches.last ?? SettingsPatch(
-            app: nil,
-            providers: nil
-        ))
-        XCTAssertEqual(Set(savedSlice.keys), ["theme"])
-        XCTAssertNil(savedSlice["activeProvider"])
-        XCTAssertNil(savedSlice["targetHistory"])
+        let savedPatch = core.settingsPatches.last?.app
+        XCTAssertEqual(sentAppKeys(of: savedPatch), [.theme])
+        XCTAssertNil(savedPatch?.activeProvider)
+        XCTAssertNil(savedPatch?.targetHistory)
     }
 
-    func testShortcutsKeyKeepsSiblingsAndUnknownFields() async {
+    func testShortcutsKeySendsTheWholeShortcutsSlice() async {
         let core = FakeCore()
         var snapshot = makeSnapshot()
         snapshot.app.shortcuts = ShortcutsSettings(
             quickTranslate: "CommandOrControl+C+C",
             openMain: "CommandOrControl+Shift+T",
-            quickTranslateEnabled: true,
-            unknown: "{\"legacyCombo\":\"Meta+D+D\"}"
+            quickTranslateEnabled: true
         )
         core.snapshotValue = snapshot
         let bridge = makeBridge(core: core)
         await bridge.loadIfNeeded()
         await bridge.saveAppKeys([.shortcuts])
 
-        let patch = decodedApp(of: core.settingsPatches.last ?? SettingsPatch(
-            app: nil,
-            providers: nil
+        let patch = core.settingsPatches.last?.app
+        XCTAssertEqual(sentAppKeys(of: patch), [.shortcuts])
+        XCTAssertEqual(patch?.shortcuts, ShortcutsPatch(
+            quickTranslate: "CommandOrControl+C+C",
+            openMain: "CommandOrControl+Shift+T",
+            quickTranslateEnabled: true
         ))
-        XCTAssertEqual(Set(patch.keys), ["shortcuts"])
-        let shortcuts = patch["shortcuts"] as? [String: Any] ?? [:]
-        XCTAssertEqual(Set(shortcuts.keys), [
-            "quickTranslate",
-            "openMain",
-            "quickTranslateEnabled",
-            "legacyCombo",
-        ])
-        XCTAssertEqual(shortcuts["openMain"] as? String, "CommandOrControl+Shift+T")
-        XCTAssertEqual(shortcuts["legacyCombo"] as? String, "Meta+D+D")
     }
 
-    func testAdvancedKeyKeepsUnknownFields() async {
+    func testShortcutsChangeKeepsTheUntouchedOpenMainCombo() async {
+        let core = FakeCore()
+        let bridge = makeBridge(core: core)
+        await bridge.loadIfNeeded()
+        var updated = bridge.app
+        updated.shortcuts.quickTranslate = "Meta+K+K"
+        bridge.replaceApp(updated)
+        await bridge.saveAppKeys([.shortcuts])
+
+        let patch = core.settingsPatches.last?.app
+        XCTAssertEqual(patch?.shortcuts?.quickTranslate, "Meta+K+K")
+        XCTAssertEqual(patch?.shortcuts?.openMain, "CommandOrControl+Shift+T")
+        XCTAssertEqual(patch?.shortcuts?.quickTranslateEnabled, true)
+    }
+
+    func testAdvancedKeySendsTheWholeAdvancedSlice() async {
         let core = FakeCore()
         var snapshot = makeSnapshot()
-        snapshot.app.advanced = AdvancedSettings(requestTimeoutMs: 20_000, unknown: "{\"extra\":1}")
+        snapshot.app.advanced = AdvancedSettings(requestTimeoutMs: 20_000)
         core.snapshotValue = snapshot
         let bridge = makeBridge(core: core)
         await bridge.loadIfNeeded()
         await bridge.saveAppKeys([.advanced])
 
-        let patch = decodedApp(of: core.settingsPatches.last ?? SettingsPatch(
-            app: nil,
-            providers: nil
-        ))
-        XCTAssertEqual(Set(patch.keys), ["advanced"])
-        let advanced = patch["advanced"] as? [String: Any] ?? [:]
-        XCTAssertEqual(advanced["requestTimeoutMs"] as? Double, 20_000)
-        XCTAssertEqual(advanced["extra"] as? Double, 1)
+        let patch = core.settingsPatches.last?.app
+        XCTAssertEqual(sentAppKeys(of: patch), [.advanced])
+        XCTAssertEqual(patch?.advanced, AdvancedPatch(requestTimeoutMs: 20_000))
     }
 
     func testDebounceAndHistoryKeysAreSavedSeparately() async {
@@ -97,10 +92,13 @@ final class SettingsKeyPatchTests: XCTestCase {
         await bridge.saveAppKeys([.debounceMs])
         await bridge.saveAppKeys([.historyEnabled, .historyRetentionMode])
 
-        XCTAssertEqual(Set(decodedApp(of: core.settingsPatches[0]).keys), ["debounceMs"])
         XCTAssertEqual(
-            Set(decodedApp(of: core.settingsPatches[1]).keys),
-            ["historyEnabled", "historyRetentionMode"]
+            sentAppKeys(of: core.settingsPatches[0].app),
+            [.debounceMs]
+        )
+        XCTAssertEqual(
+            sentAppKeys(of: core.settingsPatches[1].app),
+            [.historyEnabled, .historyRetentionMode]
         )
     }
 }

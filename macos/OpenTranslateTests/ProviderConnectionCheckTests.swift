@@ -4,15 +4,20 @@ import XCTest
 final class ProviderConnectionCheckTests: XCTestCase {
     func testConnectionCheckOfInactiveProviderChangesNothingInTheMainWindow() async {
         let (core, bridge) = makeProvidersSetup(
-            descriptors: [makeDescriptor(id: "a"), makeDescriptor(id: "b")],
-            providersJSON: "{\"a\":{\"enabled\":true},\"b\":{\"enabled\":true}}",
-            activeId: "a"
+            descriptors: [makeDescriptor(id: "google"), makeDescriptor(id: "libretranslate")],
+            providers: makeProvidersFile(
+                google: makeGoogleSettings(enabled: true),
+                libretranslate: makeLibreSettings(enabled: true)
+            ),
+            activeId: "google"
         )
         core.switchResponses = [
-            "a": makeSwitchResponse(languages: [makeLanguage(code: "en")]),
-            "b": makeSwitchResponse(languages: [makeLanguage(code: "es")]),
+            "google": makeSwitchResponse(languages: [makeLanguage(code: "en")]),
+            "libretranslate": makeSwitchResponse(languages: [makeLanguage(code: "es")]),
         ]
-        core.providerChecks.responses["b"] = makeProviderCheckResponse(languageCount: 5)
+        core.providerChecks.responses["libretranslate"] = makeProviderCheckResponse(
+            languageCount: 5
+        )
         await bridge.session.bootstrap()
         let main = MainViewModel(session: bridge.session)
         let switchCallsBefore = core.switchCalls
@@ -20,13 +25,13 @@ final class ProviderConnectionCheckTests: XCTestCase {
         let languagesBefore = bridge.session.languages
         let targetBefore = bridge.session.targetLanguage
         let viewModel = ProvidersSettingsViewModel(bridge: bridge)
-        await viewModel.testConnection(providerId: "b")
-        XCTAssertEqual(viewModel.testResult("b"), "OK \u{2014} 5 languages loaded")
-        XCTAssertTrue(viewModel.isTestResultGreen(providerId: "b"))
-        XCTAssertEqual(core.providerChecks.calls, ["b"])
+        await viewModel.testConnection(providerId: "libretranslate")
+        XCTAssertEqual(viewModel.testResult("libretranslate"), "OK \u{2014} 5 languages loaded")
+        XCTAssertTrue(viewModel.isTestResultGreen(providerId: "libretranslate"))
+        XCTAssertEqual(core.providerChecks.calls, ["libretranslate"])
         XCTAssertEqual(core.switchCalls, switchCallsBefore)
         XCTAssertEqual(core.settingsPatches.count, patchesBefore)
-        XCTAssertEqual(bridge.session.activeProviderId, "a")
+        XCTAssertEqual(bridge.session.activeProviderId, "google")
         XCTAssertEqual(bridge.session.languages, languagesBefore)
         XCTAssertEqual(bridge.session.targetLanguage, targetBefore)
         XCTAssertNil(main.providerError)

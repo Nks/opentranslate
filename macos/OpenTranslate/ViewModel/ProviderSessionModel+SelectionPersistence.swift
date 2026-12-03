@@ -3,14 +3,14 @@ import Foundation
 @MainActor
 extension ProviderSessionModel {
     func persistSelection() async {
-        let patch = SettingsAppPatch.activeProviderJSON(
+        let patch = AppSettingsPatch.selection(
             providerId: activeProviderId,
             source: sourceSelection,
             target: targetLanguage
         )
         do {
             _ = try await core.settingsUpdate(
-                patch: SettingsPatch(app: patch, providers: nil)
+                patch: SettingsPatch(app: patch, providers: [:])
             )
         } catch {
             recordFailure(formatted(error))
@@ -28,8 +28,8 @@ extension ProviderSessionModel {
         do {
             _ = try await core.settingsUpdate(
                 patch: SettingsPatch(
-                    app: SettingsAppPatch.targetHistoryJSON(next),
-                    providers: nil
+                    app: AppSettingsPatch.targetHistory(next),
+                    providers: [:]
                 )
             )
         } catch {

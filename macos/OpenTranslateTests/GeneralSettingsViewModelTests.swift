@@ -12,45 +12,36 @@ final class GeneralSettingsViewModelTests: XCTestCase {
         return (GeneralSettingsViewModel(bridge: bridge), core, bridge)
     }
 
-    private func lastAppSlice(_ core: FakeCore) -> [String: Any]? {
-        core.settingsPatches.last?.app.flatMap { text in
-            SettingsSliceJSON.decodedObject(from: text)
-        }
+    private func lastAppPatch(_ core: FakeCore) -> AppSettingsPatch? {
+        core.settingsPatches.last?.app
     }
 
     func testThemeChangeSavesOnlyTheThemeKey() async {
         let (viewModel, core, _) = makeSetup()
         await viewModel.changeTheme(to: .dark)
-        let slice = lastAppSlice(core)
-        XCTAssertEqual(slice?["theme"] as? String, "dark")
-        XCTAssertEqual(Set((slice ?? [:]).keys), ["theme"])
-        XCTAssertNil(core.settingsPatches.last?.providers)
+        XCTAssertEqual(lastAppPatch(core)?.theme, .dark)
+        XCTAssertEqual(sentAppKeys(of: lastAppPatch(core)), [.theme])
+        XCTAssertTrue(core.settingsPatches.last?.providers.isEmpty ?? false)
         XCTAssertEqual(viewModel.theme, .dark)
     }
 
     func testHistoryToggleSavesBoolean() async {
         let (viewModel, core, bridge) = makeSetup()
         await viewModel.changeHistoryEnabled(false)
-        XCTAssertEqual(lastAppSlice(core)?["historyEnabled"] as? Bool, false)
+        XCTAssertEqual(lastAppPatch(core)?.historyEnabled, false)
         XCTAssertFalse(bridge.app.historyEnabled)
         XCTAssertEqual(viewModel.historyEnabled, false)
         XCTAssertEqual(core.settingsPatches.count, 1)
-        XCTAssertNil(core.settingsPatches.last?.providers)
+        XCTAssertTrue(core.settingsPatches.last?.providers.isEmpty ?? false)
         XCTAssertTrue(core.historyOps.toggleCalls.isEmpty)
     }
 
-    func testRetentionUsesWireValues() async {
+    func testRetentionSavesTheTypedMode() async {
         let (viewModel, core, _) = makeSetup()
         await viewModel.changeRetention(to: .last30Days)
-        XCTAssertEqual(
-            lastAppSlice(core)?["historyRetentionMode"] as? String,
-            "last-30-days"
-        )
+        XCTAssertEqual(lastAppPatch(core)?.historyRetentionMode, .last30Days)
         await viewModel.changeRetention(to: .last100Entries)
-        XCTAssertEqual(
-            lastAppSlice(core)?["historyRetentionMode"] as? String,
-            "last-100-entries"
-        )
+        XCTAssertEqual(lastAppPatch(core)?.historyRetentionMode, .last100Entries)
     }
 
     func testStoredAskBehaviorDisplaysAsKeepRunning() {
@@ -72,11 +63,11 @@ final class GeneralSettingsViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.closeBehaviorChoice, .quit)
     }
 
-    func testCloseBehaviorQuitSavesOnlyTheWireValue() async {
+    func testCloseBehaviorQuitSavesOnlyTheChosenBehavior() async {
         let (viewModel, core, bridge) = makeSetup()
         await viewModel.changeCloseBehavior(to: .quit)
-        XCTAssertEqual(lastAppSlice(core)?["closeBehavior"] as? String, "quit")
-        XCTAssertEqual(Set((lastAppSlice(core) ?? [:]).keys), ["closeBehavior"])
+        XCTAssertEqual(lastAppPatch(core)?.closeBehavior, .quit)
+        XCTAssertEqual(sentAppKeys(of: lastAppPatch(core)), [.closeBehavior])
         XCTAssertEqual(bridge.app.closeBehavior, .quit)
         XCTAssertEqual(viewModel.closeBehaviorChoice, .quit)
     }
@@ -84,7 +75,7 @@ final class GeneralSettingsViewModelTests: XCTestCase {
     func testCloseBehaviorKeepRunningWritesHide() async {
         let (viewModel, core, bridge) = makeSetup()
         await viewModel.changeCloseBehavior(to: .hide)
-        XCTAssertEqual(lastAppSlice(core)?["closeBehavior"] as? String, "hide")
+        XCTAssertEqual(lastAppPatch(core)?.closeBehavior, .hide)
         XCTAssertEqual(bridge.app.closeBehavior, .hide)
         XCTAssertEqual(core.settingsPatches.count, 1)
     }
@@ -98,14 +89,14 @@ final class GeneralSettingsViewModelTests: XCTestCase {
     func testDebounceNumberSavesAndUpdatesValue() async {
         let (viewModel, core, _) = makeSetup()
         await viewModel.changeDebounce(value: 600)
-        XCTAssertEqual(lastAppSlice(core)?["debounceMs"] as? Double, 600)
+        XCTAssertEqual(lastAppPatch(core)?.debounceMs, 600)
         XCTAssertEqual(viewModel.debounceValue, 600)
     }
 
     func testDebounceClearedFieldSavesZero() async {
         let (viewModel, core, _) = makeSetup()
         await viewModel.changeDebounce(value: nil)
-        XCTAssertEqual(lastAppSlice(core)?["debounceMs"] as? Double, 0)
+        XCTAssertEqual(lastAppPatch(core)?.debounceMs, 0)
         XCTAssertEqual(viewModel.debounceValue, 0)
     }
 
@@ -122,7 +113,7 @@ final class GeneralSettingsViewModelTests: XCTestCase {
         core.settingsUpdateError = nil
         await viewModel.changeDebounce(value: 900)
         XCTAssertNil(bridge.readOnlyNote)
-        XCTAssertEqual(lastAppSlice(core)?["debounceMs"] as? Double, 900)
+        XCTAssertEqual(lastAppPatch(core)?.debounceMs, 900)
         XCTAssertEqual(core.settingsPatches.count, 2)
         XCTAssertEqual(viewModel.theme, .dark)
     }

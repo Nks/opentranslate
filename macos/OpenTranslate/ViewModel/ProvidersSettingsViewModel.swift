@@ -26,7 +26,7 @@ final class ProvidersSettingsViewModel {
     var descriptors: [ProviderDescriptorDto] { bridge.descriptors }
     var hasDescriptors: Bool { !bridge.descriptors.isEmpty }
 
-    func slice(_ providerId: String) -> [String: Any] {
+    func slice(_ providerId: String) -> [String: ProviderValue] {
         bridge.providerSlices[providerId] ?? [:]
     }
 
@@ -40,15 +40,15 @@ final class ProvidersSettingsViewModel {
     }
 
     func displayText(providerId: String, field: ProviderSettingsField) -> String {
-        SettingsSliceJSON.displayText(slice(providerId)[field.key])
+        slice(providerId)[field.key]?.displayText ?? ""
     }
 
-    func numberValue(providerId: String, field: ProviderSettingsField) -> Double? {
-        (slice(providerId)[field.key] as? NSNumber)?.doubleValue
+    func numberValue(providerId: String, field: ProviderSettingsField) -> UInt32? {
+        slice(providerId)[field.key]?.numberValue
     }
 
     func booleanValue(providerId: String, field: ProviderSettingsField) -> Bool {
-        SettingsSliceJSON.booleanValue(slice(providerId)[field.key])
+        slice(providerId)[field.key]?.booleanValue ?? false
     }
 
     func clearTypedSecrets() {
@@ -69,7 +69,7 @@ final class ProvidersSettingsViewModel {
     }
 
     func changeText(providerId: String, field: ProviderSettingsField, text: String) async {
-        await applyField(providerId: providerId, key: field.key, value: .string(text))
+        await applyField(providerId: providerId, key: field.key, value: .text(text: text))
     }
 
     func changeEnum(
@@ -77,7 +77,7 @@ final class ProvidersSettingsViewModel {
         field: ProviderSettingsField,
         value: String
     ) async {
-        await applyField(providerId: providerId, key: field.key, value: .string(value))
+        await applyField(providerId: providerId, key: field.key, value: .text(text: value))
     }
 
     func changeBoolean(
@@ -85,18 +85,18 @@ final class ProvidersSettingsViewModel {
         field: ProviderSettingsField,
         value: Bool
     ) async {
-        await applyField(providerId: providerId, key: field.key, value: .bool(value))
+        await applyField(providerId: providerId, key: field.key, value: .boolean(value: value))
     }
 
     func changeNumber(
         providerId: String,
         field: ProviderSettingsField,
-        value: Double?
+        value: UInt32?
     ) async {
         await applyField(
             providerId: providerId,
             key: field.key,
-            value: .number(value ?? 0)
+            value: .number(value: value ?? 0)
         )
     }
 
@@ -125,7 +125,7 @@ final class ProvidersSettingsViewModel {
                 return
             }
             fileFieldErrors[formKey(providerId, field.key)] = nil
-            await applyField(providerId: providerId, key: field.key, value: .string(filePath))
+            await applyField(providerId: providerId, key: field.key, value: .text(text: filePath))
         } catch {
             bridge.recordFailure(formattedError(error))
         }
@@ -204,19 +204,16 @@ final class ProvidersSettingsViewModel {
         guard let dependency = field.dependsOn else {
             return true
         }
-        return SettingsSliceJSON.dependsOnMatches(
-            storedValue: slice(providerId)[dependency.key],
-            dependency: dependency
-        )
+        return slice(providerId)[dependency.key] == dependency.equals
     }
 
     private func applyField(
         providerId: String,
         key: String,
-        value: SettingsFieldValue
+        value: ProviderValue
     ) async {
         var updated = slice(providerId)
-        updated[key] = value.jsonObject
+        updated[key] = value
         bridge.storeProviderSlice(providerId: providerId, slice: updated)
         await bridge.saveProviderSlice(providerId: providerId)
     }

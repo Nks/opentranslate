@@ -15,8 +15,7 @@ final class ShortcutsSettingsTabTests: XCTestCase {
         core.snapshotValue.app.shortcuts = ShortcutsSettings(
             quickTranslate: accelerator,
             openMain: "CommandOrControl+Shift+T",
-            quickTranslateEnabled: enabled,
-            unknown: "{}"
+            quickTranslateEnabled: enabled
         )
         let session = ProviderSessionModel(core: core)
         let bridge = SettingsDataBridge(
@@ -43,8 +42,7 @@ final class ShortcutsSettingsTabTests: XCTestCase {
         core.snapshotValue.app.shortcuts = ShortcutsSettings(
             quickTranslate: "CommandOrControl+C+C",
             openMain: "CommandOrControl+Shift+T",
-            quickTranslateEnabled: enabled,
-            unknown: "{}"
+            quickTranslateEnabled: enabled
         )
         let session = ProviderSessionModel(core: core)
         let bridge = SettingsDataBridge(
@@ -66,9 +64,8 @@ final class ShortcutsSettingsTabTests: XCTestCase {
         return (viewModel, trust, rechecker)
     }
 
-    private func shortcuts(of patch: SettingsPatch) -> [String: Any] {
-        let decoded = SettingsSliceJSON.decodedObject(from: patch.app ?? "")
-        return decoded?["shortcuts"] as? [String: Any] ?? [:]
+    private func shortcuts(of patch: SettingsPatch) -> ShortcutsPatch? {
+        patch.app?.shortcuts
     }
 
     func testReloadAdoptsStoredAccelerator() async {
@@ -90,12 +87,11 @@ final class ShortcutsSettingsTabTests: XCTestCase {
             bridge.saveMessage == "Saved"
         }
         XCTAssertEqual(core.settingsPatches.count, 1)
-        let patch = SettingsSliceJSON.decodedObject(from: core.settingsPatches[0].app ?? "")
-        XCTAssertEqual(Set((patch ?? [:]).keys), ["shortcuts"])
+        XCTAssertEqual(sentAppKeys(of: core.settingsPatches[0].app), [.shortcuts])
         let saved = shortcuts(of: core.settingsPatches[0])
-        XCTAssertEqual(saved["quickTranslate"] as? String, "Meta+K+K")
-        XCTAssertEqual(saved["quickTranslateEnabled"] as? Bool, true)
-        XCTAssertEqual(saved["openMain"] as? String, "CommandOrControl+Shift+T")
+        XCTAssertEqual(saved?.quickTranslate, "Meta+K+K")
+        XCTAssertEqual(saved?.quickTranslateEnabled, true)
+        XCTAssertEqual(saved?.openMain, "CommandOrControl+Shift+T")
         XCTAssertEqual(bridge.app.shortcuts.quickTranslate, "Meta+K+K")
         XCTAssertEqual(viewModel.recorder.displayValue, "⌘+K+K")
         XCTAssertEqual(bridge.saveMessage, "Saved")
@@ -154,7 +150,7 @@ final class ShortcutsSettingsTabTests: XCTestCase {
         await viewModel.changeEnabled(false)
         XCTAssertEqual(core.settingsPatches.count, 1)
         let saved = shortcuts(of: core.settingsPatches[0])
-        XCTAssertEqual(saved["quickTranslateEnabled"] as? Bool, false)
+        XCTAssertEqual(saved?.quickTranslateEnabled, false)
         XCTAssertEqual(bridge.app.shortcuts.quickTranslateEnabled, false)
         XCTAssertFalse(viewModel.quickTranslateEnabled)
     }

@@ -4,124 +4,131 @@ import XCTest
 final class ProviderSwitchSchedulingTests: XCTestCase {
     func testSaveOfOtherProviderWhilePickIsInFlightKeepsThePick() async {
         let descriptor = makeDescriptor(
-            id: "a",
+            id: "google",
             settingsFields: [makeField(key: "endpoint", label: "Endpoint URL")]
         )
         let (core, bridge) = makeProvidersSetup(
-            descriptors: [descriptor, makeDescriptor(id: "b")],
-            providersJSON: """
-            {"a":{"enabled":true,"endpoint":"http://zero"},"b":{"enabled":true}}
-            """,
-            activeId: "a"
+            descriptors: [descriptor, makeDescriptor(id: "libretranslate")],
+            providers: makeProvidersFile(
+                google: makeGoogleSettings(enabled: true),
+                libretranslate: makeLibreSettings(enabled: true)
+            ),
+            activeId: "google"
         )
         core.switchResponses = [
-            "a": makeSwitchResponse(languages: [makeLanguage(code: "en")]),
-            "b": makeSwitchResponse(languages: [makeLanguage(code: "es")]),
+            "google": makeSwitchResponse(languages: [makeLanguage(code: "en")]),
+            "libretranslate": makeSwitchResponse(languages: [makeLanguage(code: "es")]),
         ]
         await bridge.session.bootstrap()
         core.switchDelayNanoseconds = 120_000_000
         let pick = Task {
-            await bridge.session.switchProvider("b")
+            await bridge.session.switchProvider("libretranslate")
         }
         await waitUntil("the pick reached the core") {
-            bridge.session.inFlightSwitchProviderId == "b"
+            bridge.session.inFlightSwitchProviderId == "libretranslate"
         }
         let viewModel = ProvidersSettingsViewModel(bridge: bridge)
         await viewModel.changeText(
-            providerId: "a",
+            providerId: "google",
             field: descriptor.settingsFields[0],
             text: "http://one"
         )
         await pick.value
         await bridge.session.pendingSettingsSwitch?.value
-        XCTAssertEqual(core.switchCalls, ["a", "b"])
-        XCTAssertEqual(bridge.session.activeProviderId, "b")
+        XCTAssertEqual(core.switchCalls, ["google", "libretranslate"])
+        XCTAssertEqual(bridge.session.activeProviderId, "libretranslate")
     }
 
     func testSaveOfSameProviderAsInFlightPickSwitchesItOnceMore() async {
         let descriptor = makeDescriptor(
-            id: "b",
+            id: "libretranslate",
             settingsFields: [makeField(key: "endpoint", label: "Endpoint URL")]
         )
         let (core, bridge) = makeProvidersSetup(
-            descriptors: [makeDescriptor(id: "a"), descriptor],
-            providersJSON: """
-            {"a":{"enabled":true},"b":{"enabled":true,"endpoint":"http://zero"}}
-            """,
-            activeId: "a"
+            descriptors: [makeDescriptor(id: "google"), descriptor],
+            providers: makeProvidersFile(
+                google: makeGoogleSettings(enabled: true),
+                libretranslate: makeLibreSettings(enabled: true)
+            ),
+            activeId: "google"
         )
         core.switchResponses = [
-            "a": makeSwitchResponse(languages: [makeLanguage(code: "en")]),
-            "b": makeSwitchResponse(languages: [makeLanguage(code: "es")]),
+            "google": makeSwitchResponse(languages: [makeLanguage(code: "en")]),
+            "libretranslate": makeSwitchResponse(languages: [makeLanguage(code: "es")]),
         ]
         await bridge.session.bootstrap()
         core.switchDelayNanoseconds = 120_000_000
         let pick = Task {
-            await bridge.session.switchProvider("b")
+            await bridge.session.switchProvider("libretranslate")
         }
         await waitUntil("the pick reached the core") {
-            bridge.session.inFlightSwitchProviderId == "b"
+            bridge.session.inFlightSwitchProviderId == "libretranslate"
         }
         let viewModel = ProvidersSettingsViewModel(bridge: bridge)
         await viewModel.changeText(
-            providerId: "b",
+            providerId: "libretranslate",
             field: descriptor.settingsFields[0],
             text: "http://one"
         )
         await pick.value
         await bridge.session.pendingSettingsSwitch?.value
-        XCTAssertEqual(core.switchCalls, ["a", "b", "b"])
-        XCTAssertEqual(bridge.session.activeProviderId, "b")
+        XCTAssertEqual(core.switchCalls, ["google", "libretranslate", "libretranslate"])
+        XCTAssertEqual(bridge.session.activeProviderId, "libretranslate")
     }
 
     func testQuickSecretKeystrokesSwitchProviderOnlyOnce() async {
-        let descriptor = makeDescriptor(id: "libre", secretFields: [makeSecretField()])
+        let descriptor = makeDescriptor(id: "libretranslate", secretFields: [makeSecretField()])
         let secret = descriptor.secretFields[0]
         let (core, bridge) = makeProvidersSetup(
             descriptors: [descriptor],
-            providersJSON: "{\"libre\":{\"enabled\":true}}",
-            activeId: "libre"
+            providers: makeProvidersFile(
+                libretranslate: makeLibreSettings(enabled: true)
+            ),
+            activeId: "libretranslate"
         )
         core.switchResponses = [
-            "libre": makeSwitchResponse(languages: [makeLanguage(code: "en")]),
+            "libretranslate": makeSwitchResponse(languages: [makeLanguage(code: "en")]),
         ]
         await bridge.session.bootstrap()
         bridge.session.secretSwitchQuietNanoseconds = 40_000_000
         let viewModel = ProvidersSettingsViewModel(bridge: bridge)
-        await viewModel.changeSecret(providerId: "libre", field: secret, text: "a")
-        await viewModel.changeSecret(providerId: "libre", field: secret, text: "ab")
-        await viewModel.changeSecret(providerId: "libre", field: secret, text: "abc")
+        await viewModel.changeSecret(providerId: "libretranslate", field: secret, text: "a")
+        await viewModel.changeSecret(providerId: "libretranslate", field: secret, text: "ab")
+        await viewModel.changeSecret(providerId: "libretranslate", field: secret, text: "abc")
         XCTAssertEqual(core.secretsSetCalls.count, 3)
-        XCTAssertEqual(core.switchCalls, ["libre"])
+        XCTAssertEqual(core.switchCalls, ["libretranslate"])
         await bridge.session.pendingSettingsSwitch?.value
-        XCTAssertEqual(core.switchCalls, ["libre", "libre"])
-        XCTAssertEqual(bridge.session.activeProviderId, "libre")
+        XCTAssertEqual(core.switchCalls, ["libretranslate", "libretranslate"])
+        XCTAssertEqual(bridge.session.activeProviderId, "libretranslate")
     }
 
     func testResetSupersedesSwitchInFlightAndLeavesNothingActive() async {
         let (core, bridge) = makeProvidersSetup(
-            descriptors: [makeDescriptor(id: "a"), makeDescriptor(id: "b")],
-            providersJSON: "{\"a\":{\"enabled\":true},\"b\":{\"enabled\":true}}",
-            activeId: "a"
+            descriptors: [makeDescriptor(id: "google"), makeDescriptor(id: "libretranslate")],
+            providers: makeProvidersFile(
+                google: makeGoogleSettings(enabled: true),
+                libretranslate: makeLibreSettings(enabled: true)
+            ),
+            activeId: "google"
         )
         core.switchResponses = [
-            "a": makeSwitchResponse(languages: [makeLanguage(code: "en")]),
-            "b": makeSwitchResponse(languages: [makeLanguage(code: "es")]),
+            "google": makeSwitchResponse(languages: [makeLanguage(code: "en")]),
+            "libretranslate": makeSwitchResponse(languages: [makeLanguage(code: "es")]),
         ]
         await bridge.session.bootstrap()
         core.switchDelayNanoseconds = 120_000_000
         let pick = Task {
-            await bridge.session.switchProvider("b")
+            await bridge.session.switchProvider("libretranslate")
         }
         await waitUntil("the pick reached the core") {
-            bridge.session.inFlightSwitchProviderId == "b"
+            bridge.session.inFlightSwitchProviderId == "libretranslate"
         }
         core.snapshotValue = makeSnapshot()
         let result = await bridge.resetSavedSettings()
         XCTAssertEqual(result, .applied)
         await pick.value
         await bridge.session.pendingSettingsSwitch?.value
-        XCTAssertEqual(core.switchCalls, ["a", "b"])
+        XCTAssertEqual(core.switchCalls, ["google", "libretranslate"])
         XCTAssertNil(bridge.session.activeProviderId)
         XCTAssertEqual(bridge.session.enabledProviderIds, [])
         XCTAssertEqual(bridge.session.languages, [])
@@ -131,11 +138,13 @@ final class ProviderSwitchSchedulingTests: XCTestCase {
 
     func testResetClearsAStaleProviderNotice() async {
         let (core, bridge) = makeProvidersSetup(
-            descriptors: [makeDescriptor(id: "libre")],
-            providersJSON: "{\"libre\":{\"enabled\":true}}",
-            activeId: "libre"
+            descriptors: [makeDescriptor(id: "libretranslate")],
+            providers: makeProvidersFile(
+                libretranslate: makeLibreSettings(enabled: true)
+            ),
+            activeId: "libretranslate"
         )
-        core.switchErrors["libre"] = makeCoreError(message: "libretranslate: endpoint refused")
+        core.switchErrors["libretranslate"] = makeCoreError(message: "libretranslate: endpoint refused")
         await bridge.session.bootstrap()
         XCTAssertNotNil(bridge.session.providerError)
         core.snapshotValue = makeSnapshot()
@@ -147,29 +156,31 @@ final class ProviderSwitchSchedulingTests: XCTestCase {
 
     func testResetCancelsThePendingSecretSwitch() async {
         let (core, bridge) = makeProvidersSetup(
-            descriptors: [makeDescriptor(id: "libre", secretFields: [makeSecretField()])],
-            providersJSON: "{\"libre\":{\"enabled\":true}}",
-            activeId: "libre"
+            descriptors: [makeDescriptor(id: "libretranslate", secretFields: [makeSecretField()])],
+            providers: makeProvidersFile(
+                libretranslate: makeLibreSettings(enabled: true)
+            ),
+            activeId: "libretranslate"
         )
         core.switchResponses = [
-            "libre": makeSwitchResponse(languages: [makeLanguage(code: "en")]),
+            "libretranslate": makeSwitchResponse(languages: [makeLanguage(code: "en")]),
         ]
         await bridge.session.bootstrap()
         bridge.session.secretSwitchQuietNanoseconds = 4_000_000_000
         let viewModel = ProvidersSettingsViewModel(bridge: bridge)
         await viewModel.changeSecret(
-            providerId: "libre",
+            providerId: "libretranslate",
             field: makeSecretField(),
             text: "k"
         )
-        XCTAssertEqual(core.switchCalls, ["libre"])
-        guard let secretTimer = bridge.session.pendingSecretSwitches["libre"] else {
+        XCTAssertEqual(core.switchCalls, ["libretranslate"])
+        guard let secretTimer = bridge.session.pendingSecretSwitches["libretranslate"] else {
             XCTFail("the secret save must expose its pending quiet switch task")
             return
         }
         core.snapshotValue = makeSnapshot(
-            enabled: ["libre": true],
-            active: makeSelection(providerId: "libre")
+            enabled: ["libretranslate": true],
+            active: makeSelection(providerId: "libretranslate")
         )
         let result = await bridge.resetSavedSettings()
         XCTAssertEqual(result, .applied)
@@ -177,7 +188,7 @@ final class ProviderSwitchSchedulingTests: XCTestCase {
         XCTAssertEqual(bridge.session.pendingSecretSwitches.count, 0)
         await bridge.session.pendingSettingsSwitch?.value
         await secretTimer.value
-        XCTAssertEqual(core.switchCalls, ["libre", "libre"])
-        XCTAssertEqual(bridge.session.activeProviderId, "libre")
+        XCTAssertEqual(core.switchCalls, ["libretranslate", "libretranslate"])
+        XCTAssertEqual(bridge.session.activeProviderId, "libretranslate")
     }
 }

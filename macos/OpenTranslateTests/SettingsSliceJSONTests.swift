@@ -1,111 +1,113 @@
-import Foundation
 import XCTest
 
+@MainActor
 final class SettingsSliceJSONTests: XCTestCase {
-    private func dependency(_ equalsJSON: String) -> ProviderFieldDependency {
-        ProviderFieldDependency(key: "authMode", equals: equalsJSON)
+    private func visibleKeys(
+        gatingEndpointOn dependency: ProviderFieldDependency,
+        providers: ProvidersFile
+    ) async -> [String] {
+        let descriptor = makeDescriptor(
+            id: ProviderFormValues.libretranslateId,
+            settingsFields: [
+                makeField(key: "enabled", type: .boolean),
+                makeField(
+                    key: "endpoint",
+                    label: "Endpoint URL",
+                    dependsOn: dependency
+                ),
+            ]
+        )
+        let (_, bridge) = makeProvidersSetup(
+            descriptors: [descriptor],
+            providers: providers
+        )
+        await bridge.loadIfNeeded()
+        let viewModel = ProvidersSettingsViewModel(bridge: bridge)
+        return viewModel.visibleFields(descriptor, group: .general).map { field in field.key }
     }
 
-    func testStringDependencyMatchesStoredString() {
-        XCTAssertTrue(SettingsSliceJSON.dependsOnMatches(
-            storedValue: "service-account",
-            dependency: dependency("\"service-account\"")
-        ))
+    func testTextDependencyMatchesStoredTextOnly() async {
+        let providers = makeProvidersFile(
+            libretranslate: makeLibreSettings(endpoint: "https://libretranslate.com")
+        )
+        let matching = await visibleKeys(
+            gatingEndpointOn: makeDependency(
+                key: "endpoint",
+                equals: .text(text: "https://libretranslate.com")
+            ),
+            providers: providers
+        )
+        XCTAssertEqual(matching, ["enabled", "endpoint"])
+        let different = await visibleKeys(
+            gatingEndpointOn: makeDependency(
+                key: "endpoint",
+                equals: .text(text: "https://other.example")
+            ),
+            providers: providers
+        )
+        XCTAssertEqual(different, ["enabled"])
     }
 
-    func testStringDependencyRejectsDifferentString() {
-        XCTAssertFalse(SettingsSliceJSON.dependsOnMatches(
-            storedValue: "api-key",
-            dependency: dependency("\"service-account\"")
-        ))
+    func testNumberDependencyMatchesTheSameWholeNumberOnly() async {
+        let providers = makeProvidersFile(
+            libretranslate: makeLibreSettings(requestTimeoutMs: 15_000)
+        )
+        let matching = await visibleKeys(
+            gatingEndpointOn: makeDependency(
+                key: "requestTimeoutMs",
+                equals: .number(value: 15_000)
+            ),
+            providers: providers
+        )
+        XCTAssertEqual(matching, ["enabled", "endpoint"])
+        let different = await visibleKeys(
+            gatingEndpointOn: makeDependency(
+                key: "requestTimeoutMs",
+                equals: .number(value: 15_001)
+            ),
+            providers: providers
+        )
+        XCTAssertEqual(different, ["enabled"])
     }
 
-    func testNumberDependencyMatchesStoredNumberIgnoringJSONSpacing() {
-        XCTAssertTrue(SettingsSliceJSON.dependsOnMatches(
-            storedValue: NSNumber(value: 15000),
-            dependency: dependency(" 15000 ")
-        ))
+    func testBooleanDependencyMatchesStoredBoolean() async {
+        let providers = makeProvidersFile(
+            libretranslate: makeLibreSettings(enabled: true)
+        )
+        let matching = await visibleKeys(
+            gatingEndpointOn: makeDependency(key: "enabled", equals: .boolean(value: true)),
+            providers: providers
+        )
+        XCTAssertEqual(matching, ["enabled", "endpoint"])
+        let falseProviders = makeProvidersFile(
+            libretranslate: makeLibreSettings(enabled: false)
+        )
+        let different = await visibleKeys(
+            gatingEndpointOn: makeDependency(key: "enabled", equals: .boolean(value: true)),
+            providers: falseProviders
+        )
+        XCTAssertEqual(different, ["enabled"])
     }
 
-    func testNumberDependencyRejectsDifferentNumber() {
-        XCTAssertFalse(SettingsSliceJSON.dependsOnMatches(
-            storedValue: NSNumber(value: 15000),
-            dependency: dependency("15001")
-        ))
+    func testEquivalentNumberNeverMatchesBooleanDependency() async {
+        let providers = makeProvidersFile(
+            libretranslate: makeLibreSettings(requestTimeoutMs: 1)
+        )
+        let hidden = await visibleKeys(
+            gatingEndpointOn: makeDependency(key: "requestTimeoutMs", equals: .boolean(value: true)),
+            providers: providers
+        )
+        XCTAssertEqual(hidden, ["enabled"])
     }
 
-    func testBooleanDependencyMatchesStoredBoolean() {
-        XCTAssertTrue(SettingsSliceJSON.dependsOnMatches(
-            storedValue: NSNumber(value: true),
-            dependency: dependency("true")
-        ))
-        XCTAssertFalse(SettingsSliceJSON.dependsOnMatches(
-            storedValue: NSNumber(value: false),
-            dependency: dependency("true")
-        ))
-    }
-
-    func testBooleanDependencyDoesNotMatchEquivalentNumber() {
-        XCTAssertFalse(SettingsSliceJSON.dependsOnMatches(
-            storedValue: NSNumber(value: true),
-            dependency: dependency("1")
-        ))
-    }
-
-    func testNullDependencyMatchesOnlyNull() {
-        XCTAssertTrue(SettingsSliceJSON.dependsOnMatches(
-            storedValue: NSNull(),
-            dependency: dependency("null")
-        ))
-        XCTAssertFalse(SettingsSliceJSON.dependsOnMatches(
-            storedValue: "null",
-            dependency: dependency("null")
-        ))
-    }
-
-    func testMissingStoredValueNeverMatches() {
-        XCTAssertFalse(SettingsSliceJSON.dependsOnMatches(
-            storedValue: nil,
-            dependency: dependency("\"service-account\"")
-        ))
-    }
-
-    func testObjectDependencyMatchesRegardlessOfKeyOrder() {
-        XCTAssertTrue(SettingsSliceJSON.dependsOnMatches(
-            storedValue: ["a": NSNumber(value: 1), "b": "x"] as [String: Any],
-            dependency: dependency("{\"b\":\"x\",\"a\":1}")
-        ))
-    }
-
-    func testObjectDependencyRejectsDifferentValue() {
-        XCTAssertFalse(SettingsSliceJSON.dependsOnMatches(
-            storedValue: ["a": NSNumber(value: 1), "b": "y"] as [String: Any],
-            dependency: dependency("{\"b\":\"x\",\"a\":1}")
-        ))
-    }
-
-    func testArrayDependencyKeepsElementOrder() {
-        XCTAssertTrue(SettingsSliceJSON.dependsOnMatches(
-            storedValue: [NSNumber(value: 1), "x"] as [Any],
-            dependency: dependency("[1,\"x\"]")
-        ))
-        XCTAssertFalse(SettingsSliceJSON.dependsOnMatches(
-            storedValue: ["x", NSNumber(value: 1)] as [Any],
-            dependency: dependency("[1,\"x\"]")
-        ))
-    }
-
-    func testInvalidDependencyTextNeverMatches() {
-        XCTAssertFalse(SettingsSliceJSON.dependsOnMatches(
-            storedValue: "x",
-            dependency: dependency("not json at all")
-        ))
-    }
-
-    func testEmptyDependencyTextNeverMatches() {
-        XCTAssertFalse(SettingsSliceJSON.dependsOnMatches(
-            storedValue: "x",
-            dependency: dependency("")
-        ))
+    func testMissingStoredValueNeverMatchesEvenClear() async {
+        let providers = makeProvidersFile(
+            libretranslate: makeLibreSettings(endpoint: "https://libretranslate.com")
+        )
+        let hidden = await visibleKeys(
+            gatingEndpointOn: makeDependency(key: "location", equals: .clear),
+            providers: providers
+        )
+        XCTAssertEqual(hidden, ["enabled"])
     }
 }

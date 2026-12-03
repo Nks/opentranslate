@@ -15,7 +15,7 @@ final class GeneralSettingsViewModel {
     }
 
     var theme: Theme { bridge.app.theme }
-    var debounceValue: Double? { bridge.app.debounceMs }
+    var debounceValue: UInt32? { bridge.app.debounceMs }
     var historyEnabled: Bool { bridge.app.historyEnabled }
     var retentionMode: HistoryRetentionMode { bridge.app.historyRetentionMode }
 
@@ -37,7 +37,7 @@ final class GeneralSettingsViewModel {
         await bridge.saveAppKeys([.theme])
     }
 
-    func changeDebounce(value: Double?) async {
+    func changeDebounce(value: UInt32?) async {
         var updated = bridge.app
         updated.debounceMs = value ?? 0
         bridge.replaceApp(updated)

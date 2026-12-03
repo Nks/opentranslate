@@ -113,45 +113,45 @@ final class BootstrapAndSwitchTests: XCTestCase {
 
     func testSwitchKeepsPairStillSupportedByNewCatalog() async {
         let core = makeCore(
-            descriptors: [makeDescriptor(id: "a"), makeDescriptor(id: "b")],
+            descriptors: [makeDescriptor(id: "google"), makeDescriptor(id: "libretranslate")],
             snapshot: makeSnapshot(
-                enabled: ["a": true, "b": true],
+                enabled: ["google": true, "libretranslate": true],
                 active: makeSelection(
-                    providerId: "a",
+                    providerId: "google",
                     source: .explicit(code: "en"),
                     target: "es"
                 )
             ),
             responses: [
-                "a": makeSwitchResponse(
+                "google": makeSwitchResponse(
                     languages: [makeLanguage(code: "en"), makeLanguage(code: "es")]
                 ),
-                "b": makeSwitchResponse(
+                "libretranslate": makeSwitchResponse(
                     languages: [makeLanguage(code: "en"), makeLanguage(code: "es")]
                 ),
             ]
         )
         let (viewModel, session) = makeMainFlow(core: core)
         await viewModel.bootstrap()
-        await viewModel.switchProvider("b")
+        await viewModel.switchProvider("libretranslate")
         XCTAssertEqual(session.selectedSourceCode, "en")
         XCTAssertEqual(session.targetLanguage, "es")
     }
 
     func testSwitchFallsBackToCoreSelectionWhenExplicitSourceLost() async {
         let core = makeCore(
-            descriptors: [makeDescriptor(id: "a"), makeDescriptor(id: "b")],
+            descriptors: [makeDescriptor(id: "google"), makeDescriptor(id: "libretranslate")],
             snapshot: makeSnapshot(
-                enabled: ["a": true, "b": true],
+                enabled: ["google": true, "libretranslate": true],
                 active: makeSelection(
-                    providerId: "a",
+                    providerId: "google",
                     source: .explicit(code: "zz"),
                     target: "en"
                 )
             ),
             responses: [
-                "a": makeSwitchResponse(languages: [makeLanguage(code: "en")]),
-                "b": makeSwitchResponse(
+                "google": makeSwitchResponse(languages: [makeLanguage(code: "en")]),
+                "libretranslate": makeSwitchResponse(
                     languages: [makeLanguage(code: "en")],
                     source: .auto,
                     target: "en"
@@ -160,17 +160,17 @@ final class BootstrapAndSwitchTests: XCTestCase {
         )
         let (viewModel, session) = makeMainFlow(core: core)
         await viewModel.bootstrap()
-        await viewModel.switchProvider("b")
+        await viewModel.switchProvider("libretranslate")
         XCTAssertEqual(session.sourceSelection, .auto)
         XCTAssertEqual(session.targetLanguage, "en")
     }
 
     func testSwitchPicksFirstSupportedTargetWhenNothingSurvives() async {
         let core = makeCore(
-            descriptors: [makeDescriptor(id: "a")],
-            snapshot: makeSnapshot(enabled: ["a": true]),
+            descriptors: [makeDescriptor(id: "google")],
+            snapshot: makeSnapshot(enabled: ["google": true]),
             responses: [
-                "a": makeSwitchResponse(
+                "google": makeSwitchResponse(
                     languages: [
                         makeLanguage(code: "eo", supportsTarget: false),
                         makeLanguage(code: "es"),
@@ -185,16 +185,16 @@ final class BootstrapAndSwitchTests: XCTestCase {
 
     func testSwitchThrowClearsCapabilitiesLanguagesAndShowsShortError() async {
         let core = makeCore(
-            descriptors: [makeDescriptor(id: "a")],
-            snapshot: makeSnapshot(enabled: ["a": true]),
+            descriptors: [makeDescriptor(id: "google")],
+            snapshot: makeSnapshot(enabled: ["google": true]),
             responses: [
-                "a": makeSwitchResponse(languages: [makeLanguage(code: "en")]),
+                "google": makeSwitchResponse(languages: [makeLanguage(code: "en")]),
             ]
         )
         let (viewModel, session) = makeMainFlow(core: core)
         await viewModel.bootstrap()
-        core.switchErrors["a"] = makeCoreError(message: "libretranslate: http 429 \u{2014} Too Many Requests")
-        await viewModel.switchProvider("a")
+        core.switchErrors["google"] = makeCoreError(message: "libretranslate: http 429 \u{2014} Too Many Requests")
+        await viewModel.switchProvider("google")
         XCTAssertNil(session.capabilities)
         XCTAssertEqual(session.languages, [])
         XCTAssertFalse(session.canTranslate)
@@ -206,10 +206,10 @@ final class BootstrapAndSwitchTests: XCTestCase {
 
     func testSwitchWithInBandErrorShowsRawBannerAndDisabledPanes() async {
         let core = makeCore(
-            descriptors: [makeDescriptor(id: "a")],
-            snapshot: makeSnapshot(enabled: ["a": true]),
+            descriptors: [makeDescriptor(id: "google")],
+            snapshot: makeSnapshot(enabled: ["google": true]),
             responses: [
-                "a": makeSwitchResponse(
+                "google": makeSwitchResponse(
                     capabilities: makeCapabilities(textTranslation: false),
                     error: "could not reach the endpoint"
                 ),
@@ -226,33 +226,33 @@ final class BootstrapAndSwitchTests: XCTestCase {
 
     func testSwitchReschedulesOnlyWithNonBlankInput() async {
         let core = makeCore(
-            descriptors: [makeDescriptor(id: "a"), makeDescriptor(id: "b")],
+            descriptors: [makeDescriptor(id: "google"), makeDescriptor(id: "libretranslate")],
             snapshot: makeSnapshot(
-                enabled: ["a": true, "b": true],
-                active: makeSelection(providerId: "a")
+                enabled: ["google": true, "libretranslate": true],
+                active: makeSelection(providerId: "google")
             ),
             responses: [
-                "a": makeSwitchResponse(languages: [makeLanguage(code: "en")]),
-                "b": makeSwitchResponse(languages: [makeLanguage(code: "en")]),
+                "google": makeSwitchResponse(languages: [makeLanguage(code: "en")]),
+                "libretranslate": makeSwitchResponse(languages: [makeLanguage(code: "en")]),
             ]
         )
         let (viewModel, _) = makeMainFlow(core: core)
         await viewModel.bootstrap()
-        await viewModel.switchProvider("b")
+        await viewModel.switchProvider("libretranslate")
         XCTAssertEqual(core.translateCalls.count, 0)
 
         viewModel.onSourceInput("Hi")
-        await viewModel.switchProvider("a")
+        await viewModel.switchProvider("google")
         await viewModel.scheduledTask?.value
         XCTAssertEqual(core.translateCalls.map { input in input.text }, ["Hi"])
     }
 
     func testSwitchPersistsReconciledSelection() async {
         let core = makeCore(
-            descriptors: [makeDescriptor(id: "a")],
-            snapshot: makeSnapshot(enabled: ["a": true]),
+            descriptors: [makeDescriptor(id: "google")],
+            snapshot: makeSnapshot(enabled: ["google": true]),
             responses: [
-                "a": makeSwitchResponse(
+                "google": makeSwitchResponse(
                     languages: [makeLanguage(code: "en")],
                     target: "en"
                 ),
@@ -260,12 +260,11 @@ final class BootstrapAndSwitchTests: XCTestCase {
         )
         let (viewModel, _) = makeMainFlow(core: core)
         await viewModel.bootstrap()
-        let lastPatch = core.settingsPatches.last
-        let decoded = lastPatch.flatMap { patch in
-            patch.app.flatMap { text in SettingsAppPatch.decodedObject(from: text) }
-        }
-        let selection = decoded?["activeProvider"] as? [String: Any]
-        XCTAssertEqual(selection?["providerId"] as? String, "a")
-        XCTAssertEqual(selection?["targetLanguage"] as? String, "en")
+        let selection = core.settingsPatches.last?.app?.activeProvider
+        XCTAssertEqual(selection, ActiveProviderPatch(
+            providerId: .set(text: "google"),
+            sourceSelection: .auto,
+            targetLanguage: .set(text: "en")
+        ))
     }
 }

@@ -16,33 +16,39 @@ final class SettingsBridgeTests: XCTestCase {
         let core = FakeCore()
         core.descriptorsValue = [
             makeDescriptor(
-                id: "libre",
+                id: "libretranslate",
                 secretFields: [makeSecretField()]
             ),
         ]
-        core.snapshotValue.providers =
-            "{\"libre\":{\"enabled\":true,\"endpoint\":\"http://localhost:5000\"}}"
-        core.secretPresenceOverrides = ["libre": true]
+        core.snapshotValue.providers = makeProvidersFile(
+            libretranslate: makeLibreSettings(
+                enabled: true,
+                endpoint: "http://localhost:5000"
+            )
+        )
+        core.secretPresenceOverrides = ["libretranslate": true]
         let bridge = makeBridge(core: core)
         await bridge.loadIfNeeded()
         XCTAssertEqual(bridge.descriptors.count, 1)
         XCTAssertTrue(bridge.app.historyEnabled)
         XCTAssertEqual(
-            bridge.providerSlices["libre"]?["endpoint"] as? String,
-            "http://localhost:5000"
+            bridge.providerSlices["libretranslate"]?["endpoint"],
+            .text(text: "http://localhost:5000")
         )
-        XCTAssertEqual(core.secretsTestCalls, ["libre"])
-        XCTAssertEqual(bridge.secretPresence["libre"], true)
+        XCTAssertEqual(core.secretsTestCalls, ["libretranslate"])
+        XCTAssertEqual(bridge.secretPresence["libretranslate"], true)
     }
 
     func testSecretProbeFailureIsSwallowed() async {
         let core = FakeCore()
-        core.descriptorsValue = [makeDescriptor(id: "libre", secretFields: [makeSecretField()])]
+        core.descriptorsValue = [
+            makeDescriptor(id: "libretranslate", secretFields: [makeSecretField()]),
+        ]
         core.secretsTestError = makeCoreError(message: "secrets file unreadable")
         let bridge = makeBridge(core: core)
         await bridge.loadIfNeeded()
         XCTAssertNil(bridge.alertNotice)
-        XCTAssertEqual(bridge.secretPresence["libre"], nil)
+        XCTAssertEqual(bridge.secretPresence["libretranslate"], nil)
     }
 
     func testSettingsLoadFailureSurfacesAlert() async {
@@ -135,56 +141,59 @@ final class SettingsBridgeTests: XCTestCase {
 
     func testAppKeysSaveAdoptsSavedValuesWithoutSwitching() async {
         let core = FakeCore()
-        core.descriptorsValue = [makeDescriptor(id: "libre")]
+        core.descriptorsValue = [makeDescriptor(id: "libretranslate")]
         core.snapshotValue = makeSnapshot(
-            enabled: ["libre": true],
-            active: makeSelection(providerId: "libre"),
+            enabled: ["libretranslate": true],
+            active: makeSelection(providerId: "libretranslate"),
             debounceMs: 700
         )
         core.switchResponses = [
-            "libre": makeSwitchResponse(languages: [makeLanguage(code: "en")]),
+            "libretranslate": makeSwitchResponse(languages: [makeLanguage(code: "en")]),
         ]
         let bridge = makeBridge(core: core)
         await bridge.saveAppKeys([.debounceMs])
         XCTAssertEqual(bridge.session.debounceNanoseconds, 700_000_000)
-        XCTAssertEqual(bridge.session.enabledProviderIds, ["libre"])
+        XCTAssertEqual(bridge.session.enabledProviderIds, ["libretranslate"])
         XCTAssertEqual(core.switchCalls, [])
         XCTAssertEqual(core.settingsGetCalls, 0)
     }
 
     func testThemeSaveCarriesARefusedProviderSliceIntoTheSession() async {
         let core = FakeCore()
-        core.descriptorsValue = [makeDescriptor(id: "a"), makeDescriptor(id: "b")]
+        core.descriptorsValue = [makeDescriptor(id: "google"), makeDescriptor(id: "libretranslate")]
         core.snapshotValue = makeSnapshot(
-            enabled: ["a": true, "b": false],
-            active: makeSelection(providerId: "a")
+            enabled: ["google": true, "libretranslate": false],
+            active: makeSelection(providerId: "google")
         )
         core.switchResponses = [
-            "a": makeSwitchResponse(languages: [makeLanguage(code: "en")]),
-            "b": makeSwitchResponse(languages: [makeLanguage(code: "es")]),
+            "google": makeSwitchResponse(languages: [makeLanguage(code: "en")]),
+            "libretranslate": makeSwitchResponse(languages: [makeLanguage(code: "es")]),
         ]
         let bridge = makeBridge(core: core)
         await bridge.session.bootstrap()
-        bridge.storeProviderSlice(providerId: "b", slice: ["enabled": true])
+        bridge.storeProviderSlice(
+            providerId: "libretranslate",
+            slice: ["enabled": .boolean(value: true)]
+        )
         core.settingsUpdateError = makeBlockError(unreadable: true)
-        await bridge.saveProviderSlice(providerId: "b")
-        XCTAssertFalse(bridge.session.enabledProviderIds.contains("b"))
+        await bridge.saveProviderSlice(providerId: "libretranslate")
+        XCTAssertFalse(bridge.session.enabledProviderIds.contains("libretranslate"))
         core.settingsUpdateError = nil
         core.snapshotValue = makeSnapshot(
-            enabled: ["a": true, "b": true],
-            active: makeSelection(providerId: "a")
+            enabled: ["google": true, "libretranslate": true],
+            active: makeSelection(providerId: "google")
         )
         await bridge.saveAppKeys([.theme])
-        XCTAssertTrue(bridge.session.enabledProviderIds.contains("b"))
-        XCTAssertEqual(bridge.session.activeProviderId, "a")
-        XCTAssertEqual(core.switchCalls, ["a"])
+        XCTAssertTrue(bridge.session.enabledProviderIds.contains("libretranslate"))
+        XCTAssertEqual(bridge.session.activeProviderId, "google")
+        XCTAssertEqual(core.switchCalls, ["google"])
     }
 
     func testQueuedSuccessKeepsTheWriteBlockNoteWhileRefusedKeysWait() async {
         let core = FakeCore()
         let (themeArrivedStream, themeArrived) = AsyncStream<Void>.makeStream()
         core.settingsUpdateResponder = { patch in
-            if (patch.app ?? "").contains("\"theme\"") {
+            if patch.app?.theme != nil {
                 themeArrived.yield(())
                 try? await Task.sleep(nanoseconds: 150_000_000)
                 throw makeBlockError(unreadable: true)
@@ -208,43 +217,43 @@ final class SettingsBridgeTests: XCTestCase {
     func testSecretSaveNeverReReadsSettingsAndSwitchesToFirstEnabled() async {
         let core = FakeCore()
         core.descriptorsValue = [
-            makeDescriptor(id: "libre", secretFields: [makeSecretField()]),
+            makeDescriptor(id: "libretranslate", secretFields: [makeSecretField()]),
         ]
-        core.snapshotValue = makeSnapshot(enabled: ["libre": true])
+        core.snapshotValue = makeSnapshot(enabled: ["libretranslate": true])
         core.switchResponses = [
-            "libre": makeSwitchResponse(languages: [makeLanguage(code: "en")]),
+            "libretranslate": makeSwitchResponse(languages: [makeLanguage(code: "en")]),
         ]
         let bridge = makeBridge(core: core)
         await bridge.loadIfNeeded()
         XCTAssertNil(bridge.session.activeProviderId)
         bridge.session.secretSwitchQuietNanoseconds = 1_000_000
-        await bridge.setSecret(providerId: "libre", value: "k")
+        await bridge.setSecret(providerId: "libretranslate", value: "k")
         XCTAssertEqual(core.settingsGetCalls, 1)
         await bridge.session.pendingSettingsSwitch?.value
-        XCTAssertEqual(core.switchCalls, ["libre"])
-        XCTAssertEqual(bridge.session.activeProviderId, "libre")
+        XCTAssertEqual(core.switchCalls, ["libretranslate"])
+        XCTAssertEqual(bridge.session.activeProviderId, "libretranslate")
     }
 
     func testResetAdoptsThePostResetSnapshotAndClearsProviderState() async {
         let core = FakeCore()
-        core.descriptorsValue = [makeDescriptor(id: "libre")]
+        core.descriptorsValue = [makeDescriptor(id: "libretranslate")]
         core.snapshotValue = makeSnapshot(
-            enabled: ["libre": true],
-            active: makeSelection(providerId: "libre")
+            enabled: ["libretranslate": true],
+            active: makeSelection(providerId: "libretranslate")
         )
         core.switchResponses = [
-            "libre": makeSwitchResponse(languages: [makeLanguage(code: "en")]),
+            "libretranslate": makeSwitchResponse(languages: [makeLanguage(code: "en")]),
         ]
         let bridge = makeBridge(core: core)
         await bridge.session.bootstrap()
-        XCTAssertEqual(bridge.session.activeProviderId, "libre")
+        XCTAssertEqual(bridge.session.activeProviderId, "libretranslate")
         core.snapshotValue = makeSnapshot()
         let result = await bridge.resetSavedSettings()
         XCTAssertEqual(result, .applied)
         XCTAssertNil(bridge.session.activeProviderId)
         XCTAssertEqual(bridge.session.enabledProviderIds, [])
         XCTAssertEqual(bridge.session.languages, [])
-        XCTAssertEqual(core.switchCalls, ["libre"])
+        XCTAssertEqual(core.switchCalls, ["libretranslate"])
     }
 
     func testRefusedResetReportsTheCoreMessage() async {
@@ -257,19 +266,17 @@ final class SettingsBridgeTests: XCTestCase {
     }
 
     func testKeyedPatchCarriesOnlyAskedKeys() {
-        var app = SettingsSliceJSON.defaultAppSettings()
+        var app = AppSettings.defaults()
         app.theme = .dark
-        app.activeProvider = makeSelection(providerId: "libre", target: "es")
+        app.activeProvider = makeSelection(providerId: "libretranslate", target: "es")
         app.targetHistory = ["es", "fr"]
-        let decoded = SettingsSliceJSON.decodedObject(
-            from: SettingsSliceJSON.appPatchJSON(app, keys: [.theme, .historyEnabled])
-        )
-        XCTAssertEqual(Set((decoded ?? [:]).keys), ["theme", "historyEnabled"])
-        XCTAssertEqual(decoded?["theme"] as? String, "dark")
-        XCTAssertEqual(decoded?["historyEnabled"] as? Bool, true)
-        XCTAssertNil(decoded?["activeProvider"])
-        XCTAssertNil(decoded?["targetHistory"])
-        XCTAssertNil(decoded?["shortcuts"])
+        let patch = AppSettingsPatch.keyed(from: app, keys: [.theme, .historyEnabled])
+        XCTAssertEqual(sentAppKeys(of: patch), [.theme, .historyEnabled])
+        XCTAssertEqual(patch.theme, .dark)
+        XCTAssertEqual(patch.historyEnabled, true)
+        XCTAssertNil(patch.activeProvider)
+        XCTAssertNil(patch.targetHistory)
+        XCTAssertNil(patch.shortcuts)
     }
 }
 

@@ -101,15 +101,11 @@ final class SelectionFlowTests: XCTestCase {
         XCTAssertEqual(session.targetHistory, ["es", "it"])
         let historyPatches = core.settingsPatches.compactMap { patch in
             patch.app
-        }.filter { text in
-            SettingsAppPatch.decodedObject(from: text)?["targetHistory"] != nil
+        }.filter { appPatch in
+            appPatch.targetHistory != nil
         }
         XCTAssertEqual(historyPatches.count, 1)
-        XCTAssertEqual(
-            SettingsAppPatch.decodedObject(from: historyPatches.first ?? "")?["targetHistory"]
-                as? [String],
-            ["es", "it"]
-        )
+        XCTAssertEqual(historyPatches.first?.targetHistory, ["es", "it"])
     }
 
     func testClearingTargetPersistsNullWithoutHistoryPush() async {
@@ -124,8 +120,8 @@ final class SelectionFlowTests: XCTestCase {
         XCTAssertEqual(session.targetHistory, ["es"])
         let historyPatches = core.settingsPatches.compactMap { patch in
             patch.app
-        }.filter { text in
-            SettingsAppPatch.decodedObject(from: text)?["targetHistory"] != nil
+        }.filter { appPatch in
+            appPatch.targetHistory != nil
         }
         XCTAssertEqual(historyPatches.count, 0)
     }
@@ -134,12 +130,10 @@ final class SelectionFlowTests: XCTestCase {
         let (_, _, core) = await makeBootedCore(
             languages: [makeLanguage(code: "en")]
         )
-        let patch = core.settingsPatches.first?.app ?? ""
-        let selection = SettingsAppPatch.decodedObject(from: patch)?["activeProvider"]
-            as? [String: Any]
-        XCTAssertEqual(selection?["providerId"] as? String, "libretranslate")
-        let sourceSelection = selection?["sourceSelection"] as? [String: Any]
-        XCTAssertEqual(sourceSelection?["mode"] as? String, "auto")
+        let selection = core.settingsPatches.first?.app?.activeProvider
+        XCTAssertNotNil(selection)
+        XCTAssertEqual(selection?.providerId, .set(text: "libretranslate"))
+        XCTAssertEqual(selection?.sourceSelection, .auto)
     }
 
     func testSettingsUpdateFailureSurfaces() async {

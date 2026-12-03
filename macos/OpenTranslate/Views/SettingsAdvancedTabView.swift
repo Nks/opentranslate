@@ -77,7 +77,7 @@ struct SettingsAdvancedTabView: View {
         .accessibilityIdentifier(AdvancedSettingsViewModel.resetButtonIdentifier)
     }
 
-    private var timeoutOptionalBinding: Binding<Double?> {
+    private var timeoutOptionalBinding: Binding<UInt32?> {
         Binding(
             get: { viewModel.timeoutValue },
             set: { newValue in
@@ -88,7 +88,7 @@ struct SettingsAdvancedTabView: View {
         )
     }
 
-    private var timeoutStepperBinding: Binding<Double> {
+    private var timeoutStepperBinding: Binding<UInt32> {
         Binding(
             get: { viewModel.timeoutValue ?? 0 },
             set: { newValue in

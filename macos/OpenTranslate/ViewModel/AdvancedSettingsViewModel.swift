@@ -35,7 +35,7 @@ final class AdvancedSettingsViewModel {
         self.bridge = bridge
     }
 
-    var timeoutValue: Double? {
+    var timeoutValue: UInt32? {
         bridge.app.advanced.requestTimeoutMs
     }
 
@@ -43,7 +43,7 @@ final class AdvancedSettingsViewModel {
         await bridge.loadIfNeeded()
     }
 
-    func changeTimeout(value: Double?) async {
+    func changeTimeout(value: UInt32?) async {
         var updated = bridge.app
         updated.advanced.requestTimeoutMs = value ?? 0
         bridge.replaceApp(updated)

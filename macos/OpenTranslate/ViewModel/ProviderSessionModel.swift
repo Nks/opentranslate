@@ -59,12 +59,8 @@ final class ProviderSessionModel {
     }
 
     func adoptSavedSessionState(from snapshot: SettingsSnapshot) {
-        enabledProviderIds = SettingsAppPatch.enabledProviderIds(
-            fromProvidersJSON: snapshot.providers
-        )
-        debounceNanoseconds = UInt64(
-            max(0, snapshot.app.debounceMs) * 1_000_000
-        )
+        enabledProviderIds = snapshot.providers.enabledProviderIds()
+        debounceNanoseconds = UInt64(snapshot.app.debounceMs) * 1_000_000
         targetHistory = snapshot.app.targetHistory
         if let savedId = snapshot.app.activeProvider.providerId,
            descriptors.contains(where: { descriptor in descriptor.id == savedId }) {
@@ -77,12 +73,8 @@ final class ProviderSessionModel {
     }
 
     func applySavedValuesFromSnapshot(_ snapshot: SettingsSnapshot) {
-        enabledProviderIds = SettingsAppPatch.enabledProviderIds(
-            fromProvidersJSON: snapshot.providers
-        )
-        debounceNanoseconds = UInt64(
-            max(0, snapshot.app.debounceMs) * 1_000_000
-        )
+        enabledProviderIds = snapshot.providers.enabledProviderIds()
+        debounceNanoseconds = UInt64(snapshot.app.debounceMs) * 1_000_000
     }
 
     func clearLoadedProviderState() {

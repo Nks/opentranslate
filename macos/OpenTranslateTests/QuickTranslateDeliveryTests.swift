@@ -27,10 +27,10 @@ final class QuickTranslateDeliveryTests: XCTestCase {
         MainWindowRequestPresenter
     ) {
         let core = FakeCore()
-        core.descriptorsValue = [makeDescriptor(id: "libre")]
+        core.descriptorsValue = [makeDescriptor(id: "libretranslate")]
         core.snapshotValue = makeSnapshot(
-            enabled: ["libre": true],
-            active: makeSelection(providerId: "libre", target: "de")
+            enabled: ["libretranslate": true],
+            active: makeSelection(providerId: "libretranslate", target: "de")
         )
         let (main, session) = makeMainFlow(core: core)
         await main.bootstrap()

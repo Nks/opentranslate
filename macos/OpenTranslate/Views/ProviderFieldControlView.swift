@@ -117,7 +117,7 @@ struct ProviderFieldControlView: View {
         )
     }
 
-    private var numberOptionalBinding: Binding<Double?> {
+    private var numberOptionalBinding: Binding<UInt32?> {
         Binding(
             get: { viewModel.numberValue(providerId: providerId, field: field) },
             set: { newValue in
@@ -132,7 +132,7 @@ struct ProviderFieldControlView: View {
         )
     }
 
-    private var numberStepperBinding: Binding<Double> {
+    private var numberStepperBinding: Binding<UInt32> {
         Binding(
             get: { viewModel.numberValue(providerId: providerId, field: field) ?? 0 },
             set: { newValue in

@@ -6,14 +6,14 @@ final class SharedSessionTests: XCTestCase {
         MainViewModel, DocumentsViewModel, ProviderSessionModel, FakeCore
     ) {
         let core = FakeCore()
-        core.descriptorsValue = [makeDescriptor(id: "a"), makeDescriptor(id: "b")]
+        core.descriptorsValue = [makeDescriptor(id: "google"), makeDescriptor(id: "libretranslate")]
         core.snapshotValue = makeSnapshot(
-            enabled: ["a": true, "b": true],
-            active: makeSelection(providerId: "a")
+            enabled: ["google": true, "libretranslate": true],
+            active: makeSelection(providerId: "google")
         )
         core.switchResponses = [
-            "a": makeSwitchResponse(languages: [makeLanguage(code: "en")]),
-            "b": makeSwitchResponse(languages: [makeLanguage(code: "es")]),
+            "google": makeSwitchResponse(languages: [makeLanguage(code: "en")]),
+            "libretranslate": makeSwitchResponse(languages: [makeLanguage(code: "es")]),
         ]
         let session = ProviderSessionModel(core: core)
         let main = MainViewModel(session: session)
@@ -28,14 +28,14 @@ final class SharedSessionTests: XCTestCase {
 
     func testProviderSwitchFromDocumentsShowsInMainWindowState() async {
         let (main, documents, session, core) = await makeSharedFixture()
-        XCTAssertEqual(session.activeProviderId, "a")
+        XCTAssertEqual(session.activeProviderId, "google")
         XCTAssertEqual(session.languages.map { language in language.code }, ["en"])
         XCTAssertNil(main.providerError)
 
-        await documents.switchProvider("b")
-        XCTAssertEqual(session.activeProviderId, "b")
+        await documents.switchProvider("libretranslate")
+        XCTAssertEqual(session.activeProviderId, "libretranslate")
         XCTAssertEqual(session.languages.map { language in language.code }, ["es"])
-        XCTAssertEqual(core.switchCalls, ["a", "b"])
+        XCTAssertEqual(core.switchCalls, ["google", "libretranslate"])
     }
 
     func testProviderSwitchFromMainWindowRechecksDocumentsSupport() async {
@@ -43,16 +43,16 @@ final class SharedSessionTests: XCTestCase {
         await documents.onAppear()
         let statusCallsBefore = core.documentOps.statusCalls
 
-        await main.switchProvider("b")
+        await main.switchProvider("libretranslate")
         await documents.activeProviderChanged()
-        XCTAssertEqual(session.activeProviderId, "b")
+        XCTAssertEqual(session.activeProviderId, "libretranslate")
         XCTAssertEqual(session.targetLanguages.map { language in language.code }, ["es"])
-        XCTAssertEqual(core.switchCalls, ["a", "b"])
+        XCTAssertEqual(core.switchCalls, ["google", "libretranslate"])
         XCTAssertEqual(core.documentOps.statusCalls, statusCallsBefore + 1)
 
-        await documents.switchProvider("a")
+        await documents.switchProvider("google")
         XCTAssertEqual(core.documentOps.statusCalls, statusCallsBefore + 2)
-        XCTAssertEqual(session.activeProviderId, "a")
+        XCTAssertEqual(session.activeProviderId, "google")
     }
 
     func testReopenLoadsEntryIntoSharedStateWithoutSecondBootstrap() async {

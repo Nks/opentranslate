@@ -102,7 +102,7 @@ struct OpenTranslateApp: App {
             trayVisibility.setVisible(startupSnapshot?.app.showTray ?? true)
             appDelegate.closeBehavior = startupSnapshot?.app.closeBehavior ?? .ask
             let startupShortcuts = startupSnapshot?.app.shortcuts
-                ?? SettingsSliceJSON.defaultAppSettings().shortcuts
+                ?? AppSettings.defaults().shortcuts
             let madeController = QuickTranslateController(
                 core: madeHost.core,
                 trust: SystemAccessibilityTrust(),
