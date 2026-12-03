@@ -40,7 +40,9 @@ final class ProviderSessionModel {
     }
     var hasConfiguredProvider: Bool { !activeDescriptors.isEmpty }
     var canTranslate: Bool {
-        activeProviderId != nil && capabilities?.textTranslation == true
+        activeProviderId != nil
+            && capabilities?.textTranslation == true
+            && targetLanguage != nil
     }
     var sourceLanguages: [Language] { languages.filter { language in language.supportsSource } }
     var targetLanguages: [Language] { languages.filter { language in language.supportsTarget } }

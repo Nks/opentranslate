@@ -32,6 +32,9 @@ final class QuickTranslateDeliveryTests: XCTestCase {
             enabled: ["libretranslate": true],
             active: makeSelection(providerId: "libretranslate", target: "de")
         )
+        core.switchResponses = [
+            "libretranslate": makeSwitchResponse(languages: [makeLanguage(code: "de")]),
+        ]
         let (main, session) = makeMainFlow(core: core)
         await main.bootstrap()
         let focus = StubFocus()

@@ -167,6 +167,7 @@ final class SelectionFlowTests: XCTestCase {
         let (_, session, _) = await makeBootedCore(languages: [])
         XCTAssertEqual(session.sourceLanguages.count, 0)
         XCTAssertEqual(session.targetLanguages.count, 0)
-        XCTAssertTrue(session.canTranslate)
+        XCTAssertNil(session.targetLanguage)
+        XCTAssertFalse(session.canTranslate)
     }
 }

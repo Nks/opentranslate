@@ -12,6 +12,9 @@ extension MainViewModel {
             translationErrorDetail = nil
             return
         }
+        guard let targetLanguage = session.targetLanguage else {
+            return
+        }
         translationLoading = true
         translationError = nil
         translationErrorDetail = nil
@@ -21,7 +24,7 @@ extension MainViewModel {
             let result = try await session.core.translate(input: TranslationInput(
                 text: sourceText,
                 source: session.sourceSelection,
-                targetLanguage: session.targetLanguage ?? "en",
+                targetLanguage: targetLanguage,
                 format: nil,
                 timeoutMs: nil
             ))
@@ -30,7 +33,8 @@ extension MainViewModel {
                 detectedSourceLanguage = result.detectedSourceLanguage
                 recordHistoryEntry(
                     translated: result.translatedText,
-                    detected: result.detectedSourceLanguage
+                    detected: result.detectedSourceLanguage,
+                    target: targetLanguage
                 )
                 await maybeAutoSwitchTarget(result.detectedSourceLanguage)
             }

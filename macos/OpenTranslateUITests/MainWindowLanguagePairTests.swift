@@ -82,14 +82,11 @@ final class MainWindowLanguagePairTests: OpenTranslateUITestCase {
         waitForVisible(button("es"), "Spanish row")
     }
 
-    func testProviderWithoutLanguagesDisablesSelectorsAndShowsEmptyCatalogText() async throws {
+    func testProviderWithoutLanguagesDisablesSelectorsShowsReasonAndSendsNoTranslateRequest() async throws {
         let server = try fakeServer()
         try await server.script([
             LibreTranslateFixtures.catalogRoute(LibreTranslateFixtures.emptyCatalogJSON),
             LibreTranslateFixtures.frontendSettingsRoute,
-            LibreTranslateFixtures.translateRoute(
-                bodyJSON: LibreTranslateFixtures.translatedDetected(text: "Hola mundo", language: "es")
-            ),
         ])
         try seedSettings(.libreTranslateEnabled(endpoint: try fakeOriginString()))
         try launchApp()
@@ -97,9 +94,15 @@ final class MainWindowLanguagePairTests: OpenTranslateUITestCase {
             waitForValue("Provider has no languages", on: button(selectorIdentifier), "selector")
             waitForEnabled(button(selectorIdentifier), false, "selector \(selectorIdentifier)")
         }
-        waitForEnabled(textView("Source text"), true, "source pane")
-        enterText("Hello", into: textView("Source text"), "source pane")
-        waitTranslatedValue("Hola mundo")
+        waitForVisible(
+            textElement(
+                equalTo: "Active provider returned no languages — pick another provider in Settings"
+            ),
+            "source pane empty-catalog placeholder"
+        )
+        let translateCalls = try await server.requestLog()
+            .filter { entry in entry.path == "/translate" }
+        XCTAssertEqual(translateCalls.count, 0, "empty catalog reached the provider")
     }
 
     func testExplicitPairAndHistoryRowPersistAcrossRestart() async throws {

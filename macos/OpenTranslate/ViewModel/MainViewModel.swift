@@ -29,7 +29,7 @@ final class MainViewModel {
     var inputDisabled: Bool { !session.canTranslate }
     var statusLoading: Bool { translationLoading || session.providerLoading }
 
-    func recordHistoryEntry(translated: String, detected: String?) {
+    func recordHistoryEntry(translated: String, detected: String?, target: String) {
         let sourceLanguageCode: String
         if let detected {
             sourceLanguageCode = detected
@@ -42,7 +42,7 @@ final class MainViewModel {
             sourceText: sourceText,
             translatedText: translated,
             sourceLanguageCode: sourceLanguageCode,
-            targetLanguageCode: session.targetLanguage ?? "en",
+            targetLanguageCode: target,
             provider: session.activeProviderId ?? "unknown"
         )
         pendingHistoryTask = Task {

@@ -61,8 +61,12 @@ struct TranslationInputView: View {
     }
 
     private var placeholder: String {
-        viewModel.inputDisabled
-            ? "Configure a provider to translate"
-            : "Type or paste text here..."
+        guard viewModel.inputDisabled else {
+            return "Type or paste text here..."
+        }
+        if viewModel.session.languages.isEmpty {
+            return LanguageSelectorView.emptyCatalogReason
+        }
+        return "Configure a provider to translate"
     }
 }

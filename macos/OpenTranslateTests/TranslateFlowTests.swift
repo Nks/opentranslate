@@ -41,7 +41,7 @@ final class TranslateFlowTests: XCTestCase {
         XCTAssertNil(viewModel.translationError)
     }
 
-    func testTranslateSendsUntrimmedTextAndEnglishTargetFallback() async {
+    func testTranslateSendsUntrimmedTextAndFirstSupportedTarget() async {
         let (viewModel, _, core) = await makeBootedCore()
         viewModel.onSourceInput("  hi \n")
         await viewModel.scheduledTask?.value
