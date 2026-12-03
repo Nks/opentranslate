@@ -126,6 +126,7 @@
     "L14",
     "S8",
     "M13",
+    "S12",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -1009,11 +1010,12 @@
       "ticket": "RN-25",
       "title": "Layer 3: macOS runner covers the whole main group",
       "status": "progress",
-      "branch": "rn/macscen",
+      "branch": "feature/rust-next",
       "criteria": [
         0,
         1
-      ]
+      ],
+      "mr": "https://github.com/Nks/opentranslate/commit/4e725342350c3ee744f36959d42595cccc14a60b"
     },
     {
       "id": "S3",
