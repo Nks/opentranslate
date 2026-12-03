@@ -37,9 +37,13 @@ also prints its size. The names come from the scripts themselves:
   `rust/packaging/linux/build-appimage.sh`, so today `rust/packaging/
   linux/out/OpenTranslate_Desktop_0.1.1-x86_64.AppImage`.
 - deb: `${PACKAGE_NAME}_<version>_<arch>.deb` in
-  `rust/packaging/linux/build-deb.sh`, `arch` from
-  `dpkg --print-architecture` (amd64; the script refuses other hosts),
-  so today `rust/packaging/linux/out/opentranslate-desktop_0.1.1_amd64.deb`.
+  `rust/packaging/linux/build-deb.sh`, `arch` read from
+  `dpkg --print-architecture` and stamped into the control file
+  (`amd64` on the Ubuntu 22.04 CI host; the deb script itself only
+  refuses a non-22.04 release or root, never an architecture - the
+  host's Debian arch is simply what it packages). The refusal of a
+  non-amd64 host exists only in `build-appimage.sh`.
+  Today: `rust/packaging/linux/out/opentranslate-desktop_0.1.1_amd64.deb`.
 
 The binary the Linux packages carry is `opentranslate-linux`
 (`/usr/bin/opentranslate-linux` after install; the desktop entry and the

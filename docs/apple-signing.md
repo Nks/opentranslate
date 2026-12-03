@@ -50,11 +50,21 @@ signature removes that churn.
 
 ## 2. Verify the current signature
 
+`build-dmg.sh` does not leave its signed bundle on disk: it signs and
+verifies a staged copy under a temporary `macos/build/dmg-stage.*`
+directory that the script deletes on exit, and the derived-data app at
+`macos/build/dd/Build/Products/Release/` is the pre-stage copy that
+never received the notices or the script's `--force` re-sign. The
+signed bundle that survives is the one inside the dmg, so verify
+against the mounted dmg (the same check `package.yml` runs):
+
 ```bash
-# the built bundle (path from macos/Scripts/build-dmg.sh):
-codesign --verify --deep --strict \
-  "macos/build/dd/Build/Products/Release/OpenTranslate.app"
-codesign -dvv "macos/build/dd/Build/Products/Release/OpenTranslate.app"
+mount_dir="$PWD/.dmg-mount"
+trap 'hdiutil detach "$mount_dir" >/dev/null 2>&1 || true' EXIT
+hdiutil attach -nobrowse -readonly -mountpoint "$mount_dir" \
+  "macos/build/dmg/opentranslate-desktop-<ver>-mac-arm64.dmg"
+codesign --verify --deep --strict "$mount_dir/OpenTranslate.app"
+codesign -dvv "$mount_dir/OpenTranslate.app"
 ```
 
 `codesign -dvv` reports `Signature=adhoc`. `spctl --assess` **fails** on
