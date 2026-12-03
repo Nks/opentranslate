@@ -148,6 +148,7 @@
     "NME",
     "NC8",
     "NR2",
+    "NR3",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -1302,7 +1303,8 @@
       "id": "NR3",
       "ticket": "RN-28",
       "title": "Repository: native CI, packaging and release workflows",
-      "status": "todo"
+      "status": "todo",
+      "mr": "https://github.com/Nks/opentranslate/commit/502b03440f46df3ea5adf5c3859e022e507755e7"
     },
     {
       "id": "NR4",
