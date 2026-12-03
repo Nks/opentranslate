@@ -991,6 +991,17 @@
       ]
     },
     {
+      "id": "S12",
+      "ticket": "RN-25",
+      "title": "Layer 3: macOS runner covers the whole main group",
+      "status": "progress",
+      "branch": "rn/macscen",
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
       "id": "S3",
       "ticket": "RN-29",
       "title": "Layer 3: Linux AT-SPI scenario runner",
