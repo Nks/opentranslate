@@ -358,3 +358,5 @@ The quick-translate overlay below stays after cutover (owner S13); every other i
 - Spec 10.3 copy-source / copy-translation buttons in history are missing; "Clear All" has no confirmation.
 - Spec 13.3 settings missing: launch at startup, default target language, open-main-window shortcut, diagnostic logs.
 - Shortcut recorder "Clear shortcut" cannot clear.
+
+macOS hosted unit tests, follow-up (2026-12-02): AccessibilityHostingProbe and the older hosted tests order a titled stage window front at x=-30000, but the worker's logged frame starts at x=0 (AppKit constrains a titled window to the screen), so the unit tests may show a window on the Mac that runs them and take key focus; check it and keep the stage off screen.
