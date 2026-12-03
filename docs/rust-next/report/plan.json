@@ -1182,7 +1182,12 @@
       "id": "NC9",
       "ticket": "RN-28",
       "title": "Core: history typed, native texts",
-      "status": "todo"
+      "status": "progress",
+      "branch": "rn/ncore9",
+      "criteria": [
+        0,
+        1
+      ]
     },
     {
       "id": "NC12",
