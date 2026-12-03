@@ -1188,7 +1188,12 @@
       "id": "NC7",
       "ticket": "RN-28",
       "title": "Core: errors without a rendered string",
-      "status": "todo"
+      "status": "progress",
+      "branch": "rn/ncore7",
+      "criteria": [
+        0,
+        1
+      ]
     },
     {
       "id": "NC8",
@@ -1284,7 +1289,12 @@
       "id": "NR2",
       "ticket": "RN-28",
       "title": "Repository: Electron, Nuxt, TypeScript and their CI go",
-      "status": "todo"
+      "status": "progress",
+      "branch": "rn/nr2",
+      "criteria": [
+        0,
+        1
+      ]
     },
     {
       "id": "NR3",
