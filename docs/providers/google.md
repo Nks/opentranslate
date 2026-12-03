@@ -59,7 +59,8 @@ Settings are managed in **Settings > Providers > Google Cloud Translation**.
    the required keys: `client_email`, `private_key`, `project_id`.
 
 Only the **file path** is persisted in settings today; the JSON contents stay
-on disk. A future change (backlog **B-052**) will persist the parsed
+on disk. A future change (backlog **B-052**, section "Deferred from the old
+backlog" of `docs/rust-next/STATE.md`) will persist the parsed
 credentials through `safeStorage` and stop tracking the source path.
 
 To switch from API-key back to service-account, re-Browse the JSON file
@@ -78,7 +79,8 @@ API-key mode appends `?key=<APIKEY>` to every Cloud Translation v2 request and
 skips the bearer Authorization header. Editions and location selectors are
 hidden because v3 (Advanced) does not accept API-key auth.
 
-A second future change (backlog **B-053**) will add OAuth client JSON support
+A second future change (backlog **B-053**, section "Deferred from the old
+backlog" of `docs/rust-next/STATE.md`) will add OAuth client JSON support
 (installed-app flow with consent screen, loopback redirect, code exchange,
 refresh-token storage) as a third authentication option.
 
@@ -131,8 +133,10 @@ Google-specific errors are mapped to shared error categories:
 - API-key mode is restricted to v2 Basic; Advanced and document translation
   require service-account mode.
 - The picked service-account JSON path is persisted, not the file contents.
-  See backlog **B-052** for the planned switch to `safeStorage`-encrypted
+  See backlog **B-052**, section "Deferred from the old backlog" of
+  `docs/rust-next/STATE.md`, for the planned switch to `safeStorage`-encrypted
   credential contents.
 - OAuth installed-app authentication is not yet supported; see backlog
-  **B-053**.
+  **B-053**, section "Deferred from the old backlog" of
+  `docs/rust-next/STATE.md`.
 - Billing must be enabled on the Google Cloud project.

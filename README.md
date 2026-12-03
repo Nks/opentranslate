@@ -15,16 +15,19 @@ no server, no accounts, no telemetry.
 - Two-pane translation UI with instant results and source auto-detect
 - Provider switching (Google Cloud Translation, LibreTranslate) with a
   connection check per provider
-- Quick translate popup via configurable global shortcut
-  (`Cmd+C+C` / `Ctrl+C+C`): macOS uses a global event monitor, Linux
-  listens on X11 and reports the shortcut unavailable on Wayland
+- Quick translate via a configurable global shortcut (`Cmd+C+C` /
+  `Ctrl+C+C`) through the main-window translation path; the overlay
+  popup is later work (owner rule R11). macOS uses a global event
+  monitor, Linux listens on X11 and reports the shortcut unavailable
+  on Wayland
 - Local translation history (sqlite) with search, delete and clear
 - Capability-gated document translation (LibreTranslate deployments
   that enable file translation)
 - Menu bar / system tray presence with a close-behavior choice
 - Light / dark mode (follows system)
-- Credentials live only in the OS keychain (macOS Keychain, freedesktop
-  Secret Service), read only by the core
+- Credentials live in the OS keychain (macOS Keychain, freedesktop
+  Secret Service); with no keychain the key stays in memory only until
+  the app quits, never on disk. Only the core reads them
 
 ---
 
@@ -174,7 +177,9 @@ and [docs/self-hosting/libretranslate.md](docs/self-hosting/libretranslate.md).
 ## Security
 
 - Credentials are read and used only inside the Rust core and stored
-  only in the OS keychain (macOS Keychain, freedesktop Secret Service)
+  in the OS keychain (macOS Keychain, freedesktop Secret Service); with
+  no keychain the core keeps the key in memory only until the app
+  quits and never writes it to disk
 - No function ever returns a stored secret to the UI layers or across
   the FFI boundary
 - Logs redact secrets and, by default, translation content

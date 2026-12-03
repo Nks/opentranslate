@@ -30,14 +30,14 @@ Providers: **Google Cloud Translation**, **LibreTranslate**. No third provider u
 ```
 rust/                 cargo workspace: members app, ffi, linux, scenario-linux, fake-provider (rust/Cargo.toml)
   app/                opentranslate-core: core/ providers/ settings/ secrets/ history/ documents/
-                      quick_translate/ http/ error/ types/ deps.rs data_file.rs CONTRACT.md DECISIONS.md
+                      quick_translate/ http/ error/ types/ deps.rs data_file.rs
   ffi/                opentranslate-ffi: UniFFI surface for macOS (object.rs records.rs convert/ runtime.rs)
   linux/              opentranslate-linux: GTK4 + libadwaita app (model/ settings/ history/ documents/
                       quick_translate/ tray/ a11y/ widgets.rs windows.rs)
   scenario-linux/     opentranslate-scenario-linux: AT-SPI runner (starts its own Xvfb, dbus, fake provider)
   fake-provider/      opentranslate-fake-provider: scripted translation server for tests
   packaging/linux/    build-deb.sh build-appimage.sh appimage-libraries.sh linux-package-common.sh
-  docker/dev.Dockerfile · rust-toolchain.toml · research/
+  docker/dev.Dockerfile · rust-toolchain.toml · CONTRACT.md DECISIONS.md · research/
 macos/                project.yml (XcodeGen; the .xcodeproj is generated, not committed)
   OpenTranslate/      App/ Bridge/ ViewModel/ Views/ Info.plist
   OpenTranslateTests/ OpenTranslateUITests/ Resources/
@@ -136,7 +136,7 @@ Conflict order: 1. `AGENTS.md` · 2. `docs/opentranslate-desktop-spec.md` · 3. 
 1. **Plan.** `memory_search_unified` for prior decisions/patterns. Produce explicit file list + acceptance criteria. `hooks_pre-task` to register.
 2. **Analyze.** Read relevant code. Surface design tradeoffs + architectural constraints.
 3. **Ask.** Clarifying questions to user via `AskUserQuestion` BEFORE writing code — scope, error categories, UX behavior, persistence semantics, security tradeoffs.
-4. **Code.** Spawn `coder` Agent (`run_in_background: true`). Provide: full file ownership list, acceptance tests, file-size cap (≤300 lines), DRY/SOLID/Clean Architecture expectations, no-comments policy, test layer required.
+4. **Code.** Spawn `coder` Agent (`run_in_background: true`). Provide: full file ownership list, acceptance tests, file-size cap (≤500 lines), DRY/SOLID/Clean Architecture expectations, no-comments policy, test layer required.
 5. **Review code.** Spawn `reviewer` Agent on the diff. Check against AGENTS.md rules — security boundary, layering, DRY/SOLID, comment density, file size.
 6. **Review security.** Spawn `security-auditor` (or `security-architect`) Agent + `aidefence_scan` on the diff. Audit FFI surface, file paths, credentials, redaction.
 7. **Fix.** Spawn fix `coder` Agent for combined reviewer + security findings. Loop steps 4–7 until both reviewer and security report clean.
@@ -306,7 +306,7 @@ Reviewer + security-auditor MUST fail the loop on violation.
 1. **DRY.** Provider logic, error mapping, capability checks, language normalization — each exists once. Two places same thing → extract.
 2. **SOLID.** Single responsibility per module/class/composable. Open/closed (adding provider must not edit existing adapters). Liskov (every adapter satisfies the core contract identically; UI never branches on provider id in main path). Interface segregation (narrow UniFFI surface: one exported object plus the pure helpers; narrow service ports). Dependency inversion (FFI and apps depend on core contracts, not concrete adapters).
 3. **Clean Architecture.** Layers: core (`rust/app`) ⟵ boundary (`rust/ffi` for macOS, direct link for Linux) ⟵ app UIs (`macos/`, `rust/linux`). The core knows nothing of any UI; the UIs know nothing of provider HTTP. Inner layers never reference outer layers. Adapters depend on `rust/app/src/providers/contract.rs`, never vice versa.
-4. **One responsibility per file. Files ≤300 lines** hard cap. Split before crossing 250.
+4. **One responsibility per file. Files ≤500 lines** hard cap. Split before crossing 400.
 5. **Explicit over magic.** Explicit types, error categories, state transitions, capability checks. No clever inference.
 6. **No fake capabilities.** Provider lacks feature → UI shows disabled with clear reason. Never emulate support.
 7. **Tests first, tests always.** TDD. Boundary mocks (mock the injected `Clock`, `IdSource`, `Clipboard` traits and the secret backend, not the OS keyring). E2E covers reality.
@@ -385,12 +385,13 @@ Repo does **not** build, bundle, fork, embed, redistribute translation server.
 
 ## Security Rules (mandatory, non-negotiable)
 
-1. Credentials read + used only in the core, stored only in the OS vault through the keyring crate: macOS Keychain, freedesktop Secret Service on Linux. No app layer or view model ever holds a provider secret.
-2. No get-secret exists or will exist: `secrets_set` and `secrets_test` take a secret and report status and presence only; nothing returns stored secret material across FFI or to a UI.
-3. Logs redact secrets and (by default) translation content.
-4. Clipboard read only after explicit quick-translate invocation.
-5. No hidden telemetry.
-6. Validate user input + FFI payloads at the boundary with the core's typed serde records. Screen and sanitize file paths in the core before any read, write or reveal.
+1. Each app runs with the least platform privileges it needs; sandbox where the platform allows.
+2. Credentials read + used only in the core, stored in the OS vault through the keyring crate: macOS Keychain, freedesktop Secret Service on Linux. With no system keychain the core keeps a secret in memory only until the app quits and never writes it to disk. No app layer or view model ever holds a provider secret.
+3. No get-secret exists or will exist: `secrets_set` and `secrets_test` take a secret and report status and presence only; nothing returns stored secret material across FFI or to a UI.
+4. Logs redact secrets and (by default) translation content.
+5. Clipboard read only after explicit quick-translate invocation.
+6. No hidden telemetry.
+7. Validate user input + FFI payloads at the boundary with the core's typed serde records. Screen and sanitize file paths in the core before any read, write or reveal.
 
 Code change weakens these → rejected.
 
@@ -447,7 +448,6 @@ Hard rules from past feedback:
 - Explicit types on every public core API and every Swift model boundary.
 - Curly braces on every `if/else/for/while` body.
 - No one-char var names (`event`, `index`, not `e`, `i`).
-- Files under 300 lines; split before 250.
 - GTK: standard libadwaita controls within the GTK 4.6 / libadwaita 1.1 floor; CI fails any higher `v4_*` or `v1_*` feature in the dependency graph.
 - SwiftUI: standard controls, system fonts and colors, SF Symbols per Apple's HIG.
 - Accessibility identifiers are product surface: the scenario bindings (`tests/parity/scenario-runner/bindings/linux.json`) read them, keep them stable.

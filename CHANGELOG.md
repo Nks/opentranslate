@@ -168,8 +168,8 @@ The entries below predate the native rewrite.
 - No auto-update — new releases must be downloaded manually from the
   GitHub releases page.
 - No Linux arm64 or Windows arm64 build. Linux arm64 is blocked by an
-  upstream `uiohook-napi` prebuild (**B-059** in
-  [`docs/backlog.md`](docs/backlog.md)).
+  upstream `uiohook-napi` prebuild (**B-059** in section "Deferred from the
+  old backlog" of [`docs/rust-next/STATE.md`](docs/rust-next/STATE.md)).
 - Google document translation reports `documentTranslation: false`; the
   v3 docs flow is stubbed and intentionally disabled for `0.1.0`.
 - The macOS menubar tray icon is the auto-generated black-on-alpha
