@@ -39,11 +39,16 @@ struct GoogleLanguageEntry {
 }
 
 fn map_language_entry(entry: &Value) -> Result<Language, CoreError> {
-    let Some(parsed) = serde_json::from_value::<GoogleLanguageEntry>(entry.clone()).ok() else {
+    let parsed = match entry {
+        Value::Object(_) => serde_json::from_value::<GoogleLanguageEntry>(entry.clone()).ok(),
+        _ => None,
+    };
+    let Some(parsed) = parsed else {
         return Err(invalid_response("/v2/languages entry missing language"));
     };
     let provider_code = parsed.language;
     normalize_language(NormalizeLanguageInput {
+        provider: PROVIDER_ID,
         name: parsed.name.unwrap_or_else(|| provider_code.clone()),
         code: None,
         supports_source: true,

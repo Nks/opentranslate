@@ -4,10 +4,12 @@ use std::sync::Arc;
 
 use core_support::fake_provider::Reply;
 use core_support::{
-    TRANSLATE_HOLA, both_providers, provider_harness, request, switch_libre_ok, translate_input,
+    TRANSLATE_HOLA, both_providers, provider_harness, switch_libre_ok, translate_input,
 };
 use opentranslate_core::core::Core;
-use opentranslate_core::types::translation::{TranslationInput, TranslationOutput};
+use opentranslate_core::types::translation::{
+    SourceLanguageSelection, TranslationInput, TranslationOutput,
+};
 use serde_json::json;
 use tokio::sync::oneshot;
 
@@ -77,11 +79,14 @@ async fn translate_sends_the_ordered_libre_form_and_appends_the_key() {
     switch_libre_ok(&harness).await;
     harness.provider.push(Reply::json(200, TRANSLATE_HOLA));
     let input = translate_input("Hello world");
-    let explicit = request::<TranslationInput>(json!({
-        "text": "Hello world",
-        "source": { "mode": "explicit", "code": "en" },
-        "targetLanguage": "es",
-    }));
+    let explicit = TranslationInput {
+        text: "Hello world".to_owned(),
+        source: SourceLanguageSelection::Explicit {
+            code: "en".to_owned(),
+        },
+        target_language: "es".to_owned(),
+        format: None,
+    };
     assert!(explicit.format.is_none());
     let output = harness.core.translate(&input).await.unwrap().unwrap();
     assert_eq!(output.provider, "libretranslate");

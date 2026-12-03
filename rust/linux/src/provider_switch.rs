@@ -1,9 +1,7 @@
 use std::rc::Rc;
 use std::sync::Arc;
 
-use opentranslate_core::types::providers::ProviderSwitchRequest;
 use opentranslate_core::{Thrown, format_error_message};
-use serde_json::Value;
 
 use crate::controller::{SwitchOrigin, TranslatorApp};
 use crate::model::flow::needs_translate_after_switch;
@@ -99,13 +97,10 @@ impl TranslatorApp {
         self.provider_switch_sequence.set(sequence);
         *self.switch_in_flight.borrow_mut() = Some(provider_id.clone());
         let settled_provider = provider_id.clone();
-        let request = ProviderSwitchRequest {
-            provider_id: Some(Value::from(provider_id)),
-        };
         let core = Arc::clone(&self.core);
         let app = Rc::clone(self);
         self.bridge.submit(
-            async move { core.provider_switch(&request).await },
+            async move { core.provider_switch(&provider_id).await },
             move |outcome| {
                 if switch_is_stale(app.provider_switch_sequence.get(), sequence) {
                     return;

@@ -1,5 +1,3 @@
-use serde_json::json;
-
 use opentranslate_core::types::translation::{SourceLanguageSelection, TranslationInput};
 
 use super::pair::swap_pair;
@@ -18,13 +16,10 @@ pub fn character_count(text: &str) -> usize {
 #[must_use]
 pub fn translate_input(state: &UiState) -> TranslationInput {
     TranslationInput {
-        text: Some(json!(state.source_text)),
-        source: Some(serde_json::to_value(&state.pair.source).unwrap_or(serde_json::Value::Null)),
-        target_language: Some(json!(
-            state.pair.target.clone().unwrap_or_else(|| "en".to_owned())
-        )),
+        text: state.source_text.clone(),
+        source: state.pair.source.clone(),
+        target_language: state.pair.target.clone().unwrap_or_else(|| "en".to_owned()),
         format: None,
-        timeout_ms: None,
     }
 }
 
@@ -84,16 +79,11 @@ mod tests {
     };
     use crate::model::state::UiState;
     use opentranslate_core::types::translation::SourceLanguageSelection;
-    use serde_json::{Value, json};
 
     fn explicit(code: &str) -> SourceLanguageSelection {
         SourceLanguageSelection::Explicit {
             code: code.to_owned(),
         }
-    }
-
-    fn text_value(value: Option<&Value>) -> String {
-        value.and_then(Value::as_str).unwrap_or_default().to_owned()
     }
 
     #[test]
@@ -122,17 +112,12 @@ mod tests {
         state.source_text = "  Hi  ".to_owned();
         assert!(prepare_translate_request(&mut state));
         let request = translate_input(&state);
-        assert_eq!(text_value(request.text.as_ref()), "  Hi  ");
-        assert_eq!(text_value(request.target_language.as_ref()), "en");
+        assert_eq!(request.text, "  Hi  ");
+        assert_eq!(request.target_language, "en");
+        assert_eq!(request.source, SourceLanguageSelection::Auto);
+        assert!(request.format.is_none());
         state.pair.target = Some("fr".to_owned());
-        assert_eq!(
-            text_value(translate_input(&state).target_language.as_ref()),
-            "fr"
-        );
-        assert_eq!(
-            serde_json::to_value(&translate_input(&state).source).unwrap(),
-            json!({ "mode": "auto" })
-        );
+        assert_eq!(translate_input(&state).target_language, "fr");
     }
 
     #[test]

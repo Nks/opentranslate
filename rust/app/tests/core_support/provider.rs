@@ -9,15 +9,13 @@ use opentranslate_core::core::{Core, CoreDeps};
 use opentranslate_core::deps::{NoopCoreEvents, PathDataDir, Sleeper, TokioSleeper};
 use opentranslate_core::secrets::SecretsVault;
 use opentranslate_core::settings::SettingsPlatform;
-use opentranslate_core::types::providers::{
-    LanguageListRequest, ProviderSwitchRequest, ProviderSwitchResponse,
-};
+use opentranslate_core::types::providers::ProviderSwitchResponse;
 use opentranslate_core::types::settings::SettingsPatch;
-use opentranslate_core::types::translation::TranslationInput;
+use opentranslate_core::types::translation::{SourceLanguageSelection, TranslationInput};
 use serde_json::{Value, json};
 
 use super::fake_provider;
-use super::{FixedClock, SeqIds, TempDir, default_file_value, request};
+use super::{FixedClock, SeqIds, TempDir, default_file_value};
 
 pub struct NoopSleeper;
 
@@ -109,16 +107,13 @@ pub const LIBRE_FRONTEND_DOCUMENTS: &str =
     r#"{"filesTranslation":true,"supportedFilesFormat":[".txt"]}"#;
 pub const TRANSLATE_HOLA: &str = r#"{"translatedText":"Hola"}"#;
 
-pub fn switch_request(provider_id: &str) -> ProviderSwitchRequest {
-    request(json!({ "providerId": provider_id }))
-}
-
-pub fn language_request(provider_id: &str) -> LanguageListRequest {
-    request(json!({ "providerId": provider_id }))
-}
-
 pub fn translate_input(text: &str) -> TranslationInput {
-    request(json!({ "text": text, "source": { "mode": "auto" }, "targetLanguage": "es" }))
+    TranslationInput {
+        text: text.to_owned(),
+        source: SourceLanguageSelection::Auto,
+        target_language: "es".to_owned(),
+        format: None,
+    }
 }
 
 pub fn both_providers(origin: &str) -> Value {
@@ -141,7 +136,7 @@ pub async fn switch_libre_ok(harness: &ProviderHarness) -> ProviderSwitchRespons
     queue_libre_connect(harness);
     harness
         .core
-        .provider_switch(&switch_request("libretranslate"))
+        .provider_switch("libretranslate")
         .await
         .unwrap()
 }

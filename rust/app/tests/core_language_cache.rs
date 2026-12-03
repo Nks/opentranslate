@@ -1,20 +1,14 @@
 mod core_support;
 
 use core_support::fake_provider::Reply;
-use core_support::{
-    both_providers, language_request, provider_harness, switch_libre_ok, switch_request,
-};
+use core_support::{both_providers, provider_harness, switch_libre_ok};
 use serde_json::json;
 
 #[tokio::test]
 async fn language_list_serves_the_cache_without_http() {
     let harness = provider_harness(vec![], both_providers).await;
     switch_libre_ok(&harness).await;
-    let cached = harness
-        .core
-        .language_list(&language_request("libretranslate"))
-        .await
-        .unwrap();
+    let cached = harness.core.language_list("libretranslate").await.unwrap();
     assert_eq!(cached.len(), 2);
     assert_eq!(harness.provider.request_count(), 2);
 }
@@ -28,7 +22,7 @@ async fn an_empty_catalog_refetches_on_every_language_list_call() {
         .push(Reply::json(200, r#"{"filesTranslation":false}"#));
     harness
         .core
-        .provider_switch(&switch_request("libretranslate"))
+        .provider_switch("libretranslate")
         .await
         .unwrap();
     assert_eq!(harness.provider.request_count(), 2);
@@ -36,7 +30,7 @@ async fn an_empty_catalog_refetches_on_every_language_list_call() {
     assert!(
         harness
             .core
-            .language_list(&language_request("libretranslate"))
+            .language_list("libretranslate")
             .await
             .unwrap()
             .is_empty()
@@ -46,7 +40,7 @@ async fn an_empty_catalog_refetches_on_every_language_list_call() {
     assert!(
         harness
             .core
-            .language_list(&language_request("libretranslate"))
+            .language_list("libretranslate")
             .await
             .unwrap()
             .is_empty()
@@ -61,7 +55,7 @@ async fn language_list_answers_empty_for_cached_absent_and_other_providers() {
     assert!(
         harness
             .core
-            .language_list(&language_request("google"))
+            .language_list("google")
             .await
             .unwrap()
             .is_empty()
@@ -69,7 +63,7 @@ async fn language_list_answers_empty_for_cached_absent_and_other_providers() {
     assert!(
         harness
             .core
-            .language_list(&language_request("deepl"))
+            .language_list("deepl")
             .await
             .unwrap()
             .is_empty()
@@ -87,7 +81,7 @@ async fn a_failed_switch_activates_the_adapter_and_keeps_the_language_cache() {
     harness.core.settings_update(&closed).unwrap();
     let response = harness
         .core
-        .provider_switch(&switch_request("libretranslate"))
+        .provider_switch("libretranslate")
         .await
         .unwrap();
     assert!(response.languages.is_empty());
@@ -97,11 +91,7 @@ async fn a_failed_switch_activates_the_adapter_and_keeps_the_language_cache() {
         error.starts_with("libretranslate: network error \u{2014} "),
         "raw message: {error}"
     );
-    let cached = harness
-        .core
-        .language_list(&language_request("libretranslate"))
-        .await
-        .unwrap();
+    let cached = harness.core.language_list("libretranslate").await.unwrap();
     assert_eq!(cached.len(), 2);
     assert_eq!(harness.provider.request_count(), 2);
 }

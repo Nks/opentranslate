@@ -1,12 +1,9 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use serde_json::json;
-
 use crate::http::server::{FakeServer, fake_server};
 use crate::http::server_script::ScriptedResponse;
-use crate::types::providers::ProviderSwitchRequest;
-use crate::types::translation::TranslationInput;
+use crate::types::translation::{SourceLanguageSelection, TranslationInput};
 
 use super::{LANGUAGES_OK, build_core, google_api_key_slice, write_settings};
 
@@ -28,12 +25,13 @@ async fn wait_request_count(server: &FakeServer, count: usize) {
     assert!(outcome.is_ok(), "server saw {count} requests");
 }
 
-fn libre_switch() -> ProviderSwitchRequest {
-    serde_json::from_value(json!({ "providerId": "libretranslate" })).expect("request")
-}
-
-fn google_switch() -> ProviderSwitchRequest {
-    serde_json::from_value(json!({ "providerId": "google" })).expect("request")
+fn stale_input() -> TranslationInput {
+    TranslationInput {
+        text: "stale".to_owned(),
+        source: SourceLanguageSelection::Auto,
+        target_language: "es".to_owned(),
+        format: None,
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -46,7 +44,10 @@ async fn switching_from_libretranslate_to_google_resolves_the_in_flight_translat
 
     libre.push_response(ScriptedResponse::status(200).json(LIBRE_LANGUAGES));
     libre.push_response(ScriptedResponse::status(200).json(LIBRE_FRONTEND_SETTINGS));
-    let response = core.provider_switch(&libre_switch()).await.expect("switch");
+    let response = core
+        .provider_switch("libretranslate")
+        .await
+        .expect("switch");
     assert_eq!(response.error, None);
 
     libre.push_response(
@@ -54,21 +55,13 @@ async fn switching_from_libretranslate_to_google_resolves_the_in_flight_translat
             .json(TRANSLATE_HOLA)
             .delay(Duration::from_millis(500)),
     );
-    let input: TranslationInput = serde_json::from_value(json!({
-        "text": "stale",
-        "source": { "mode": "auto" },
-        "targetLanguage": "es",
-    }))
-    .expect("input");
+    let input = stale_input();
     let translating_core = Arc::clone(&core);
     let in_flight = tokio::spawn(async move { translating_core.translate(&input).await });
     wait_request_count(&libre, 3).await;
 
     google.push_response(ScriptedResponse::status(200).json(LANGUAGES_OK));
-    let switched = core
-        .provider_switch(&google_switch())
-        .await
-        .expect("switch");
+    let switched = core.provider_switch("google").await.expect("switch");
     assert_eq!(switched.error, None);
 
     assert!(in_flight.await.expect("task").expect("translate").is_none());

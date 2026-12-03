@@ -49,10 +49,7 @@ fn provider_check_answers_in_band_without_installing_or_caching_anything() {
     let CoreError::InternalAppError(parts) = &missing_adapter else {
         panic!("internal_app_error expected, got {missing_adapter:?}");
     };
-    assert_eq!(
-        parts.message,
-        "no active provider adapter \u{2014} call setAdapter before translate"
-    );
+    assert_eq!(parts.message, "No provider is active.");
 
     let listed = runtime
         .block_on(core.language_list(FfiLanguageListRequest {

@@ -3,22 +3,20 @@ mod history;
 
 use opentranslate_core::error::{CoreError, ErrorParts};
 use opentranslate_core::settings::{SettingsWriteBlock, SettingsWriteReason, block_texts};
-use opentranslate_core::types::providers::{
-    LanguageListRequest, ProviderDescriptorDto, ProviderSettingsField, ProviderSwitchRequest,
-};
+use opentranslate_core::types::providers::{ProviderDescriptorDto, ProviderSettingsField};
 use opentranslate_core::types::secrets::{SecretsSetRequest, SecretsTestRequest};
 use opentranslate_core::types::settings::{AppSettings, SettingsPatch, SettingsSnapshot};
 use opentranslate_core::types::translation::{
-    LanguageDetectionResult, SourceLanguageSelection, TranslationInput, TranslationOutput,
+    LanguageDetectionResult, TranslationInput, TranslationOutput,
 };
 use serde_json::{Map, Value};
 
 use crate::records::{
     FfiActiveProviderSelection, FfiAdvancedSettings, FfiAppSettings, FfiLanguageDetectionResult,
-    FfiLanguageListRequest, FfiProviderDescriptorDto, FfiProviderFieldDependency,
-    FfiProviderSettingsField, FfiProviderSwitchRequest, FfiSecretsSetRequest,
-    FfiSecretsTestRequest, FfiSettingsPatch, FfiSettingsSnapshot, FfiSettingsWriteBlock,
-    FfiSettingsWriteReason, FfiShortcutsSettings, FfiTranslationInput, FfiTranslationOutput,
+    FfiProviderDescriptorDto, FfiProviderFieldDependency, FfiProviderSettingsField,
+    FfiSecretsSetRequest, FfiSecretsTestRequest, FfiSettingsPatch, FfiSettingsSnapshot,
+    FfiSettingsWriteBlock, FfiSettingsWriteReason, FfiShortcutsSettings, FfiTranslationInput,
+    FfiTranslationOutput,
 };
 
 fn map_json(map: &Map<String, Value>) -> String {
@@ -131,22 +129,6 @@ impl From<ProviderSettingsField> for FfiProviderSettingsField {
     }
 }
 
-impl From<FfiProviderSwitchRequest> for ProviderSwitchRequest {
-    fn from(request: FfiProviderSwitchRequest) -> Self {
-        Self {
-            provider_id: Some(Value::String(request.provider_id)),
-        }
-    }
-}
-
-impl From<FfiLanguageListRequest> for LanguageListRequest {
-    fn from(request: FfiLanguageListRequest) -> Self {
-        Self {
-            provider_id: Some(Value::String(request.provider_id)),
-        }
-    }
-}
-
 impl From<TranslationOutput> for FfiTranslationOutput {
     fn from(output: TranslationOutput) -> Self {
         Self {
@@ -161,20 +143,10 @@ impl From<TranslationOutput> for FfiTranslationOutput {
 impl From<FfiTranslationInput> for TranslationInput {
     fn from(input: FfiTranslationInput) -> Self {
         Self {
-            text: Some(Value::String(input.text)),
-            source: Some(source_selection_value(&input.source)),
-            target_language: Some(Value::String(input.target_language)),
-            format: input.format.map(Value::String),
-            timeout_ms: input.timeout_ms.map(Value::from),
-        }
-    }
-}
-
-fn source_selection_value(source: &SourceLanguageSelection) -> Value {
-    match source {
-        SourceLanguageSelection::Auto => serde_json::json!({ "mode": "auto" }),
-        SourceLanguageSelection::Explicit { code } => {
-            serde_json::json!({ "mode": "explicit", "code": code })
+            text: input.text,
+            source: input.source,
+            target_language: input.target_language,
+            format: input.format,
         }
     }
 }

@@ -24,7 +24,7 @@ async fn google_names_that_are_blank_fail_language_normalization() {
     let response = harness.switch_google().await;
     assert_eq!(
         response.error.as_deref(),
-        Some("normalizeLanguage: name must be non-empty")
+        Some("google: language without a name")
     );
 }
 

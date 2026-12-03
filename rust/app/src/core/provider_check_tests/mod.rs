@@ -13,12 +13,10 @@ use crate::http::server_script::ScriptedResponse;
 use crate::secrets::SecretsVault;
 use crate::settings::SettingsPlatform;
 use crate::types::languages::Language;
-use crate::types::providers::{
-    LanguageListRequest, ProviderCheckResponse, ProviderSwitchRequest, ProviderSwitchResponse,
-};
+use crate::types::providers::{ProviderCheckResponse, ProviderSwitchResponse};
 use crate::types::secrets::SecretsSetRequest;
 use crate::types::settings::SettingsPatch;
-use crate::types::translation::{TranslationInput, TranslationOutput};
+use crate::types::translation::{SourceLanguageSelection, TranslationInput, TranslationOutput};
 
 mod answers;
 mod early_cache;
@@ -178,16 +176,15 @@ impl TwoProviders {
     }
 
     async fn switch(&self, provider_id: &str) -> ProviderSwitchResponse {
-        let request: ProviderSwitchRequest =
-            serde_json::from_value(json!({ "providerId": provider_id })).expect("request");
-        self.core.provider_switch(&request).await.expect("switch")
+        self.core
+            .provider_switch(provider_id)
+            .await
+            .expect("switch")
     }
 
     async fn switch_error(&self, provider_id: &str) -> CoreError {
-        let request: ProviderSwitchRequest =
-            serde_json::from_value(json!({ "providerId": provider_id })).expect("request");
         self.core
-            .provider_switch(&request)
+            .provider_switch(provider_id)
             .await
             .expect_err("unknown provider ids throw")
     }
@@ -197,10 +194,8 @@ impl TwoProviders {
     }
 
     async fn cached_languages(&self, provider_id: &str) -> Vec<Language> {
-        let request: LanguageListRequest =
-            serde_json::from_value(json!({ "providerId": provider_id })).expect("request");
         self.core
-            .language_list(&request)
+            .language_list(provider_id)
             .await
             .expect("cached languages")
     }
@@ -216,12 +211,12 @@ impl TwoProviders {
     }
 
     async fn translate_hola(&self) -> Option<TranslationOutput> {
-        let input: TranslationInput = serde_json::from_value(json!({
-            "text": "hi",
-            "source": { "mode": "auto" },
-            "targetLanguage": "es",
-        }))
-        .expect("input");
+        let input = TranslationInput {
+            text: "hi".to_owned(),
+            source: SourceLanguageSelection::Auto,
+            target_language: "es".to_owned(),
+            format: None,
+        };
         self.core.translate(&input).await.expect("translate")
     }
 

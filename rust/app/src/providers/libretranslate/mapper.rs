@@ -51,10 +51,15 @@ struct LibreLanguageEntry {
 }
 
 fn map_language_entry(entry: &Value) -> Result<Language, CoreError> {
-    let Some(parsed) = serde_json::from_value::<LibreLanguageEntry>(entry.clone()).ok() else {
+    let parsed = match entry {
+        Value::Object(_) => serde_json::from_value::<LibreLanguageEntry>(entry.clone()).ok(),
+        _ => None,
+    };
+    let Some(parsed) = parsed else {
         return Err(invalid_response("/languages entry missing code or name"));
     };
     normalize_language(NormalizeLanguageInput {
+        provider: PROVIDER_ID,
         provider_code: parsed.code,
         name: parsed.name,
         code: None,

@@ -1,10 +1,9 @@
-use crate::error::{CoreError, ErrorParts};
+use crate::error::{CoreError, ErrorCategory};
+use crate::http::app_message_error;
 use crate::types::languages::Language;
 
-const PROVIDER_CODE_EMPTY: &str = "normalizeLanguage: providerCode must be non-empty";
-const NAME_EMPTY: &str = "normalizeLanguage: name must be non-empty";
-
 pub(crate) struct NormalizeLanguageInput {
+    pub(crate) provider: &'static str,
     pub(crate) provider_code: String,
     pub(crate) name: String,
     pub(crate) code: Option<String>,
@@ -15,10 +14,11 @@ pub(crate) struct NormalizeLanguageInput {
 pub(crate) fn normalize_language(input: NormalizeLanguageInput) -> Result<Language, CoreError> {
     let name = input.name;
     let code = input.code;
-    let trimmed_provider_code = require_non_empty_provider_code(&input.provider_code)?;
+    let provider = input.provider;
+    let trimmed_provider_code = require_non_empty_provider_code(provider, &input.provider_code)?;
     let trimmed_name = name.trim().to_owned();
     if trimmed_name.is_empty() {
-        return Err(plain_error(NAME_EMPTY));
+        return Err(language_without_a_name(provider));
     }
     let resolved_code = code
         .as_deref()
@@ -34,16 +34,29 @@ pub(crate) fn normalize_language(input: NormalizeLanguageInput) -> Result<Langua
     })
 }
 
-pub(crate) fn require_non_empty_provider_code(provider_code: &str) -> Result<String, CoreError> {
+pub(crate) fn require_non_empty_provider_code(
+    provider: &str,
+    provider_code: &str,
+) -> Result<String, CoreError> {
     let trimmed = provider_code.trim().to_owned();
     if trimmed.is_empty() {
-        return Err(plain_error(PROVIDER_CODE_EMPTY));
+        return Err(language_without_a_code(provider));
     }
     Ok(trimmed)
 }
 
-fn plain_error(message: &str) -> CoreError {
-    CoreError::Unknown(ErrorParts::app("Error", message))
+fn language_without_a_code(provider: &str) -> CoreError {
+    app_message_error(
+        ErrorCategory::InvalidProviderResponse,
+        &format!("{provider}: language without a code"),
+    )
+}
+
+fn language_without_a_name(provider: &str) -> CoreError {
+    app_message_error(
+        ErrorCategory::InvalidProviderResponse,
+        &format!("{provider}: language without a name"),
+    )
 }
 
 #[cfg(test)]
@@ -53,6 +66,7 @@ mod tests {
 
     fn input(provider_code: &str, name: &str) -> NormalizeLanguageInput {
         NormalizeLanguageInput {
+            provider: "testprovider",
             provider_code: provider_code.to_owned(),
             name: name.to_owned(),
             code: None,
@@ -96,27 +110,28 @@ mod tests {
     }
 
     #[test]
-    fn empty_provider_code_throws_the_plain_error() {
+    fn empty_provider_code_is_an_invalid_provider_response() {
         let error = normalize_language(input("   ", "English")).unwrap_err();
-        assert_eq!(error.category_id(), "unknown");
-        assert_eq!(error.category(), ErrorCategory::InternalAppError);
-        assert_eq!(error.error_name(), "Error");
+        assert_eq!(error.category_id(), "invalid_provider_response");
+        assert_eq!(error.category(), ErrorCategory::InvalidProviderResponse);
+        assert_eq!(error.error_name(), "AppError");
         assert_eq!(
             error.parts().message,
-            "normalizeLanguage: providerCode must be non-empty"
+            "testprovider: language without a code"
         );
         assert_eq!(error.parts().app_text, error.parts().message);
         assert_eq!(error.parts().detail, None);
     }
 
     #[test]
-    fn empty_name_throws_the_plain_error() {
+    fn empty_name_is_an_invalid_provider_response() {
         let error = normalize_language(input("en", "  \t")).unwrap_err();
-        assert_eq!(error.error_name(), "Error");
+        assert_eq!(error.error_name(), "AppError");
         assert_eq!(
             error.parts().message,
-            "normalizeLanguage: name must be non-empty"
+            "testprovider: language without a name"
         );
+        assert_eq!(error.category(), ErrorCategory::InvalidProviderResponse);
     }
 
     #[test]
@@ -131,18 +146,18 @@ mod tests {
     }
 
     #[test]
-    fn newline_only_fields_throw_the_plain_errors() {
+    fn newline_only_fields_are_invalid_provider_responses() {
         let provider_code = normalize_language(input("\r\n", "English")).unwrap_err();
-        assert_eq!(provider_code.error_name(), "Error");
+        assert_eq!(provider_code.error_name(), "AppError");
         assert_eq!(
             provider_code.parts().message,
-            "normalizeLanguage: providerCode must be non-empty"
+            "testprovider: language without a code"
         );
         let name = normalize_language(input("en", "\n")).unwrap_err();
-        assert_eq!(name.error_name(), "Error");
+        assert_eq!(name.error_name(), "AppError");
         assert_eq!(
             name.parts().message,
-            "normalizeLanguage: name must be non-empty"
+            "testprovider: language without a name"
         );
     }
 }

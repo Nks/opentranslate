@@ -4,36 +4,11 @@ use serde_json::Value;
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct TranslationInput {
-    #[serde(
-        default,
-        deserialize_with = "crate::types::deserialize_present_value",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub text: Option<Value>,
-    #[serde(
-        default,
-        deserialize_with = "crate::types::deserialize_present_value",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub source: Option<Value>,
-    #[serde(
-        default,
-        deserialize_with = "crate::types::deserialize_present_value",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub target_language: Option<Value>,
-    #[serde(
-        default,
-        deserialize_with = "crate::types::deserialize_present_value",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub format: Option<Value>,
-    #[serde(
-        default,
-        deserialize_with = "crate::types::deserialize_present_value",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub timeout_ms: Option<Value>,
+    pub text: String,
+    pub source: SourceLanguageSelection,
+    pub target_language: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub format: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -71,7 +46,6 @@ mod tests {
         LanguageDetectionResult, SourceLanguageSelection, TranslationInput, TranslationOutput,
     };
     use crate::types::test_support::assert_round_trips;
-    use serde_json::Value;
 
     #[test]
     fn translation_input_auto_omits_optional_keys_contract_503() {
@@ -85,45 +59,48 @@ mod tests {
     }
 
     #[test]
-    fn translation_input_explicit_carries_format_and_timeout_ipc_translation_179() {
-        let json = r#"{"text":"Hello","source":{"mode":"explicit","code":"en"},"targetLanguage":"es","format":"text","timeoutMs":250}"#;
+    fn translation_input_explicit_carries_format_ipc_translation_179() {
+        let json = r#"{"text":"Hello","source":{"mode":"explicit","code":"en"},"targetLanguage":"es","format":"html"}"#;
         assert_round_trips::<TranslationInput>(json);
         let parsed: TranslationInput = serde_json::from_str(json).unwrap();
         assert_eq!(
             parsed.source,
-            Some(serde_json::json!({ "mode": "explicit", "code": "en" }))
+            SourceLanguageSelection::Explicit {
+                code: "en".to_owned()
+            }
         );
-        assert_eq!(parsed.format, Some(Value::String("text".into())));
-        assert_eq!(parsed.timeout_ms, Some(serde_json::json!(250)));
+        assert_eq!(parsed.format, Some("html".to_owned()));
     }
 
     #[test]
-    fn translation_input_accepts_unvalidated_loose_fields_ipc_translation_183_187() {
-        let loose_json = r#"{"text":"Hi","source":{"mode":"auto"},"targetLanguage":"es","format":42,"timeoutMs":null}"#;
-        let loose: TranslationInput = serde_json::from_str(loose_json).unwrap();
-        assert_eq!(loose.format, Some(serde_json::json!(42)));
-        assert_eq!(loose.timeout_ms, Some(Value::Null));
-        assert_round_trips::<TranslationInput>(loose_json);
+    fn translation_input_maps_null_and_absent_format_to_none_ipc_translation_183() {
+        for case in [
+            r#"{"text":"Hi","source":{"mode":"auto"},"targetLanguage":"es","format":null}"#,
+            r#"{"text":"Hi","source":{"mode":"auto"},"targetLanguage":"es"}"#,
+        ] {
+            let parsed: TranslationInput = serde_json::from_str(case).unwrap();
+            assert!(parsed.format.is_none(), "case: {case}");
+            assert!(
+                !serde_json::to_string(&parsed).unwrap().contains("format"),
+                "case: {case}"
+            );
+        }
     }
 
     #[test]
-    fn translation_input_accepts_unvalidated_text_source_target_ipc_translation_183() {
-        for loose in [
-            r#"{"text":42,"source":{"mode":"auto"},"targetLanguage":{"a":1}}"#,
-            r#"{"text":null,"source":{"mode":"explicit","code":7},"targetLanguage":true}"#,
+    fn translation_input_rejects_payloads_that_are_not_their_types_ipc_translation_183() {
+        for case in [
+            r#"{"text":42,"source":{"mode":"auto"},"targetLanguage":"es"}"#,
+            r#"{"text":null,"source":{"mode":"auto"},"targetLanguage":"es"}"#,
+            r#"{"text":"Hi","source":{"mode":"auto"},"targetLanguage":{"a":1}}"#,
+            r#"{"text":"Hi","source":{"mode":"explicit","code":7},"targetLanguage":"es"}"#,
+            r#"{"text":"Hi","source":{"mode":"auto"},"targetLanguage":"es","format":42}"#,
             r#"{"source":{"mode":"auto"},"targetLanguage":"es"}"#,
             r#"{"text":"Hi","targetLanguage":"es"}"#,
-            r#"{"text":"Hi","source":{"mode":"auto"}}"#,
-            "{}",
         ] {
-            assert_round_trips::<TranslationInput>(loose);
+            let error = serde_json::from_str::<TranslationInput>(case).unwrap_err();
+            assert!(!error.to_string().is_empty(), "case: {case}");
         }
-        let parsed: TranslationInput =
-            serde_json::from_str(r#"{"text":42,"source":true,"targetLanguage":[1]}"#).unwrap();
-        assert_eq!(
-            serde_json::to_value(&parsed).unwrap(),
-            serde_json::json!({ "text": 42, "source": true, "targetLanguage": [1] })
-        );
     }
 
     #[test]

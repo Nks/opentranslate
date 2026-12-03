@@ -8,7 +8,6 @@ use crate::error::ErrorCategory;
 use crate::http::server::fake_server;
 use crate::secrets::SecretsVault;
 use crate::settings::SettingsPlatform;
-use crate::types::providers::ProviderSwitchRequest;
 
 struct FixedClock;
 
@@ -70,9 +69,7 @@ async fn switching_to_a_saved_endpoint_outside_the_rule_sends_no_request() {
         sleeper: Arc::new(TokioSleeper),
     })
     .expect("core");
-    let request: ProviderSwitchRequest =
-        serde_json::from_value(json!({ "providerId": "libretranslate" })).expect("request");
-    let error = core.provider_switch(&request).await.unwrap_err();
+    let error = core.provider_switch("libretranslate").await.unwrap_err();
     assert_eq!(error.category(), ErrorCategory::InternalAppError);
     assert_eq!(
         error.parts().app_text,

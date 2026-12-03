@@ -1,10 +1,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use serde_json::json;
-
 use crate::http::server_script::ScriptedResponse;
-use crate::types::providers::ProviderSwitchRequest;
 
 use super::{LIBRE_FRONTEND_SETTINGS, LIBRE_LANGUAGES, TwoProviders, wait_request_count};
 
@@ -21,11 +18,8 @@ async fn a_switch_answers_language_list_from_the_cache_before_its_capabilities_r
             .delay(Duration::from_millis(500)),
     );
     let switching_core = Arc::clone(&harness.core);
-    let switching = tokio::spawn(async move {
-        let request: ProviderSwitchRequest =
-            serde_json::from_value(json!({ "providerId": "libretranslate" })).expect("request");
-        switching_core.provider_switch(&request).await
-    });
+    let switching =
+        tokio::spawn(async move { switching_core.provider_switch("libretranslate").await });
     wait_request_count(&harness.libre, 2).await;
 
     let cached = harness.cached_languages("libretranslate").await;

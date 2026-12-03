@@ -82,6 +82,7 @@ fn garbage_language_entries_are_invalid_responses() {
         json!({ "code": "  " }),
         json!({ "code": "  ", "name": null }),
         json!({ "code": "  ", "name": 7 }),
+        json!(["de", "German"]),
         json!(null),
     ] {
         let error = map_libre_languages(&json!([entry])).unwrap_err();
@@ -99,17 +100,18 @@ fn garbage_language_entries_are_invalid_responses() {
 }
 
 #[test]
-fn blank_language_fields_reject_with_the_plain_error() {
-    let error = map_libre_languages(&json!([{ "code": "  ", "name": "English" }])).unwrap_err();
-    assert_eq!(error.error_name(), "Error");
+fn blank_language_fields_are_invalid_provider_responses() {
+    let code = map_libre_languages(&json!([{ "code": "  ", "name": "English" }])).unwrap_err();
+    assert_eq!(code.category(), ErrorCategory::InvalidProviderResponse);
+    assert_eq!(code.error_name(), "AppError");
     assert_eq!(
-        error.parts().message,
-        "normalizeLanguage: providerCode must be non-empty"
+        code.parts().message,
+        invalid_message("language without a code")
     );
     let name = map_libre_languages(&json!([{ "code": "en", "name": "" }])).unwrap_err();
     assert_eq!(
         name.parts().message,
-        "normalizeLanguage: name must be non-empty"
+        invalid_message("language without a name")
     );
 }
 

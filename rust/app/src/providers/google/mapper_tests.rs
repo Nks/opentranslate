@@ -57,11 +57,24 @@ fn language_entries_with_a_wrong_shape_are_invalid_responses() {
         json!({"language": 5}),
         json!({"language": null}),
         json!({"language": "de", "name": 7}),
+        json!(["de", "German"]),
         json!(null),
     ] {
         let error = map_google_languages(&json!({ "data": { "languages": [entry] } })).unwrap_err();
         expect_invalid(&error, "google: /v2/languages entry missing language");
     }
+}
+
+#[test]
+fn blank_language_fields_are_invalid_provider_responses() {
+    let code = map_google_languages(&json!({ "data": { "languages": [{ "language": "  " }] } }))
+        .unwrap_err();
+    expect_invalid(&code, "google: language without a code");
+    let name = map_google_languages(&json!({
+        "data": { "languages": [{ "language": "en", "name": " " }] }
+    }))
+    .unwrap_err();
+    expect_invalid(&name, "google: language without a name");
 }
 
 #[test]

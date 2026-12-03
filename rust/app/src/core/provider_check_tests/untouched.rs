@@ -1,10 +1,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use serde_json::json;
-
 use crate::http::server_script::ScriptedResponse;
-use crate::types::translation::TranslationInput;
+use crate::types::translation::{SourceLanguageSelection, TranslationInput};
 
 use super::{
     CLOSED_PORT_ENDPOINT, GOOGLE_LANGUAGES, GOOGLE_LANGUAGES_WITH_FRENCH, GOOGLE_TRANSLATE_HOLA,
@@ -62,12 +60,12 @@ async fn a_check_during_a_translation_in_flight_leaves_its_result_alone() {
     );
     let translating_core = Arc::clone(&harness.core);
     let in_flight = tokio::spawn(async move {
-        let input: TranslationInput = serde_json::from_value(json!({
-            "text": "hello",
-            "source": { "mode": "auto" },
-            "targetLanguage": "es",
-        }))
-        .expect("input");
+        let input = TranslationInput {
+            text: "hello".to_owned(),
+            source: SourceLanguageSelection::Auto,
+            target_language: "es".to_owned(),
+            format: None,
+        };
         translating_core.translate(&input).await
     });
     wait_request_count(&harness.libre, 3).await;

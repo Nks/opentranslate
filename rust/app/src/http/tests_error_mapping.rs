@@ -91,6 +91,16 @@ async fn error_mapper_gets_text_when_error_body_is_not_json_provider_http_147() 
 }
 
 #[tokio::test]
+async fn an_overly_deep_error_body_reaches_mapper_as_plain_text() {
+    let deep = format!("{}{}", "[".repeat(130), "]".repeat(130));
+    let server = fake_server(vec![ScriptedResponse::status(500).text(&deep)]).await;
+    let mapper = test_mapper();
+    let kernel = kernel_for(&server, None, Arc::clone(&mapper));
+    kernel.execute(get_request("/a")).await.unwrap_err();
+    assert_eq!(mapper.seen(), Some((500, Some(Value::String(deep)))));
+}
+
+#[tokio::test]
 async fn oversized_error_body_reaches_mapper_as_null_bounds_93() {
     let huge = "x".repeat(64 * 1024 + 1);
     let server = fake_server(vec![ScriptedResponse::status(503).text(&huge)]).await;

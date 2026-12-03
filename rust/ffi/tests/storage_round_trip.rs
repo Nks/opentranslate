@@ -89,6 +89,28 @@ fn invalid_settings_patch_json_throws_the_unknown_error() {
 }
 
 #[test]
+fn an_overly_deep_settings_patch_json_throws_the_unknown_error() {
+    let recorder = Arc::new(EventRecorder::default());
+    let (_temp, core) = open_core("patch-deep", recorder);
+    let runtime = tokio::runtime::Runtime::new().expect("runtime for the async surface");
+
+    let deep = format!("{}null{}", "{\"a\":".repeat(130), "}".repeat(130));
+    let error = runtime
+        .block_on(core.settings_update(FfiSettingsPatch {
+            app: Some(deep),
+            providers: None,
+        }))
+        .expect_err("depth past the serde_json limit rejected at the boundary");
+    let CoreError::Unknown(parts) = &error else {
+        panic!("unknown expected, got {error:?}");
+    };
+    assert_eq!(error.category_id(), "unknown");
+    assert_eq!(parts.name, "Error");
+    assert_eq!(parts.app_text, "Invalid settings patch JSON at app: ");
+    assert!(parts.detail.is_some());
+}
+
+#[test]
 fn secrets_round_trip_stores_and_reports_presence_only() {
     let recorder = Arc::new(EventRecorder::default());
     let (_temp, core) = open_core("secrets", recorder);

@@ -4,17 +4,6 @@ use serde_json::Value;
 use crate::types::languages::Language;
 use crate::types::translation::SourceLanguageSelection;
 
-#[derive(Serialize, Deserialize, Clone, Debug)]
-#[serde(rename_all = "camelCase")]
-pub struct ProviderSwitchRequest {
-    #[serde(
-        default,
-        deserialize_with = "crate::types::deserialize_present_value",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub provider_id: Option<Value>,
-}
-
 #[cfg_attr(feature = "ffi", derive(uniffi::Record))]
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
@@ -138,17 +127,6 @@ pub enum ProviderFieldType {
     Url,
     #[serde(rename = "file-path")]
     FilePath,
-}
-
-#[derive(Serialize, Deserialize, Clone, Debug)]
-#[serde(rename_all = "camelCase")]
-pub struct LanguageListRequest {
-    #[serde(
-        default,
-        deserialize_with = "crate::types::deserialize_present_value",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub provider_id: Option<Value>,
 }
 
 #[cfg(test)]

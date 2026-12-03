@@ -11,11 +11,10 @@ use crate::core::deps::AdapterSleeper;
 use crate::error::{CoreError, ErrorCategory};
 use crate::http::app_message_error;
 use crate::providers::{AdapterDeps, ProviderDescriptor, SecretReader, TranslationProvider};
-use crate::types::js_template_string;
 use crate::types::languages::Language;
 use crate::types::providers::{
-    LanguageListRequest, ProviderCapabilities, ProviderCheckResponse, ProviderDescriptorDto,
-    ProviderSwitchRequest, ProviderSwitchResponse, Selection,
+    ProviderCapabilities, ProviderCheckResponse, ProviderDescriptorDto, ProviderSwitchResponse,
+    Selection,
 };
 
 impl Core {
@@ -26,10 +25,9 @@ impl Core {
 
     pub async fn provider_switch(
         &self,
-        request: &ProviderSwitchRequest,
+        provider_id: &str,
     ) -> Result<ProviderSwitchResponse, CoreError> {
-        let provider_id = js_template_string(request.provider_id.as_ref());
-        let adapter = self.open_adapter(&provider_id)?;
+        let adapter = self.open_adapter(provider_id)?;
         self.install_adapter(Arc::clone(&adapter));
         let (languages, capabilities, error) = self.connect(&adapter).await;
         let selection = self.revalidate_current_selection(&languages);
@@ -54,12 +52,8 @@ impl Core {
         })
     }
 
-    pub async fn language_list(
-        &self,
-        request: &LanguageListRequest,
-    ) -> Result<Vec<Language>, CoreError> {
-        let provider_id = js_template_string(request.provider_id.as_ref());
-        let cached = self.cached_languages(&provider_id);
+    pub async fn language_list(&self, provider_id: &str) -> Result<Vec<Language>, CoreError> {
+        let cached = self.cached_languages(provider_id);
         if !cached.is_empty() {
             return Ok(cached);
         }

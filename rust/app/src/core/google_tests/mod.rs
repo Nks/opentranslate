@@ -10,8 +10,7 @@ use crate::http::server::{FakeServer, fake_server};
 use crate::http::server_script::ScriptedResponse;
 use crate::secrets::SecretsVault;
 use crate::settings::SettingsPlatform;
-use crate::types::providers::ProviderSwitchRequest;
-use crate::types::translation::TranslationInput;
+use crate::types::translation::{SourceLanguageSelection, TranslationInput};
 
 mod credentials;
 mod documents;
@@ -146,9 +145,7 @@ impl GoogleCore {
     }
 
     async fn switch_google(&self) -> crate::types::providers::ProviderSwitchResponse {
-        let request: ProviderSwitchRequest =
-            serde_json::from_value(json!({ "providerId": "google" })).expect("request");
-        self.core.provider_switch(&request).await.expect("switch")
+        self.core.provider_switch("google").await.expect("switch")
     }
 
     async fn switch_google_ok(&self) {
@@ -160,12 +157,12 @@ impl GoogleCore {
 
     async fn translate_error(&self, body: ScriptedResponse) -> CoreError {
         self.push(body);
-        let input: TranslationInput = serde_json::from_value(json!({
-            "text": "hi",
-            "source": { "mode": "auto" },
-            "targetLanguage": "es",
-        }))
-        .expect("input");
+        let input = TranslationInput {
+            text: "hi".to_owned(),
+            source: SourceLanguageSelection::Auto,
+            target_language: "es".to_owned(),
+            format: None,
+        };
         self.core.translate(&input).await.unwrap_err()
     }
 

@@ -1,7 +1,4 @@
-use super::{
-    LanguageListRequest, ProviderDescriptorDto, ProviderFieldGroup, ProviderFieldType,
-    ProviderSwitchRequest, ProviderSwitchResponse,
-};
+use super::{ProviderDescriptorDto, ProviderFieldGroup, ProviderFieldType, ProviderSwitchResponse};
 use crate::types::test_support::assert_round_trips;
 use crate::types::translation::SourceLanguageSelection;
 
@@ -127,29 +124,4 @@ fn provider_field_type_spellings_ipc_translation_644_673() {
             value
         );
     }
-}
-
-#[test]
-fn provider_and_language_requests_round_trip_ipc_translation_83() {
-    assert_round_trips::<ProviderSwitchRequest>(r#"{"providerId":"libretranslate"}"#);
-    assert_round_trips::<LanguageListRequest>(r#"{"providerId":"google"}"#);
-}
-
-#[test]
-fn provider_requests_accept_unvalidated_provider_ids_ipc_translation_83() {
-    for loose in [
-        r#"{"providerId":42}"#,
-        r#"{"providerId":null}"#,
-        r#"{"providerId":{"a":1}}"#,
-        "{}",
-    ] {
-        assert_round_trips::<ProviderSwitchRequest>(loose);
-        assert_round_trips::<LanguageListRequest>(loose);
-    }
-    let parsed: ProviderSwitchRequest =
-        serde_json::from_str(r#"{"providerId":["google"]}"#).unwrap();
-    assert_eq!(
-        serde_json::to_value(&parsed).unwrap(),
-        serde_json::json!({ "providerId": ["google"] })
-    );
 }

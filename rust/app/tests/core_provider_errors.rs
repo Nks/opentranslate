@@ -2,8 +2,8 @@ mod core_support;
 
 use core_support::fake_provider::Reply;
 use core_support::{
-    ProviderHarness, both_providers, core_harness, language_request, provider_harness, request,
-    settings_providers_patch, switch_libre_ok, switch_request, translate_input,
+    ProviderHarness, both_providers, core_harness, provider_harness, settings_providers_patch,
+    switch_libre_ok, translate_input,
 };
 use opentranslate_core::CoreError;
 use serde_json::json;
@@ -39,34 +39,10 @@ async fn libre_detect_error(reply: Reply) -> CoreError {
 }
 
 #[tokio::test]
-async fn unknown_provider_texts_render_the_coerced_id() {
+async fn an_unknown_provider_switch_reports_the_provider_it_was_given() {
     let harness = provider_harness(vec![], both_providers).await;
-    let missing = harness
-        .core
-        .provider_switch(&request(json!({})))
-        .await
-        .unwrap_err();
-    assert_app_error(
-        &missing,
-        "internal_app_error",
-        "unknown provider \"undefined\"",
-    );
-    let number = harness
-        .core
-        .provider_switch(&request(json!({ "providerId": 42 })))
-        .await
-        .unwrap_err();
-    assert_app_error(&number, "internal_app_error", "unknown provider \"42\"");
-    let object = harness
-        .core
-        .provider_switch(&request(json!({ "providerId": {"a": 1} })))
-        .await
-        .unwrap_err();
-    assert_app_error(
-        &object,
-        "internal_app_error",
-        "unknown provider \"[object Object]\"",
-    );
+    let unknown = harness.core.provider_switch("deepl").await.unwrap_err();
+    assert_app_error(&unknown, "internal_app_error", "unknown provider \"deepl\"");
     assert_eq!(harness.provider.request_count(), 0);
 }
 
@@ -79,17 +55,9 @@ async fn channels_reject_before_any_provider_is_switched() {
         .translate(&translate_input("hi"))
         .await
         .unwrap_err();
-    assert_app_error(
-        &translate,
-        "internal_app_error",
-        "no active provider adapter \u{2014} call setAdapter before translate",
-    );
+    assert_app_error(&translate, "internal_app_error", "No provider is active.");
     let detect = harness.core.detect("hi".to_owned()).await.unwrap_err();
-    assert_app_error(
-        &detect,
-        "internal_app_error",
-        "no active provider adapter \u{2014} call setAdapter before detect",
-    );
+    assert_app_error(&detect, "internal_app_error", "No provider is active.");
 }
 
 #[tokio::test]
@@ -147,7 +115,7 @@ async fn a_bad_language_array_lands_in_the_switch_error_field() {
         .push(Reply::json(200, r#"{"filesTranslation":false}"#));
     let response = harness
         .core
-        .provider_switch(&switch_request("libretranslate"))
+        .provider_switch("libretranslate")
         .await
         .unwrap();
     assert_eq!(
@@ -165,7 +133,7 @@ async fn a_bad_language_array_lands_in_the_switch_error_field() {
 }
 
 #[tokio::test]
-async fn normalize_language_plain_errors_propagate_from_a_refresh() {
+async fn normalize_language_invalid_responses_propagate_from_a_refresh() {
     let harness = provider_harness(vec![], both_providers).await;
     harness.provider.push(Reply::json(200, "[]"));
     harness
@@ -173,7 +141,7 @@ async fn normalize_language_plain_errors_propagate_from_a_refresh() {
         .push(Reply::json(200, r#"{"filesTranslation":false}"#));
     harness
         .core
-        .provider_switch(&switch_request("libretranslate"))
+        .provider_switch("libretranslate")
         .await
         .unwrap();
     harness
@@ -181,28 +149,27 @@ async fn normalize_language_plain_errors_propagate_from_a_refresh() {
         .push(Reply::json(200, r#"[{"code":"  ","name":"English"}]"#));
     let code = harness
         .core
-        .language_list(&language_request("libretranslate"))
+        .language_list("libretranslate")
         .await
         .unwrap_err();
-    assert_eq!(code.category_id(), "unknown");
-    assert_eq!(code.error_name(), "Error");
-    assert_eq!(
-        code.parts().message,
-        "normalizeLanguage: providerCode must be non-empty"
+    assert_app_error(
+        &code,
+        "invalid_provider_response",
+        "libretranslate: language without a code",
     );
     harness
         .provider
         .push(Reply::json(200, r#"[{"code":"en","name":" \t "}]"#));
     let name = harness
         .core
-        .language_list(&language_request("libretranslate"))
+        .language_list("libretranslate")
         .await
         .unwrap_err();
-    assert_eq!(
-        name.parts().message,
-        "normalizeLanguage: name must be non-empty"
+    assert_app_error(
+        &name,
+        "invalid_provider_response",
+        "libretranslate: language without a name",
     );
-    assert_eq!(name.error_name(), "Error");
 }
 
 #[tokio::test]
@@ -245,7 +212,7 @@ async fn transport_failures_split_app_text_and_detail() {
     harness.core.settings_update(&closed).unwrap();
     harness
         .core
-        .provider_switch(&switch_request("libretranslate"))
+        .provider_switch("libretranslate")
         .await
         .unwrap();
     let error = harness

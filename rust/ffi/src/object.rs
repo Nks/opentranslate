@@ -15,9 +15,7 @@ use opentranslate_core::types::documents::{
     DocumentPickResponse, DocumentStatus, DocumentTranslateRequest, DocumentTranslateResponse,
 };
 use opentranslate_core::types::languages::Language;
-use opentranslate_core::types::providers::{
-    LanguageListRequest, ProviderCheckResponse, ProviderSwitchRequest, ProviderSwitchResponse,
-};
+use opentranslate_core::types::providers::{ProviderCheckResponse, ProviderSwitchResponse};
 use opentranslate_core::types::secrets::{SecretsSetResponse, SecretsTestResponse};
 use opentranslate_core::types::settings::CredentialProfile;
 use opentranslate_core::types::settings::PickFileResponse;
@@ -201,8 +199,7 @@ impl CoreObject {
         request: FfiProviderSwitchRequest,
     ) -> Result<ProviderSwitchResponse, CoreError> {
         let core = Arc::clone(&self.core);
-        let request: ProviderSwitchRequest = request.into();
-        spawn_core(async move { core.provider_switch(&request).await }).await
+        spawn_core(async move { core.provider_switch(&request.provider_id).await }).await
     }
 
     pub async fn provider_check(
@@ -218,8 +215,7 @@ impl CoreObject {
         request: FfiLanguageListRequest,
     ) -> Result<Vec<Language>, CoreError> {
         let core = Arc::clone(&self.core);
-        let request: LanguageListRequest = request.into();
-        spawn_core(async move { core.language_list(&request).await }).await
+        spawn_core(async move { core.language_list(&request.provider_id).await }).await
     }
 
     pub async fn translate(

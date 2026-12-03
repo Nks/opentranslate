@@ -21,10 +21,7 @@ fn provider_language_and_translation_groups_map_an_unreachable_endpoint_to_a_typ
     let CoreError::InternalAppError(parts) = &missing_adapter else {
         panic!("internal_app_error expected, got {missing_adapter:?}");
     };
-    assert_eq!(
-        parts.message,
-        "no active provider adapter \u{2014} call setAdapter before translate"
-    );
+    assert_eq!(parts.message, "No provider is active.");
 
     let listed = core.providers_list();
     let ids: Vec<&str> = listed

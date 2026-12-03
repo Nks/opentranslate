@@ -4,21 +4,14 @@ use std::sync::PoisonError;
 use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering;
 
-use serde_json::Value;
-
 use crate::core::Core;
 use crate::error::CoreError;
 use crate::error::ErrorCategory;
 use crate::http::app_message_error;
 use crate::providers::{ProviderTranslationInput, TranslationProvider};
-use crate::types::js_template_string;
-use crate::types::translation::{
-    LanguageDetectionResult, SourceLanguageSelection, TranslationInput, TranslationOutput,
-};
+use crate::types::translation::{LanguageDetectionResult, TranslationInput, TranslationOutput};
 
-const NO_ADAPTER_TRANSLATE: &str =
-    "no active provider adapter \u{2014} call setAdapter before translate";
-const NO_ADAPTER_DETECT: &str = "no active provider adapter \u{2014} call setAdapter before detect";
+const NO_ACTIVE_PROVIDER: &str = "No provider is active.";
 
 pub(crate) struct Controller {
     pub(crate) sequence: u64,
@@ -33,7 +26,7 @@ impl Core {
         let Some(adapter) = self.current_adapter() else {
             return Err(app_message_error(
                 ErrorCategory::InternalAppError,
-                NO_ADAPTER_TRANSLATE,
+                NO_ACTIVE_PROVIDER,
             ));
         };
         let controller = self.begin_translation();
@@ -55,7 +48,7 @@ impl Core {
         let Some(adapter) = self.current_adapter() else {
             return Err(app_message_error(
                 ErrorCategory::InternalAppError,
-                NO_ADAPTER_DETECT,
+                NO_ACTIVE_PROVIDER,
             ));
         };
         adapter.detect_language(&text).await
@@ -116,26 +109,9 @@ impl Core {
 
 fn provider_input(input: &TranslationInput) -> ProviderTranslationInput {
     ProviderTranslationInput {
-        text: js_template_string(input.text.as_ref()),
-        source: wire_source_selection(input.source.as_ref()),
-        target_language: js_template_string(input.target_language.as_ref()),
-        format: wire_format(input.format.as_ref()),
-    }
-}
-
-fn wire_source_selection(source: Option<&Value>) -> SourceLanguageSelection {
-    source
-        .filter(|value| value.get("mode").and_then(Value::as_str) == Some("explicit"))
-        .map_or(SourceLanguageSelection::Auto, |value| {
-            SourceLanguageSelection::Explicit {
-                code: js_template_string(value.get("code")),
-            }
-        })
-}
-
-fn wire_format(format: Option<&Value>) -> Option<String> {
-    match format {
-        None | Some(Value::Null) => None,
-        Some(value) => Some(js_template_string(Some(value))),
+        text: input.text.clone(),
+        source: input.source.clone(),
+        target_language: input.target_language.clone(),
+        format: input.format.clone(),
     }
 }
