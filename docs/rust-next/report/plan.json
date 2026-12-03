@@ -159,6 +159,8 @@
     "NMAC11",
     "NMAC12",
     "NC17",
+    "NMAC13",
+    "NMAC14",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -1333,14 +1335,16 @@
       "ticket": "RN-28",
       "title": "macOS: CI test-vault step and remaining UI test failures",
       "status": "progress",
-      "branch": "rn/nmac14"
+      "branch": "rn/nmac14",
+      "mr": "https://github.com/Nks/opentranslate/commit/7c7c9b1297c290bf097d19ace38b7b79d3c1fb8b"
     },
     {
       "id": "NMAC14",
       "ticket": "RN-28",
       "title": "macOS: translate only with a real target language",
       "status": "progress",
-      "branch": "rn/nmac14"
+      "branch": "rn/nmac14",
+      "mr": "https://github.com/Nks/opentranslate/commit/7c7c9b1297c290bf097d19ace38b7b79d3c1fb8b"
     },
     {
       "id": "NME2",
