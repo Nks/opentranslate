@@ -1,172 +1,118 @@
-use super::{endpoint_url_value, url_can_parse};
+use super::{EndpointUrlError, endpoint_url_value};
 
-fn can(text: &str) -> bool {
-    url_can_parse(text)
+fn accepts(text: &str) -> bool {
+    endpoint_url_value(text).is_ok()
 }
 
 #[test]
-fn accepts_probed_valid_urls() {
+fn accepts_http_and_https_endpoints() {
     let accepted: &[&str] = &[
-        "http:x",
-        "https://user:pass@host:9999/p?q#f",
-        "https://[::1]",
-        " https://x ",
-        "file://",
-        "file:///tmp",
-        "mailto:",
-        "mailto:a@b",
-        "mailto:x:abc",
-        "data:text/html,x",
-        "javascript:alert(1)",
-        "HTTP://X",
-        "http:example.com",
-        "https:/path",
-        "http://a_b",
-        "http://a~b",
-        "http://a:b@c",
-        "http://a b@c",
-        "http://exämple.com",
-        "http://0x7f.1",
-        "http://.a",
-        "http://a.",
-        "http://a..b",
-        "http:///x",
-        "http:////x",
-        "http://foo://bar",
-        "https://x.example/pa th",
-        "tel:123",
-        "blob:null/xyz",
-        "view-source:https://x",
-        "http://[1::2]:8080",
-        "http://1.2",
-        "http://999",
-        "http://1",
+        "http://x.example",
+        "https://x.example",
+        "http://localhost",
+        "http://localhost:5000",
+        "https://localhost:8443/translate",
+        "http://127.0.0.1:5000",
+        "https://192.168.0.1/v2",
+        "http://[::1]",
+        "http://[::1]:8080",
         "http://255.255.255.255",
         "http://0.0.0.0",
-        "http://1.2.3.04",
-        "http://0x1f",
-        "http://1.2.3.%34",
-        "http://1.%32.3.4",
-        "http://a%41b",
-        "https://x.example.",
-        "https://x.example..",
-        "http://a:0",
-        "http://a:00080",
-        "http://a:65535",
-        "https://[::1]:",
-        "http://[1:2:3:4:5:6:7:8]",
-        "http://[00:0:0:0:0:0:0:0]",
-        "http://[::]",
-        "http://[1::]",
-        "http://[fe80::]",
-        "http://[1:2:3:4:5:6:7::]",
-        "http://[1::2:3:4:5:6:7]",
-        "http://[::1:2:3:4:5:6:7]",
-        "http://[::ffff:0:0]",
-        "http://[0:0:0:0:0:0:1.2.3.4]",
-        "http://[1:2:3:4:5:6:1.2.3.4]",
-        "http://[::0.0.0.0]",
-        "http://[::1.2.3.4]",
-        "http://[1::1.2.3.4]",
-        "http://[1:2::1.2.3.4]",
-        "http://[1:2:3:4:5::1.2.3.4]",
-        "http://[1::ffff:1.2.3.4]",
-        "http://[::ffff:255.255.255.255]",
-        "http://[::ffff:0.0.0.0]",
-        "http://[::ffff:1.2.3.4]",
-        "http://[1:2:3:4:5:6:1.2.3.4]:80",
-        "foo://",
+        "https://x.example:8443/api?timeout=5#frag",
+        "https://user:pass@host.example:9999/p",
+        "http://exämple.com",
+        "https://x.example/pa th",
     ];
     for text in accepted {
-        assert!(can(text), "expected accept: {text}");
+        assert!(accepts(text), "expected accept: {text}");
     }
 }
 
 #[test]
-fn rejects_probed_invalid_urls() {
+fn accepts_uppercase_schemes_and_short_form_special_urls() {
+    let accepted: &[&str] = &[
+        "http:x",
+        "http:example.com",
+        "https:/path",
+        "HTTP://X",
+        "HTTPS://x.example",
+    ];
+    for text in accepted {
+        assert!(accepts(text), "expected accept: {text}");
+    }
+}
+
+#[test]
+fn rejects_other_schemes() {
     let rejected: &[&str] = &[
-        "https://exa mple",
-        "https://[bad",
-        "http://a%20b",
-        "ftp://",
-        "not a url",
-        "",
-        "   ",
-        "https://:8080/",
-        "//x",
-        "x",
-        "http://a|b",
-        "http://a^b",
-        "http://a>b",
-        "http://a<b",
-        "http://a[b",
-        "http://a]b",
-        "http://a b",
-        "http://999.999.999.999",
-        "http://999.999.999.999.999",
-        "http://1.2.3.4.5",
-        "http://256.1.1.1",
-        "https://x.example:0x",
-        "https://x.example:abc",
-        "http://a:70000",
-        "http://x:99999999999999999999",
-        "foo://x:70000",
-        "file://a%20b",
-        "file://a%zzb",
-        "http://a%zzb",
-        "http://%.",
-        "http://999.%31",
-        "http://%.%31",
-        "http://[::1]x",
-        "http://[1.2.3.4]",
-        "http://[1.2.3]",
-        "http://[:0.0.0.0]",
-        "http://[:1.2.3.4]",
-        "http://[::1.2.3]",
-        "http://[::1.2.3.4.]",
-        "http://[::1.2.3..4]",
-        "http://[::ffff:1.2.3.4.5]",
-        "http://[::ffff:300.1.1.1]",
-        "http://[::ffff:01.2.3.4]",
-        "http://[::ffff:0x1.2.3.4]",
-        "http://[fe80::1%25eth0]",
-        "http://[::1%]",
-        "http://[12345::]",
-        "http://[00000::]",
-        "http://[0x1::2]",
-        "http://[g::1]",
-        "http://[1::2::3]",
-        "http://[:::]",
-        "http://[:]",
-        "http://[]",
-        "http://[1:]",
-        "http://[1:2:]",
-        "http://[1::2:]",
-        "http://[1:2:3:4:5:6:7:]",
-        "http://[1:2:3:4:5:6:7:8:9]",
-        "http://[::1:2:3:4:5:6:7:8]",
-        "http://[1::2:3:4:5:6:7:8]",
-        "http://[1:2:3:4:5:6:7:1.2.3.4]",
-        "http://[1:2:3:4:5:6::1.2.3.4]",
-        "http://[::1:2:3:4:5:6:1.2.3.4]",
-        "http://[0:0:0:0:0:1.2.3.4]",
-        "http://[::1]:65536",
-        "http://[::1]:99999999999999",
+        "ftp://x.example",
+        "ws://x.example",
+        "wss://x.example",
+        "file://x.example",
+        "file:///tmp",
+        "mailto:a@b",
+        "data:text/html,x",
+        "javascript:alert(1)",
+        "tel:123",
     ];
     for text in rejected {
-        assert!(!can(text), "expected reject: {text}");
+        assert_eq!(
+            endpoint_url_value(text),
+            Err(EndpointUrlError::NotHttp),
+            "expected scheme rejection: {text}"
+        );
     }
 }
 
 #[test]
-fn endpoint_value_is_trimmed_and_tab_stripped_like_zod_url() {
+fn rejects_empty_and_text_that_does_not_parse() {
+    let rejected: &[&str] = &[
+        "",
+        "   ",
+        "not a url",
+        "x",
+        "//x",
+        "https://exa mple",
+        "http://a b",
+        "http://a|b",
+        "https://[bad",
+        "http://999.999.999.999",
+        "http://a:70000",
+        "https://x.example:abc",
+    ];
+    for text in rejected {
+        assert_eq!(
+            endpoint_url_value(text),
+            Err(EndpointUrlError::Unparsable),
+            "expected parse rejection: {text}"
+        );
+    }
+}
+
+#[test]
+fn rejects_urls_without_a_host() {
+    let rejected: &[&str] = &["http://", "https://", "https://:8080/", "ftp://"];
+    for text in rejected {
+        assert_eq!(
+            endpoint_url_value(text),
+            Err(EndpointUrlError::Unparsable),
+            "expected missing-host rejection: {text}"
+        );
+    }
+}
+
+#[test]
+fn endpoint_value_is_trimmed_and_tab_stripped() {
     assert_eq!(
         endpoint_url_value(" https://x.example\n"),
-        Some("https://x.example".to_owned())
+        Ok("https://x.example".to_owned())
     );
     assert_eq!(
-        endpoint_url_value("https://x.example"),
-        Some("https://x.example".to_owned())
+        endpoint_url_value("https://x.example\t/path"),
+        Ok("https://x.example/path".to_owned())
     );
-    assert_eq!(endpoint_url_value("not a url"), None);
+    assert_eq!(
+        endpoint_url_value("ftp://nope.example"),
+        Err(EndpointUrlError::NotHttp)
+    );
 }

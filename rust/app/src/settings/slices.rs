@@ -5,7 +5,7 @@ use crate::settings::req::{
     req_bool, req_enum, req_nullable_string_any, req_nullable_string_min_one,
     req_number_int_positive, req_string_any,
 };
-use crate::settings::url::endpoint_url_value;
+use crate::settings::url::{EndpointUrlError, endpoint_url_value};
 use crate::settings::zod::{ZodIssue, invalid_type};
 
 const GOOGLE_AUTH_MODES: [&str; 2] = ["service-account", "api-key"];
@@ -134,15 +134,17 @@ fn endpoint_field(map: &Map<String, Value>, issues: &mut Vec<ZodIssue>) -> Value
             return Value::Null;
         }
     };
-    let checked = endpoint_url_value(&text);
-    if checked.is_none() {
-        ZodIssue::push(issues, &path, "Invalid URL".to_owned());
+    match endpoint_url_value(&text) {
+        Ok(value) => Value::String(value),
+        Err(error) => {
+            let message = match error {
+                EndpointUrlError::Unparsable => "Invalid URL",
+                EndpointUrlError::NotHttp => LIBRE_ENDPOINT_REFINE_MESSAGE,
+            };
+            ZodIssue::push(issues, &path, message.to_owned());
+            Value::String(text)
+        }
     }
-    let checked_text = checked.clone().unwrap_or_else(|| text.clone());
-    if !checked_text.starts_with("http://") && !checked_text.starts_with("https://") {
-        ZodIssue::push(issues, &path, LIBRE_ENDPOINT_REFINE_MESSAGE.to_owned());
-    }
-    checked.map_or_else(|| Value::String(text), Value::String)
 }
 
 #[cfg(test)]
@@ -263,8 +265,8 @@ mod tests {
             &mut issues
         )
         .is_none());
+        assert_eq!(issues.len(), 1);
         assert_eq!(issues[0].message, "Invalid URL");
-        assert_eq!(issues[1].message, LIBRE_ENDPOINT_REFINE_MESSAGE);
     }
 
     #[test]
