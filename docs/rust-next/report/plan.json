@@ -1170,7 +1170,12 @@
       "id": "NC6",
       "ticket": "RN-28",
       "title": "Core: JSON and numbers by serde",
-      "status": "todo"
+      "status": "progress",
+      "branch": "rn/ncore6",
+      "criteria": [
+        0,
+        1
+      ]
     },
     {
       "id": "NC7",
@@ -1229,13 +1234,18 @@
       "id": "NME",
       "ticket": "RN-28",
       "title": "macOS: plain XCUITest suite",
-      "status": "todo"
+      "status": "progress",
+      "branch": "rn/nmac5",
+      "criteria": [
+        0,
+        1
+      ]
     },
     {
       "id": "NMF",
       "ticket": "RN-28",
       "title": "macOS: shortcut plumbing",
-      "status": "todo"
+      "status": "dropped"
     },
     {
       "id": "NMG",
