@@ -27,7 +27,7 @@ a sandboxed page no longer exists to defend (section 2 preamble).
 | A-3 | Provider settings: LibreTranslate endpoint URL, `allowSelfSignedTls` flag, edition/project fields | Medium | High | Low |
 | A-4 | Translation content: editor text, in-flight bodies, quick-translate clipboard text (transient, in-process) | Medium (user-defined) | Low | Low |
 | A-5 | Translation history (`history.db` plus WAL sidecars) | Medium | Medium | Low |
-| A-6 | Settings JSON (`settings.json`); it carries no key material - the provider settings records have no key field and a legacy inline `apiKey` is dropped on the next write (gap G-9 closed) - and it still names credential file paths and endpoints, so its confidentiality is High | High | High | Medium |
+| A-6 | Settings JSON (`settings.json`); it carries no key material - the provider settings records have no key field and a legacy inline `apiKey` is removed from the file at startup (gap G-9 closed) - and it still names credential file paths and endpoints, so its confidentiality is High | High | High | Medium |
 | A-7 | The app binaries: executable plus the embedded core static library | High | High | Medium |
 | A-8 | User's filesystem outside the data directory (picked document, written `*.translated.*`, picked credentials file) | High | High | Low |
 | A-9 | The global key-observation channel (macOS Accessibility monitor; Linux X11 RECORD client) | Medium | Medium | Low |
@@ -105,7 +105,7 @@ Stable IDs: `T-S-NN` Spoofing, `T-T-NN` Tampering, `T-R-NN` Repudiation,
 
 | ID | Threat | Mitigations | Residual |
 |----|--------|-------------|----------|
-| T-I-01 | UI (or anything on the FFI) reading a stored secret back | No keystore get-secret operation exists: the plaintext read is crate-private (`read_secret`) and the FFI exposes `secrets_set`/`secrets_test` (presence plus `lastUpdated`) only | No settings-side bypass remains: the provider settings records have no key field (`rust/app/src/types/settings.rs`), a patch carrying `apiKey` is rejected (`rust/app/src/settings/slices.rs`), a legacy plain-text value is ignored on load and dropped on the next write, and Google reads its key only through the keystore reader (`rust/app/src/providers/google/client.rs`) (gap G-9 closed); the keystore path stays an architectural invariant with regression tests (`rust/ffi/tests/secrets_debug_redaction.rs`) |
+| T-I-01 | UI (or anything on the FFI) reading a stored secret back | No keystore get-secret operation exists: the plaintext read is crate-private (`read_secret`) and the FFI exposes `secrets_set`/`secrets_test` (presence plus `lastUpdated`) only | No settings-side bypass remains: the provider settings records have no key field (`rust/app/src/types/settings.rs`), a patch carrying `apiKey` is rejected (`rust/app/src/settings/slices.rs`), a legacy plain-text value is ignored on load and removed from the settings file at startup, and Google reads its key only through the keystore reader (`rust/app/src/providers/google/client.rs`) (gap G-9 closed); the keystore path stays an architectural invariant with regression tests (`rust/ffi/tests/secrets_debug_redaction.rs`) |
 | T-I-02 | Logs leaking secrets or content | The core and FFI crates contain no logger at all; the GTK shell's stderr lines carry fixed prefixes and category ids; nothing writes translation content anywhere but history | A future logger would need a redaction policy from day one; today the protection is "no writer exists" |
 | T-I-03 | Secrets held without OS encryption while the user believes they are stored | Ephemeral mode is announced: `secrets_set` answers `ephemeral: true` and both Settings screens show the key-lasts-until-quit note under the field (S21) | The note appears after the first save attempt in this run, not as a startup badge |
 | T-I-04 | Service-account JSON bytes surfacing via an error | Pick validation answers fixed labels (`too-large`, `not-a-file`, `permission-denied`, `unreadable`, JSON-shape messages); auth failures wrap causes as `google: ...` sentences without the file contents | A library error whose own text embedded file contents would propagate its message - mitigated by the app owning every read path |
@@ -155,7 +155,7 @@ Proposed IDs only - this task edits no tracking file.
 | G-6 | Closed: every path where the core creates the data folder (settings save, secrets metadata save, history database open) goes through `ensure_private_dir` in `rust/app/src/data_file.rs`: the folder is created 0700 and an existing one is tightened only while it carries group or other bits; `history.db` is pre-created 0600 before SQLite opens it, an existing file is tightened only while wider, and a symlink or non-regular file at that path is refused with a reported error (`ensure_private_file`); SQLite gives `-wal` and `-shm` the main file's exact permissions, ignoring the umask; a failed permission change is a typed error, never a silent ignore; a first run creates the folder, so history works from the start | T-T-02 | S |
 | G-7 | Closed: CI asserts the shipped macOS binaries lack the `test-vault` constructor symbol - the `macos` jobs of `.github/workflows/ci.yml` and `.github/workflows/package.yml` run `nm` on the Release app executable and the production `libopentranslate_ffi.a` and fail on a hit or a missing artifact | T-E-06 | S |
 | G-8 | Ephemeral-vault note appears only after a save attempt; a startup-visible state for "no keystore" would report it honestly earlier | T-I-03 | S |
-| G-9 | Closed: `api_key` is removed from `GoogleSettings` and `LibreSettings` (`rust/app/src/types/settings.rs`); a settings patch carrying `apiKey` is rejected with a message pointing at the key field, which is the secret's real home (`rust/app/src/settings/slices.rs`); a legacy inline value is ignored on load and dropped on the next write (`rust/app/src/settings/load.rs`); Google's API-key mode builds its key solely from the keystore reader, the `inline_key` fallback is gone (`rust/app/src/providers/google/client.rs`) | T-I-01 | M |
+| G-9 | Closed: `api_key` is removed from `GoogleSettings` and `LibreSettings` (`rust/app/src/types/settings.rs`); a settings patch carrying `apiKey` is rejected with a message pointing at the key field, which is the secret's real home (`rust/app/src/settings/slices.rs`); a legacy inline value is ignored on load and removed from the file at startup: a readable, writable settings file carrying one is rewritten once without the key through `write_private` (`rust/app/src/settings/legacy_key.rs`); a newer-version file is left untouched; Google's API-key mode builds its key solely from the keystore reader, the `inline_key` fallback is gone (`rust/app/src/providers/google/client.rs`) | T-I-01 | M |
 
 ---
 
@@ -189,7 +189,7 @@ Proposed IDs only - this task edits no tracking file.
 
 Residual gaps: 8 open items (G-1 ... G-8); G-9 closed: the inline settings
 `apiKey` is gone from the settings types, patches, snapshot and Google's
-fallback.
+fallback, and a key left in an old `settings.json` is removed at startup.
 
 ---
 

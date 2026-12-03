@@ -3,6 +3,7 @@
 mod accelerator;
 mod defaults;
 mod fields;
+mod legacy_key;
 mod load;
 mod nested;
 mod patch;

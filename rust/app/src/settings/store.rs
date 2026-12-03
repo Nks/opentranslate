@@ -7,6 +7,7 @@ use crate::deps::{Clock, DataDir};
 use crate::error::CoreError;
 use crate::settings::accelerator::SettingsPlatform;
 use crate::settings::defaults::SETTINGS_FILE_NAME;
+use crate::settings::legacy_key;
 use crate::settings::load::{file_from_root, newer_schema_version, parse_root};
 use crate::settings::patch;
 use crate::settings::write_block::SettingsWriteBlock;
@@ -103,16 +104,24 @@ impl SettingsStore {
                 return;
             }
         };
-        let Some(root) = parse_root(&bytes) else {
+        let Some(mut root) = parse_root(&bytes) else {
             state.file = SettingsFile::default();
             state.block = set_aside(&target, &self.clock.now_iso())
                 .err()
                 .map(|err| unreadable_block(&target, &err));
             return;
         };
-        let newer = newer_schema_version(&root).map(|version| (version, target.clone()));
+        let block =
+            newer_schema_version(&root).map(|version| newer_version_block(&target, version));
+        let swept = block.is_none() && legacy_key::strip_legacy_api_keys(&mut root);
         state.file = file_from_root(&root, self.platform);
-        state.block = newer.map(|(version, path)| newer_version_block(&path, version));
+        state.block = if swept {
+            legacy_key::write_without_legacy_api_keys(&target, &root)
+                .err()
+                .map(|err| unreadable_block(&target, &err))
+        } else {
+            block
+        };
     }
 
     fn write_settings_file(&self, file: &SettingsFile) -> Result<(), CoreError> {
