@@ -154,6 +154,7 @@
     "NR4a",
     "NR4c",
     "NMAC10",
+    "NR3b",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -1178,7 +1179,7 @@
       "ticket": "RN-28",
       "title": "Core: typed settings updates, whole numbers in the FFI, no unknown carriers",
       "status": "progress",
-      "branch": "rn/ncore4t"
+      "branch": "rn/ncore4u"
     },
     {
       "id": "NC6",
@@ -1250,13 +1251,16 @@
       "id": "NC17",
       "ticket": "RN-28",
       "title": "Core: network_unavailable and tls_error from provider failures",
-      "status": "todo"
+      "status": "progress",
+      "branch": "rn/ncore17"
     },
     {
       "id": "NR3b",
       "ticket": "RN-28",
       "title": "CI: prove the shipped FFI library has no test vault",
-      "status": "todo"
+      "status": "progress",
+      "branch": "rn/nr3b",
+      "mr": "https://github.com/Nks/opentranslate/commit/33f0023d8d5b935f15b3b4c6aa9b6c911b924ef7"
     },
     {
       "id": "NLC",
@@ -1301,6 +1305,13 @@
       "status": "progress",
       "branch": "rn/nmac10",
       "mr": "https://github.com/Nks/opentranslate/commit/cc0212c1ec20d9b0ec91b6941cbcd4ec5f705f18"
+    },
+    {
+      "id": "NMAC11",
+      "ticket": "RN-28",
+      "title": "macOS: typed settings surface",
+      "status": "progress",
+      "branch": "rn/nmac11"
     },
     {
       "id": "NME2",
