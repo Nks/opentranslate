@@ -146,6 +146,7 @@
     "NC6",
     "NLB",
     "NME",
+    "NC8",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -1198,7 +1199,8 @@
       "criteria": [
         0,
         1
-      ]
+      ],
+      "mr": "https://github.com/Nks/opentranslate/commit/17cb0623956a288b360ac42d210b100e1194a4a7"
     },
     {
       "id": "NC9",
