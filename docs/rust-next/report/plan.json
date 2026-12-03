@@ -134,6 +134,7 @@
     "NC3",
     "NC11",
     "N5",
+    "NC13",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -1051,6 +1052,29 @@
       "title": "Core: a connection check that does not make the provider the active one",
       "status": "progress",
       "branch": "rn/ncore13",
+      "criteria": [
+        0,
+        1
+      ],
+      "mr": "https://github.com/Nks/opentranslate/commit/39230e5f3f0773f76c4ae43068a7ed2d4c27b31e"
+    },
+    {
+      "id": "NC10",
+      "ticket": "RN-28",
+      "title": "Core: secrets typed, own texts, safe file writes",
+      "status": "progress",
+      "branch": "rn/ncore10",
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "NC5",
+      "ticket": "RN-28",
+      "title": "Core: the ported JavaScript helpers and the three unit crates go",
+      "status": "progress",
+      "branch": "rn/ncore5",
       "criteria": [
         0,
         1
