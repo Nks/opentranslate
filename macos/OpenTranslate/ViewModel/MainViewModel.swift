@@ -26,9 +26,11 @@ final class MainViewModel {
     var providerErrorDetail: String? { session.providerErrorDetail }
     var appError: String? { session.appError }
     var appErrorDetail: String? { session.appErrorDetail }
-    var providerCanTranslate: Bool { session.providerCanTranslate }
     var statusLoading: Bool { translationLoading || session.providerLoading }
     var workspaceState: MainWorkspaceState {
+        if let reason = session.providerUnavailableReason, session.hasConfiguredProvider {
+            return .providerUnavailable(reason: reason)
+        }
         if session.hasEmptyCatalog {
             return .emptyCatalog
         }
@@ -65,15 +67,21 @@ final class MainViewModel {
 
     func bootstrap() async {
         await session.bootstrap()
+        scheduleTranslateIfPossible()
     }
 
     func switchProvider(_ providerId: String) async {
         cancelSchedule()
         await session.switchProvider(providerId)
-        if session.canTranslate,
-           !sourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            scheduleTranslate()
+        scheduleTranslateIfPossible()
+    }
+
+    private func scheduleTranslateIfPossible() {
+        guard session.canTranslate,
+              !sourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return
         }
+        scheduleTranslate()
     }
 
     func changeSource(_ code: String?) async {

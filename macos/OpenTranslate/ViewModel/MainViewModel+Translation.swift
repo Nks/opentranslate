@@ -3,7 +3,7 @@ import Foundation
 @MainActor
 extension MainViewModel {
     func executeTranslate() async {
-        guard session.activeProviderId != nil else {
+        guard session.canTranslate else {
             return
         }
         if sourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {

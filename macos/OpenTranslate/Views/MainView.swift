@@ -1,6 +1,7 @@
 import SwiftUI
 
 enum MainWorkspaceState: Equatable {
+    case providerUnavailable(reason: String)
     case emptyCatalog
     case editor
     case configureProvider
@@ -15,6 +16,9 @@ struct MainView: View {
     var body: some View {
         VStack(spacing: 0) {
             switch viewModel.workspaceState {
+            case let .providerUnavailable(reason):
+                ProviderUnavailableStateView(reason: reason)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .emptyCatalog:
                 EmptyCatalogStateView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)

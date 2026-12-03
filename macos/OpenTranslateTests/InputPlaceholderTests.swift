@@ -3,10 +3,7 @@ import XCTest
 
 @MainActor
 final class InputPlaceholderTests: XCTestCase {
-    private func makeCore(
-        languages: [Language],
-        switchError: CoreError? = nil
-    ) -> FakeCore {
+    private func makeCore(languages: [Language]) -> FakeCore {
         let core = FakeCore()
         core.descriptorsValue = [makeDescriptor(id: "libretranslate")]
         core.snapshotValue = makeSnapshot(
@@ -16,13 +13,10 @@ final class InputPlaceholderTests: XCTestCase {
         core.switchResponses = [
             "libretranslate": makeSwitchResponse(languages: languages),
         ]
-        if let switchError {
-            core.switchErrors["libretranslate"] = switchError
-        }
         return core
     }
 
-    func testBootstrapSwitchInFlightNeverShowsEmptyCatalogReason() async {
+    func testBootstrapSwitchInFlightShowsChooseTargetPlaceholder() async {
         let core = makeCore(languages: [makeLanguage(code: "en")])
         core.switchDelayNanoseconds = 120_000_000
         let (viewModel, session) = makeMainFlow(core: core)
@@ -35,28 +29,12 @@ final class InputPlaceholderTests: XCTestCase {
         }
         XCTAssertEqual(
             view.placeholder,
-            "Configure a provider to translate"
+            "Choose a target language to translate"
         )
         await boot.value
         XCTAssertEqual(
             view.placeholder,
             "Type or paste text here..."
-        )
-    }
-
-    func testFailedSwitchShowsConfigureProviderNotEmptyCatalogReason() async {
-        let core = makeCore(
-            languages: [makeLanguage(code: "en")],
-            switchError: makeCoreError(message: "libretranslate: endpoint refused")
-        )
-        let (viewModel, session) = makeMainFlow(core: core)
-        await viewModel.bootstrap()
-        XCTAssertNil(session.capabilities)
-        XCTAssertTrue(session.languages.isEmpty)
-        let view = TranslationInputView(viewModel: viewModel)
-        XCTAssertEqual(
-            view.placeholder,
-            "Configure a provider to translate"
         )
     }
 
@@ -70,7 +48,7 @@ final class InputPlaceholderTests: XCTestCase {
         await viewModel.changeSource("es")
         XCTAssertNil(session.targetLanguage)
         XCTAssertFalse(session.canTranslate)
-        XCTAssertTrue(viewModel.providerCanTranslate)
+        XCTAssertTrue(session.providerCanTranslate)
         XCTAssertEqual(viewModel.workspaceState, .editor)
         let view = TranslationInputView(viewModel: viewModel)
         XCTAssertEqual(

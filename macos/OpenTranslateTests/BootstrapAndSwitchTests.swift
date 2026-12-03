@@ -204,7 +204,7 @@ final class BootstrapAndSwitchTests: XCTestCase {
         )
     }
 
-    func testSwitchWithInBandErrorShowsRawBannerAndDisabledPanes() async {
+    func testSwitchWithInBandErrorShowsRawBannerAndUnavailableState() async {
         let core = makeCore(
             descriptors: [makeDescriptor(id: "google")],
             snapshot: makeSnapshot(enabled: ["google": true]),
@@ -219,9 +219,17 @@ final class BootstrapAndSwitchTests: XCTestCase {
         await viewModel.bootstrap()
         XCTAssertEqual(session.providerError, "could not reach the endpoint")
         XCTAssertFalse(session.canTranslate)
+        XCTAssertEqual(
+            viewModel.workspaceState,
+            .providerUnavailable(reason: "could not reach the endpoint")
+        )
         viewModel.dismissProviderError()
         XCTAssertNil(session.providerError)
         XCTAssertFalse(session.canTranslate)
+        XCTAssertEqual(
+            viewModel.workspaceState,
+            .providerUnavailable(reason: "could not reach the endpoint")
+        )
     }
 
     func testSwitchReschedulesOnlyWithNonBlankInput() async {

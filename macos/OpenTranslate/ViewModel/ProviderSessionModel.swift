@@ -15,6 +15,7 @@ final class ProviderSessionModel {
     private(set) var appError: String?
     private(set) var appErrorDetail: String?
     private(set) var providerLoading = false
+    private(set) var providerUnavailableReason: String?
 
     private(set) var sourceSelection: SourceLanguageSelection = .auto
     var targetLanguage: String?
@@ -137,6 +138,7 @@ final class ProviderSessionModel {
             activeProviderId = providerId
             languages = response.languages
             capabilities = response.capabilities
+            providerUnavailableReason = Self.unavailableReason(after: response)
             sourceSelection = LanguagePairRules.reconcileSource(
                 previous: previousSource,
                 fromCore: response.selection.source,
@@ -164,6 +166,7 @@ final class ProviderSessionModel {
             capabilities = nil
             languages = []
             let failure = formatted(error)
+            providerUnavailableReason = failure.short
             showNotice(failure.short, detail: failure.detail, fromProvider: true)
             providerLoading = false
         }
@@ -194,20 +197,12 @@ final class ProviderSessionModel {
         sourceSelection = selection
     }
 
-    func dismissProviderError() {
-        clearProviderNotice()
-    }
-
-    func dismissAppError() {
-        clearAppNotice()
-    }
-
-    private func clearProviderNotice() {
+    func clearProviderNotice() {
         providerError = nil
         providerErrorDetail = nil
     }
 
-    private func clearAppNotice() {
+    func clearAppNotice() {
         appError = nil
         appErrorDetail = nil
     }
@@ -249,6 +244,7 @@ final class ProviderSessionModel {
         providerSwitchGeneration += 1
         inFlightSwitchProviderId = nil
         providerLoading = false
+        providerUnavailableReason = nil
         clearProviderNotice()
     }
 

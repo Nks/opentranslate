@@ -146,7 +146,7 @@ final class SelectionFlowTests: XCTestCase {
         XCTAssertEqual(session.selectedSourceCode, "en")
     }
 
-    func testEditorStaysClosedUntilTextTranslationCapabilityArrives() async {
+    func testEditorReplacedByUnavailableStateWhenTextTranslationUnsupported() async {
         let core = FakeCore()
         core.descriptorsValue = [makeDescriptor(id: "libretranslate")]
         core.snapshotValue = makeSnapshot(enabled: ["libretranslate": true])
@@ -157,11 +157,15 @@ final class SelectionFlowTests: XCTestCase {
             ),
         ]
         let (viewModel, session) = makeMainFlow(core: core)
-        XCTAssertFalse(viewModel.providerCanTranslate)
+        XCTAssertFalse(session.providerCanTranslate)
         await viewModel.bootstrap()
-        XCTAssertFalse(viewModel.providerCanTranslate)
+        XCTAssertFalse(session.providerCanTranslate)
+        XCTAssertFalse(session.canTranslate)
         XCTAssertTrue(session.hasConfiguredProvider)
-        XCTAssertEqual(viewModel.workspaceState, .editor)
+        XCTAssertEqual(
+            viewModel.workspaceState,
+            .providerUnavailable(reason: ProviderSessionModel.textTranslationUnsupportedReason)
+        )
     }
 
     func testEmptyCatalogDisablesSelectorsWithReasonState() async {

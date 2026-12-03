@@ -268,18 +268,6 @@ final class TranslateFlowTests: XCTestCase {
         XCTAssertEqual(viewModel.translatedText, "translation of Hell")
     }
 
-    func testTranslateGuardChecksActiveProviderIdNotCapabilities() async {
-        let (viewModel, session, core) = await makeBootedCore()
-        viewModel.clearInput()
-        core.switchResponses = [:]
-        core.switchErrors["libretranslate"] = makeCoreError(message: "nope")
-        await viewModel.switchProvider("libretranslate")
-        viewModel.onSourceInput("Hello")
-        await viewModel.scheduledTask?.value
-        XCTAssertEqual(core.translateCalls.count, 1)
-        XCTAssertEqual(session.activeProviderId, "libretranslate")
-    }
-
     func testProviderSwitchWithWhitespaceOnlySourceDoesNotScheduleTranslation() async {
         let (viewModel, _, core) = await makeBootedCore()
         viewModel.sourceText = "  \n\t "

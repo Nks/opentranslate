@@ -18,7 +18,6 @@ struct TranslationInputView: View {
                 .scrollContentBackground(.hidden)
                 .padding(.top, 8.5)
                 .padding(.bottom, 5)
-                .disabled(!viewModel.providerCanTranslate)
                 .focused($focused)
                 .accessibilityLabel("Source text")
                 .accessibilityIdentifier("Source text")
@@ -51,7 +50,6 @@ struct TranslationInputView: View {
                 }
             }
         }
-        .opacity(viewModel.providerCanTranslate ? 1 : 0.6)
         .task {
             if !focusedOnce {
                 focusedOnce = true
@@ -61,9 +59,6 @@ struct TranslationInputView: View {
     }
 
     var placeholder: String {
-        guard viewModel.providerCanTranslate else {
-            return "Configure a provider to translate"
-        }
         if viewModel.session.targetLanguage == nil {
             return "Choose a target language to translate"
         }

@@ -68,7 +68,7 @@ final class MainWorkspaceStateTests: XCTestCase {
         XCTAssertEqual(viewModel.workspaceState, .editor)
     }
 
-    func testFailedSwitchChoosesEditorStateNotEmptyCatalog() async {
+    func testFailedSwitchChoosesProviderUnavailableStateWithSwitchErrorText() async {
         let core = makeCore(
             languages: [makeLanguage(code: "en")],
             switchError: makeCoreError(message: "libretranslate: endpoint refused")
@@ -78,6 +78,26 @@ final class MainWorkspaceStateTests: XCTestCase {
         XCTAssertNil(session.capabilities)
         XCTAssertTrue(session.languages.isEmpty)
         XCTAssertFalse(session.hasEmptyCatalog)
+        XCTAssertEqual(
+            viewModel.workspaceState,
+            .providerUnavailable(reason: "Provider rate-limited the request. Wait a moment and retry.")
+        )
+    }
+
+    func testSuccessfulReswitchClearsProviderUnavailableState() async {
+        let core = makeCore(
+            languages: [makeLanguage(code: "en")],
+            switchError: makeCoreError(message: "libretranslate: endpoint refused")
+        )
+        let (viewModel, session) = makeMainFlow(core: core)
+        await viewModel.bootstrap()
+        XCTAssertEqual(
+            viewModel.workspaceState,
+            .providerUnavailable(reason: "Provider rate-limited the request. Wait a moment and retry.")
+        )
+        core.switchErrors = [:]
+        await viewModel.switchProvider("libretranslate")
+        XCTAssertNil(session.providerUnavailableReason)
         XCTAssertEqual(viewModel.workspaceState, .editor)
     }
 }
