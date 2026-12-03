@@ -3,6 +3,7 @@ use serde_json::Value;
 
 use crate::error::{CoreError, ErrorCategory};
 
+use super::transport::category_for_transport_error;
 use super::{MESSAGE_SEPARATOR, app_message_error, detail_message_error};
 
 pub(crate) const MAX_ERROR_BODY_BYTES: usize = 64 * 1024;
@@ -58,7 +59,7 @@ pub(crate) async fn read_json_body(
         Err(err) => {
             let app_text = format!("{provider_id}: response interrupted {MESSAGE_SEPARATOR} ");
             return Err(detail_message_error(
-                ErrorCategory::EndpointUnreachable,
+                category_for_transport_error(&err),
                 &app_text,
                 &err.without_url().to_string(),
             ));

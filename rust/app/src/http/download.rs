@@ -7,6 +7,7 @@ use crate::error::{CoreError, ErrorCategory};
 
 use super::body::{BoundedBody, read_bounded};
 use super::provider::ProviderHttp;
+use super::transport::category_for_transport_error;
 use super::{MESSAGE_SEPARATOR, app_message_error, detail_message_error};
 
 impl ProviderHttp {
@@ -42,7 +43,7 @@ impl ProviderHttp {
                     self.provider_id
                 );
                 Err(detail_message_error(
-                    ErrorCategory::EndpointUnreachable,
+                    category_for_transport_error(&err),
                     &app_text,
                     &err.without_url().to_string(),
                 ))

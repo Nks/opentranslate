@@ -11,7 +11,7 @@ use serde_json::Value;
 use crate::error::{CoreError, ErrorCategory};
 
 use super::body::{read_error_body, read_json_body};
-use super::transport::send_error_category;
+use super::transport::category_for_transport_error;
 use super::{MESSAGE_SEPARATOR, app_message_error, detail_message_error};
 
 pub(crate) type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
@@ -192,7 +192,7 @@ impl ProviderHttp {
 
     fn network_error(&self, err: reqwest::Error) -> CoreError {
         let err = err.without_url();
-        self.network_wrap(send_error_category(&err), &err.to_string())
+        self.network_wrap(category_for_transport_error(&err), &err.to_string())
     }
 
     pub(super) fn network_wrap(&self, category: ErrorCategory, detail: &str) -> CoreError {

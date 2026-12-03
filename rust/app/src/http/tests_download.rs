@@ -172,6 +172,22 @@ async fn download_refuses_redirects_provider_http() {
 }
 
 #[tokio::test]
+async fn truncated_content_length_download_reports_interrupted_provider_http() {
+    let server = fake_server(vec![ScriptedResponse::raw_wire(
+        b"HTTP/1.1 200 OK\r\ncontent-length: 64\r\nconnection: close\r\n\r\n01234567",
+    )])
+    .await;
+    let kernel = kernel_for(&server, None, test_mapper());
+    let error = kernel
+        .download(&server.url_for("/f"), 1024, None)
+        .await
+        .unwrap_err();
+    let app_text = format!("testprovider: download interrupted {MESSAGE_SEPARATOR} ");
+    assert_app_error(&error, ErrorCategory::EndpointUnreachable, &app_text);
+    assert_cause_survives(&error, &app_text);
+}
+
+#[tokio::test]
 async fn download_stream_error_reports_interrupted_provider_http() {
     let server = fake_server(vec![
         ScriptedResponse::status(200)

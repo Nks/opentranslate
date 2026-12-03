@@ -11,7 +11,7 @@ use super::provider::{ProviderErrorMapper, ProviderHttp, ProviderHttpConfig};
 use super::server::fake_server;
 use super::server_script::ScriptedResponse;
 use super::tests::{assert_app_error, assert_cause_survives, get_request, kernel_for, test_mapper};
-use super::transport::send_error_category;
+use super::transport::category_for_transport_error;
 use super::{MESSAGE_SEPARATOR, app_message_error};
 
 #[derive(Default)]
@@ -175,22 +175,22 @@ async fn execute_or_null_maps_errors_for_other_statuses_provider_http() {
 }
 
 #[test]
-fn send_wraps_certificate_failures_as_endpoint_unreachable_as_today() {
+fn send_classifies_certificate_failures_as_tls_error() {
     let certificate = rustls::Error::InvalidCertificate(rustls::CertificateError::UnknownIssuer);
     assert_eq!(
-        send_error_category(&certificate),
-        ErrorCategory::EndpointUnreachable
+        category_for_transport_error(&certificate),
+        ErrorCategory::TlsError
     );
 }
 
 #[test]
-fn send_wraps_other_transport_failures_as_endpoint_unreachable() {
+fn send_classifies_other_transport_failures_as_endpoint_unreachable() {
     assert_eq!(
-        send_error_category(&IoError::new(ErrorKind::ConnectionRefused, "refused")),
+        category_for_transport_error(&IoError::new(ErrorKind::ConnectionRefused, "refused")),
         ErrorCategory::EndpointUnreachable
     );
     assert_eq!(
-        send_error_category(&IoError::other("anything else")),
+        category_for_transport_error(&IoError::other("anything else")),
         ErrorCategory::EndpointUnreachable
     );
 }
@@ -223,6 +223,24 @@ async fn invalid_header_value_fails_as_network_error_without_sending_provider_ht
         &format!("testprovider: network error {MESSAGE_SEPARATOR} "),
     );
     assert_eq!(server.request_count(), 0);
+}
+
+#[tokio::test]
+async fn refused_connection_is_endpoint_unreachable() {
+    let error_mapper: Arc<dyn ProviderErrorMapper> = test_mapper();
+    let kernel = ProviderHttp::new(ProviderHttpConfig {
+        provider_id: "testprovider".to_owned(),
+        base_url: "http://127.0.0.1:1".to_owned(),
+        timeout: Duration::from_secs(5),
+        accept_invalid_certificates: false,
+        auth: None,
+        error_mapper,
+    })
+    .unwrap();
+    let error = kernel.execute(get_request("/a")).await.unwrap_err();
+    let app_text = format!("testprovider: network error {MESSAGE_SEPARATOR} ");
+    assert_app_error(&error, ErrorCategory::EndpointUnreachable, &app_text);
+    assert_cause_survives(&error, &app_text);
 }
 
 #[tokio::test]
