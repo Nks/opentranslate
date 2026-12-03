@@ -135,6 +135,9 @@
     "NC11",
     "N5",
     "NC13",
+    "NMA",
+    "NMB",
+    "NMD",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -1111,7 +1114,8 @@
       "criteria": [
         0,
         1
-      ]
+      ],
+      "mr": "https://github.com/Nks/opentranslate/commit/e2cab5110bc2507805d44f1e04e85291f68b9e86"
     },
     {
       "id": "NMB",
@@ -1122,7 +1126,8 @@
       "criteria": [
         0,
         1
-      ]
+      ],
+      "mr": "https://github.com/Nks/opentranslate/commit/e2cab5110bc2507805d44f1e04e85291f68b9e86"
     },
     {
       "id": "NMC",
@@ -1144,7 +1149,8 @@
       "criteria": [
         0,
         1
-      ]
+      ],
+      "mr": "https://github.com/Nks/opentranslate/commit/e2cab5110bc2507805d44f1e04e85291f68b9e86"
     },
     {
       "id": "NC4b",
