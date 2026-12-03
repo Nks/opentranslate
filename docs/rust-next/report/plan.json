@@ -1120,6 +1120,17 @@
       ]
     },
     {
+      "id": "S13",
+      "ticket": "RN-29",
+      "title": "Electron runner runs the quick-translate and window groups; scenarios corrected to the baseline",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
       "id": "O3a",
       "ticket": "RN-06",
       "title": "Oracle follow-ups (pinned inputs, lock)",
