@@ -153,6 +153,7 @@
     "NR4b",
     "NR4a",
     "NR4c",
+    "NMAC10",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -1298,7 +1299,8 @@
       "ticket": "RN-28",
       "title": "macOS: UI test failures of the first CI run",
       "status": "progress",
-      "branch": "rn/nmac10"
+      "branch": "rn/nmac10",
+      "mr": "https://github.com/Nks/opentranslate/commit/cc0212c1ec20d9b0ec91b6941cbcd4ec5f705f18"
     },
     {
       "id": "NME2",
