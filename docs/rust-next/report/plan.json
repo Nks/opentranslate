@@ -896,6 +896,17 @@
       "mr": "https://github.com/Nks/opentranslate/commit/4126c43f4c0d6b126b31592751ded09c547e96f2"
     },
     {
+      "id": "L15",
+      "ticket": "RN-28",
+      "title": "Linux: Ctrl+W on the main window, dialog for a shortcut that cannot be registered",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
       "id": "K1",
       "ticket": "RN-32",
       "title": "Linux: deb package on Ubuntu 22.04",
@@ -1053,6 +1064,17 @@
       "id": "S9",
       "ticket": "RN-29",
       "title": "Layer 3: Linux runner slice 5 (quick-translate and window groups)",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "S11",
+      "ticket": "RN-29",
+      "title": "Electron ground truth for the env-dependent scenarios (evidence)",
       "status": "progress",
       "branch": "feature/rust-next",
       "criteria": [
