@@ -1,127 +1,64 @@
 mod support;
 
-use serde_json::{Value, json};
-use support::{Harness, base_add, harness, ids_of, request};
+use opentranslate_core::types::history::HistoryListRequest;
+use support::{HOUR_MS, add_text, harness, ids_of, list_ids};
 
-const TYPE_ERROR: &str = "SQLite3 can only bind numbers, strings, bigints, buffers, and null";
 const FIRST: &str = "00000001-0000-4000-8000-000000000000";
 const SECOND: &str = "00000002-0000-4000-8000-000000000000";
+const THIRD: &str = "00000003-0000-4000-8000-000000000000";
 
-fn seeded() -> Harness {
+fn seeded_three() -> support::Harness {
     let h = harness(true, "forever");
-    for (source, translated) in [("Alpha", "AlphaT"), ("Beta", "BetaT")] {
-        let mut input = base_add();
-        input["sourceText"] = json!(source);
-        input["translatedText"] = json!(translated);
-        h.service.history_add(&request(input)).expect("seed row");
+    for step in 0..3 {
+        add_text(&format!("row {step}"), step * HOUR_MS, &h);
     }
     h
 }
 
-fn expect_ids(req: &Value, expected: &[&str]) {
-    let h = seeded();
+fn list_with(h: &support::Harness, limit: Option<u32>, offset: Option<u32>) -> Vec<String> {
     let rows = h
         .service
-        .history_list(&request(req.clone()))
+        .history_list(&HistoryListRequest { limit, offset })
         .expect("list answers");
-    assert_eq!(ids_of(&rows), expected, "case {req}");
-}
-
-fn expect_mismatch(req: &Value) {
-    let h = seeded();
-    let error = h
-        .service
-        .history_list(&request(req.clone()))
-        .expect_err("text page bound fails at step");
-    assert_eq!(error.category_id(), "unknown");
-    assert_eq!(error.error_name(), "SqliteError");
-    assert_eq!(error.parts().message, "datatype mismatch");
-    assert_eq!(error.parts().app_text, "");
-    assert_eq!(error.parts().detail.as_deref(), Some("datatype mismatch"));
-    assert_eq!(error.rendered(), "[unknown] SqliteError: datatype mismatch");
-}
-
-fn expect_bind_type_error(req: &Value) {
-    let h = seeded();
-    let error = h
-        .service
-        .history_list(&request(req.clone()))
-        .expect_err("the binder rejects the value");
-    assert_eq!(error.category_id(), "unknown");
-    assert_eq!(error.error_name(), "TypeError");
-    assert_eq!(error.parts().message, TYPE_ERROR);
-    assert_eq!(
-        error.rendered(),
-        format!("[unknown] TypeError: {TYPE_ERROR}")
-    );
+    ids_of(&rows)
 }
 
 #[test]
-fn list_limit_absent_defaults_to_the_whole_page() {
-    expect_ids(&json!({}), &[FIRST, SECOND]);
+fn an_absent_limit_defaults_to_fifty_rows() {
+    let h = harness(true, "forever");
+    for step in 0..51 {
+        add_text(&format!("row {step}"), step * 1000, &h);
+    }
+    assert_eq!(list_ids(&h).len(), 50);
+    assert_eq!(list_with(&h, Some(100), None).len(), 51);
 }
 
 #[test]
-fn list_limit_null_falls_back_to_the_default() {
-    expect_ids(&json!({"limit": null}), &[FIRST, SECOND]);
+fn limit_pages_the_newest_rows() {
+    let h = seeded_three();
+    assert_eq!(list_with(&h, Some(2), None), vec![THIRD, SECOND]);
+    assert_eq!(list_with(&h, Some(1), None), vec![THIRD]);
+    assert_eq!(list_with(&h, Some(10), None), vec![THIRD, SECOND, FIRST]);
 }
 
 #[test]
-fn list_limit_string_binds_text_and_mismatches() {
-    expect_mismatch(&json!({"limit": "s"}));
+fn offset_starts_from_the_requested_position() {
+    let h = seeded_three();
+    assert_eq!(list_with(&h, None, Some(1)), vec![SECOND, FIRST]);
+    assert_eq!(list_with(&h, Some(2), Some(2)), vec![FIRST]);
+    assert_eq!(list_with(&h, None, Some(3)), Vec::<String>::new());
+    assert_eq!(list_with(&h, Some(2), Some(1)), vec![SECOND, FIRST]);
 }
 
 #[test]
-fn list_limit_number_pages_the_query() {
-    expect_ids(&json!({"limit": 42}), &[FIRST, SECOND]);
+fn a_zero_limit_returns_no_rows() {
+    let h = seeded_three();
+    assert_eq!(list_with(&h, Some(0), None), Vec::<String>::new());
+    assert_eq!(list_with(&h, Some(0), Some(2)), Vec::<String>::new());
 }
 
 #[test]
-fn list_limit_boolean_throws_bind_type_error() {
-    expect_bind_type_error(&json!({"limit": true}));
-}
-
-#[test]
-fn list_limit_array_throws_bind_type_error() {
-    expect_bind_type_error(&json!({"limit": [1]}));
-}
-
-#[test]
-fn list_limit_object_throws_bind_type_error() {
-    expect_bind_type_error(&json!({"limit": {"a": 1}}));
-}
-
-#[test]
-fn list_offset_absent_starts_at_the_newest_row() {
-    expect_ids(&json!({}), &[FIRST, SECOND]);
-}
-
-#[test]
-fn list_offset_null_falls_back_to_the_default() {
-    expect_ids(&json!({"offset": null}), &[FIRST, SECOND]);
-}
-
-#[test]
-fn list_offset_string_binds_text_and_mismatches() {
-    expect_mismatch(&json!({"offset": "s"}));
-}
-
-#[test]
-fn list_offset_number_skips_every_seeded_row() {
-    expect_ids(&json!({"offset": 42}), &[]);
-}
-
-#[test]
-fn list_offset_boolean_throws_bind_type_error() {
-    expect_bind_type_error(&json!({"offset": true}));
-}
-
-#[test]
-fn list_offset_array_throws_bind_type_error() {
-    expect_bind_type_error(&json!({"offset": [1]}));
-}
-
-#[test]
-fn list_offset_object_throws_bind_type_error() {
-    expect_bind_type_error(&json!({"offset": {"a": 1}}));
+fn a_zero_offset_starts_at_the_newest_row() {
+    let h = seeded_three();
+    assert_eq!(list_with(&h, Some(3), Some(0)), vec![THIRD, SECOND, FIRST]);
 }

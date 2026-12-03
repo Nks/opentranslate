@@ -17,8 +17,8 @@ use opentranslate_core::history::iso_utc;
 use opentranslate_core::secrets::SecretsVault;
 use opentranslate_core::settings::SettingsPlatform;
 use opentranslate_core::types::history::{
-    HistoryAddRequest, HistoryDeleteRequest, HistoryEntry, HistorySearchRequest,
-    HistoryToggleRequest,
+    HistoryAddRequest, HistoryDeleteRequest, HistoryEntry, HistoryListRequest,
+    HistorySearchRequest, HistoryToggleRequest,
 };
 use opentranslate_core::types::secrets::{
     SecretsSetRequest, SecretsSetResponse, SecretsTestRequest, SecretsTestResponse,
@@ -192,14 +192,14 @@ pub fn snapshot_json(snapshot: &SettingsSnapshot) -> Value {
     serde_json::to_value(snapshot).unwrap()
 }
 
-pub fn base_add() -> Value {
-    json!({
-        "sourceText": "Hello",
-        "translatedText": "Hola",
-        "sourceLanguageCode": "en",
-        "targetLanguageCode": "es",
-        "provider": "libretranslate",
-    })
+pub fn base_add() -> HistoryAddRequest {
+    HistoryAddRequest {
+        source_text: "Hello".to_owned(),
+        translated_text: "Hola".to_owned(),
+        source_language_code: "en".to_owned(),
+        target_language_code: "es".to_owned(),
+        provider: "libretranslate".to_owned(),
+    }
 }
 
 pub fn pick(
@@ -211,36 +211,33 @@ pub fn pick(
         .expect("in-band")
 }
 
-pub fn add(core: &Core, payload: Value) -> Option<HistoryEntry> {
-    let input: HistoryAddRequest = request(payload);
-    core.history_add(&input).unwrap()
+pub fn add(core: &Core, input: &HistoryAddRequest) -> Option<HistoryEntry> {
+    core.history_add(input).unwrap()
 }
 
 pub fn add_default(core: &Core) -> Option<HistoryEntry> {
-    add(core, base_add())
+    add(core, &base_add())
 }
 
 pub fn listed_ids(core: &Core) -> Vec<String> {
-    let rows = core.history_list(&request(json!({}))).unwrap();
+    let rows = core.history_list(&HistoryListRequest::default()).unwrap();
     rows.into_iter().map(|entry| entry.id).collect()
 }
 
 pub fn search_count(core: &Core, query: &str) -> usize {
-    let input: HistorySearchRequest = request(json!({ "query": query }));
+    let input = HistorySearchRequest {
+        query: query.to_owned(),
+        limit: None,
+    };
     core.history_search(&input).unwrap().len()
 }
 
-pub fn toggle(core: &Core, enabled: Value) -> Result<(), CoreError> {
-    let mut payload = Map::new();
-    payload.insert("enabled".to_owned(), enabled);
-    let input: HistoryToggleRequest = request(Value::Object(payload));
-    core.history_toggle(&input)
+pub fn toggle(core: &Core, enabled: bool) -> Result<(), CoreError> {
+    core.history_toggle(&HistoryToggleRequest { enabled })
 }
 
-pub fn remove(core: &Core, id: Value) {
-    let mut payload = Map::new();
-    payload.insert("id".to_owned(), id);
-    let input: HistoryDeleteRequest = request(Value::Object(payload));
+pub fn remove(core: &Core, id: &str) {
+    let input = HistoryDeleteRequest { id: id.to_owned() };
     core.history_delete(&input).unwrap();
 }
 

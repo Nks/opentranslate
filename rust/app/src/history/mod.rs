@@ -1,6 +1,5 @@
 #![allow(clippy::module_name_repetitions)]
 
-mod bind;
 mod channels;
 mod deps;
 mod store;

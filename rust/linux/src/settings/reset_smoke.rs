@@ -168,11 +168,11 @@ mod reset_display_smoke {
 
     fn seed_history_and_key(log: &Rc<SmokeLog>, core: &Arc<Core>) -> Result<(), ()> {
         let add = HistoryAddRequest {
-            source_text: Some(json!("cat food")),
-            translated_text: Some(json!("Hola")),
-            source_language_code: Some(json!("en")),
-            target_language_code: Some(json!("ru")),
-            provider: Some(json!("libretranslate")),
+            source_text: "cat food".to_owned(),
+            translated_text: "Hola".to_owned(),
+            source_language_code: "en".to_owned(),
+            target_language_code: "ru".to_owned(),
+            provider: "libretranslate".to_owned(),
         };
         if core.history_add(&add).is_err() {
             log.check(false, "smoke could not seed a history row");

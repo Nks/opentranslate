@@ -3,7 +3,6 @@ use std::rc::{Rc, Weak};
 
 use opentranslate_core::types::history::HistoryEntry;
 use opentranslate_core::{CoreError, ErrorParts};
-use serde_json::{Value, json};
 
 use super::flow::{HistoryHost, HistorySession, SEARCH_DEBOUNCE};
 use super::port::{HistoryPort, ListDone, MutationDone};
@@ -13,20 +12,20 @@ use super::state::{HistoryState, ReopenHandler};
 pub fn entry(id: &str, source: &str, translated: &str) -> HistoryEntry {
     HistoryEntry {
         id: id.to_owned(),
-        source_text: json!(source),
-        translated_text: json!(translated),
-        source_language_code: json!("en"),
-        target_language_code: json!("de"),
-        provider: json!("libretranslate"),
+        source_text: source.to_owned(),
+        translated_text: translated.to_owned(),
+        source_language_code: "en".to_owned(),
+        target_language_code: "de".to_owned(),
+        provider: "libretranslate".to_owned(),
         created_at: "2023-11-14T22:13:20.000Z".to_owned(),
     }
 }
 
 #[must_use]
-pub fn entry_with_codes(source_code: Value, target_code: Value) -> HistoryEntry {
+pub fn entry_with_codes(source_code: &str, target_code: &str) -> HistoryEntry {
     let mut made = entry("row", "Hello", "Hallo");
-    made.source_language_code = source_code;
-    made.target_language_code = target_code;
+    made.source_language_code = source_code.to_owned();
+    made.target_language_code = target_code.to_owned();
     made
 }
 

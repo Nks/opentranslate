@@ -1,123 +1,127 @@
 mod support;
 
 use std::fs;
-use std::path::Path;
 use std::sync::Arc;
 
 use opentranslate_core::HistoryService;
-use serde_json::json;
+use opentranslate_core::types::history::{
+    HistoryDeleteRequest, HistoryEntry, HistoryListRequest, HistorySearchRequest,
+};
 use support::{
-    FakeSettings, FixedClock, START_ISO, START_MS, SeqIds, TempDir, add_text, base_add, days_ago,
-    harness, ids_of, list_ids, open_raw, request,
+    FakeSettings, FixedClock, START_ISO, START_MS, SeqIds, add_text, base_add, harness, name_of,
+    open_raw,
 };
 
-fn cell_of(dir: &Path, column: &str) -> (String, String) {
-    let conn = open_raw(&dir.join("history.db"));
-    conn.query_row(
-        &format!("SELECT typeof({column}), {column} FROM history ORDER BY created_at DESC LIMIT 1"),
-        [],
-        |row| Ok((row.get(0)?, row.get(1)?)),
+fn service_over(dir: &std::path::Path) -> HistoryService {
+    HistoryService::new(
+        dir,
+        Arc::new(FakeSettings::new(true, "forever")),
+        Arc::new(FixedClock::new(START_MS)),
+        Arc::new(SeqIds::default()),
     )
-    .unwrap()
+}
+
+fn rows_of(service: &HistoryService) -> Vec<HistoryEntry> {
+    service
+        .history_list(&HistoryListRequest::default())
+        .expect("list answers")
 }
 
 #[test]
-fn add_number_field_echoes_the_number_and_stores_the_text_form() {
-    let h = harness(true, "forever");
-    let mut input = base_add();
-    input["sourceText"] = json!(42);
-    let entry = h.service.history_add(&request(input)).unwrap().unwrap();
-    assert_eq!(entry.source_text, json!(42));
-    let rows = h.service.history_list(&request(json!({}))).unwrap();
-    assert_eq!(rows[0].source_text, json!("42.0"));
-    assert_eq!(
-        cell_of(h.dir.path(), "source_text"),
-        ("text".to_owned(), "42.0".to_owned())
-    );
-}
-
-#[test]
-fn retention_thirty_days_prunes_by_lexicographic_cutoff() {
-    let h = harness(true, "last-30-days");
-    add_text("ancient", days_ago(31), &h);
-    add_text("boundary", days_ago(30), &h);
-    add_text("fresh", 0, &h);
-    assert_eq!(
-        list_ids(&h),
-        vec![
-            "00000003-0000-4000-8000-000000000000",
-            "00000002-0000-4000-8000-000000000000",
-        ]
-    );
-}
-
-#[test]
-fn retention_one_hundred_keeps_the_newest_hundred() {
-    let h = harness(true, "last-100-entries");
-    for step in 0..101 {
-        add_text(&format!("row {step}"), step * 1000, &h);
-    }
-    let rows = h
-        .service
-        .history_list(&request(json!({"limit": -1})))
-        .unwrap();
-    assert_eq!(rows.len(), 100);
-    assert!(!ids_of(&rows).contains(&"00000001-0000-4000-8000-000000000000".to_owned()));
-    assert_eq!(rows[0].id, "00000101-0000-4000-8000-000000000000");
-}
-
-#[test]
-fn retention_forever_keeps_ancient_rows() {
-    let h = harness(true, "forever");
-    add_text("ancient", days_ago(400), &h);
-    add_text("fresh", 0, &h);
-    assert_eq!(list_ids(&h).len(), 2);
-}
-
-#[test]
-fn better_sqlite3_fixture_opens_reads_and_appends() {
-    let dir = TempDir::new();
+fn an_old_better_sqlite3_database_opens_reads_and_appends() {
+    let dir = tempfile::tempdir().expect("tempdir for the fixture database");
     fs::write(
         dir.path().join("history.db"),
         include_bytes!("fixtures/history-better-sqlite3.db"),
     )
-    .unwrap();
-    let settings = Arc::new(FakeSettings::new(true, "forever"));
-    let clock = Arc::new(FixedClock::new(START_MS));
-    let service = HistoryService::new(
-        dir.path(),
-        settings.clone(),
-        clock.clone(),
-        Arc::new(SeqIds::default()),
-    );
-    let rows = service.history_list(&request(json!({}))).unwrap();
+    .expect("fixture written");
+    let service = service_over(dir.path());
     assert_eq!(
-        serde_json::to_value(&rows).unwrap(),
-        json!([
-            {
-                "id": "22222222-2222-4222-8222-222222222222",
-                "sourceText": "42.0",
-                "translatedText": "50% off",
-                "sourceLanguageCode": "fr",
-                "targetLanguageCode": "de",
-                "provider": "libretranslate",
-                "createdAt": "2023-11-14T11:00:00.000Z"
+        rows_of(&service),
+        vec![
+            HistoryEntry {
+                id: "22222222-2222-4222-8222-222222222222".to_owned(),
+                source_text: "42.0".to_owned(),
+                translated_text: "50% off".to_owned(),
+                source_language_code: "fr".to_owned(),
+                target_language_code: "de".to_owned(),
+                provider: "libretranslate".to_owned(),
+                created_at: "2023-11-14T11:00:00.000Z".to_owned(),
             },
-            {
-                "id": "11111111-1111-4111-8111-111111111111",
-                "sourceText": "Hello world",
-                "translatedText": "Hola mundo",
-                "sourceLanguageCode": "en",
-                "targetLanguageCode": "es",
-                "provider": "google",
-                "createdAt": "2023-11-14T10:00:00.000Z"
-            }
-        ])
+            HistoryEntry {
+                id: "11111111-1111-4111-8111-111111111111".to_owned(),
+                source_text: "Hello world".to_owned(),
+                translated_text: "Hola mundo".to_owned(),
+                source_language_code: "en".to_owned(),
+                target_language_code: "es".to_owned(),
+                provider: "google".to_owned(),
+                created_at: "2023-11-14T10:00:00.000Z".to_owned(),
+            },
+        ]
     );
-    service.history_add(&request(base_add())).unwrap();
-    let after = service.history_list(&request(json!({}))).unwrap();
+    service
+        .history_add(&base_add())
+        .expect("append to old file");
+    let after = rows_of(&service);
     assert_eq!(after.len(), 3);
     assert_eq!(after[0].created_at, START_ISO);
+}
+
+#[test]
+fn odd_stored_types_in_text_columns_read_back_as_plain_text() {
+    let dir = tempfile::tempdir().expect("tempdir for the odd-row database");
+    let conn = open_raw(&dir.path().join("history.db"));
+    conn.execute_batch(
+        "CREATE TABLE history (
+           id              TEXT PRIMARY KEY,
+           source_text     TEXT NOT NULL,
+           translated_text TEXT NOT NULL,
+           source_lang     TEXT NOT NULL,
+           target_lang     TEXT NOT NULL,
+           provider        TEXT NOT NULL,
+           created_at      TEXT NOT NULL
+         );",
+    )
+    .expect("old schema created");
+    conn.execute(
+        "INSERT INTO history VALUES ('odd-1', x'626c6f626279', 7, 'en', 8.5, 'libretranslate', '2023-11-14T10:00:00.000Z')",
+        [],
+    )
+    .expect("odd row written");
+    conn.execute(
+        "INSERT INTO history VALUES ('odd-2', 'plain', 'translated', 'en', 'es', 'google', '2023-11-14T11:00:00.000Z')",
+        [],
+    )
+    .expect("plain row written");
+    drop(conn);
+    let service = service_over(dir.path());
+    assert_eq!(
+        rows_of(&service),
+        vec![
+            HistoryEntry {
+                id: "odd-2".to_owned(),
+                source_text: "plain".to_owned(),
+                translated_text: "translated".to_owned(),
+                source_language_code: "en".to_owned(),
+                target_language_code: "es".to_owned(),
+                provider: "google".to_owned(),
+                created_at: "2023-11-14T11:00:00.000Z".to_owned(),
+            },
+            HistoryEntry {
+                id: "odd-1".to_owned(),
+                source_text: "blobby".to_owned(),
+                translated_text: "7".to_owned(),
+                source_language_code: "en".to_owned(),
+                target_language_code: "8.5".to_owned(),
+                provider: "libretranslate".to_owned(),
+                created_at: "2023-11-14T10:00:00.000Z".to_owned(),
+            },
+        ]
+    );
+    service
+        .history_add(&base_add())
+        .expect("append beside odd rows");
+    assert_eq!(rows_of(&service).len(), 3);
 }
 
 #[test]
@@ -126,14 +130,158 @@ fn wal_mode_is_set_and_sidecar_exists_while_open() {
     add_text("one", 0, &h);
     let mode: String = open_raw(&h.dir.path().join("history.db"))
         .query_row("PRAGMA journal_mode", [], |row| row.get(0))
-        .unwrap();
+        .expect("pragma answers");
     assert_eq!(mode, "wal");
     let names: Vec<String> = fs::read_dir(h.dir.path())
-        .unwrap()
-        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .expect("dir readable")
+        .map(|entry| {
+            entry
+                .expect("dir entry")
+                .file_name()
+                .to_string_lossy()
+                .into_owned()
+        })
         .collect();
     assert!(
         names.contains(&"history.db-wal".to_owned()),
         "names {names:?}"
     );
+}
+
+#[test]
+fn a_lost_table_fails_reading_with_the_read_text_and_no_leaks() {
+    let h = harness(true, "forever");
+    add_text("Hello stored", 0, &h);
+    open_raw(&h.dir.path().join("history.db"))
+        .execute("DROP TABLE history", [])
+        .expect("table dropped from outside");
+    let list_error = h
+        .service
+        .history_list(&HistoryListRequest::default())
+        .expect_err("reading a lost table fails");
+    assert_eq!(name_of(&list_error), ("unknown", "Error"));
+    assert_eq!(list_error.parts().app_text, "History could not be read: ");
+    assert!(
+        list_error
+            .parts()
+            .message
+            .starts_with("History could not be read: ")
+    );
+    assert!(list_error.parts().message.contains("no such table"));
+    let search_error = h
+        .service
+        .history_search(&HistorySearchRequest {
+            query: "hidden needle".to_owned(),
+            limit: None,
+        })
+        .expect_err("searching a lost table fails");
+    let haystack = format!(
+        "{}{}{}",
+        search_error.parts().message,
+        search_error.parts().app_text,
+        search_error.parts().detail.as_deref().unwrap_or_default()
+    );
+    assert!(!haystack.contains("needle"));
+    assert!(!haystack.contains("stored"));
+}
+
+#[test]
+fn undecodable_and_null_stored_values_read_as_text_and_stay_deletable() {
+    let dir = tempfile::tempdir().expect("tempdir for the damaged-cell database");
+    let conn = open_raw(&dir.path().join("history.db"));
+    conn.execute_batch(
+        "CREATE TABLE history (
+           id              TEXT PRIMARY KEY,
+           source_text     TEXT,
+           translated_text TEXT,
+           source_lang     TEXT,
+           target_lang     TEXT,
+           provider        TEXT,
+           created_at      TEXT
+         );",
+    )
+    .expect("old schema created");
+    conn.execute(
+        "INSERT INTO history VALUES ('broken-1', x'66ff6f6f', NULL, 'en', 'es', 'google', '2023-11-14T10:00:00.000Z')",
+        [],
+    )
+    .expect("undecodable row written");
+    conn.execute(
+        "INSERT INTO history VALUES ('plain-1', 'plain', 'translated', 'en', 'es', 'libretranslate', '2023-11-14T11:00:00.000Z')",
+        [],
+    )
+    .expect("plain row written");
+    drop(conn);
+    let service = service_over(dir.path());
+    assert_eq!(
+        rows_of(&service),
+        vec![
+            HistoryEntry {
+                id: "plain-1".to_owned(),
+                source_text: "plain".to_owned(),
+                translated_text: "translated".to_owned(),
+                source_language_code: "en".to_owned(),
+                target_language_code: "es".to_owned(),
+                provider: "libretranslate".to_owned(),
+                created_at: "2023-11-14T11:00:00.000Z".to_owned(),
+            },
+            HistoryEntry {
+                id: "broken-1".to_owned(),
+                source_text: "f\u{FFFD}oo".to_owned(),
+                translated_text: String::new(),
+                source_language_code: "en".to_owned(),
+                target_language_code: "es".to_owned(),
+                provider: "google".to_owned(),
+                created_at: "2023-11-14T10:00:00.000Z".to_owned(),
+            },
+        ]
+    );
+    service
+        .history_delete(&HistoryDeleteRequest {
+            id: "broken-1".to_owned(),
+        })
+        .expect("the undecodable row can be deleted");
+    assert_eq!(
+        rows_of(&service),
+        vec![HistoryEntry {
+            id: "plain-1".to_owned(),
+            source_text: "plain".to_owned(),
+            translated_text: "translated".to_owned(),
+            source_language_code: "en".to_owned(),
+            target_language_code: "es".to_owned(),
+            provider: "libretranslate".to_owned(),
+            created_at: "2023-11-14T11:00:00.000Z".to_owned(),
+        }]
+    );
+}
+
+#[test]
+fn a_read_only_database_file_still_reads_and_refuses_saving() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().expect("tempdir for the read-only database");
+    let db = dir.path().join("history.db");
+    {
+        let service = service_over(dir.path());
+        service
+            .history_add(&base_add())
+            .expect("seed before read-only");
+    }
+    std::fs::set_permissions(&db, std::fs::Permissions::from_mode(0o444)).expect("chmod read-only");
+    let service = service_over(dir.path());
+    assert_eq!(
+        rows_of(&service).len(),
+        1,
+        "opening a read-only file works and list reads it"
+    );
+    let error = service
+        .history_add(&base_add())
+        .expect_err("add answers with the saved text");
+    assert_eq!(name_of(&error), ("unknown", "Error"));
+    assert_eq!(error.parts().app_text, "History could not be saved: ");
+    let cause = error.parts().detail.as_deref().expect("cause kept");
+    assert_eq!(
+        error.parts().message,
+        format!("History could not be saved: {cause}")
+    );
+    assert!(!error.parts().message.contains("Hello"));
 }

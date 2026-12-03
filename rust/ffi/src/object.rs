@@ -154,9 +154,10 @@ impl CoreObject {
         request: FfiHistoryListRequest,
     ) -> Result<Vec<FfiHistoryEntry>, CoreError> {
         let core = Arc::clone(&self.core);
+        let request = request.into_core_request()?;
         run_blocking(move || {
             Ok(core
-                .history_list(&request.into())?
+                .history_list(&request)?
                 .into_iter()
                 .map(Into::into)
                 .collect())
@@ -169,9 +170,10 @@ impl CoreObject {
         request: FfiHistorySearchRequest,
     ) -> Result<Vec<FfiHistoryEntry>, CoreError> {
         let core = Arc::clone(&self.core);
+        let request = request.into_core_request()?;
         run_blocking(move || {
             Ok(core
-                .history_search(&request.into())?
+                .history_search(&request)?
                 .into_iter()
                 .map(Into::into)
                 .collect())

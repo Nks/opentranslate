@@ -5,7 +5,6 @@ use opentranslate_core::types::history::{
     HistoryDeleteRequest, HistoryEntry, HistoryListRequest, HistorySearchRequest,
 };
 use opentranslate_core::{Core, CoreError};
-use serde_json::json;
 
 use crate::bridge::AsyncBridge;
 
@@ -41,19 +40,14 @@ impl HistoryPort for CoreHistoryPort {
 
     fn search(&self, query: String, done: ListDone) {
         let core = Arc::clone(&self.core);
-        let request = HistorySearchRequest {
-            query: Some(json!(query)),
-            limit: None,
-        };
+        let request = HistorySearchRequest { query, limit: None };
         self.bridge
             .submit(async move { core.history_search(&request) }, done);
     }
 
     fn delete(&self, id: String, done: MutationDone) {
         let core = Arc::clone(&self.core);
-        let request = HistoryDeleteRequest {
-            id: Some(json!(id)),
-        };
+        let request = HistoryDeleteRequest { id };
         self.bridge
             .submit(async move { core.history_delete(&request) }, done);
     }

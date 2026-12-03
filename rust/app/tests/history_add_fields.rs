@@ -1,261 +1,91 @@
 mod support;
 
-use serde_json::{Value, json};
-use support::{base_add, harness, list_ids, request};
+use std::sync::Arc;
 
-const TYPE_ERROR: &str = "SQLite3 can only bind numbers, strings, bigints, buffers, and null";
+use support::{
+    ConstIds, START_ISO, add_text, base_add, harness, harness_with_ids, list_ids, name_of, open_raw,
+};
 
-fn args_with(field: &str, value: Option<Value>) -> Value {
-    let mut args = base_add();
-    let object = args.as_object_mut().expect("base add is an object");
-    match value {
-        None => {
-            object.remove(field);
-        }
-        Some(inner) => {
-            object.insert(field.to_owned(), inner);
-        }
-    }
-    args
+const SEED_ID: &str = "5f7f0d2a-0000-4000-8000-00000000000a";
+
+fn cell_of(dir: &std::path::Path, column: &str) -> (String, String) {
+    let conn = open_raw(&dir.join("history.db"));
+    conn.query_row(
+        &format!("SELECT typeof({column}), {column} FROM history ORDER BY created_at DESC LIMIT 1"),
+        [],
+        |row| Ok((row.get(0)?, row.get(1)?)),
+    )
+    .expect("one seeded row")
 }
 
-fn expect_constraint(field: &str, column: &str, value: Option<Value>) {
+#[test]
+fn add_binds_every_field_verbatim_as_text() {
     let h = harness(true, "forever");
+    add_text("Hello there", 0, &h);
+    let dir = h.dir.path();
+    assert_eq!(
+        cell_of(dir, "source_text"),
+        ("text".to_owned(), "Hello there".to_owned())
+    );
+    assert_eq!(
+        cell_of(dir, "translated_text"),
+        ("text".to_owned(), "Hello there translated".to_owned())
+    );
+    assert_eq!(
+        cell_of(dir, "source_lang"),
+        ("text".to_owned(), "en".to_owned())
+    );
+    assert_eq!(
+        cell_of(dir, "target_lang"),
+        ("text".to_owned(), "es".to_owned())
+    );
+    assert_eq!(
+        cell_of(dir, "provider"),
+        ("text".to_owned(), "libretranslate".to_owned())
+    );
+    assert_eq!(
+        cell_of(dir, "created_at"),
+        ("text".to_owned(), START_ISO.to_owned())
+    );
+}
+
+#[test]
+fn a_reused_id_fails_saving_with_the_sqlite_cause() {
+    let ids = Arc::new(ConstIds(SEED_ID));
+    let h = harness_with_ids(true, "forever", ids);
+    h.service.history_add(&base_add()).expect("first add");
     let error = h
         .service
-        .history_add(&request(args_with(field, value)))
-        .expect_err("not null rejects the row");
-    let message = format!("NOT NULL constraint failed: {column}");
-    assert_eq!(error.category_id(), "unknown");
-    assert_eq!(error.error_name(), "SqliteError");
-    assert_eq!(error.parts().message, message);
-    assert_eq!(error.parts().app_text, "");
-    assert_eq!(error.parts().detail.as_deref(), Some(message.as_str()));
+        .history_add(&base_add())
+        .expect_err("the primary key rejects the twin");
+    assert_eq!(name_of(&error), ("unknown", "Error"));
     assert_eq!(
-        error.rendered(),
-        format!("[unknown] SqliteError: {message}")
+        error.parts().message,
+        "History could not be saved: UNIQUE constraint failed: history.id"
     );
-    assert_eq!(list_ids(&h), Vec::<String>::new());
+    assert_eq!(error.parts().app_text, "History could not be saved: ");
+    assert_eq!(
+        error.parts().detail.as_deref(),
+        Some("UNIQUE constraint failed: history.id")
+    );
+    assert_eq!(list_ids(&h).len(), 1);
 }
 
-fn expect_bind_type_error(field: &str, value: Value) {
-    let h = harness(true, "forever");
+#[test]
+fn a_failed_save_never_carries_the_stored_text() {
+    let ids = Arc::new(ConstIds(SEED_ID));
+    let h = harness_with_ids(true, "forever", ids);
+    h.service.history_add(&base_add()).expect("first add");
     let error = h
         .service
-        .history_add(&request(args_with(field, Some(value))))
-        .expect_err("the binder rejects the value");
-    assert_eq!(error.category_id(), "unknown");
-    assert_eq!(error.error_name(), "TypeError");
-    assert_eq!(error.parts().message, TYPE_ERROR);
-    assert_eq!(error.parts().app_text, "");
-    assert_eq!(
-        error.rendered(),
-        format!("[unknown] TypeError: {TYPE_ERROR}")
+        .history_add(&base_add())
+        .expect_err("the twin is refused");
+    let haystack = format!(
+        "{}{}{}",
+        error.parts().message,
+        error.parts().app_text,
+        error.parts().detail.as_deref().unwrap_or_default()
     );
-    assert_eq!(list_ids(&h), Vec::<String>::new());
-}
-
-fn expect_stored(field: &str, submitted: Value, echoed: &Value, stored: &Value) {
-    let h = harness(true, "forever");
-    let entry = h
-        .service
-        .history_add(&request(args_with(field, Some(submitted))))
-        .expect("add accepts")
-        .expect("enabled echo returns the entry");
-    let echo: Value = serde_json::to_value(&entry).expect("entry serializes");
-    assert_eq!(echo[field], *echoed);
-    let rows = h
-        .service
-        .history_list(&request(json!({})))
-        .expect("list reads back");
-    assert_eq!(rows.len(), 1);
-    let stored_row: Value = serde_json::to_value(&rows[0]).expect("row serializes");
-    assert_eq!(stored_row[field], *stored);
-}
-
-#[test]
-fn add_source_text_absent_hits_not_null_constraint() {
-    expect_constraint("sourceText", "history.source_text", None);
-}
-
-#[test]
-fn add_source_text_null_hits_not_null_constraint() {
-    expect_constraint("sourceText", "history.source_text", Some(Value::Null));
-}
-
-#[test]
-fn add_source_text_string_is_stored_as_text() {
-    expect_stored("sourceText", json!("s"), &json!("s"), &json!("s"));
-}
-
-#[test]
-fn add_source_text_number_echoes_and_stores_real_text() {
-    expect_stored("sourceText", json!(42), &json!(42), &json!("42.0"));
-}
-
-#[test]
-fn add_source_text_boolean_throws_bind_type_error() {
-    expect_bind_type_error("sourceText", json!(true));
-}
-
-#[test]
-fn add_source_text_array_throws_bind_type_error() {
-    expect_bind_type_error("sourceText", json!([1]));
-}
-
-#[test]
-fn add_source_text_object_throws_bind_type_error() {
-    expect_bind_type_error("sourceText", json!({"a": 1}));
-}
-
-#[test]
-fn add_translated_text_absent_hits_not_null_constraint() {
-    expect_constraint("translatedText", "history.translated_text", None);
-}
-
-#[test]
-fn add_translated_text_null_hits_not_null_constraint() {
-    expect_constraint(
-        "translatedText",
-        "history.translated_text",
-        Some(Value::Null),
-    );
-}
-
-#[test]
-fn add_translated_text_string_is_stored_as_text() {
-    expect_stored("translatedText", json!("s"), &json!("s"), &json!("s"));
-}
-
-#[test]
-fn add_translated_text_number_echoes_and_stores_real_text() {
-    expect_stored("translatedText", json!(42), &json!(42), &json!("42.0"));
-}
-
-#[test]
-fn add_translated_text_boolean_throws_bind_type_error() {
-    expect_bind_type_error("translatedText", json!(true));
-}
-
-#[test]
-fn add_translated_text_array_throws_bind_type_error() {
-    expect_bind_type_error("translatedText", json!([1]));
-}
-
-#[test]
-fn add_translated_text_object_throws_bind_type_error() {
-    expect_bind_type_error("translatedText", json!({"a": 1}));
-}
-
-#[test]
-fn add_source_language_code_absent_hits_not_null_constraint() {
-    expect_constraint("sourceLanguageCode", "history.source_lang", None);
-}
-
-#[test]
-fn add_source_language_code_null_hits_not_null_constraint() {
-    expect_constraint(
-        "sourceLanguageCode",
-        "history.source_lang",
-        Some(Value::Null),
-    );
-}
-
-#[test]
-fn add_source_language_code_string_is_stored_as_text() {
-    expect_stored("sourceLanguageCode", json!("s"), &json!("s"), &json!("s"));
-}
-
-#[test]
-fn add_source_language_code_number_echoes_and_stores_real_text() {
-    expect_stored("sourceLanguageCode", json!(42), &json!(42), &json!("42.0"));
-}
-
-#[test]
-fn add_source_language_code_boolean_throws_bind_type_error() {
-    expect_bind_type_error("sourceLanguageCode", json!(true));
-}
-
-#[test]
-fn add_source_language_code_array_throws_bind_type_error() {
-    expect_bind_type_error("sourceLanguageCode", json!([1]));
-}
-
-#[test]
-fn add_source_language_code_object_throws_bind_type_error() {
-    expect_bind_type_error("sourceLanguageCode", json!({"a": 1}));
-}
-
-#[test]
-fn add_target_language_code_absent_hits_not_null_constraint() {
-    expect_constraint("targetLanguageCode", "history.target_lang", None);
-}
-
-#[test]
-fn add_target_language_code_null_hits_not_null_constraint() {
-    expect_constraint(
-        "targetLanguageCode",
-        "history.target_lang",
-        Some(Value::Null),
-    );
-}
-
-#[test]
-fn add_target_language_code_string_is_stored_as_text() {
-    expect_stored("targetLanguageCode", json!("s"), &json!("s"), &json!("s"));
-}
-
-#[test]
-fn add_target_language_code_number_echoes_and_stores_real_text() {
-    expect_stored("targetLanguageCode", json!(42), &json!(42), &json!("42.0"));
-}
-
-#[test]
-fn add_target_language_code_boolean_throws_bind_type_error() {
-    expect_bind_type_error("targetLanguageCode", json!(true));
-}
-
-#[test]
-fn add_target_language_code_array_throws_bind_type_error() {
-    expect_bind_type_error("targetLanguageCode", json!([1]));
-}
-
-#[test]
-fn add_target_language_code_object_throws_bind_type_error() {
-    expect_bind_type_error("targetLanguageCode", json!({"a": 1}));
-}
-
-#[test]
-fn add_provider_absent_hits_not_null_constraint() {
-    expect_constraint("provider", "history.provider", None);
-}
-
-#[test]
-fn add_provider_null_hits_not_null_constraint() {
-    expect_constraint("provider", "history.provider", Some(Value::Null));
-}
-
-#[test]
-fn add_provider_string_is_stored_as_text() {
-    expect_stored("provider", json!("s"), &json!("s"), &json!("s"));
-}
-
-#[test]
-fn add_provider_number_echoes_and_stores_real_text() {
-    expect_stored("provider", json!(42), &json!(42), &json!("42.0"));
-}
-
-#[test]
-fn add_provider_boolean_throws_bind_type_error() {
-    expect_bind_type_error("provider", json!(true));
-}
-
-#[test]
-fn add_provider_array_throws_bind_type_error() {
-    expect_bind_type_error("provider", json!([1]));
-}
-
-#[test]
-fn add_provider_object_throws_bind_type_error() {
-    expect_bind_type_error("provider", json!({"a": 1}));
+    assert!(!haystack.contains("Hello"));
+    assert!(!haystack.contains("Hola"));
 }

@@ -110,11 +110,11 @@ pub fn seed_history(core: &Core) -> bool {
     ];
     rows.iter().all(|(source, translated)| {
         let request = HistoryAddRequest {
-            source_text: Some(json!(source)),
-            translated_text: Some(json!(translated)),
-            source_language_code: Some(json!("en")),
-            target_language_code: Some(json!("de")),
-            provider: Some(json!("libretranslate")),
+            source_text: (*source).to_owned(),
+            translated_text: (*translated).to_owned(),
+            source_language_code: "en".to_owned(),
+            target_language_code: "de".to_owned(),
+            provider: "libretranslate".to_owned(),
         };
         core.history_add(&request)
             .is_ok_and(|stored| stored.is_some())

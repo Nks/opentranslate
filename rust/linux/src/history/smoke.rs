@@ -9,7 +9,6 @@ mod display_smoke {
     use gtk::prelude::*;
     use opentranslate_core::Core;
     use opentranslate_core::types::history::HistoryAddRequest;
-    use serde_json::json;
 
     use crate::bridge::AsyncBridge;
     use crate::history::{CoreHistoryPort, HistoryPort, HistoryWindow};
@@ -31,11 +30,11 @@ mod display_smoke {
 
     fn seed_entry(core: &Core) {
         let request = HistoryAddRequest {
-            source_text: Some(json!("Hello")),
-            translated_text: Some(json!("Hallo")),
-            source_language_code: Some(json!("en")),
-            target_language_code: Some(json!("de")),
-            provider: Some(json!("libretranslate")),
+            source_text: "Hello".to_owned(),
+            translated_text: "Hallo".to_owned(),
+            source_language_code: "en".to_owned(),
+            target_language_code: "de".to_owned(),
+            provider: "libretranslate".to_owned(),
         };
         assert!(
             core.history_add(&request)

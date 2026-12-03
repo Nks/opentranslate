@@ -179,6 +179,14 @@ fn history_round_trip_adds_lists_searches_toggles_deletes_and_clears() {
         .expect("listed");
     assert_eq!(listed.len(), 1);
 
+    let whole_paging = runtime
+        .block_on(core.history_list(FfiHistoryListRequest {
+            limit: Some(1.0),
+            offset: Some(0.0),
+        }))
+        .expect("whole numbers page");
+    assert_eq!(whole_paging.len(), 1);
+
     let found = runtime
         .block_on(core.history_search(FfiHistorySearchRequest {
             query: "ell".to_owned(),
@@ -223,4 +231,46 @@ fn history_round_trip_adds_lists_searches_toggles_deletes_and_clears() {
     assert!(after_delete.is_empty());
 
     runtime.block_on(core.history_clear()).expect("cleared");
+}
+
+#[test]
+fn history_paging_rejects_numbers_that_are_not_whole_u32_bounds() {
+    let recorder = Arc::new(EventRecorder::default());
+    let (_temp, core) = open_core("paging", recorder);
+    let runtime = tokio::runtime::Runtime::new().expect("runtime for the async surface");
+
+    for bad_limit in [Some(2.5), Some(-1.0), Some(4_294_967_296.0), Some(f64::NAN)] {
+        let error = runtime
+            .block_on(core.history_list(FfiHistoryListRequest {
+                limit: bad_limit,
+                offset: None,
+            }))
+            .expect_err("fractional, negative, oversized and NaN limits are rejected");
+        assert_eq!(error.category_id(), "unknown");
+        assert_eq!(error.error_name(), "Error");
+        assert_eq!(
+            error.parts().app_text,
+            "Invalid history request: limit must be a whole number from 0 to 4294967295: "
+        );
+    }
+    let offset_error = runtime
+        .block_on(core.history_list(FfiHistoryListRequest {
+            limit: None,
+            offset: Some(1.5),
+        }))
+        .expect_err("fractional offsets are rejected");
+    assert_eq!(
+        offset_error.parts().app_text,
+        "Invalid history request: offset must be a whole number from 0 to 4294967295: "
+    );
+    let search_limit_error = runtime
+        .block_on(core.history_search(FfiHistorySearchRequest {
+            query: "ell".to_owned(),
+            limit: Some(-2.0),
+        }))
+        .expect_err("negative search limits are rejected");
+    assert_eq!(
+        search_limit_error.parts().app_text,
+        "Invalid history request: limit must be a whole number from 0 to 4294967295: "
+    );
 }

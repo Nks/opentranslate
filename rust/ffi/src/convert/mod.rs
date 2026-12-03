@@ -8,7 +8,6 @@ use opentranslate_core::types::history::{
 };
 use opentranslate_core::types::js_json::to_js_json;
 use opentranslate_core::types::js_number::JsNumber;
-use opentranslate_core::types::js_template_string;
 use opentranslate_core::types::providers::{
     LanguageListRequest, ProviderDescriptorDto, ProviderSettingsField, ProviderSwitchRequest,
 };
@@ -37,8 +36,23 @@ fn value_json(value: &Value) -> String {
     to_js_json(value)
 }
 
-fn template_text(value: &Value) -> String {
-    js_template_string(Some(value))
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+fn whole_u32(field: &str, value: Option<f64>) -> Result<Option<u32>, CoreError> {
+    let Some(number) = value else {
+        return Ok(None);
+    };
+    if number.fract() != 0.0 || number < 0.0 || number > f64::from(u32::MAX) {
+        let app_text = format!(
+            "Invalid history request: {field} must be a whole number from 0 to {}: ",
+            u32::MAX
+        );
+        let detail = number.to_string();
+        let message = format!("{app_text}{detail}");
+        return Err(CoreError::Unknown(ErrorParts::with_detail(
+            "Error", &message, &app_text, &detail,
+        )));
+    }
+    Ok(Some(number as u32))
 }
 
 impl From<SettingsSnapshot> for FfiSettingsSnapshot {
@@ -204,11 +218,11 @@ impl From<HistoryEntry> for FfiHistoryEntry {
     fn from(entry: HistoryEntry) -> Self {
         Self {
             id: entry.id,
-            source_text: template_text(&entry.source_text),
-            translated_text: template_text(&entry.translated_text),
-            source_language_code: template_text(&entry.source_language_code),
-            target_language_code: template_text(&entry.target_language_code),
-            provider: template_text(&entry.provider),
+            source_text: entry.source_text,
+            translated_text: entry.translated_text,
+            source_language_code: entry.source_language_code,
+            target_language_code: entry.target_language_code,
+            provider: entry.provider,
             created_at: entry.created_at,
         }
     }
@@ -217,45 +231,43 @@ impl From<HistoryEntry> for FfiHistoryEntry {
 impl From<FfiHistoryAddRequest> for HistoryAddRequest {
     fn from(request: FfiHistoryAddRequest) -> Self {
         Self {
-            source_text: Some(Value::String(request.source_text)),
-            translated_text: Some(Value::String(request.translated_text)),
-            source_language_code: Some(Value::String(request.source_language_code)),
-            target_language_code: Some(Value::String(request.target_language_code)),
-            provider: Some(Value::String(request.provider)),
+            source_text: request.source_text,
+            translated_text: request.translated_text,
+            source_language_code: request.source_language_code,
+            target_language_code: request.target_language_code,
+            provider: request.provider,
         }
     }
 }
 
-impl From<FfiHistoryListRequest> for HistoryListRequest {
-    fn from(request: FfiHistoryListRequest) -> Self {
-        Self {
-            limit: request.limit.map(Value::from),
-            offset: request.offset.map(Value::from),
-        }
+impl FfiHistoryListRequest {
+    pub(crate) fn into_core_request(self) -> Result<HistoryListRequest, CoreError> {
+        Ok(HistoryListRequest {
+            limit: whole_u32("limit", self.limit)?,
+            offset: whole_u32("offset", self.offset)?,
+        })
     }
 }
 
-impl From<FfiHistorySearchRequest> for HistorySearchRequest {
-    fn from(request: FfiHistorySearchRequest) -> Self {
-        Self {
-            query: Some(Value::String(request.query)),
-            limit: request.limit.map(Value::from),
-        }
+impl FfiHistorySearchRequest {
+    pub(crate) fn into_core_request(self) -> Result<HistorySearchRequest, CoreError> {
+        Ok(HistorySearchRequest {
+            query: self.query,
+            limit: whole_u32("limit", self.limit)?,
+        })
     }
 }
 
 impl From<FfiHistoryDeleteRequest> for HistoryDeleteRequest {
     fn from(request: FfiHistoryDeleteRequest) -> Self {
-        Self {
-            id: Some(Value::String(request.id)),
-        }
+        Self { id: request.id }
     }
 }
 
 impl From<FfiHistoryToggleRequest> for HistoryToggleRequest {
     fn from(request: FfiHistoryToggleRequest) -> Self {
         Self {
-            enabled: Some(Value::Bool(request.enabled)),
+            enabled: request.enabled,
         }
     }
 }

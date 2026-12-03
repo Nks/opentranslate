@@ -1,5 +1,3 @@
-use serde_json::json;
-
 use opentranslate_core::types::history::HistoryAddRequest;
 use opentranslate_core::types::translation::{SourceLanguageSelection, TranslationOutput};
 
@@ -22,20 +20,14 @@ pub fn history_request(state: &UiState) -> HistoryAddRequest {
         SourceLanguageSelection::Auto => None,
     });
     HistoryAddRequest {
-        source_text: Some(json!(state.source_text)),
-        translated_text: Some(json!(state.translated_text)),
-        source_language_code: Some(json!(
-            source_language_code.unwrap_or_else(|| "auto".to_owned())
-        )),
-        target_language_code: Some(json!(
-            state.pair.target.clone().unwrap_or_else(|| "en".to_owned())
-        )),
-        provider: Some(json!(
-            state
-                .active_provider_id
-                .clone()
-                .unwrap_or_else(|| "unknown".to_owned())
-        )),
+        source_text: state.source_text.clone(),
+        translated_text: state.translated_text.clone(),
+        source_language_code: source_language_code.unwrap_or_else(|| "auto".to_owned()),
+        target_language_code: state.pair.target.clone().unwrap_or_else(|| "en".to_owned()),
+        provider: state
+            .active_provider_id
+            .clone()
+            .unwrap_or_else(|| "unknown".to_owned()),
     }
 }
 
@@ -57,11 +49,6 @@ mod tests {
     use super::{apply_success, auto_switch_candidate, history_request};
     use crate::model::state::UiState;
     use opentranslate_core::types::translation::{SourceLanguageSelection, TranslationOutput};
-    use serde_json::Value;
-
-    fn text_value(value: Option<&Value>) -> String {
-        value.and_then(Value::as_str).unwrap_or_default().to_owned()
-    }
 
     fn explicit(code: &str) -> SourceLanguageSelection {
         SourceLanguageSelection::Explicit {
@@ -92,20 +79,20 @@ mod tests {
         state.source_text = "Hello".to_owned();
         state.translated_text = "Hola".to_owned();
         let entry = history_request(&state);
-        assert_eq!(text_value(entry.source_language_code.as_ref()), "auto");
-        assert_eq!(text_value(entry.target_language_code.as_ref()), "en");
-        assert_eq!(text_value(entry.provider.as_ref()), "unknown");
+        assert_eq!(entry.source_language_code, "auto");
+        assert_eq!(entry.target_language_code, "en");
+        assert_eq!(entry.provider, "unknown");
         state.pair.source = explicit("en");
         let entry = history_request(&state);
-        assert_eq!(text_value(entry.source_language_code.as_ref()), "en");
+        assert_eq!(entry.source_language_code, "en");
         state.detected = Some("es".to_owned());
         state.pair.target = Some("fr".to_owned());
         state.active_provider_id = Some("libretranslate".to_owned());
         let entry = history_request(&state);
-        assert_eq!(text_value(entry.source_language_code.as_ref()), "es");
-        assert_eq!(text_value(entry.target_language_code.as_ref()), "fr");
-        assert_eq!(text_value(entry.provider.as_ref()), "libretranslate");
-        assert_eq!(text_value(entry.source_text.as_ref()), "Hello");
+        assert_eq!(entry.source_language_code, "es");
+        assert_eq!(entry.target_language_code, "fr");
+        assert_eq!(entry.provider, "libretranslate");
+        assert_eq!(entry.source_text, "Hello");
     }
 
     #[test]

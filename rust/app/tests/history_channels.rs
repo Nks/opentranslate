@@ -2,48 +2,45 @@ mod support;
 
 use std::fs;
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
 use opentranslate_core::HistoryService;
-use opentranslate_core::types::settings::SettingsPatch;
+use opentranslate_core::error::CoreError;
+use opentranslate_core::types::history::{
+    HistoryDeleteRequest, HistoryListRequest, HistorySearchRequest, HistoryToggleRequest,
+};
 use serde_json::json;
 use support::{
-    FakeSettings, FixedClock, START_MS, SeqIds, TempDir, add_text, base_add, harness, ids_of,
-    request,
+    FakeSettings, FixedClock, START_MS, SeqIds, add_text, base_add, harness, ids_of, name_of,
 };
 
-const HEAD: &str = "History store is unavailable. better-sqlite3 failed to initialise: ";
-const TAIL: &str = ". Reinstall (pnpm install) \u{2014} postinstall rebuilds the native module against the current Electron ABI.";
+const UNAVAILABLE_APP_TEXT: &str =
+    "History is unavailable: the history database could not be opened: ";
 
-fn service_over_missing_dir(dir: &TempDir, settings: Arc<FakeSettings>) -> HistoryService {
-    HistoryService::new(
-        &dir.path().join("absent-subdir"),
-        settings,
-        Arc::new(FixedClock::new(START_MS)),
-        Arc::new(SeqIds::default()),
-    )
-}
-
-fn every_channel_fails(service: &HistoryService) -> Vec<opentranslate_core::CoreError> {
-    let mut failures = Vec::new();
-    failures.push(service.history_add(&request(base_add())).unwrap_err());
-    failures.push(service.history_list(&request(json!({}))).unwrap_err());
-    failures.push(
+fn every_channel_fails(service: &HistoryService) -> Vec<CoreError> {
+    vec![
         service
-            .history_search(&request(json!({"query": "x"})))
-            .unwrap_err(),
-    );
-    failures.push(
+            .history_add(&base_add())
+            .expect_err("add fails while unavailable"),
         service
-            .history_delete(&request(json!({"id": "x"})))
-            .unwrap_err(),
-    );
-    failures.push(service.history_clear().unwrap_err());
-    failures.push(
+            .history_list(&HistoryListRequest::default())
+            .expect_err("list fails while unavailable"),
         service
-            .history_toggle(&request(json!({"enabled": true})))
-            .unwrap_err(),
-    );
-    failures
+            .history_search(&HistorySearchRequest {
+                query: "x".to_owned(),
+                limit: None,
+            })
+            .expect_err("search fails while unavailable"),
+        service
+            .history_delete(&HistoryDeleteRequest { id: "x".to_owned() })
+            .expect_err("delete fails while unavailable"),
+        service
+            .history_clear()
+            .expect_err("clear fails while unavailable"),
+        service
+            .history_toggle(&HistoryToggleRequest { enabled: true })
+            .expect_err("toggle fails while unavailable"),
+    ]
 }
 
 #[test]
@@ -51,20 +48,16 @@ fn add_returns_none_while_disabled_and_reads_settings_first() {
     let h = harness(false, "forever");
     assert!(
         h.service
-            .history_add(&request(base_add()))
-            .unwrap()
+            .history_add(&base_add())
+            .expect("disabled add answers")
             .is_none()
     );
-    assert_eq!(
-        h.settings.loads.load(std::sync::atomic::Ordering::SeqCst),
-        1
-    );
-    assert!(
-        h.service
-            .history_list(&request(json!({})))
-            .unwrap()
-            .is_empty()
-    );
+    assert_eq!(h.settings.loads.load(Ordering::SeqCst), 1);
+    let rows = h
+        .service
+        .history_list(&HistoryListRequest::default())
+        .expect("list answers");
+    assert_eq!(rows, Vec::new());
     assert!(h.settings.patches.lock().unwrap().is_empty());
 }
 
@@ -73,30 +66,35 @@ fn toggle_writes_the_flag_then_gates_add_and_untouched_channels() {
     let h = harness(true, "forever");
     add_text("kept", 0, &h);
     h.service
-        .history_toggle(&request(json!({"enabled": false})))
-        .unwrap();
+        .history_toggle(&HistoryToggleRequest { enabled: false })
+        .expect("toggle answers");
     assert_eq!(
         h.settings.patches.lock().unwrap().clone(),
         vec![json!({ "historyEnabled": false })]
     );
     assert!(
         h.service
-            .history_add(&request(base_add()))
-            .unwrap()
+            .history_add(&base_add())
+            .expect("gated add answers")
             .is_none()
     );
-    let rows = h.service.history_list(&request(json!({}))).unwrap();
+    let rows = h
+        .service
+        .history_list(&HistoryListRequest::default())
+        .expect("list answers");
     assert_eq!(ids_of(&rows).len(), 1);
     h.service
-        .history_search(&request(json!({"query": "kept"})))
-        .unwrap();
-    h.service.history_clear().unwrap();
-    assert!(
-        h.service
-            .history_list(&request(json!({})))
-            .unwrap()
-            .is_empty()
-    );
+        .history_search(&HistorySearchRequest {
+            query: "kept".to_owned(),
+            limit: None,
+        })
+        .expect("search answers");
+    h.service.history_clear().expect("clear answers");
+    let cleared = h
+        .service
+        .history_list(&HistoryListRequest::default())
+        .expect("list answers");
+    assert_eq!(cleared, Vec::new());
     assert_eq!(
         h.settings.patches.lock().unwrap().len(),
         1,
@@ -105,74 +103,79 @@ fn toggle_writes_the_flag_then_gates_add_and_untouched_channels() {
 }
 
 #[test]
-fn toggle_forwards_the_raw_value_and_propagates_settings_rejection() {
+fn toggling_the_flag_back_reopens_add() {
     let h = harness(true, "forever");
     h.service
-        .history_toggle(&request(json!({"enabled": true})))
-        .unwrap();
+        .history_toggle(&HistoryToggleRequest { enabled: false })
+        .expect("off");
     h.service
-        .history_toggle(&request(json!({"enabled": "yes"})))
-        .unwrap_err();
-    let absent = h.service.history_toggle(&request(json!({}))).unwrap_err();
-    assert_eq!(absent.category_id(), "unknown");
-    assert_eq!(absent.error_name(), "Error");
-    assert_eq!(
-        absent.rendered(),
-        "[unknown] Error: Invalid settings update at app.historyEnabled: \
-         must be true or false"
+        .history_toggle(&HistoryToggleRequest { enabled: true })
+        .expect("on");
+    assert!(
+        h.service
+            .history_add(&base_add())
+            .expect("add answers")
+            .is_some()
     );
-    let patches = h.settings.patches.lock().unwrap().clone();
-    assert_eq!(patches[1], json!({ "historyEnabled": "yes" }));
-    assert_eq!(patches[2], json!({ "historyEnabled": null }));
     assert_eq!(
-        patches.len(),
-        3,
-        "an absent enabled reaches the settings store as null and is refused there"
+        h.settings.patches.lock().unwrap().clone(),
+        vec![
+            json!({ "historyEnabled": false }),
+            json!({ "historyEnabled": true })
+        ]
     );
-}
-
-#[test]
-fn toggle_patch_matches_the_settings_patch_contract_shape() {
-    let patch: SettingsPatch =
-        serde_json::from_value(json!({ "app": { "historyEnabled": false } })).unwrap();
-    assert_eq!(patch.app, Some(json!({ "historyEnabled": false })));
-    assert_eq!(patch.providers, None);
 }
 
 #[test]
 fn unavailable_init_failure_gates_every_channel() {
-    let dir = TempDir::new();
+    let dir = tempfile::tempdir().expect("tempdir for the missing subfolder");
     let settings = Arc::new(FakeSettings::new(true, "forever"));
-    let service = service_over_missing_dir(&dir, settings.clone());
+    let service = HistoryService::new(
+        &dir.path().join("absent-subdir"),
+        settings.clone(),
+        Arc::new(FixedClock::new(START_MS)),
+        Arc::new(SeqIds::default()),
+    );
     let failures = every_channel_fails(&service);
     assert_eq!(failures.len(), 6);
     for error in &failures {
-        assert_eq!(error.category_id(), "unknown");
-        assert_eq!(error.error_name(), "Error");
-        assert_eq!(error.parts().app_text, format!("{HEAD}{TAIL}"));
-        assert!(error.parts().detail.is_some());
-        assert!(error.parts().message.starts_with(HEAD));
-        assert!(error.parts().message.ends_with(TAIL));
+        assert_eq!(name_of(error), ("unknown", "Error"));
+        assert_eq!(error.parts().app_text, UNAVAILABLE_APP_TEXT);
+        assert!(error.parts().message.starts_with(UNAVAILABLE_APP_TEXT));
         assert_ne!(error.parts().message, error.parts().app_text);
+        assert!(
+            error
+                .parts()
+                .message
+                .ends_with(error.parts().detail.as_deref().expect("cause kept")),
+            "message carries the cause after the app text"
+        );
     }
     assert!(settings.patches.lock().unwrap().is_empty());
     assert!(!dir.path().join("absent-subdir").exists());
 }
 
 #[test]
-fn corrupt_database_file_fails_open_like_the_init_gate() {
-    let dir = TempDir::new();
-    fs::write(dir.path().join("history.db"), "this is not a database").unwrap();
+fn a_damaged_database_file_stays_untouched_and_gates_every_channel() {
+    let dir = tempfile::tempdir().expect("tempdir for the damaged database");
+    let damaged: &[u8] = b"this is not a database";
+    fs::write(dir.path().join("history.db"), damaged).expect("damaged file written");
     let settings = Arc::new(FakeSettings::new(true, "forever"));
     let service = HistoryService::new(
         dir.path(),
-        settings,
+        settings.clone(),
         Arc::new(FixedClock::new(START_MS)),
         Arc::new(SeqIds::default()),
     );
-    let error = service.history_list(&request(json!({}))).unwrap_err();
-    assert_eq!(error.category_id(), "unknown");
-    assert_eq!(error.error_name(), "Error");
-    assert_eq!(error.parts().app_text, format!("{HEAD}{TAIL}"));
-    assert!(error.parts().detail.is_some());
+    for error in every_channel_fails(&service) {
+        assert_eq!(name_of(&error), ("unknown", "Error"));
+        assert_eq!(error.parts().app_text, UNAVAILABLE_APP_TEXT);
+        assert!(error.parts().detail.is_some());
+    }
+    assert_eq!(
+        fs::read(dir.path().join("history.db")).expect("file still readable"),
+        damaged,
+        "the damaged file must survive untouched"
+    );
+    assert!(settings.patches.lock().unwrap().is_empty());
 }

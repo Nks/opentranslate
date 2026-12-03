@@ -1,18 +1,9 @@
 use crate::error::CoreError;
 use crate::types::settings::{SettingsPatch, SettingsSnapshot};
 
-/// The settings seam the history handlers need; the settings store is ported separately.
 pub trait SettingsStore: Send + Sync {
-    /// Reads the current snapshot; failures surface as the core's unknown-category errors.
-    ///
-    /// # Errors
-    /// Propagates the settings layer's failures unchanged.
     fn load(&self) -> Result<SettingsSnapshot, CoreError>;
 
-    /// Applies a settings patch through the settings write path.
-    ///
-    /// # Errors
-    /// Propagates validation and write failures, such as the non-boolean `historyEnabled` reject.
     fn save(&self, patch: &SettingsPatch) -> Result<(), CoreError>;
 }
 
@@ -20,7 +11,6 @@ const MS_PER_DAY: i64 = 86_400_000;
 
 pub(crate) const RETENTION_30_DAYS_MS: i64 = 30 * MS_PER_DAY;
 
-/// Formats epoch milliseconds exactly as JavaScript `Date.toISOString` renders it.
 #[must_use]
 pub fn iso_utc(ms: i64) -> String {
     let days = ms.div_euclid(MS_PER_DAY);

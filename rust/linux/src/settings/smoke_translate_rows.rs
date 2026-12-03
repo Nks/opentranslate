@@ -11,7 +11,6 @@ mod translate_rows_smoke {
     use opentranslate_core::Core;
     use opentranslate_core::types::history::HistoryListRequest;
     use opentranslate_core::types::settings::Theme;
-    use serde_json::json;
 
     use crate::settings::SettingsWindow;
     use crate::settings::copy;
@@ -203,9 +202,9 @@ mod translate_rows_smoke {
             .history_list(&HistoryListRequest::default())
             .is_ok_and(|entries| {
                 entries.first().is_some_and(|entry| {
-                    entry.source_language_code == json!("es")
-                        && entry.target_language_code == json!("ru")
-                        && entry.provider == json!("libretranslate")
+                    entry.source_language_code == "es"
+                        && entry.target_language_code == "ru"
+                        && entry.provider == "libretranslate"
                 })
             });
         log.check(

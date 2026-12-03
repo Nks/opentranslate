@@ -178,65 +178,6 @@
     ]
   },
   {
-    "id": "history-07",
-    "title": "A percent sign in the query acts as a live SQL LIKE wildcard and matches every row",
-    "spec": "10.3",
-    "sources": [
-      "rust/research/ipc-storage.md: 1.4 Search semantics (electron/services/history/store.ts:76-78, :141)",
-      "rust/research/ipc-storage.md: 7. Brief corrections item 5"
-    ],
-    "tags": ["libretranslate"],
-    "fake_provider": {
-      "routes": [
-        { "match": "GET /languages", "status": 200, "headers": {}, "body": [{ "code": "en", "name": "English", "targets": ["es", "pt", "de", "ru"] }, { "code": "es", "name": "Spanish", "targets": ["en", "pt", "de", "ru"] }, { "code": "pt", "name": "Portuguese", "targets": ["en", "es", "de", "ru"] }, { "code": "de", "name": "German", "targets": ["en", "es", "pt", "ru"] }, { "code": "ru", "name": "Russian", "targets": ["en", "es", "pt", "de"] }] },
-        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } },
-        { "match": "POST /translate", "status": 200, "headers": {}, "body": { "translatedText": "Hola", "detectedLanguage": { "language": "es", "confidence": 0.9 } } }
-      ]
-    },
-    "steps": [
-      { "do": "launch", "fresh": true },
-      { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
-      { "do": "switch-provider", "id": "libretranslate" },
-      { "do": "restart" },
-      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "cat food" },
-      { "do": "expect-value", "target": { "role": "textbox", "name": "Translated text" }, "value": "Hola" },
-      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "dog" },
-      { "do": "press", "target": { "role": "link", "name": "History" } },
-      { "do": "expect-history-rows", "count": 2 },
-      { "do": "type", "into": { "role": "textbox", "name": "Search history" }, "text": "%" },
-      { "do": "expect-history-rows", "count": 2 }
-    ]
-  },
-  {
-    "id": "history-08",
-    "title": "An underscore in the query matches exactly one character",
-    "spec": "10.3",
-    "sources": [
-      "rust/research/ipc-storage.md: 1.4 Search semantics (electron/services/history/store.ts:76-78, :141)"
-    ],
-    "tags": ["libretranslate"],
-    "fake_provider": {
-      "routes": [
-        { "match": "GET /languages", "status": 200, "headers": {}, "body": [{ "code": "en", "name": "English", "targets": ["es", "pt", "de", "ru"] }, { "code": "es", "name": "Spanish", "targets": ["en", "pt", "de", "ru"] }, { "code": "pt", "name": "Portuguese", "targets": ["en", "es", "de", "ru"] }, { "code": "de", "name": "German", "targets": ["en", "es", "pt", "ru"] }, { "code": "ru", "name": "Russian", "targets": ["en", "es", "pt", "de"] }] },
-        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } },
-        { "match": "POST /translate", "status": 200, "headers": {}, "body": { "translatedText": "Hola", "detectedLanguage": { "language": "es", "confidence": 0.9 } } }
-      ]
-    },
-    "steps": [
-      { "do": "launch", "fresh": true },
-      { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
-      { "do": "switch-provider", "id": "libretranslate" },
-      { "do": "restart" },
-      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "cat food" },
-      { "do": "expect-value", "target": { "role": "textbox", "name": "Translated text" }, "value": "Hola" },
-      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "dog" },
-      { "do": "press", "target": { "role": "link", "name": "History" } },
-      { "do": "type", "into": { "role": "textbox", "name": "Search history" }, "text": "_at" },
-      { "do": "expect-history-rows", "count": 1 },
-      { "do": "expect-text", "text": "cat food" }
-    ]
-  },
-  {
     "id": "history-09",
     "title": "Deleting a row needs no confirmation and empties the screen",
     "spec": "10.3",

@@ -15,12 +15,9 @@ use crate::types::settings::{HistoryRetentionMode, SettingsPatch};
 
 const HISTORY_DB_FILE: &str = "history.db";
 
-const UNAVAILABLE_HEAD: &str =
-    "History store is unavailable. better-sqlite3 failed to initialise: ";
+const UNAVAILABLE_PREFIX: &str =
+    "History is unavailable: the history database could not be opened: ";
 
-const UNAVAILABLE_TAIL: &str = ". Reinstall (pnpm install) \u{2014} postinstall rebuilds the native module against the current Electron ABI.";
-
-/// The six history channels wired like today's handler graph: store, settings, clock and ids.
 pub struct HistoryService {
     store: Result<HistoryStore, String>,
     settings: Arc<dyn SettingsStore>,
@@ -29,8 +26,6 @@ pub struct HistoryService {
 }
 
 impl HistoryService {
-    /// Opens `history.db` inside the injected data directory once, recording any init
-    /// failure exactly like `registerHistoryChannels` does.
     #[must_use]
     pub fn new(
         data_dir: &Path,
@@ -48,10 +43,6 @@ impl HistoryService {
         }
     }
 
-    /// `history:add`: echoes the stored entry, or None while history is disabled.
-    ///
-    /// # Errors
-    /// Unknown-category errors for store init failure, binding and constraint failures.
     pub fn history_add(
         &self,
         input: &HistoryAddRequest,
@@ -67,27 +58,19 @@ impl HistoryService {
         self.apply_retention(store, file.app.history_retention_mode)?;
         Ok(Some(HistoryEntry {
             id,
-            source_text: input.source_text.clone().unwrap_or(Value::Null),
-            translated_text: input.translated_text.clone().unwrap_or(Value::Null),
-            source_language_code: input.source_language_code.clone().unwrap_or(Value::Null),
-            target_language_code: input.target_language_code.clone().unwrap_or(Value::Null),
-            provider: input.provider.clone().unwrap_or(Value::Null),
+            source_text: input.source_text.clone(),
+            translated_text: input.translated_text.clone(),
+            source_language_code: input.source_language_code.clone(),
+            target_language_code: input.target_language_code.clone(),
+            provider: input.provider.clone(),
             created_at,
         }))
     }
 
-    /// `history:list`: newest first, `limit` defaulting to 50 and `offset` to 0.
-    ///
-    /// # Errors
-    /// Unknown-category errors for store init failure, binding and SQLite failures.
     pub fn history_list(&self, input: &HistoryListRequest) -> Result<Vec<HistoryEntry>, CoreError> {
         self.ready()?.list(input)
     }
 
-    /// `history:search`: raw `LIKE '%<query>%'` with the query coerced to text.
-    ///
-    /// # Errors
-    /// Unknown-category errors for store init failure, binding and SQLite failures.
     pub fn history_search(
         &self,
         input: &HistorySearchRequest,
@@ -95,32 +78,17 @@ impl HistoryService {
         self.ready()?.search(input)
     }
 
-    /// `history:delete`: removes the row; an absent, unknown, or explicitly-null
-    /// id binds NULL and is a silent no-op.
-    ///
-    /// # Errors
-    /// Unknown-category errors for store init failure, binding and SQLite failures.
     pub fn history_delete(&self, input: &HistoryDeleteRequest) -> Result<(), CoreError> {
-        self.ready()?.delete_entry(input.id.as_ref())
+        self.ready()?.delete_entry(&input.id)
     }
 
-    /// `history:clear`: deletes every row, leaving settings untouched.
-    ///
-    /// # Errors
-    /// Unknown-category errors for store init failure and SQLite failures.
     pub fn history_clear(&self) -> Result<(), CoreError> {
         self.ready()?.clear()
     }
 
-    /// `history:toggle`: writes `historyEnabled` through the settings store only.
-    ///
-    /// # Errors
-    /// The store-init failure, and the settings reject for absent or non-boolean
-    /// input: the settings store's own `app.historyEnabled` issue text.
     pub fn history_toggle(&self, input: &HistoryToggleRequest) -> Result<(), CoreError> {
         self.ready()?;
-        let enabled = input.enabled.clone().unwrap_or(Value::Null);
-        self.settings.save(&toggle_patch(&enabled))
+        self.settings.save(&toggle_patch(input.enabled))
     }
 
     fn ready(&self) -> Result<&HistoryStore, CoreError> {
@@ -148,14 +116,18 @@ fn data_dir_path(data_dir: &Path) -> PathBuf {
 }
 
 fn unavailable(cause: &str) -> CoreError {
-    let message = format!("{UNAVAILABLE_HEAD}{cause}{UNAVAILABLE_TAIL}");
-    let app_text = format!("{UNAVAILABLE_HEAD}{UNAVAILABLE_TAIL}");
-    CoreError::Unknown(ErrorParts::with_detail("Error", &message, &app_text, cause))
+    let message = format!("{UNAVAILABLE_PREFIX}{cause}");
+    CoreError::Unknown(ErrorParts::with_detail(
+        "Error",
+        &message,
+        UNAVAILABLE_PREFIX,
+        cause,
+    ))
 }
 
-fn toggle_patch(enabled: &Value) -> SettingsPatch {
+fn toggle_patch(enabled: bool) -> SettingsPatch {
     let mut app = Map::new();
-    app.insert("historyEnabled".to_owned(), enabled.clone());
+    app.insert("historyEnabled".to_owned(), Value::Bool(enabled));
     SettingsPatch {
         app: Some(Value::Object(app)),
         providers: None,
@@ -165,7 +137,7 @@ fn toggle_patch(enabled: &Value) -> SettingsPatch {
 #[cfg(test)]
 mod tests {
     use super::{HistoryService, toggle_patch, unavailable};
-    use serde_json::{Value, json};
+    use serde_json::json;
 
     #[test]
     fn service_is_send_and_sync_for_the_shared_core_object() {
@@ -174,37 +146,30 @@ mod tests {
     }
 
     #[test]
-    fn init_failure_keeps_app_spans_and_hides_the_cause_as_detail() {
-        let error = unavailable("bad native module");
+    fn init_failure_shows_the_plain_unavailable_text_and_hides_the_cause_as_detail() {
+        let error = unavailable("unable to open database file");
         assert_eq!(error.category_id(), "unknown");
         assert_eq!(error.error_name(), "Error");
         assert_eq!(
             error.parts().message,
-            "History store is unavailable. better-sqlite3 failed to initialise: bad native module. \
-             Reinstall (pnpm install) \u{2014} postinstall rebuilds the native module against the current Electron ABI."
+            "History is unavailable: the history database could not be opened: unable to open database file"
         );
         assert_eq!(
             error.parts().app_text,
-            "History store is unavailable. better-sqlite3 failed to initialise: . \
-             Reinstall (pnpm install) \u{2014} postinstall rebuilds the native module against the current Electron ABI."
+            "History is unavailable: the history database could not be opened: "
         );
-        assert_eq!(error.parts().detail.as_deref(), Some("bad native module"));
+        assert_eq!(
+            error.parts().detail.as_deref(),
+            Some("unable to open database file")
+        );
     }
 
     #[test]
-    fn toggle_patch_wraps_the_loose_value_like_handlers_ts() {
-        let on = toggle_patch(&json!(true));
+    fn toggle_patch_carries_only_the_boolean_flag() {
+        let on = toggle_patch(true);
         assert_eq!(on.app, Some(json!({ "historyEnabled": true })));
         assert_eq!(on.providers, None);
-        let loose = toggle_patch(&json!("yes"));
-        assert_eq!(loose.app, Some(json!({ "historyEnabled": "yes" })));
-        let nulled = toggle_patch(&Value::Null);
-        assert_eq!(nulled.app, Some(json!({ "historyEnabled": Value::Null })));
-    }
-
-    #[test]
-    fn absent_toggle_reports_nothing_more_than_a_null_boolean() {
-        let patch = toggle_patch(&Value::Null);
-        assert_eq!(patch.app, Some(json!({ "historyEnabled": Value::Null })));
+        let off = toggle_patch(false);
+        assert_eq!(off.app, Some(json!({ "historyEnabled": false })));
     }
 }

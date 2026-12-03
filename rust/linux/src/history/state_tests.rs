@@ -1,7 +1,6 @@
 use super::{HistoryState, content_snapshot, format_created_at};
 use crate::history::state::HistoryContent;
 use crate::history::test_support::{entry, entry_with_codes};
-use serde_json::{Value, json};
 
 #[test]
 fn loading_precedes_every_other_state_history_vue_75_114() {
@@ -75,9 +74,11 @@ fn meta_line_keeps_the_arrow_and_dot_separators_history_entry_vue_26_28() {
 }
 
 #[test]
-fn entry_texts_follow_the_template_string_conversion() {
-    let row = super::entry_row_snapshot(&entry_with_codes(json!(42), Value::Null));
-    assert!(row.meta.starts_with("42 → null · "));
+fn entry_row_texts_and_codes_pass_through_verbatim() {
+    let row = super::entry_row_snapshot(&entry_with_codes("es", "pt_BR"));
+    assert_eq!(row.source, "Hello");
+    assert_eq!(row.translated, "Hallo");
+    assert!(row.meta.starts_with("es → pt_BR · libretranslate · "));
 }
 
 #[test]

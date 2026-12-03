@@ -1,48 +1,21 @@
 #![allow(dead_code)]
 
-use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicI64, AtomicU64, AtomicUsize, Ordering};
 
 use opentranslate_core::error::{CoreError, ErrorParts};
 use opentranslate_core::history::iso_utc;
+use opentranslate_core::types::history::{HistoryAddRequest, HistoryEntry, HistoryListRequest};
 use opentranslate_core::types::settings::{SettingsPatch, SettingsSnapshot};
 use opentranslate_core::{Clock, HistoryService, IdSource, SettingsStore};
-use serde::de::DeserializeOwned;
-use serde_json::{Value, json};
+use serde_json::Value;
 
 pub const START_MS: i64 = 1_700_000_000_000;
 pub const START_ISO: &str = "2023-11-14T22:13:20.000Z";
 pub const HOUR_MS: i64 = 3_600_000;
 const DAY_MS: i64 = 86_400_000;
-
-static COUNTER: AtomicU64 = AtomicU64::new(0);
-
-pub struct TempDir(PathBuf);
-
-impl TempDir {
-    pub fn new() -> Self {
-        let path = std::env::temp_dir().join(format!(
-            "translator-rn-history-it-{}-{}",
-            std::process::id(),
-            COUNTER.fetch_add(1, Ordering::SeqCst)
-        ));
-        fs::create_dir_all(&path).unwrap();
-        Self(path)
-    }
-
-    pub fn path(&self) -> &Path {
-        &self.0
-    }
-}
-
-impl Drop for TempDir {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
-}
 
 pub struct FixedClock(AtomicI64);
 
@@ -137,7 +110,7 @@ impl SettingsStore for FakeSettings {
 }
 
 pub struct Harness {
-    pub dir: TempDir,
+    pub dir: tempfile::TempDir,
     pub service: HistoryService,
     pub clock: Arc<FixedClock>,
     pub settings: Arc<FakeSettings>,
@@ -148,7 +121,7 @@ pub fn harness(enabled: bool, mode: &str) -> Harness {
 }
 
 pub fn harness_with_ids(enabled: bool, mode: &str, ids: Arc<dyn IdSource>) -> Harness {
-    let dir = TempDir::new();
+    let dir = tempfile::tempdir().expect("tempdir for the history harness");
     let settings = Arc::new(FakeSettings::new(enabled, mode));
     let clock = Arc::new(FixedClock::new(START_MS));
     let service = HistoryService::new(dir.path(), settings.clone(), clock.clone(), ids);
@@ -170,30 +143,30 @@ pub fn snapshot(enabled: bool, mode: &str) -> SettingsSnapshot {
     .unwrap()
 }
 
-pub fn request<T: DeserializeOwned>(value: Value) -> T {
-    serde_json::from_value(value).unwrap()
+pub fn base_add() -> HistoryAddRequest {
+    HistoryAddRequest {
+        source_text: "Hello".to_owned(),
+        translated_text: "Hola".to_owned(),
+        source_language_code: "en".to_owned(),
+        target_language_code: "es".to_owned(),
+        provider: "libretranslate".to_owned(),
+    }
 }
 
-pub fn add_text(source_text: &str, created_offset_ms: i64, harness: &Harness) {
+pub fn add_text(source_text: &str, created_offset_ms: i64, harness: &Harness) -> HistoryEntry {
     harness.clock.set(START_MS + created_offset_ms);
-    let input = request(json!({
-        "sourceText": source_text,
-        "translatedText": format!("{source_text} translated"),
-        "sourceLanguageCode": "en",
-        "targetLanguageCode": "es",
-        "provider": "libretranslate",
-    }));
-    harness.service.history_add(&input).unwrap();
-}
-
-pub fn base_add() -> Value {
-    json!({
-        "sourceText": "Hello",
-        "translatedText": "Hola",
-        "sourceLanguageCode": "en",
-        "targetLanguageCode": "es",
-        "provider": "libretranslate",
-    })
+    let input = HistoryAddRequest {
+        source_text: source_text.to_owned(),
+        translated_text: format!("{source_text} translated"),
+        source_language_code: "en".to_owned(),
+        target_language_code: "es".to_owned(),
+        provider: "libretranslate".to_owned(),
+    };
+    harness
+        .service
+        .history_add(&input)
+        .expect("seed add succeeds")
+        .expect("seed add stores while enabled")
 }
 
 pub fn days_ago(days: i64) -> i64 {
@@ -201,15 +174,18 @@ pub fn days_ago(days: i64) -> i64 {
 }
 
 pub fn open_raw(path: &Path) -> rusqlite::Connection {
-    rusqlite::Connection::open(path).unwrap()
+    rusqlite::Connection::open(path).expect("raw sqlite open")
 }
 
-pub fn ids_of(entries: &[opentranslate_core::types::history::HistoryEntry]) -> Vec<String> {
+pub fn ids_of(entries: &[HistoryEntry]) -> Vec<String> {
     entries.iter().map(|entry| entry.id.clone()).collect()
 }
 
 pub fn list_ids(h: &Harness) -> Vec<String> {
-    let rows = h.service.history_list(&request(json!({}))).unwrap();
+    let rows = h
+        .service
+        .history_list(&HistoryListRequest::default())
+        .expect("list answers");
     ids_of(&rows)
 }
 

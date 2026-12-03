@@ -1,15 +1,13 @@
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard};
 
-use rusqlite::{Connection, params_from_iter, types::Value as SqliteValue};
-use serde_json::{Value, json};
+use rusqlite::types::ValueRef;
+use rusqlite::{Connection, ToSql, named_params};
 
 use crate::error::{CoreError, ErrorParts};
-use crate::history::bind::{bind_value, coalesce_nullish, sqlite_error};
 use crate::types::history::{
     HistoryAddRequest, HistoryEntry, HistoryListRequest, HistorySearchRequest,
 };
-use crate::types::js_template_string;
 
 const SCHEMA_SQL: &str = r"
 CREATE TABLE IF NOT EXISTS history (
@@ -24,22 +22,34 @@ CREATE TABLE IF NOT EXISTS history (
 CREATE INDEX IF NOT EXISTS idx_history_created ON history (created_at DESC);
 ";
 
+const LIST_SQL: &str = "SELECT id, source_text, translated_text, source_lang, target_lang, provider, created_at \
+     FROM history ORDER BY created_at DESC, rowid DESC LIMIT :limit OFFSET :offset";
+
+const SEARCH_SQL: &str = "SELECT id, source_text, translated_text, source_lang, target_lang, provider, created_at \
+     FROM history WHERE source_text LIKE :pattern ESCAPE '\\' \
+     OR translated_text LIKE :pattern ESCAPE '\\' \
+     ORDER BY created_at DESC, rowid DESC LIMIT :limit";
+
 const INSERT_SQL: &str = r"
     INSERT INTO history (id, source_text, translated_text, source_lang, target_lang, provider, created_at)
-    VALUES (@id, @sourceText, @translatedText, @sourceLang, @targetLang, @provider, @createdAt)
+    VALUES (:id, :source_text, :translated_text, :source_lang, :target_lang, :provider, :created_at)
   ";
 
-const LIST_SQL: &str = "SELECT * FROM history ORDER BY created_at DESC LIMIT @limit OFFSET @offset";
-
-const SEARCH_SQL: &str = "SELECT * FROM history WHERE source_text LIKE @pattern OR translated_text LIKE @pattern ORDER BY created_at DESC LIMIT @limit";
-
-const DELETE_SQL: &str = "DELETE FROM history WHERE id = @id";
+const DELETE_SQL: &str = "DELETE FROM history WHERE id = :id";
 
 const CLEAR_SQL: &str = "DELETE FROM history";
 
-const PRUNE_OLD_SQL: &str = "DELETE FROM history WHERE created_at < @cutoff";
+const PRUNE_OLD_SQL: &str = "DELETE FROM history WHERE created_at < :cutoff";
 
-const PRUNE_EXCESS_SQL: &str = "DELETE FROM history WHERE id NOT IN (SELECT id FROM history ORDER BY created_at DESC LIMIT @keep)";
+const PRUNE_EXCESS_SQL: &str = "DELETE FROM history WHERE id NOT IN (SELECT id FROM history ORDER BY created_at DESC, rowid DESC LIMIT :keep)";
+
+const DEFAULT_LIMIT: u32 = 50;
+
+const DEFAULT_OFFSET: u32 = 0;
+
+const READ_PREFIX: &str = "History could not be read: ";
+
+const SAVE_PREFIX: &str = "History could not be saved: ";
 
 pub(crate) struct HistoryStore {
     conn: Mutex<Connection>,
@@ -61,47 +71,61 @@ impl HistoryStore {
         created_at: &str,
         input: &HistoryAddRequest,
     ) -> Result<(), CoreError> {
-        let values = [
-            SqliteValue::Text(id.to_owned()),
-            bind_value(input.source_text.as_ref())?,
-            bind_value(input.translated_text.as_ref())?,
-            bind_value(input.source_language_code.as_ref())?,
-            bind_value(input.target_language_code.as_ref())?,
-            bind_value(input.provider.as_ref())?,
-            SqliteValue::Text(created_at.to_owned()),
-        ];
-        self.run(INSERT_SQL, &values)
+        self.execute(
+            INSERT_SQL,
+            named_params! {
+                ":id": id,
+                ":source_text": input.source_text,
+                ":translated_text": input.translated_text,
+                ":source_lang": input.source_language_code,
+                ":target_lang": input.target_language_code,
+                ":provider": input.provider,
+                ":created_at": created_at,
+            },
+        )
     }
 
     pub(crate) fn list(&self, input: &HistoryListRequest) -> Result<Vec<HistoryEntry>, CoreError> {
-        let limit = bind_value(Some(&coalesce_nullish(input.limit.as_ref(), 50.0)))?;
-        let offset = bind_value(Some(&coalesce_nullish(input.offset.as_ref(), 0.0)))?;
-        self.query(LIST_SQL, &[limit, offset])
+        let limit = input.limit.unwrap_or(DEFAULT_LIMIT);
+        let offset = input.offset.unwrap_or(DEFAULT_OFFSET);
+        self.query(
+            LIST_SQL,
+            named_params! {
+                ":limit": limit,
+                ":offset": offset,
+            },
+        )
     }
 
     pub(crate) fn search(
         &self,
         input: &HistorySearchRequest,
     ) -> Result<Vec<HistoryEntry>, CoreError> {
-        let pattern = search_pattern(input.query.as_ref());
-        let limit = bind_value(Some(&coalesce_nullish(input.limit.as_ref(), 50.0)))?;
-        self.query(SEARCH_SQL, &[SqliteValue::Text(pattern), limit])
+        let pattern = search_pattern(&input.query);
+        let limit = input.limit.unwrap_or(DEFAULT_LIMIT);
+        self.query(
+            SEARCH_SQL,
+            named_params! {
+                ":pattern": pattern,
+                ":limit": limit,
+            },
+        )
     }
 
-    pub(crate) fn delete_entry(&self, id: Option<&Value>) -> Result<(), CoreError> {
-        self.run(DELETE_SQL, &[bind_value(id)?])
+    pub(crate) fn delete_entry(&self, id: &str) -> Result<(), CoreError> {
+        self.execute(DELETE_SQL, named_params! { ":id": id })
     }
 
     pub(crate) fn clear(&self) -> Result<(), CoreError> {
-        self.run(CLEAR_SQL, &[])
+        self.execute(CLEAR_SQL, named_params! {})
     }
 
     pub(crate) fn prune_older_than(&self, cutoff: &str) -> Result<(), CoreError> {
-        self.run(PRUNE_OLD_SQL, &[SqliteValue::Text(cutoff.to_owned())])
+        self.execute(PRUNE_OLD_SQL, named_params! { ":cutoff": cutoff })
     }
 
     pub(crate) fn prune_to_first_hundred(&self) -> Result<(), CoreError> {
-        self.run(PRUNE_EXCESS_SQL, &[SqliteValue::Real(100.0)])
+        self.execute(PRUNE_EXCESS_SQL, named_params! { ":keep": 100u32 })
     }
 
     fn lock(&self) -> Result<MutexGuard<'_, Connection>, CoreError> {
@@ -113,128 +137,98 @@ impl HistoryStore {
         })
     }
 
-    fn run(&self, sql: &str, values: &[SqliteValue]) -> Result<(), CoreError> {
+    fn execute(&self, sql: &str, values: &[(&str, &dyn ToSql)]) -> Result<(), CoreError> {
         self.lock()?
-            .execute(sql, params_from_iter(values.iter()))
-            .map_err(|error| sqlite_error(&error.to_string()))?;
+            .execute(sql, values)
+            .map_err(|error| statement_error(SAVE_PREFIX, &error.to_string()))?;
         Ok(())
     }
 
-    fn query(&self, sql: &str, values: &[SqliteValue]) -> Result<Vec<HistoryEntry>, CoreError> {
-        let rows = self
-            .lock()?
+    fn query(
+        &self,
+        sql: &str,
+        values: &[(&str, &dyn ToSql)],
+    ) -> Result<Vec<HistoryEntry>, CoreError> {
+        let connection = self.lock()?;
+        let mut statement = connection
             .prepare(sql)
-            .map_err(|error| sqlite_error(&error.to_string()))?
-            .query_map(params_from_iter(values.iter()), map_row)
-            .map_err(|error| sqlite_error(&error.to_string()))?
+            .map_err(|error| statement_error(READ_PREFIX, &error.to_string()))?;
+        let rows = statement
+            .query_map(values, map_row)
+            .map_err(|error| statement_error(READ_PREFIX, &error.to_string()))?
             .collect::<Result<Vec<HistoryEntry>, rusqlite::Error>>()
-            .map_err(|error| sqlite_error(&error.to_string()))?;
+            .map_err(|error| statement_error(READ_PREFIX, &error.to_string()))?;
         Ok(rows)
     }
 }
 
-pub(crate) fn search_pattern(query: Option<&Value>) -> String {
-    format!("%{}%", js_template_string(query))
+fn statement_error(prefix: &str, cause: &str) -> CoreError {
+    let message = format!("{prefix}{cause}");
+    CoreError::Unknown(ErrorParts::with_detail("Error", &message, prefix, cause))
+}
+
+fn search_pattern(query: &str) -> String {
+    let mut pattern = String::from("%");
+    for character in query.chars() {
+        if matches!(character, '\\' | '%' | '_') {
+            pattern.push('\\');
+        }
+        pattern.push(character);
+    }
+    pattern.push('%');
+    pattern
 }
 
 fn map_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<HistoryEntry> {
     Ok(HistoryEntry {
-        id: row.get("id")?,
-        source_text: column_json(row, "source_text")?,
-        translated_text: column_json(row, "translated_text")?,
-        source_language_code: column_json(row, "source_lang")?,
-        target_language_code: column_json(row, "target_lang")?,
-        provider: column_json(row, "provider")?,
-        created_at: row.get("created_at")?,
+        id: column_text(row, "id")?,
+        source_text: column_text(row, "source_text")?,
+        translated_text: column_text(row, "translated_text")?,
+        source_language_code: column_text(row, "source_lang")?,
+        target_language_code: column_text(row, "target_lang")?,
+        provider: column_text(row, "provider")?,
+        created_at: column_text(row, "created_at")?,
     })
 }
 
-fn column_json(row: &rusqlite::Row<'_>, column: &str) -> rusqlite::Result<Value> {
-    let value: SqliteValue = row.get(column)?;
-    Ok(sqlite_json(&value))
-}
-
-fn sqlite_json(value: &SqliteValue) -> Value {
-    match value {
-        SqliteValue::Null => Value::Null,
-        SqliteValue::Integer(number) => json!(*number),
-        SqliteValue::Real(double) => json!(*double),
-        SqliteValue::Text(text) => json!(text),
-        SqliteValue::Blob(bytes) => json!(String::from_utf8_lossy(bytes)),
-    }
+fn column_text(row: &rusqlite::Row<'_>, column: &str) -> rusqlite::Result<String> {
+    Ok(match row.get_ref(column)? {
+        ValueRef::Null => String::new(),
+        ValueRef::Integer(number) => number.to_string(),
+        ValueRef::Real(double) => double.to_string(),
+        ValueRef::Text(bytes) | ValueRef::Blob(bytes) => {
+            String::from_utf8_lossy(bytes).into_owned()
+        }
+    })
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{HistoryStore, search_pattern, sqlite_json};
-    use crate::types::history::HistorySearchRequest;
-    use rusqlite::types::Value as SqliteValue;
-    use serde_json::{Value, json};
-    use std::panic;
-    use std::path::{Path, PathBuf};
+    use super::{HistoryStore, search_pattern};
 
-    fn query_of(text: &str) -> Option<Value> {
-        let request: HistorySearchRequest = serde_json::from_str(text).unwrap();
-        request.query
-    }
-
-    fn scratch_db(name: &str) -> PathBuf {
-        std::env::temp_dir().join(format!(
-            "translator-rn-history2-{}-{}.db",
-            name,
-            std::process::id()
-        ))
-    }
-
-    fn remove_db_files(path: &Path) {
-        for suffix in ["", "-wal", "-shm"] {
-            let _ = std::fs::remove_file(format!("{}{}", path.display(), suffix));
-        }
+    #[test]
+    fn search_pattern_escapes_like_wildcards_as_plain_characters() {
+        assert_eq!(search_pattern("world"), "%world%");
+        assert_eq!(search_pattern("%"), r"%\%%");
+        assert_eq!(search_pattern("_off"), r"%\_off%");
+        assert_eq!(search_pattern("back\\slash"), r"%back\\slash%");
+        assert_eq!(search_pattern("100% _ %"), r"%100\% \_ \%%");
+        assert_eq!(search_pattern(""), "%%");
     }
 
     #[test]
     fn poisoned_connection_lock_reports_the_internal_error() {
-        let path = scratch_db("poison-lock");
-        remove_db_files(&path);
-        let store = HistoryStore::open(&path).unwrap();
+        use std::panic;
+        let dir = tempfile::tempdir().expect("tempdir for the poisoned lock");
+        let store = HistoryStore::open(&dir.path().join("history.db")).expect("store opens");
         let panicked = panic::catch_unwind(panic::AssertUnwindSafe(|| {
-            let _guard = store.conn.lock().unwrap();
+            let _guard = store.conn.lock().expect("fresh lock");
             panic!("poison the history connection lock");
         }));
         assert!(panicked.is_err());
-        let error = store.clear().unwrap_err();
+        let error = store
+            .clear()
+            .expect_err("poisoned lock refuses the statement");
         assert_eq!(error.category_id(), "internal_app_error");
-        drop(store);
-        remove_db_files(&path);
-    }
-
-    #[test]
-    fn search_pattern_wraps_the_js_string_of_the_loose_query() {
-        assert_eq!(
-            search_pattern(query_of(r#"{"query":"world"}"#).as_ref()),
-            "%world%"
-        );
-        assert_eq!(search_pattern(query_of(r#"{"query":42}"#).as_ref()), "%42%");
-        assert_eq!(
-            search_pattern(query_of(r#"{"query":null}"#).as_ref()),
-            "%null%"
-        );
-        assert_eq!(
-            search_pattern(query_of(r#"{"limit":2}"#).as_ref()),
-            "%undefined%"
-        );
-        assert_eq!(
-            search_pattern(query_of(r#"{"query":{"a":1}}"#).as_ref()),
-            "%[object Object]%"
-        );
-    }
-
-    #[test]
-    fn sqlite_values_map_to_json_like_the_reader() {
-        assert_eq!(sqlite_json(&SqliteValue::Null), Value::Null);
-        assert_eq!(sqlite_json(&SqliteValue::Integer(42)), json!(42));
-        assert_eq!(sqlite_json(&SqliteValue::Real(2.5)), json!(2.5));
-        assert_eq!(sqlite_json(&SqliteValue::Text("hi".into())), json!("hi"));
-        assert_eq!(sqlite_json(&SqliteValue::Blob(b"hi".to_vec())), json!("hi"));
     }
 }

@@ -4,7 +4,6 @@ use crate::history::state::HistoryState;
 use crate::history::test_support::{
     FakeHistoryPort, app_error, debounce_harness, entry, harness, harness_with,
 };
-use serde_json::json;
 
 fn context_iterated_until(deadline_window: Duration, done: impl Fn() -> bool) {
     let context = glib::MainContext::default();
@@ -97,7 +96,7 @@ fn clear_empties_the_local_list_use_history_45_52() {
     let h = harness_with(FakeHistoryPort::default(), state);
     h.session.clear_all();
     assert_eq!(h.port.clear_calls.get(), 1);
-    assert!(h.state.borrow().entries.is_empty());
+    assert_eq!(h.state.borrow().entries, Vec::new());
 }
 
 #[test]
@@ -106,7 +105,7 @@ fn reopen_hands_the_full_entry_to_the_editor_handler() {
     h.session.reopen_entry(entry("a", "Hello", "Hallo"));
     let reopens = h.reopens.borrow();
     assert_eq!(reopens.len(), 1);
-    assert_eq!(reopens[0].source_text, json!("Hello"));
+    assert_eq!(reopens[0].source_text, "Hello");
 }
 
 #[test]

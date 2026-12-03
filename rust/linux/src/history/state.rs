@@ -2,7 +2,6 @@ use std::rc::Rc;
 
 use glib::DateTime;
 use opentranslate_core::types::history::HistoryEntry;
-use opentranslate_core::types::js_template_string;
 
 use super::copy;
 
@@ -82,13 +81,13 @@ pub fn entry_row_snapshot(entry: &HistoryEntry) -> EntryRowSnapshot {
     EntryRowSnapshot {
         entry: entry.clone(),
         meta: copy::meta_line(
-            &js_template_string(Some(&entry.source_language_code)),
-            &js_template_string(Some(&entry.target_language_code)),
-            &js_template_string(Some(&entry.provider)),
+            &entry.source_language_code,
+            &entry.target_language_code,
+            &entry.provider,
             &format_created_at(&entry.created_at),
         ),
-        source: js_template_string(Some(&entry.source_text)),
-        translated: js_template_string(Some(&entry.translated_text)),
+        source: entry.source_text.clone(),
+        translated: entry.translated_text.clone(),
     }
 }
 

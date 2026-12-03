@@ -124,9 +124,9 @@ fn history_channels_round_trip_through_core() {
     );
     assert_eq!(search_count(&harness.core, "Hello"), 1);
     assert_eq!(search_count(&harness.core, "goodbye"), 0);
-    remove(&harness.core, json!(added.id));
+    remove(&harness.core, &added.id);
     assert_eq!(listed_ids(&harness.core).len(), 0);
-    remove(&harness.core, Value::Null);
+    remove(&harness.core, "00000000-0000-4000-8000-000000000000");
     add_default(&harness.core).expect("still enabled");
     harness.clock.set(START_MS + HOUR_MS);
     add_default(&harness.core).expect("still enabled");
@@ -140,13 +140,9 @@ fn history_channels_round_trip_through_core() {
     harness.core.history_clear().unwrap();
     assert_eq!(listed_ids(&harness.core).len(), 0);
 
-    toggle(&harness.core, json!(false)).unwrap();
+    toggle(&harness.core, false).unwrap();
     assert!(add_default(&harness.core).is_none());
-    let loose = toggle(&harness.core, json!("yes")).expect_err("non-boolean rejected");
-    assert_eq!(loose.category_id(), "unknown");
-    let message = loose.parts().message.clone();
-    assert!(message.starts_with("Invalid settings update at app.historyEnabled"));
-    toggle(&harness.core, json!(true)).unwrap();
+    toggle(&harness.core, true).unwrap();
     assert!(add_default(&harness.core).is_some());
 }
 
@@ -185,7 +181,7 @@ fn history_honors_settings_changes_made_through_core() {
         .unwrap();
     assert!(add_default(&harness.core).is_none());
     assert_eq!(listed_ids(&harness.core).len(), 1);
-    toggle(&harness.core, json!(true)).unwrap();
+    toggle(&harness.core, true).unwrap();
     assert!(add_default(&harness.core).is_some());
     assert_eq!(listed_ids(&harness.core).len(), 2);
 }
@@ -221,7 +217,7 @@ fn reapply_events_follow_contract_note_one() {
         ]
     );
 
-    toggle(&harness.core, json!(false)).unwrap();
+    toggle(&harness.core, false).unwrap();
     assert_eq!(harness.events.events().len(), 3);
 
     harness.core.settings_reset().unwrap();

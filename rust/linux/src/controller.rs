@@ -6,9 +6,7 @@ use glib::timeout_add_local_once;
 use gtk::prelude::*;
 use opentranslate_core::Core;
 use opentranslate_core::types::history::HistoryEntry;
-use opentranslate_core::types::js_template_string;
 use opentranslate_core::types::translation::SourceLanguageSelection;
-use serde_json::Value;
 
 use crate::bridge::AsyncBridge;
 use crate::build::build_window;
@@ -239,18 +237,15 @@ impl TranslatorApp {
     pub(crate) fn apply_reopen(self: &Rc<Self>, entry: &HistoryEntry) {
         {
             let mut state = self.state.borrow_mut();
-            state.source_text = js_template_string(Some(&entry.source_text));
-            state.translated_text = js_template_string(Some(&entry.translated_text));
-            if !matches!(entry.source_language_code, Value::Null) {
-                let code = js_template_string(Some(&entry.source_language_code));
-                if !code.is_empty() {
-                    state.pair.source = SourceLanguageSelection::Explicit { code };
-                }
+            state.source_text.clone_from(&entry.source_text);
+            state.translated_text.clone_from(&entry.translated_text);
+            if !entry.source_language_code.is_empty() {
+                state.pair.source = SourceLanguageSelection::Explicit {
+                    code: entry.source_language_code.clone(),
+                };
             }
-            state.pair.target = match &entry.target_language_code {
-                Value::Null => None,
-                value => Some(js_template_string(Some(value))),
-            };
+            state.pair.target = (!entry.target_language_code.is_empty())
+                .then(|| entry.target_language_code.clone());
         }
         self.render();
         self.persist_selection();
