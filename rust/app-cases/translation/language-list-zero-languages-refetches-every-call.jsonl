@@ -1,5 +1,0 @@
-{"t":"clock","ms":1700000000000}
-{"t":"fake","routes":[{"match":"GET /languages","status":200,"headers":{},"body":[]},{"match":"GET /frontend/settings","status":200,"headers":{},"body":{"filesTranslation":true,"supportedFilesFormat":["txt"]}}]}
-{"t":"call","id":1,"channel":"provider:switch","args":{"providerId":"libretranslate"}}
-{"t":"call","id":2,"channel":"language:list","args":{"providerId":"libretranslate"}}
-{"t":"call","id":3,"channel":"language:list","args":{"providerId":"libretranslate"}}

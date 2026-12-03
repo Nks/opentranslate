@@ -1,8 +1,0 @@
-{"t":"call","id":1,"channel":"settings:update","args":{"app":{"defaultTargetLanguage":""}}}
-{"t":"call","id":2,"channel":"settings:update","args":{"app":{"targetHistory":[""]}}}
-{"t":"call","id":3,"channel":"settings:update","args":{"app":{"activeProvider":{"providerId":"","sourceSelection":{"mode":"auto"},"targetLanguage":"es"}}}}
-{"t":"call","id":4,"channel":"settings:update","args":{"app":{"activeProvider":{"providerId":"google","sourceSelection":{"mode":"explicit","code":""},"targetLanguage":"es"}}}}
-{"t":"call","id":5,"channel":"settings:update","args":{"app":{"targetHistory":["en","","fr"]}}}
-{"t":"call","id":6,"channel":"settings:update","args":{"app":{"defaultTargetLanguage":"pt"}}}
-{"t":"call","id":7,"channel":"settings:get","args":null}
-{"t":"dump","id":8,"what":"settings"}

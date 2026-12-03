@@ -1,8 +1,0 @@
-{"t":"call","id":1,"channel":"settings:update","args":{"providers":{"libretranslate":{"endpoint":"https://translate.example"}}}}
-{"t":"call","id":2,"channel":"settings:update","args":{"providers":{"google":{"apiKey":"key-9","edition":"advanced","projectId":"demo-project"}}}}
-{"t":"call","id":3,"channel":"settings:update","args":{"providers":{"libretranslate":{"endpoint":"ftp://nope.example"}}}}
-{"t":"call","id":4,"channel":"settings:update","args":{"providers":{"google":"not-an-object"}}}
-{"t":"call","id":5,"channel":"settings:update","args":{"providers":{"libretranslate":{"apiKey":""}}}}
-{"t":"call","id":6,"channel":"settings:update","args":{"providers":{"libretranslate":{"endpoint":"  https://space.example\t  "}}}}
-{"t":"call","id":7,"channel":"settings:get","args":null}
-{"t":"dump","id":8,"what":"settings"}

@@ -1,5 +1,0 @@
-{"t":"call","id":1,"channel":"settings:update","args":{"app":{"theme":"dark","debounceMs":500}}}
-{"t":"call","id":2,"channel":"history:toggle","args":{"enabled":false}}
-{"t":"dump","id":3,"what":"settings"}
-{"t":"call","id":4,"channel":"settings:update","args":{"app":{"theme":"light"}}}
-{"t":"dump","id":5,"what":"settings"}

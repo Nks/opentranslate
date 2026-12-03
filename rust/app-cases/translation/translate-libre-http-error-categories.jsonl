@@ -1,9 +1,0 @@
-{"t":"clock","ms":1700000000000}
-{"t":"fake","routes":[{"match":"GET /languages","status":200,"headers":{},"body":[{"code":"en","name":"English"}]},{"match":"GET /frontend/settings","status":200,"headers":{},"body":{"filesTranslation":false,"supportedFilesFormat":[]}},{"match":"POST /translate","status":401,"headers":{},"body":{"error":"Invalid API key"},"times":1},{"match":"POST /translate","status":429,"headers":{},"raw":true,"body":"slow down","times":1},{"match":"POST /translate","status":403,"headers":{},"body":{"error":"Invalid request: file format not supported"},"times":1},{"match":"POST /translate","status":400,"headers":{},"raw":true,"body":"files translation are disabled","times":1},{"match":"POST /translate","status":500,"headers":{},"raw":true,"body":"","times":1},{"match":"POST /translate","status":402,"headers":{},"raw":true,"body":"pay first","times":1}]}
-{"t":"call","id":1,"channel":"provider:switch","args":{"providerId":"libretranslate"}}
-{"t":"call","id":2,"channel":"translation:translate","args":{"text":"One","source":{"mode":"auto"},"targetLanguage":"es"}}
-{"t":"call","id":3,"channel":"translation:translate","args":{"text":"Two","source":{"mode":"auto"},"targetLanguage":"es"}}
-{"t":"call","id":4,"channel":"translation:translate","args":{"text":"Three","source":{"mode":"auto"},"targetLanguage":"es"}}
-{"t":"call","id":5,"channel":"translation:translate","args":{"text":"Four","source":{"mode":"auto"},"targetLanguage":"es"}}
-{"t":"call","id":6,"channel":"translation:translate","args":{"text":"Five","source":{"mode":"auto"},"targetLanguage":"es"}}
-{"t":"call","id":7,"channel":"translation:translate","args":{"text":"Six","source":{"mode":"auto"},"targetLanguage":"es"}}

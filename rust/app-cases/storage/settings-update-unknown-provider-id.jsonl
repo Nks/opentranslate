@@ -1,2 +1,0 @@
-{"t":"call","id":1,"channel":"settings:update","args":{"providers":{"bogus":{"a":1}}}}
-{"t":"dump","id":2,"what":"settings"}

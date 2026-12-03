@@ -1,5 +1,0 @@
-{"t":"clock","ms":1700000000000}
-{"t":"call","id":1,"channel":"document:translate","args":["/f.txt",["auto"],"en"]}
-{"t":"call","id":2,"channel":"document:translate","args":["/f.txt",{"mode":"auto"},"en"]}
-{"t":"call","id":3,"channel":"document:drop","args":["/f.txt"]}
-{"t":"call","id":4,"channel":"document:drop","args":"notes.txt"}

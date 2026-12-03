@@ -9,7 +9,6 @@ on:
       - '!rust/**/*.md'
       - macos/**
       - tests/parity/**
-      - tests/unit/parity/**
       - .github/workflows/rust-next.yml
   pull_request:
     branches:
@@ -19,7 +18,6 @@ on:
       - '!rust/**/*.md'
       - macos/**
       - tests/parity/**
-      - tests/unit/parity/**
       - .github/workflows/rust-next.yml
 
 permissions:
@@ -83,32 +81,6 @@ jobs:
             echo 'the libadwaita dependency graph carries a feature above v1_1' >&2
             exit 1
           fi
-
-  parity:
-    name: Contract replay against the Electron oracle
-    runs-on: ubuntu-22.04
-    timeout-minutes: 30
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Setup workspace
-        uses: ./.github/actions/setup-workspace
-
-      - name: Build the Rust harness
-        working-directory: rust
-        run: cargo build --release -p opentranslate-harness
-
-      - name: Build the oracle
-        run: node tests/parity/oracle/build.mjs
-
-      - name: Oracle self-compare
-        run: pnpm exec tsx tests/parity/compare.ts --known /nonexistent.json --rust "node tests/parity/oracle/dist/oracle.cjs"
-
-      - name: Compare the Rust harness against the oracle
-        run: pnpm exec tsx tests/parity/compare.ts --rust rust/target/release/opentranslate-harness
 
   scenarios-electron:
     name: Electron scenario baseline

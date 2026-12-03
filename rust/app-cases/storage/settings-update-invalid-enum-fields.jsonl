@@ -1,6 +1,0 @@
-{"t":"call","id":1,"channel":"settings:update","args":{"app":{"theme":"neon"}}}
-{"t":"call","id":2,"channel":"settings:update","args":{"app":{"historyRetentionMode":"last-week"}}}
-{"t":"call","id":3,"channel":"settings:update","args":{"app":{"closeBehavior":"sleep"}}}
-{"t":"call","id":4,"channel":"settings:update","args":{"app":{"activeProvider":{"providerId":"google","sourceSelection":{"mode":"sideways"},"targetLanguage":null}}}}
-{"t":"call","id":5,"channel":"settings:update","args":{"app":{"theme":"light"}}}
-{"t":"dump","id":6,"what":"settings"}

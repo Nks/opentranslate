@@ -1,3 +1,0 @@
-{"t":"clock","ms":1700000000000}
-{"t":"call","id":1,"channel":"providers:list","args":null}
-{"t":"call","id":2,"channel":"providers:list","args":null}

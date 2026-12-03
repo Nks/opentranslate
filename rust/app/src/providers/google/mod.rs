@@ -18,7 +18,7 @@ mod key_leak_tests;
 #[cfg(test)]
 mod mapper_tests;
 #[cfg(test)]
-mod test_support;
+pub(crate) mod test_support;
 
 pub(crate) use auth::{PROVIDER_ID, Sleeper};
 pub(crate) use descriptor::provider_descriptor;

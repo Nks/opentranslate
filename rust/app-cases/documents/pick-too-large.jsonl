@@ -1,8 +1,0 @@
-{"t":"clock","ms":1700000000000}
-{"t":"fake","routes":[{"match":"GET /languages","status":200,"headers":{},"body":[{"code":"en","name":"English"}]},{"match":"GET /frontend/settings","status":200,"headers":{},"body":{"filesTranslation":true,"supportedFilesFormat":[".txt"]}}]}
-{"t":"file","path":"docs/over.txt","size":52428801}
-{"t":"file","path":"docs/exact.txt","size":52428800}
-{"t":"call","id":1,"channel":"provider:switch","args":{"providerId":"libretranslate"}}
-{"t":"call","id":2,"channel":"document:drop","args":{"filePath":"<data>/docs/over.txt"}}
-{"t":"call","id":3,"channel":"document:drop","args":{"filePath":"<data>/docs/exact.txt"}}
-{"t":"dump","id":4,"what":"documents"}

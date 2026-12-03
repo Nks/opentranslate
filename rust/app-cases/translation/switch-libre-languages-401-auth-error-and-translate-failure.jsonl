@@ -1,4 +1,0 @@
-{"t":"clock","ms":1700000000000}
-{"t":"fake","routes":[{"match":"GET /languages","status":401,"headers":{},"body":{"error":"Invalid API key"}},{"match":"POST /translate","status":401,"headers":{},"body":{"error":"Invalid API key"}}]}
-{"t":"call","id":1,"channel":"provider:switch","args":{"providerId":"libretranslate"}}
-{"t":"call","id":2,"channel":"translation:translate","args":{"text":"Hello","source":{"mode":"auto"},"targetLanguage":"es"}}

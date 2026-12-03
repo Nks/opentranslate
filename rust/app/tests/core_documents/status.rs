@@ -1,10 +1,8 @@
 use opentranslate_core::error::{CoreError, ErrorCategory};
 use serde_json::json;
 
+use crate::core_support::core_harness;
 use crate::core_support::fake_provider::Reply;
-use crate::core_support::{
-    GOOGLE_LANGUAGES, both_providers, core_harness, provider_harness, switch_request,
-};
 use crate::support::{
     SETTINGS_DISABLED, SETTINGS_MIXED, SETTINGS_TXT, libre_documents_harness, message,
     queue_settings, rendered,
@@ -121,25 +119,4 @@ async fn status_probes_formats_on_every_call_and_changes_no_state() {
         message(&not_selected),
         "document:translate: file was not selected through the document picker"
     );
-}
-
-#[tokio::test]
-async fn google_status_reports_unsupported_without_any_request() {
-    let harness = provider_harness(vec![], both_providers).await;
-    harness.provider.push(Reply::json(200, GOOGLE_LANGUAGES));
-    harness
-        .core
-        .provider_switch(&switch_request("google"))
-        .await
-        .expect("switch");
-    let before = harness.provider.request_count();
-    assert_eq!(
-        status_wire(&harness.core).await,
-        json!({
-            "supported": false,
-            "formats": [],
-            "message": "Document translation not supported by this provider",
-        })
-    );
-    assert_eq!(harness.provider.request_count(), before);
 }

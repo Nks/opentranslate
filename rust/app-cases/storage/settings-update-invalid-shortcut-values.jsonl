@@ -1,7 +1,0 @@
-{"t":"call","id":1,"channel":"settings:update","args":{"app":{"shortcuts":{"quickTranslate":"Z","openMain":"CommandOrControl+Shift+T","quickTranslateEnabled":true}}}}
-{"t":"call","id":2,"channel":"settings:update","args":{"app":{"shortcuts":{"quickTranslate":"Ctrl+Z+Y","openMain":"CommandOrControl+Shift+T","quickTranslateEnabled":true}}}}
-{"t":"call","id":3,"channel":"settings:update","args":{"app":{"shortcuts":{"quickTranslate":"Ctrl","openMain":"CommandOrControl+Shift+T","quickTranslateEnabled":true}}}}
-{"t":"call","id":4,"channel":"settings:update","args":{"app":{"shortcuts":{"quickTranslate":"","openMain":"CommandOrControl+Shift+T","quickTranslateEnabled":true}}}}
-{"t":"call","id":5,"channel":"settings:update","args":{"app":{"shortcuts":{"quickTranslate":"Ctrl+Shift+S","openMain":"CommandOrControl+Shift+T","quickTranslateEnabled":false}}}}
-{"t":"call","id":6,"channel":"settings:get","args":null}
-{"t":"dump","id":7,"what":"settings"}

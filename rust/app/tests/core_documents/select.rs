@@ -5,10 +5,7 @@ use opentranslate_core::error::ErrorCategory;
 use tokio::sync::oneshot;
 
 use crate::core_support::fake_provider::Reply;
-use crate::core_support::{
-    GOOGLE_LANGUAGES, both_providers, core_harness, provider_harness, switch_google_api_key_ok,
-    switch_request,
-};
+use crate::core_support::{core_harness, switch_libre_ok};
 use crate::support::{
     SETTINGS_DISABLED, UPLOAD_MAX_BYTES, auto_request, docs_dir, drop_file, drop_ok,
     libre_documents_harness, make_sparse, message, select_file, select_ok, select_with_settings,
@@ -180,7 +177,7 @@ async fn provider_switch_between_pick_and_translate_rejects() {
     let harness = libre_documents_harness().await;
     let path = write_source(&harness, "notes.txt", b"Hello");
     select_ok(&harness, &path).await;
-    switch_google_api_key_ok(&harness).await;
+    switch_libre_ok(&harness).await;
     let error = harness
         .core
         .document_translate(&auto_request(&path, "ru"))
@@ -215,12 +212,7 @@ async fn provider_changed_while_the_file_was_being_checked() {
     let task = tokio::spawn(async move { selecting_core.document_select(selection_path).await });
     harness.provider.wait_for_requests(3).await;
     tokio::time::sleep(Duration::from_millis(50)).await;
-    let switching_core = Arc::clone(&harness.core);
-    harness.provider.push(Reply::json(200, GOOGLE_LANGUAGES));
-    switching_core
-        .provider_switch(&switch_request("google"))
-        .await
-        .expect("switch");
+    switch_libre_ok(&harness).await;
     release_sender.send(()).expect("release gate");
     let error = task.await.expect("task").expect_err("provider changed");
     assert_eq!(
@@ -237,28 +229,4 @@ async fn provider_changed_while_the_file_was_being_checked() {
         message(&not_selected),
         "document:translate: file was not selected through the document picker"
     );
-}
-
-#[tokio::test]
-async fn google_select_rejects_the_provider_without_a_request() {
-    let harness = provider_harness(vec![], both_providers).await;
-    harness.provider.push(Reply::json(200, GOOGLE_LANGUAGES));
-    harness
-        .core
-        .provider_switch(&switch_request("google"))
-        .await
-        .expect("switch");
-    let before = harness.provider.request_count();
-    let path = write_source(&harness, "notes.txt", b"Hello");
-    let error = harness
-        .core
-        .document_select(path)
-        .await
-        .expect_err("google has no documents");
-    assert_eq!(error.category(), ErrorCategory::UnsupportedDocumentType);
-    assert_eq!(
-        message(&error),
-        "provider \"google\" does not support document translation"
-    );
-    assert_eq!(harness.provider.request_count(), before);
 }

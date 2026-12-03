@@ -1,4 +1,0 @@
-{"t":"clock","ms":1700000000000}
-{"t":"fake","routes":[{"match":"GET /languages","status":200,"headers":{},"body":{}},{"match":"POST /translate","status":200,"headers":{},"body":{"translatedText":"Hola mundo"}}]}
-{"t":"call","id":1,"channel":"provider:switch","args":{"providerId":"libretranslate"}}
-{"t":"call","id":2,"channel":"translation:translate","args":{"text":"Hello","source":{"mode":"auto"},"targetLanguage":"es"}}

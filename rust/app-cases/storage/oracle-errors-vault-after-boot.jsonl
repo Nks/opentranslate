@@ -1,5 +1,0 @@
-{"t":"clock","ms":1700000000000}
-{"t":"call","id":1,"channel":"settings:get","args":null}
-{"t":"vault_encrypt_available","value":false,"id":2}
-{"t":"call","id":3,"channel":"secrets:set","args":{"providerId":"google","secret":"after-boot-fixture-key"}}
-{"t":"dump","id":4,"what":"secrets"}

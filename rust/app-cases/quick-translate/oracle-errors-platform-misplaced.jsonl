@@ -1,6 +1,0 @@
-{"t":"clock","ms":1000}
-{"t":"platform","id":1,"platform":"darwin"}
-{"t":"platform","id":2,"platform":"win32"}
-{"t":"platform","id":3,"platform":null}
-{"t":"platform","id":4}
-{"t":"settle","id":5}

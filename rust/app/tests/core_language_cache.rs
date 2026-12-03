@@ -2,8 +2,7 @@ mod core_support;
 
 use core_support::fake_provider::Reply;
 use core_support::{
-    both_providers, language_request, provider_harness, switch_google_api_key_ok, switch_libre_ok,
-    switch_request,
+    both_providers, language_request, provider_harness, switch_libre_ok, switch_request,
 };
 use serde_json::json;
 
@@ -58,11 +57,11 @@ async fn an_empty_catalog_refetches_on_every_language_list_call() {
 #[tokio::test]
 async fn language_list_answers_empty_for_cached_absent_and_other_providers() {
     let harness = provider_harness(vec![], both_providers).await;
-    switch_google_api_key_ok(&harness).await;
+    switch_libre_ok(&harness).await;
     assert!(
         harness
             .core
-            .language_list(&language_request("libretranslate"))
+            .language_list(&language_request("google"))
             .await
             .unwrap()
             .is_empty()
@@ -75,7 +74,7 @@ async fn language_list_answers_empty_for_cached_absent_and_other_providers() {
             .unwrap()
             .is_empty()
     );
-    assert_eq!(harness.provider.request_count(), 1);
+    assert_eq!(harness.provider.request_count(), 2);
 }
 
 #[tokio::test]

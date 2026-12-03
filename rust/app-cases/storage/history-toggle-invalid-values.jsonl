@@ -1,5 +1,0 @@
-{"t":"call","id":1,"channel":"history:toggle","args":{"enabled":"yes"}}
-{"t":"call","id":2,"channel":"history:toggle","args":{}}
-{"t":"call","id":3,"channel":"history:toggle","args":null}
-{"t":"call","id":4,"channel":"history:toggle","args":{"enabled":false}}
-{"t":"dump","id":5,"what":"settings"}

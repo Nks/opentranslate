@@ -1,7 +1,7 @@
 use opentranslate_core::error::{CoreError, ErrorCategory};
 
 use crate::core_support::fake_provider::Reply;
-use crate::core_support::switch_google_api_key_ok;
+use crate::core_support::switch_libre_ok;
 use crate::support::{
     TRANSLATED_BYTES, auto_request, docs_dir, entry_names, libre_documents_harness, message,
     queue_settings, queue_settings_txt, select_ok, translate_full, write_source,
@@ -81,7 +81,7 @@ async fn reveal_survives_a_new_selection_a_failure_and_a_provider_switch() {
         "a failed translate does not move the reveal target"
     );
 
-    switch_google_api_key_ok(&harness).await;
+    switch_libre_ok(&harness).await;
     assert_eq!(
         reveal(&harness.core),
         done.output_path,

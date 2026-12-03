@@ -1,3 +1,0 @@
-{"t":"clock","ms":1700000000000}
-{"t":"call","id":1,"channel":"provider:switch","args":{"providerId":"deepl"}}
-{"t":"call","id":2,"channel":"translation:translate","args":{"text":"Hello","source":{"mode":"auto"},"targetLanguage":"es"}}

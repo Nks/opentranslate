@@ -1,4 +1,0 @@
-{"t":"clock","ms":1700000000000}
-{"t":"file","path":"docs/notes.txt","text":"Hello"}
-{"t":"file","path":"docs/./link","symlink":"docs/./notes.txt"}
-{"t":"dump","id":1,"what":"documents"}

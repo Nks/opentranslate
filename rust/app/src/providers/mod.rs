@@ -18,6 +18,8 @@ pub(crate) use contract::{
 };
 pub(crate) use descriptor::{AdapterDeps, ProviderDescriptor, SecretReader};
 pub(crate) use google::Sleeper;
+#[cfg(test)]
+pub(crate) use google::test_support::service_account_file;
 pub(crate) use registry::ProviderRegistry;
 
 fn shipped_descriptors() -> Vec<ProviderDescriptor> {

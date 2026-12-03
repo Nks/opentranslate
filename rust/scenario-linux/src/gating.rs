@@ -4,7 +4,7 @@ use serde_json::{Map, Value};
 
 use crate::scenario::{Scenario, Step};
 
-pub const GOOGLE_SKIP_REASON: &str = "runner gap: the release Linux binary has no hermetic fake endpoint for Google (core endpoint override lives behind the parity-harness feature, the http client is built with no_proxy, and unprivileged network namespaces are unavailable in the container); see rust/research/parity-harness.md open question 3";
+pub const GOOGLE_SKIP_REASON: &str = "runner gap: the release Linux binary has no hermetic fake for Google (the http client is built with no_proxy, and unprivileged network namespaces are unavailable in the container)";
 
 pub const DIRECTORY_PICK_SKIP_REASON: &str = "runner gap: the native GTK file chooser cannot return a folder path as a file selection and the runner cannot synthesize a drop, so the folder rejection is not covered by this runner";
 

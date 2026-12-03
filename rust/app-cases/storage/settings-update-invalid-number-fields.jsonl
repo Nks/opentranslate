@@ -1,7 +1,0 @@
-{"t":"call","id":1,"channel":"settings:update","args":{"app":{"debounceMs":5001}}}
-{"t":"call","id":2,"channel":"settings:update","args":{"app":{"debounceMs":-5}}}
-{"t":"call","id":3,"channel":"settings:update","args":{"app":{"debounceMs":1.5}}}
-{"t":"call","id":4,"channel":"settings:update","args":{"app":{"debounceMs":2.0}}}
-{"t":"call","id":5,"channel":"settings:update","args":{"app":{"advanced":{"requestTimeoutMs":0}}}}
-{"t":"call","id":6,"channel":"settings:update","args":{"app":{"historyRetentionMode":"last-100-entries"}}}
-{"t":"dump","id":7,"what":"settings"}

@@ -1,5 +1,0 @@
-{"t":"call","id":1,"channel":"settings:update","args":{"app":{"shortcuts":{"quickTranslate":"CommandOrControl+Shift+X"}}}}
-{"t":"call","id":2,"channel":"settings:update","args":{"app":{"activeProvider":{"providerId":"google","targetLanguage":"es"}}}}
-{"t":"call","id":3,"channel":"settings:update","args":{"app":{"shortcuts":{"quickTranslate":"CommandOrControl+Shift+X","openMain":"CommandOrControl+Shift+T","quickTranslateEnabled":false}}}}
-{"t":"call","id":4,"channel":"settings:get","args":null}
-{"t":"dump","id":5,"what":"settings"}

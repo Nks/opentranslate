@@ -7,6 +7,8 @@ mod document_payload;
 mod document_service;
 mod documents;
 mod events;
+#[cfg(test)]
+mod google_tests;
 mod history;
 mod providers;
 mod quick_translate;
@@ -18,11 +20,7 @@ mod window_close;
 use quick_translate::ShortcutState;
 pub use window_close::CloseDecision;
 
-#[cfg(feature = "parity-harness")]
-pub use crate::http::parity::{ParityContext, with_parity_call};
 pub use deps::CoreDeps;
-#[cfg(feature = "parity-harness")]
-pub use deps::CoreEndpoints;
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -72,15 +70,6 @@ pub struct Core {
 impl Core {
     pub fn new(deps: CoreDeps) -> Result<Self, CoreError> {
         Self::build(deps, None, None)
-    }
-
-    #[cfg(feature = "parity-harness")]
-    pub fn new_with_endpoints(deps: CoreDeps, endpoints: CoreEndpoints) -> Result<Self, CoreError> {
-        Self::build(
-            deps,
-            endpoints.api_base_url_override,
-            endpoints.token_url_override,
-        )
     }
 
     fn build(

@@ -18,13 +18,6 @@ pub struct CoreDeps {
     pub sleeper: Arc<dyn Sleeper>,
 }
 
-#[cfg(feature = "parity-harness")]
-#[derive(Default)]
-pub struct CoreEndpoints {
-    pub api_base_url_override: Option<String>,
-    pub token_url_override: Option<String>,
-}
-
 pub(crate) struct SharedClock(pub(crate) Arc<dyn Clock>);
 
 impl Clock for SharedClock {

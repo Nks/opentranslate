@@ -133,12 +133,7 @@ impl ProviderHttp {
     }
 
     async fn request(&self, request: ExecuteRequest<'_>) -> Result<Response, CoreError> {
-        let url = format!("{}{}", self.base_url, request.path);
-        #[cfg(feature = "parity-harness")]
-        let target_url = super::parity::route_url(&url)
-            .map_err(|detail| self.network_wrap(ErrorCategory::EndpointUnreachable, &detail))?;
-        #[cfg(not(feature = "parity-harness"))]
-        let target_url = url;
+        let target_url = format!("{}{}", self.base_url, request.path);
         let mut headers = HeaderMap::new();
         self.insert_header(
             &mut headers,
@@ -171,10 +166,6 @@ impl ProviderHttp {
             }
         }
         let effective_timeout = request.timeout.unwrap_or(self.timeout);
-        #[cfg(feature = "parity-harness")]
-        for (name, value) in super::parity::headers_for(&url) {
-            self.insert_header(&mut headers, &name, &value)?;
-        }
         self.send(builder.headers(headers), effective_timeout).await
     }
 

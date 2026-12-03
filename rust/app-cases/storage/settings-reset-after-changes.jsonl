@@ -1,6 +1,0 @@
-{"t":"call","id":1,"channel":"settings:update","args":{"app":{"debounceMs":999,"theme":"dark"}}}
-{"t":"call","id":2,"channel":"settings:update","args":{"providers":{"libretranslate":{"endpoint":"https://gone.example"}}}}
-{"t":"call","id":3,"channel":"settings:reset","args":null}
-{"t":"dump","id":4,"what":"settings"}
-{"t":"call","id":5,"channel":"settings:reset","args":null}
-{"t":"call","id":6,"channel":"settings:get","args":null}

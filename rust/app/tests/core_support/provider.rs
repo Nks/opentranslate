@@ -5,7 +5,7 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use opentranslate_core::core::{Core, CoreDeps, CoreEndpoints};
+use opentranslate_core::core::{Core, CoreDeps};
 use opentranslate_core::deps::{NoopCoreEvents, PathDataDir, Sleeper, TokioSleeper};
 use opentranslate_core::secrets::SecretsVault;
 use opentranslate_core::settings::SettingsPlatform;
@@ -61,21 +61,15 @@ pub async fn provider_harness(
         })),
     );
     let core = Arc::new(
-        Core::new_with_endpoints(
-            CoreDeps {
-                clock: clock.clone(),
-                ids: Arc::new(SeqIds::default()),
-                data_dir: Arc::new(PathDataDir::new(dir.path())),
-                vault,
-                platform: SettingsPlatform::Linux,
-                events: Arc::new(NoopCoreEvents),
-                sleeper: Arc::new(TokioSleeper),
-            },
-            CoreEndpoints {
-                api_base_url_override: Some(provider.origin.clone()),
-                token_url_override: Some(format!("{}/token", provider.origin)),
-            },
-        )
+        Core::new(CoreDeps {
+            clock: clock.clone(),
+            ids: Arc::new(SeqIds::default()),
+            data_dir: Arc::new(PathDataDir::new(dir.path())),
+            vault,
+            platform: SettingsPlatform::Linux,
+            events: Arc::new(NoopCoreEvents),
+            sleeper: Arc::new(TokioSleeper),
+        })
         .unwrap(),
     );
     ProviderHarness {
@@ -110,59 +104,10 @@ pub fn google_api_key_slice() -> Value {
     })
 }
 
-pub fn google_service_account_slice(credentials_path: &str) -> Value {
-    json!({
-        "enabled": true,
-        "authMode": "service-account",
-        "projectId": "demo",
-        "credentialsJsonPath": credentials_path,
-        "apiKey": null,
-        "edition": "basic",
-        "location": null,
-        "requestTimeoutMs": 15000,
-    })
-}
-
-pub struct ServiceAccountFile {
-    pub _dir: tempfile::TempDir,
-    pub credentials_path: String,
-}
-
-pub fn service_account_file() -> ServiceAccountFile {
-    use aws_lc_rs::encoding::AsDer as _;
-    use base64::Engine as _;
-
-    let pair = aws_lc_rs::rsa::KeyPair::generate(aws_lc_rs::rsa::KeySize::Rsa2048).unwrap();
-    let pkcs8 = pair.as_der().unwrap();
-    let encoded = base64::engine::general_purpose::STANDARD.encode(pkcs8.as_ref());
-    let mut pem = String::from("-----BEGIN PRIVATE KEY-----\n");
-    for chunk in encoded.as_bytes().chunks(64) {
-        pem.push_str(std::str::from_utf8(chunk).unwrap());
-        pem.push('\n');
-    }
-    pem.push_str("-----END PRIVATE KEY-----\n");
-    let credentials = json!({
-        "client_email": "registry-sa@translator-testing.iam.gserviceaccount.com",
-        "private_key": pem,
-        "project_id": "translator-parity",
-    });
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("service-account.json");
-    std::fs::write(&path, credentials.to_string()).unwrap();
-    ServiceAccountFile {
-        _dir: dir,
-        credentials_path: path.to_str().unwrap().to_owned(),
-    }
-}
-
 pub const LIBRE_LANGUAGES: &str = r#"[{"code":"en","name":"English","targets":["es"]},{"code":"es","name":"Spanish","targets":["en"]}]"#;
 pub const LIBRE_FRONTEND_DOCUMENTS: &str =
     r#"{"filesTranslation":true,"supportedFilesFormat":[".txt"]}"#;
-pub const GOOGLE_LANGUAGES: &str = r#"{"data":{"languages":[{"language":"en","name":"English"},{"language":"es","name":"Spanish"}]}}"#;
-pub const TOKEN_OK: &str =
-    r#"{"access_token":"fake-token","expires_in":3600,"token_type":"Bearer"}"#;
 pub const TRANSLATE_HOLA: &str = r#"{"translatedText":"Hola"}"#;
-pub const GOOGLE_TRANSLATE_HOLA: &str = r#"{"data":{"translations":[{"translatedText":"Hola"}]}}"#;
 
 pub fn switch_request(provider_id: &str) -> ProviderSwitchRequest {
     request(json!({ "providerId": provider_id }))
@@ -197,17 +142,6 @@ pub async fn switch_libre_ok(harness: &ProviderHarness) -> ProviderSwitchRespons
     harness
         .core
         .provider_switch(&switch_request("libretranslate"))
-        .await
-        .unwrap()
-}
-
-pub async fn switch_google_api_key_ok(harness: &ProviderHarness) -> ProviderSwitchResponse {
-    harness
-        .provider
-        .push(fake_provider::Reply::json(200, GOOGLE_LANGUAGES));
-    harness
-        .core
-        .provider_switch(&switch_request("google"))
         .await
         .unwrap()
 }

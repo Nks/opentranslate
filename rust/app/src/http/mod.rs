@@ -1,15 +1,7 @@
-//! Provider HTTP kernel, ported from `electron/services/http/`
-//! (`provider-http.ts`, `bounded-body.ts`, `response-body.ts`) per
-//! `rust/research/ipc-translation.md` 3.0. Every provider adapter request goes
-//! through here: requests, timeouts, body caps, redirect refusal, error
-//! categories. Items stay unused until the provider adapters are ported.
-
 #![allow(dead_code)]
 
 mod body;
 mod download;
-#[cfg(feature = "parity-harness")]
-pub(crate) mod parity;
 mod provider;
 mod transport;
 
@@ -27,8 +19,6 @@ mod tests;
 mod tests_bounds;
 #[cfg(test)]
 mod tests_download;
-#[cfg(all(test, feature = "parity-harness"))]
-mod tests_download_parity;
 #[cfg(test)]
 mod tests_error_mapping;
 #[cfg(test)]
