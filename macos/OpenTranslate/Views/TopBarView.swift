@@ -1,15 +1,17 @@
 import SwiftUI
 
-struct TopBarView: View {
+struct TopBarView: ToolbarContent {
     let viewModel: MainViewModel
 
-    var body: some View {
-        HStack(spacing: 16) {
+    var body: some ToolbarContent {
+        ToolbarItem(placement: .navigation) {
             ProviderPickerView(session: viewModel.session) { providerId in
                 Task {
                     await viewModel.switchProvider(providerId)
                 }
             }
+        }
+        ToolbarItem(placement: .navigation) {
             LanguageSelectorView(
                 label: "Source language",
                 languages: viewModel.session.sourceLanguages,
@@ -21,7 +23,11 @@ struct TopBarView: View {
                     }
                 }
             )
+        }
+        ToolbarItem(placement: .navigation) {
             swapButton
+        }
+        ToolbarItem(placement: .navigation) {
             LanguageSelectorView(
                 label: "Target language",
                 languages: viewModel.session.targetLanguages,

@@ -31,9 +31,7 @@ struct MainView: View {
         }
         .frame(minWidth: 800, minHeight: 560)
         .toolbar {
-            ToolbarItem(placement: .navigation) {
-                TopBarView(viewModel: viewModel)
-            }
+            TopBarView(viewModel: viewModel)
             ToolbarItemGroup(placement: .primaryAction) {
                 Button {
                     openWindow(id: "history")
