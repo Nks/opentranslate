@@ -11,7 +11,7 @@ pub struct AdvancedSnapshot {
 #[must_use]
 pub fn advanced_snapshot(state: &SettingsState) -> AdvancedSnapshot {
     AdvancedSnapshot {
-        timeout: state.app.advanced.request_timeout_ms.value(),
+        timeout: f64::from(state.app.advanced.request_timeout_ms),
         controls_enabled: state.loaded,
         read_only_note: state.read_only_note.clone(),
         save_error: state.save_error.clone(),

@@ -9,6 +9,8 @@ mod client_tests;
 #[cfg(test)]
 mod documents_tests;
 #[cfg(test)]
+mod endpoint_tests;
+#[cfg(test)]
 mod http_error_tests;
 #[cfg(test)]
 mod mapper_tests;

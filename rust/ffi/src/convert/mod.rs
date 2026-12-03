@@ -56,7 +56,7 @@ impl From<AppSettings> for FfiAppSettings {
             launch_at_startup: app.launch_at_startup,
             theme: app.theme,
             default_target_language: app.default_target_language,
-            debounce_ms: app.debounce_ms.value(),
+            debounce_ms: f64::from(app.debounce_ms),
             history_enabled: app.history_enabled,
             history_retention_mode: app.history_retention_mode,
             show_tray: app.show_tray,
@@ -68,7 +68,7 @@ impl From<AppSettings> for FfiAppSettings {
                 unknown: map_json(&app.shortcuts.unknown),
             },
             advanced: FfiAdvancedSettings {
-                request_timeout_ms: app.advanced.request_timeout_ms.value(),
+                request_timeout_ms: f64::from(app.advanced.request_timeout_ms),
                 unknown: map_json(&app.advanced.unknown),
             },
             active_provider: FfiActiveProviderSelection {

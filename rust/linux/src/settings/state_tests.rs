@@ -6,7 +6,7 @@ use serde_json::{Map, json};
 fn defaults_match_the_shipped_settings_schema() {
     let app = default_app_settings();
     assert_eq!(app.theme, Theme::System);
-    assert_eq!(app.debounce_ms.value(), 350.0);
+    assert_eq!(app.debounce_ms, 350);
     assert!(app.history_enabled);
     assert_eq!(
         app.shortcuts.quick_translate,

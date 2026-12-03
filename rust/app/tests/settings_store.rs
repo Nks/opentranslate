@@ -2,12 +2,12 @@ mod settings_common;
 
 use opentranslate_core::settings::SettingsPlatform;
 use serde_json::json;
-use settings_common::{DEFAULT_BYTES, Fixture, default_file, unknown_parts};
+use settings_common::{DEFAULT_BYTES, Fixture, default_file, snapshot_json, unknown_parts};
 
 #[test]
 fn fresh_dir_get_returns_defaults_and_creates_no_file() {
     let fixture = Fixture::new();
-    let snapshot = settings_common::snapshot_json(&fixture.get());
+    let snapshot = snapshot_json(&fixture.get());
     let expected = default_file();
     assert_eq!(snapshot["app"], expected["app"]);
     assert_eq!(snapshot["providers"], expected["providers"]);
@@ -17,7 +17,7 @@ fn fresh_dir_get_returns_defaults_and_creates_no_file() {
 #[test]
 fn update_lands_byte_exact_and_get_sees_it() {
     let fixture = Fixture::new();
-    let snapshot = settings_common::snapshot_json(
+    let snapshot = snapshot_json(
         &fixture
             .update(json!({"app": {"debounceMs": 600}}))
             .expect("update"),
@@ -25,168 +25,26 @@ fn update_lands_byte_exact_and_get_sees_it() {
     assert_eq!(snapshot["app"]["debounceMs"], json!(600));
     let expected = DEFAULT_BYTES.replace("\"debounceMs\": 350", "\"debounceMs\": 600");
     assert_eq!(fixture.read_text(), expected);
-    assert_eq!(fixture.get().app.debounce_ms.value(), 600.0);
-    assert!(!fixture.entries().iter().any(|name| {
-        std::path::Path::new(name)
-            .extension()
-            .is_some_and(|ext| ext.eq_ignore_ascii_case("tmp"))
-    }));
+    assert_eq!(fixture.get().app.debounce_ms, 600);
+    assert!(
+        !fixture.entries().iter().any(|name| name.contains(".tmp-")),
+        "the temporary file must not survive"
+    );
 }
 
 #[test]
-fn update_rejects_invalid_debounce_with_no_file() {
+fn the_written_file_keeps_no_temporary_remnants_and_uses_pretty_json() {
     let fixture = Fixture::new();
-    let parts = unknown_parts(
-        fixture
-            .update(json!({"app": {"debounceMs": 5001}}))
-            .expect_err("reject"),
-    );
-    assert_eq!(
-        parts.app_text,
-        "Invalid settings update at app.debounceMs: "
-    );
-    assert_eq!(
-        parts.detail.as_deref(),
-        Some("Too big: expected number to be <=5000")
-    );
-    assert_eq!(
-        parts.message,
-        format!(
-            "{}{}",
-            parts.app_text,
-            parts.detail.as_deref().expect("detail")
+    fixture.reset().expect("reset");
+    let text = fixture.read_text();
+    assert!(
+        text.starts_with(
+            "{\n  \"schemaVersion\": 1,\n  \"app\": {\n    \"launchAtStartup\": false,"
         )
     );
-    assert_eq!(parts.name, "Error");
-    assert!(!fixture.exists());
-    assert_eq!(fixture.get().app.debounce_ms.value(), 350.0);
-}
-
-#[test]
-fn update_rejects_partial_nested_shortcuts() {
-    let fixture = Fixture::new();
-    let parts = unknown_parts(
-        fixture
-            .update(json!({"app": {"shortcuts": {"quickTranslate": "CommandOrControl+Shift+X"}}}))
-            .expect_err("reject"),
-    );
-    assert_eq!(
-        parts.app_text,
-        "Invalid settings update at app.shortcuts.openMain: "
-    );
-    assert!(!fixture.exists());
-}
-
-#[test]
-fn unknown_app_key_survives_write_until_next_load() {
-    let fixture = Fixture::new();
-    let snapshot = settings_common::snapshot_json(
-        &fixture
-            .update(json!({"app": {"zzExtra": 1}}))
-            .expect("update"),
-    );
-    assert_eq!(snapshot["app"]["zzExtra"], json!(1));
-    assert!(fixture.read_text().contains("\"zzExtra\": 1"));
-    let reloaded = settings_common::snapshot_json(&fixture.get());
-    assert!(reloaded["app"].get("zzExtra").is_none());
-    assert!(fixture.read_text().contains("\"zzExtra\": 1"));
-    fixture
-        .update(json!({"app": {"theme": "dark"}}))
-        .expect("second");
-    assert!(!fixture.read_text().contains("zzExtra"));
-}
-
-#[test]
-fn provider_https_patch_merges_over_defaults() {
-    let fixture = Fixture::new();
-    let snapshot = settings_common::snapshot_json(
-        &fixture
-            .update(json!({"providers": {"libretranslate": {"endpoint": "https://x.example"}}}))
-            .expect("update"),
-    );
-    let slice = &snapshot["providers"]["libretranslate"];
-    assert_eq!(slice["endpoint"], json!("https://x.example"));
-    assert_eq!(slice["enabled"], json!(false));
-    assert_eq!(slice["requestTimeoutMs"], json!(15000));
-    assert_eq!(slice["allowSelfSignedTls"], json!(false));
-}
-
-#[test]
-fn provider_bad_url_rejects_and_leaves_file_untouched() {
-    let fixture = Fixture::new();
-    fixture
-        .update(json!({"app": {"debounceMs": 400}}))
-        .expect("first");
-    let before = fixture.read_text();
-    let parts = unknown_parts(
-        fixture
-            .update(json!({"providers": {"libretranslate": {"endpoint": "ftp://nope.example"}}}))
-            .expect_err("reject"),
-    );
-    assert_eq!(
-        parts.app_text,
-        "Invalid settings patch for provider \"libretranslate\": "
-    );
-    assert_eq!(
-        parts.detail.as_deref(),
-        Some("endpoint must use http or https")
-    );
-    assert_eq!(fixture.read_text(), before);
-}
-
-#[test]
-fn unknown_provider_patch_is_dropped() {
-    let fixture = Fixture::new();
-    let snapshot = settings_common::snapshot_json(
-        &fixture
-            .update(json!({"providers": {"bogus": {"a": 1}}}))
-            .expect("update"),
-    );
-    let providers = snapshot["providers"].as_object().expect("map");
-    let keys: Vec<&str> = providers.keys().map(String::as_str).collect();
-    assert_eq!(keys, ["google", "libretranslate"]);
-}
-
-#[test]
-fn target_history_keeps_raw_on_write_and_dedupes_on_read() {
-    let fixture = Fixture::new();
-    let snapshot = settings_common::snapshot_json(
-        &fixture
-            .update(json!({"app": {"targetHistory": ["a", "a", "b"]}}))
-            .expect("update"),
-    );
-    assert_eq!(snapshot["app"]["targetHistory"], json!(["a", "a", "b"]));
-    assert!(fixture.read_text().contains("\"a\",\n      \"a\""));
-    assert_eq!(
-        fixture.get().app.target_history,
-        vec!["a".to_owned(), "b".to_owned()]
-    );
-}
-
-#[test]
-fn target_history_caps_at_five_on_read() {
-    let fixture = Fixture::new();
-    fixture
-        .update(json!({"app": {"targetHistory": ["a", "b", "c", "d", "e", "f", "g"]}}))
-        .expect("update");
-    assert_eq!(
-        fixture.get().app.target_history,
-        ["a", "b", "c", "d", "e"].map(str::to_owned).to_vec()
-    );
-}
-
-#[test]
-fn target_history_rejects_empty_string() {
-    let fixture = Fixture::new();
-    let parts = unknown_parts(
-        fixture
-            .update(json!({"app": {"targetHistory": [""]}}))
-            .expect_err("reject"),
-    );
-    assert_eq!(
-        parts.app_text,
-        "Invalid settings update at app.targetHistory.0: "
-    );
+    assert!(!text.ends_with('\n'));
+    let parsed: serde_json::Value = serde_json::from_str(&text).expect("written json");
+    assert_eq!(parsed, default_file());
 }
 
 #[test]
@@ -196,8 +54,86 @@ fn reset_writes_default_bytes() {
         .update(json!({"app": {"debounceMs": 999}}))
         .expect("update");
     let snapshot = fixture.store.settings_reset().expect("reset");
-    assert_eq!(snapshot.app.debounce_ms.value(), 350.0);
+    assert_eq!(snapshot.app.debounce_ms, 350);
     assert_eq!(fixture.read_text(), DEFAULT_BYTES);
+}
+
+#[test]
+fn provider_https_patch_merges_over_defaults() {
+    let fixture = Fixture::new();
+    let snapshot = snapshot_json(
+        &fixture
+            .update(json!({"providers": {"libretranslate": {"endpoint": "https://x.example"}}}))
+            .expect("update"),
+    );
+    let slice = &snapshot["providers"]["libretranslate"];
+    assert_eq!(slice["endpoint"], json!("https://x.example"));
+    assert_eq!(slice["enabled"], json!(false));
+    assert_eq!(slice["requestTimeoutMs"], json!(15_000));
+    assert_eq!(slice["allowSelfSignedTls"], json!(false));
+}
+
+#[test]
+fn endpoint_is_normalized_when_written_and_read() {
+    let fixture = Fixture::new();
+    fixture
+        .update(json!({"providers": {"libretranslate": {"endpoint": " https://x.example/\n"}}}))
+        .expect("update");
+    assert!(
+        fixture
+            .read_text()
+            .contains("\"endpoint\": \"https://x.example\"")
+    );
+    assert_eq!(
+        fixture.get().providers["libretranslate"]
+            .get("endpoint")
+            .and_then(serde_json::Value::as_str),
+        Some("https://x.example")
+    );
+}
+
+#[test]
+fn an_endpoint_with_user_info_is_rejected() {
+    let fixture = Fixture::new();
+    for bad in [
+        "https://user:pass@host.example",
+        "https://x.example/api?timeout=5",
+        "https://x.example/api#frag",
+    ] {
+        let parts = unknown_parts(
+            fixture
+                .update(json!({"providers": {"libretranslate": {"endpoint": bad}}}))
+                .expect_err("reject"),
+        );
+        assert_eq!(
+            parts.detail.as_deref(),
+            Some("endpoint must not carry user info, query or fragment"),
+            "case: {bad}"
+        );
+    }
+    assert!(!fixture.exists());
+}
+
+#[test]
+fn target_history_is_deduplicated_and_capped_at_five_on_update() {
+    let fixture = Fixture::new();
+    let updated = fixture
+        .update(json!({"app": {"targetHistory": ["a", "a", "b", "c", "d", "e", "f"]}}))
+        .expect("update");
+    assert_eq!(
+        updated.app.target_history,
+        ["a", "b", "c", "d", "e"].map(str::to_owned).to_vec()
+    );
+    assert!(
+        fixture
+            .read_text()
+            .contains("\"targetHistory\": [\n      \"a\",")
+    );
+    assert!(!fixture.read_text().contains("\"f\""));
+    assert_eq!(
+        fixture.get().app.target_history,
+        ["a", "b", "c", "d", "e"].map(str::to_owned).to_vec()
+    );
 }
 
 #[test]
@@ -213,58 +149,20 @@ fn rejected_update_does_not_stall_the_writer() {
 }
 
 #[test]
-fn string_app_patch_is_rejected_at_the_boundary_before_merging() {
-    let fixture = Fixture::new();
-    let parts = unknown_parts(
-        fixture
-            .update(json!({"app": "xy"}))
-            .expect_err("non-object app patch"),
-    );
-    assert_eq!(parts.app_text, "Invalid settings update at app: ");
-    assert_eq!(
-        parts.detail.as_deref(),
-        Some("Invalid input: expected object, received string")
-    );
-    assert_eq!(
-        parts.message,
-        "Invalid settings update at app: Invalid input: expected object, received string"
-    );
-    assert!(!fixture.exists());
-    assert_eq!(fixture.get().app.debounce_ms.value(), 350.0);
-}
-
-#[test]
-fn non_object_providers_patch_is_rejected_and_leaves_the_file_untouched() {
+fn empty_app_patch_rewrites_the_file_without_changing_values() {
     let fixture = Fixture::new();
     fixture
-        .update(json!({"app": {"debounceMs": 400}}))
-        .expect("write first");
-    let before = fixture.read_text();
-    let parts = unknown_parts(
-        fixture
-            .update(json!({"providers": null}))
-            .expect_err("null is present"),
-    );
-    assert_eq!(parts.app_text, "Invalid settings update at providers: ");
-    assert_eq!(fixture.read_text(), before);
-}
-
-#[test]
-fn null_app_patch_is_rejected_at_the_boundary_before_merging() {
-    let fixture = Fixture::new();
-    let parts = unknown_parts(
-        fixture
-            .update(json!({"app": null}))
-            .expect_err("null is present"),
-    );
-    assert_eq!(parts.app_text, "Invalid settings update at app: ");
-    assert!(!fixture.exists());
+        .update(json!({"app": {"theme": "dark"}}))
+        .expect("first");
+    let first = fixture.read_text();
+    fixture.update(json!({"app": {}})).expect("empty patch");
+    assert_eq!(fixture.read_text(), first);
 }
 
 #[test]
 fn darwin_store_validates_accelerator_patch() {
     let fixture = Fixture::with_platform(SettingsPlatform::Darwin);
-    let snapshot = settings_common::snapshot_json(
+    let snapshot = snapshot_json(
         &fixture
             .update(json!({
                 "app": {
@@ -295,4 +193,76 @@ fn write_block_is_none_while_the_store_is_writable() {
     assert!(fixture.block().is_none());
     fixture.reset().expect("reset");
     assert!(fixture.block().is_none());
+}
+
+#[test]
+fn endpoint_rule_rejects_with_its_own_message_and_leaves_the_file_untouched() {
+    let fixture = Fixture::new();
+    fixture
+        .update(json!({"app": {"debounceMs": 400}}))
+        .expect("first");
+    let before = fixture.read_text();
+    let cases = [
+        ("ftp://nope.example", "endpoint must use http or https"),
+        ("not a url", "Invalid URL"),
+        ("", "endpoint must be a non-empty string"),
+    ];
+    for (value, tail) in cases {
+        let parts = unknown_parts(
+            fixture
+                .update(json!({"providers": {"libretranslate": {"endpoint": value}}}))
+                .expect_err("reject"),
+        );
+        assert_eq!(
+            parts.app_text,
+            "Invalid settings patch for provider \"libretranslate\": "
+        );
+        assert_eq!(parts.detail.as_deref(), Some(tail));
+    }
+    assert_eq!(fixture.read_text(), before);
+}
+
+#[test]
+fn null_provider_slice_patch_is_rejected_naming_the_provider() {
+    let fixture = Fixture::new();
+    let parts = unknown_parts(
+        fixture
+            .update(json!({"providers": {"google": null}}))
+            .expect_err("reject"),
+    );
+    assert_eq!(
+        parts.app_text,
+        "Invalid settings patch for provider \"google\": "
+    );
+    assert_eq!(parts.detail.as_deref(), Some("slice must be an object"));
+}
+
+#[test]
+fn update_merges_two_provider_slices_in_one_patch() {
+    let fixture = Fixture::new();
+    let snapshot = snapshot_json(
+        &fixture
+            .update(json!({
+                "providers": {
+                    "google": {"enabled": true, "apiKey": "k", "authMode": "api-key"},
+                    "libretranslate": {"endpoint": "http://localhost:5000", "allowSelfSignedTls": true}
+                }
+            }))
+            .expect("update"),
+    );
+    assert_eq!(snapshot["providers"]["google"]["enabled"], json!(true));
+    assert_eq!(snapshot["providers"]["google"]["apiKey"], json!("k"));
+    assert_eq!(
+        snapshot["providers"]["libretranslate"]["endpoint"],
+        json!("http://localhost:5000")
+    );
+    assert_eq!(
+        snapshot["providers"]["libretranslate"]["allowSelfSignedTls"],
+        json!(true)
+    );
+    let after_restart = fixture.get();
+    assert_eq!(
+        after_restart.providers["google"]["authMode"],
+        json!("api-key")
+    );
 }

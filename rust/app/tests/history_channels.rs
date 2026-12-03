@@ -119,14 +119,15 @@ fn toggle_forwards_the_raw_value_and_propagates_settings_rejection() {
     assert_eq!(
         absent.rendered(),
         "[unknown] Error: Invalid settings update at app.historyEnabled: \
-         Invalid input: expected boolean, received undefined"
+         must be true or false"
     );
     let patches = h.settings.patches.lock().unwrap().clone();
     assert_eq!(patches[1], json!({ "historyEnabled": "yes" }));
+    assert_eq!(patches[2], json!({ "historyEnabled": null }));
     assert_eq!(
         patches.len(),
-        2,
-        "an absent enabled must not reach the settings store"
+        3,
+        "an absent enabled reaches the settings store as null and is refused there"
     );
 }
 

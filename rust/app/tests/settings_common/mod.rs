@@ -122,6 +122,25 @@ impl Fixture {
             .expect("chmod");
     }
 
+    pub fn file_mode(&self) -> u32 {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::metadata(self.file_path())
+            .expect("stat")
+            .permissions()
+            .mode()
+            & 0o777
+    }
+
+    pub fn set_dir_mode(&self, mode: u32) {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&self.root, std::fs::Permissions::from_mode(mode))
+            .expect("chmod dir");
+    }
+
+    pub fn join(&self, name: &str) -> std::path::PathBuf {
+        self.root.join(name)
+    }
+
     pub fn exists(&self) -> bool {
         self.file_path().exists()
     }
@@ -170,6 +189,15 @@ pub fn default_file() -> Value {
 
 pub fn snapshot_json(snapshot: &SettingsSnapshot) -> Value {
     serde_json::to_value(snapshot).expect("serializable")
+}
+
+pub fn assert_round_trips<T>(json: &str)
+where
+    T: serde::Serialize + serde::de::DeserializeOwned,
+{
+    let original: Value = serde_json::from_str(json).expect("json");
+    let parsed: T = serde_json::from_value(original.clone()).expect("parse");
+    assert_eq!(serde_json::to_value(&parsed).expect("serialize"), original);
 }
 
 pub fn unknown_parts(error: CoreError) -> ErrorParts {

@@ -1,222 +1,291 @@
+use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
-use crate::settings::accelerator::{SettingsPlatform, validate_quick_translate_shortcut};
-use crate::settings::req::{
-    push_issue, req_bool, req_nullable_string_min_one, req_number_int_positive, req_object,
-    undefined_issue,
-};
-use crate::settings::zod::{
-    TOO_SMALL_STRING, ZodIssue, check_string_min_one, invalid_type, sub_path,
-};
+use crate::error::{CoreError, ErrorParts};
+use crate::settings::defaults::MAX_DEBOUNCE_MS;
 
-pub(crate) const TARGET_HISTORY_MAX: usize = 5;
-pub(crate) const QUICK_TRANSLATE_REFINE_MESSAGE: &str =
-    "Invalid quick-translate shortcut accelerator";
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct FieldError {
+    pub field: String,
+    pub tail: &'static str,
+}
 
-fn check_quick_translate(
-    map: &Map<String, Value>,
-    name: &str,
-    path: &[String],
-    issues: &mut Vec<ZodIssue>,
-    platform: SettingsPlatform,
-) -> Option<String> {
-    let key = sub_path(path, name);
-    match map.get(name) {
-        None => {
-            push_issue(issues, &key, undefined_issue("string"));
-            None
-        }
-        Some(Value::String(text)) => {
-            if text.is_empty() {
-                push_issue(issues, &key, TOO_SMALL_STRING.to_owned());
-            }
-            if !validate_quick_translate_shortcut(text, platform).is_empty() {
-                push_issue(issues, &key, QUICK_TRANSLATE_REFINE_MESSAGE.to_owned());
-            }
-            Some(text.clone())
-        }
-        Some(other) => {
-            push_issue(issues, &key, invalid_type("string", other));
-            None
+impl FieldError {
+    pub(crate) fn new(field: String, tail: &'static str) -> Self {
+        Self { field, tail }
+    }
+
+    pub(crate) fn under(&self, parent: &str) -> Self {
+        Self {
+            field: format!("{parent}.{}", self.field),
+            tail: self.tail,
         }
     }
 }
 
-pub(crate) fn validate_shortcuts(
-    map: &Map<String, Value>,
-    path: &[String],
-    issues: &mut Vec<ZodIssue>,
-    platform: SettingsPlatform,
-) -> Option<Value> {
-    let sub = req_object(map, "shortcuts", path, issues)?;
-    let key = sub_path(path, "shortcuts");
-    let before = issues.len();
-    let quick_translate = check_quick_translate(sub, "quickTranslate", &key, issues, platform);
-    let open_main = check_string_min_one_field(sub, "openMain", &key, issues);
-    let enabled = req_bool(sub, "quickTranslateEnabled", &key, issues);
-    if issues.len() != before {
-        return None;
-    }
-    let mut out = Map::new();
-    out.insert(
-        "quickTranslate".to_owned(),
-        Value::String(quick_translate.unwrap_or_default()),
-    );
-    out.insert(
-        "openMain".to_owned(),
-        Value::String(open_main.unwrap_or_default()),
-    );
-    out.insert(
-        "quickTranslateEnabled".to_owned(),
-        enabled.unwrap_or(Value::Null),
-    );
-    Some(Value::Object(out))
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct OptionalField(pub Option<String>);
+
+pub(crate) fn update_error(label: &str, tail: &str) -> CoreError {
+    let app_text = format!("Invalid settings update at {label}: ");
+    let message = format!("{app_text}{tail}");
+    CoreError::Unknown(ErrorParts::with_detail("Error", &message, &app_text, tail))
 }
 
-fn check_string_min_one_field(
+pub(crate) fn app_field_error(field: &str, tail: &str) -> CoreError {
+    update_error(&format!("app.{field}"), tail)
+}
+
+pub(crate) fn provider_slice_error(provider_id: &str, tail: &str) -> CoreError {
+    let app_text = format!("Invalid settings patch for provider \"{provider_id}\": ");
+    let message = format!("{app_text}{tail}");
+    CoreError::Unknown(ErrorParts::with_detail("Error", &message, &app_text, tail))
+}
+
+pub(crate) fn bool_field(
     map: &Map<String, Value>,
-    name: &str,
-    path: &[String],
-    issues: &mut Vec<ZodIssue>,
-) -> Option<String> {
-    let key = sub_path(path, name);
-    match map.get(name) {
-        None => {
-            push_issue(issues, &key, undefined_issue("string"));
-            None
+    key: &'static str,
+) -> Result<Option<bool>, FieldError> {
+    match map.get(key) {
+        None => Ok(None),
+        Some(Value::Bool(flag)) => Ok(Some(*flag)),
+        Some(_) => Err(FieldError::new(key.to_owned(), "must be true or false")),
+    }
+}
+
+pub(crate) fn any_string_field(
+    map: &Map<String, Value>,
+    key: &'static str,
+) -> Result<Option<String>, FieldError> {
+    match map.get(key) {
+        None => Ok(None),
+        Some(Value::String(text)) => Ok(Some(text.clone())),
+        Some(_) => Err(FieldError::new(key.to_owned(), "must be a string")),
+    }
+}
+
+pub(crate) fn non_empty_string_field(
+    map: &Map<String, Value>,
+    key: &'static str,
+) -> Result<Option<String>, FieldError> {
+    match map.get(key) {
+        None => Ok(None),
+        Some(Value::String(text)) if !text.is_empty() => Ok(Some(text.clone())),
+        Some(_) => Err(FieldError::new(
+            key.to_owned(),
+            "must be a non-empty string",
+        )),
+    }
+}
+
+pub(crate) fn optional_text(
+    map: &Map<String, Value>,
+    key: &'static str,
+) -> Result<Option<OptionalField>, FieldError> {
+    match map.get(key) {
+        None => Ok(None),
+        Some(Value::Null) => Ok(Some(OptionalField(None))),
+        Some(Value::String(text)) if !text.is_empty() => {
+            Ok(Some(OptionalField(Some(text.clone()))))
         }
-        Some(value) => check_string_min_one(value, &key, issues),
+        Some(_) => Err(FieldError::new(
+            key.to_owned(),
+            "must be a non-empty string or null",
+        )),
     }
 }
 
-pub(crate) fn validate_advanced(
+pub(crate) fn optional_any_string_field(
     map: &Map<String, Value>,
-    path: &[String],
-    issues: &mut Vec<ZodIssue>,
-) -> Option<Value> {
-    let sub = req_object(map, "advanced", path, issues)?;
-    let key = sub_path(path, "advanced");
-    let before = issues.len();
-    let timeout = req_number_int_positive(sub, "requestTimeoutMs", &key, issues);
-    if issues.len() != before {
-        return None;
+    key: &'static str,
+) -> Result<Option<OptionalField>, FieldError> {
+    match map.get(key) {
+        None => Ok(None),
+        Some(Value::Null) => Ok(Some(OptionalField(None))),
+        Some(Value::String(text)) => Ok(Some(OptionalField(Some(text.clone())))),
+        Some(_) => Err(FieldError::new(key.to_owned(), "must be a string or null")),
     }
-    let mut out = Map::new();
-    out.insert(
-        "requestTimeoutMs".to_owned(),
-        timeout.unwrap_or(Value::Null),
-    );
-    Some(Value::Object(out))
 }
 
-fn validate_source_selection(
+pub(crate) fn whole_milliseconds_field(
     map: &Map<String, Value>,
-    path: &[String],
-    issues: &mut Vec<ZodIssue>,
-) -> Option<Value> {
-    let key = sub_path(path, "sourceSelection");
-    let Some(Value::Object(sub)) = map.get("sourceSelection") else {
-        let message = match map.get("sourceSelection") {
-            None => undefined_issue("object"),
-            Some(other) => invalid_type("object", other),
+    key: &'static str,
+    max: Option<u64>,
+    tail: &'static str,
+) -> Result<Option<u32>, FieldError> {
+    let Some(value) = map.get(key) else {
+        return Ok(None);
+    };
+    let whole = value.as_u64().and_then(|number| u32::try_from(number).ok());
+    match whole.filter(|number| *number > 0 || max.is_some()) {
+        Some(number) if max.is_none_or(|cap| u64::from(number) <= cap) => Ok(Some(number)),
+        _ => Err(FieldError::new(key.to_owned(), tail)),
+    }
+}
+
+pub(crate) fn timeout_field(
+    map: &Map<String, Value>,
+    key: &'static str,
+) -> Result<Option<u32>, FieldError> {
+    whole_milliseconds_field(
+        map,
+        key,
+        None,
+        "must be a whole number of milliseconds greater than 0",
+    )
+}
+
+pub(crate) fn debounce_field(
+    map: &Map<String, Value>,
+    key: &'static str,
+) -> Result<Option<u32>, FieldError> {
+    whole_milliseconds_field(
+        map,
+        key,
+        Some(u64::from(MAX_DEBOUNCE_MS)),
+        "must be a whole number of milliseconds from 0 to 5000",
+    )
+}
+
+pub(crate) fn object_field<'a>(
+    map: &'a Map<String, Value>,
+    key: &'static str,
+) -> Result<Option<&'a Map<String, Value>>, FieldError> {
+    match map.get(key) {
+        None => Ok(None),
+        Some(Value::Object(inner)) => Ok(Some(inner)),
+        Some(_) => Err(FieldError::new(key.to_owned(), "must be an object")),
+    }
+}
+
+pub(crate) fn typed_value<T: DeserializeOwned>(
+    map: &Map<String, Value>,
+    key: &'static str,
+) -> Option<T> {
+    map.get(key)
+        .and_then(|value| serde_json::from_value(value.clone()).ok())
+}
+
+pub(crate) fn typed_field<T: DeserializeOwned>(
+    map: &Map<String, Value>,
+    key: &'static str,
+    tail: &'static str,
+) -> Result<Option<T>, FieldError> {
+    if !map.contains_key(key) {
+        return Ok(None);
+    }
+    typed_value(map, key).ok_or_else(|| FieldError::new(key.to_owned(), tail))
+}
+
+pub(crate) fn merge_unique_capped(codes: &mut Vec<String>, item: &str, max: usize) {
+    if codes.len() >= max {
+        return;
+    }
+    if !codes.iter().any(|existing| existing == item) {
+        codes.push(item.to_owned());
+    }
+}
+
+pub(crate) fn unknown_keys(map: &Map<String, Value>, known: &[&str]) -> Map<String, Value> {
+    let mut unknown = Map::new();
+    for (key, value) in map {
+        if !known.contains(&key.as_str()) {
+            unknown.insert(key.clone(), value.clone());
+        }
+    }
+    unknown
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        app_field_error, bool_field, debounce_field, provider_slice_error, timeout_field,
+        update_error,
+    };
+    use crate::error::CoreError;
+    use serde_json::Value;
+
+    fn map(text: &str) -> serde_json::Map<String, Value> {
+        serde_json::from_str(text).expect("object")
+    }
+
+    #[test]
+    fn whole_number_fields_accept_in_range_integers_only() {
+        assert_eq!(
+            debounce_field(&map(r#"{"debounceMs":600}"#), "debounceMs"),
+            Ok(Some(600))
+        );
+        assert_eq!(debounce_field(&map("{}"), "debounceMs"), Ok(None));
+        assert!(debounce_field(&map(r#"{"debounceMs":5001}"#), "debounceMs").is_err());
+        assert_eq!(
+            debounce_field(&map(r#"{"debounceMs":0}"#), "debounceMs"),
+            Ok(Some(0))
+        );
+        assert!(timeout_field(&map(r#"{"requestTimeoutMs":0}"#), "requestTimeoutMs").is_err());
+        assert!(timeout_field(&map(r#"{"requestTimeoutMs":-5}"#), "requestTimeoutMs").is_err());
+        assert_eq!(
+            timeout_field(&map(r#"{"requestTimeoutMs":15000}"#), "requestTimeoutMs"),
+            Ok(Some(15_000))
+        );
+    }
+
+    #[test]
+    fn bool_field_reports_plain_text() {
+        assert_eq!(
+            bool_field(&map(r#"{"showTray":true}"#), "showTray"),
+            Ok(Some(true))
+        );
+        let error = bool_field(&map(r#"{"showTray":"yes"}"#), "showTray").expect_err("reject");
+        assert_eq!(error.field, "showTray");
+        assert_eq!(error.tail, "must be true or false");
+    }
+
+    #[test]
+    fn error_templates_carry_the_field_and_the_detail() {
+        let CoreError::Unknown(parts) = app_field_error("debounceMs", "must be a whole number")
+        else {
+            panic!("unknown expected");
         };
-        push_issue(issues, &key, message);
-        return None;
-    };
-    match sub.get("mode") {
-        Some(Value::String(mode)) if mode == "auto" => {
-            let mut out = Map::new();
-            out.insert("mode".to_owned(), Value::String("auto".to_owned()));
-            Some(Value::Object(out))
-        }
-        Some(Value::String(mode)) if mode == "explicit" => {
-            let before = issues.len();
-            let code = check_string_min_one_field(sub, "code", &key, issues);
-            if issues.len() != before {
-                return None;
-            }
-            let mut out = Map::new();
-            out.insert("mode".to_owned(), Value::String("explicit".to_owned()));
-            out.insert("code".to_owned(), Value::String(code.unwrap_or_default()));
-            Some(Value::Object(out))
-        }
-        _ => {
-            push_issue(
-                issues,
-                &sub_path(&key, "mode"),
-                "Invalid discriminator value. Expected 'auto' | 'explicit'".to_owned(),
-            );
-            None
-        }
+        assert_eq!(
+            parts.app_text,
+            "Invalid settings update at app.debounceMs: "
+        );
+        assert_eq!(
+            parts.message,
+            "Invalid settings update at app.debounceMs: must be a whole number"
+        );
+        assert_eq!(parts.detail.as_deref(), Some("must be a whole number"));
+        assert_eq!(parts.name, "Error");
+        let CoreError::Unknown(parts) = update_error("app", "must be an object") else {
+            panic!("unknown expected");
+        };
+        assert_eq!(parts.app_text, "Invalid settings update at app: ");
+        let CoreError::Unknown(parts) = update_error("providers", "must be an object") else {
+            panic!("unknown expected");
+        };
+        assert_eq!(parts.app_text, "Invalid settings update at providers: ");
+        let CoreError::Unknown(parts) = provider_slice_error("libretranslate", "Invalid URL")
+        else {
+            panic!("unknown expected");
+        };
+        assert_eq!(
+            parts.app_text,
+            "Invalid settings patch for provider \"libretranslate\": "
+        );
+        assert_eq!(parts.detail.as_deref(), Some("Invalid URL"));
     }
-}
 
-pub(crate) fn validate_active_provider(
-    map: &Map<String, Value>,
-    path: &[String],
-    issues: &mut Vec<ZodIssue>,
-) -> Option<Value> {
-    let sub = req_object(map, "activeProvider", path, issues)?;
-    let key = sub_path(path, "activeProvider");
-    let before = issues.len();
-    let provider_id = req_nullable_string_min_one(sub, "providerId", &key, issues);
-    let source_selection = validate_source_selection(sub, &key, issues);
-    let target_language = req_nullable_string_min_one(sub, "targetLanguage", &key, issues);
-    if issues.len() != before {
-        return None;
+    #[test]
+    fn nested_errors_name_their_parent() {
+        let issue = bool_field(
+            &map(r#"{"quickTranslateEnabled":"yes"}"#),
+            "quickTranslateEnabled",
+        )
+        .expect_err("reject");
+        let nested = issue.under("shortcuts");
+        assert_eq!(
+            app_field_error(&nested.field, nested.tail).parts().app_text,
+            "Invalid settings update at app.shortcuts.quickTranslateEnabled: "
+        );
     }
-    let mut out = Map::new();
-    out.insert("providerId".to_owned(), provider_id.unwrap_or(Value::Null));
-    out.insert(
-        "sourceSelection".to_owned(),
-        source_selection.unwrap_or(Value::Null),
-    );
-    out.insert(
-        "targetLanguage".to_owned(),
-        target_language.unwrap_or(Value::Null),
-    );
-    Some(Value::Object(out))
-}
-
-pub(crate) fn validate_target_history(
-    map: &Map<String, Value>,
-    path: &[String],
-    issues: &mut Vec<ZodIssue>,
-) -> Option<Value> {
-    let key = sub_path(path, "targetHistory");
-    let items: &[Value] = match map.get("targetHistory") {
-        None => {
-            push_issue(issues, &key, undefined_issue("array"));
-            return None;
-        }
-        Some(Value::Array(items)) => items,
-        Some(other) => {
-            push_issue(issues, &key, invalid_type("array", other));
-            return None;
-        }
-    };
-    let mut values: Vec<String> = Vec::new();
-    let mut failed = false;
-    for (index, item) in items.iter().enumerate() {
-        let item_path = sub_path(&key, &index.to_string());
-        match check_string_min_one(item, &item_path, issues) {
-            Some(text) => values.push(text),
-            None => failed = true,
-        }
-    }
-    if failed {
-        return None;
-    }
-    let mut deduped: Vec<String> = Vec::new();
-    for entry in values {
-        if !deduped.contains(&entry) {
-            deduped.push(entry);
-        }
-        if deduped.len() >= TARGET_HISTORY_MAX {
-            break;
-        }
-    }
-    Some(Value::Array(
-        deduped.into_iter().map(Value::String).collect(),
-    ))
 }

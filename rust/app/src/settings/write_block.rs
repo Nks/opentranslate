@@ -3,13 +3,11 @@ use std::path::Path;
 use serde::Serialize;
 
 use crate::error::{CoreError, ErrorParts};
-use crate::types::js_number::JsNumber;
 
 const UNREADABLE_APP_TEXT: &str = "Settings can't be saved: the settings file could not be read.";
 const NEWER_APP_TEXT: &str =
     "Settings can't be saved: they were written by a newer version of OpenTranslate.";
 
-/// Why the settings store refuses to write, for the UIs to display.
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 pub enum SettingsWriteReason {
@@ -17,7 +15,6 @@ pub enum SettingsWriteReason {
     NewerVersion,
 }
 
-/// Current read-only state of the settings store; carries no settings values.
 #[derive(Serialize, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct SettingsWriteBlock {
@@ -42,12 +39,10 @@ pub(crate) fn newer_version_block(path: &Path, version: f64) -> SettingsWriteBlo
     SettingsWriteBlock {
         reason: SettingsWriteReason::NewerVersion,
         path: path.to_string_lossy().into_owned(),
-        detail: format!("schemaVersion {}", JsNumber::new(version).to_text()),
+        detail: format!("schemaVersion {version}"),
     }
 }
 
-/// The app text for the block's reason plus the composed message, in that
-/// order; `block_error` and the FFI record both render from here.
 #[must_use]
 pub fn block_texts(block: &SettingsWriteBlock) -> (&'static str, String) {
     let app_text = match block.reason {
@@ -116,6 +111,12 @@ mod tests {
             "Settings can't be saved: they were written by a newer version of OpenTranslate."
         );
         assert_eq!(parts.detail.as_deref(), Some("schemaVersion 2"));
+    }
+
+    #[test]
+    fn fractional_versions_print_their_whole_and_fraction() {
+        let newer = newer_version_block(Path::new("/data/settings.json"), 2.5);
+        assert_eq!(newer.detail, "schemaVersion 2.5");
     }
 
     #[test]

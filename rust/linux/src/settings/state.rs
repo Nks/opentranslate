@@ -1,12 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
-use opentranslate_core::types::js_number::JsNumber;
 use opentranslate_core::types::providers::ProviderDescriptorDto;
-use opentranslate_core::types::settings::{
-    ActiveProviderSelection, AdvancedSettings, AppSettings, CloseBehavior, HistoryRetentionMode,
-    SettingsSnapshot, ShortcutsSettings, Theme,
-};
-use opentranslate_core::types::translation::SourceLanguageSelection;
+use opentranslate_core::types::settings::{AppSettings, SettingsSnapshot};
 use serde_json::{Map, Value};
 
 #[derive(Clone, Debug)]
@@ -169,34 +164,7 @@ impl SettingsState {
 
 #[must_use]
 pub fn default_app_settings() -> AppSettings {
-    AppSettings {
-        launch_at_startup: false,
-        theme: Theme::System,
-        default_target_language: None,
-        debounce_ms: JsNumber::new(350.0),
-        history_enabled: true,
-        history_retention_mode: HistoryRetentionMode::Forever,
-        show_tray: true,
-        close_behavior: CloseBehavior::Ask,
-        shortcuts: ShortcutsSettings {
-            quick_translate: "CommandOrControl+C+C".to_owned(),
-            open_main: "CommandOrControl+Shift+T".to_owned(),
-            quick_translate_enabled: true,
-            unknown: Map::new(),
-        },
-        advanced: AdvancedSettings {
-            request_timeout_ms: JsNumber::new(15_000.0),
-            unknown: Map::new(),
-        },
-        active_provider: ActiveProviderSelection {
-            provider_id: None,
-            source_selection: SourceLanguageSelection::Auto,
-            target_language: None,
-            unknown: Map::new(),
-        },
-        target_history: Vec::new(),
-        unknown: Map::new(),
-    }
+    AppSettings::default()
 }
 
 #[cfg(test)]

@@ -1,9 +1,7 @@
 use std::rc::Rc;
 
-use opentranslate_core::types::js_number::JsNumber;
-
 use super::copy;
-use super::flow::SettingsSession;
+use super::flow::{SettingsSession, rounded_milliseconds};
 
 impl SettingsSession {
     pub fn change_shortcut(self: &Rc<Self>, accelerator: &str) {
@@ -28,7 +26,8 @@ impl SettingsSession {
     }
 
     pub fn change_timeout(self: &Rc<Self>, milliseconds: f64) {
-        self.state.borrow_mut().app.advanced.request_timeout_ms = JsNumber::new(milliseconds);
+        self.state.borrow_mut().app.advanced.request_timeout_ms =
+            rounded_milliseconds(milliseconds);
         self.save_app_key("advanced", false);
     }
 

@@ -11,18 +11,17 @@ fn toggle(core: &Core, payload: Value) -> Result<(), CoreError> {
     core.history_toggle(&input)
 }
 
-fn expect_rejected(h: &CoreHarness, payload: &Value, received: &str) {
+fn expect_rejected(h: &CoreHarness, payload: &Value, tail: &str) {
     let error = toggle(&h.core, payload.clone()).expect_err("settings reject the value");
     assert_eq!(error.category_id(), "unknown");
     assert_eq!(error.error_name(), "Error");
-    let tail = format!("Invalid input: expected boolean, received {received}");
     let message = format!("Invalid settings update at app.historyEnabled: {tail}");
     assert_eq!(error.parts().message, message);
     assert_eq!(
         error.parts().app_text,
         "Invalid settings update at app.historyEnabled: "
     );
-    assert_eq!(error.parts().detail.as_deref(), Some(tail.as_str()));
+    assert_eq!(error.parts().detail.as_deref(), Some(tail));
     assert_eq!(error.rendered(), format!("[unknown] Error: {message}"));
     assert!(
         !h.dir.has_file("settings.json"),
@@ -37,39 +36,39 @@ fn enabled_in_settings(h: &CoreHarness) -> Value {
 }
 
 #[test]
-fn toggle_enabled_absent_reports_undefined_without_saving() {
+fn toggle_enabled_absent_is_rejected_by_the_settings_store_without_saving() {
     let h = core_harness();
-    expect_rejected(&h, &json!({}), "undefined");
+    expect_rejected(&h, &json!({}), "must be true or false");
 }
 
 #[test]
-fn toggle_enabled_null_reports_null_without_saving() {
+fn toggle_enabled_null_is_rejected_by_the_settings_store_without_saving() {
     let h = core_harness();
-    expect_rejected(&h, &json!({"enabled": null}), "null");
+    expect_rejected(&h, &json!({"enabled": null}), "must be true or false");
 }
 
 #[test]
-fn toggle_enabled_string_reports_string_without_saving() {
+fn toggle_enabled_string_is_rejected_by_the_settings_store_without_saving() {
     let h = core_harness();
-    expect_rejected(&h, &json!({"enabled": "s"}), "string");
+    expect_rejected(&h, &json!({"enabled": "s"}), "must be true or false");
 }
 
 #[test]
-fn toggle_enabled_number_reports_number_without_saving() {
+fn toggle_enabled_number_is_rejected_by_the_settings_store_without_saving() {
     let h = core_harness();
-    expect_rejected(&h, &json!({"enabled": 42}), "number");
+    expect_rejected(&h, &json!({"enabled": 42}), "must be true or false");
 }
 
 #[test]
-fn toggle_enabled_array_reports_array_without_saving() {
+fn toggle_enabled_array_is_rejected_by_the_settings_store_without_saving() {
     let h = core_harness();
-    expect_rejected(&h, &json!({"enabled": [1]}), "array");
+    expect_rejected(&h, &json!({"enabled": [1]}), "must be true or false");
 }
 
 #[test]
-fn toggle_enabled_object_reports_object_without_saving() {
+fn toggle_enabled_object_is_rejected_by_the_settings_store_without_saving() {
     let h = core_harness();
-    expect_rejected(&h, &json!({"enabled": {"a": 1}}), "object");
+    expect_rejected(&h, &json!({"enabled": {"a": 1}}), "must be true or false");
 }
 
 #[test]

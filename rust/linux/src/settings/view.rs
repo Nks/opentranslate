@@ -24,7 +24,7 @@ pub struct GeneralSnapshot {
 pub fn general_snapshot(state: &SettingsState, tray_note_active: bool) -> GeneralSnapshot {
     GeneralSnapshot {
         theme_index: theme_index(state.app.theme),
-        debounce: state.app.debounce_ms.value(),
+        debounce: f64::from(state.app.debounce_ms),
         history_enabled: state.app.history_enabled,
         retention_index: retention_index(state.app.history_retention_mode),
         tray_note: if tray_note_active {

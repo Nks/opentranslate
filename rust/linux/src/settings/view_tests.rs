@@ -4,7 +4,6 @@ use super::{
 };
 use crate::settings::state::SettingsState;
 use crate::settings::test_support::{google_descriptor, saved_snapshot};
-use opentranslate_core::types::js_number::JsNumber;
 use opentranslate_core::types::providers::ProviderDescriptorDto;
 use opentranslate_core::types::settings::{HistoryRetentionMode, Theme};
 use serde_json::json;
@@ -44,7 +43,7 @@ fn general_snapshot_indexes_match_the_vue_option_orders() {
     state.app.theme = Theme::Dark;
     state.app.history_retention_mode = HistoryRetentionMode::Last100Entries;
     state.app.history_enabled = false;
-    state.app.debounce_ms = JsNumber::new(600.0);
+    state.app.debounce_ms = 600;
     let snapshot = general_snapshot(&state, false);
     assert_eq!(snapshot.theme_index, 2);
     assert_eq!(snapshot.retention_index, 2);

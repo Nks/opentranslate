@@ -1,7 +1,6 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use opentranslate_core::types::js_number::JsNumber;
 use opentranslate_core::types::settings::{
     AppSettings, HistoryRetentionMode, SettingsPatch, SettingsSnapshot, Theme,
 };
@@ -87,7 +86,7 @@ impl SettingsSession {
     }
 
     pub fn change_debounce(self: &Rc<Self>, value: f64) {
-        self.state.borrow_mut().app.debounce_ms = JsNumber::new(value);
+        self.state.borrow_mut().app.debounce_ms = rounded_milliseconds(value);
         self.save_app_key("debounceMs", true);
     }
 
@@ -228,6 +227,12 @@ pub(super) fn push_unique(items: &mut Vec<String>, value: &str) {
     if !items.iter().any(|existing| existing == value) {
         items.push(value.to_owned());
     }
+}
+
+#[must_use]
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+pub(super) fn rounded_milliseconds(value: f64) -> u32 {
+    value.round().clamp(0.0, f64::from(u32::MAX)) as u32
 }
 
 fn merged_app_keys(pending: &[String], key: &str) -> Vec<String> {

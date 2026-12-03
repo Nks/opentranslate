@@ -33,7 +33,7 @@ impl TranslatorApp {
             state.pair.source = hydrated.source;
             state.pair.target = hydrated.target;
             state.target_history = snapshot.app.target_history;
-            state.debounce_ms = snapshot.app.debounce_ms.value();
+            state.debounce_ms = f64::from(snapshot.app.debounce_ms);
             bootstrap_choice(
                 &state.descriptors,
                 &state.enabled_provider_ids.clone(),

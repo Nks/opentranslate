@@ -119,10 +119,8 @@ impl HistoryService {
     /// input: the settings store's own `app.historyEnabled` issue text.
     pub fn history_toggle(&self, input: &HistoryToggleRequest) -> Result<(), CoreError> {
         self.ready()?;
-        let Some(enabled) = input.enabled.as_ref() else {
-            return Err(history_enabled_undefined());
-        };
-        self.settings.save(&toggle_patch(enabled))
+        let enabled = input.enabled.clone().unwrap_or(Value::Null);
+        self.settings.save(&toggle_patch(&enabled))
     }
 
     fn ready(&self) -> Result<&HistoryStore, CoreError> {
@@ -164,20 +162,9 @@ fn toggle_patch(enabled: &Value) -> SettingsPatch {
     }
 }
 
-fn history_enabled_undefined() -> CoreError {
-    let tail = "Invalid input: expected boolean, received undefined";
-    let app_text = "Invalid settings update at app.historyEnabled: ";
-    CoreError::Unknown(ErrorParts::with_detail(
-        "Error",
-        &format!("{app_text}{tail}"),
-        app_text,
-        tail,
-    ))
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{HistoryService, history_enabled_undefined, toggle_patch, unavailable};
+    use super::{HistoryService, toggle_patch, unavailable};
     use serde_json::{Value, json};
 
     #[test]
@@ -216,22 +203,8 @@ mod tests {
     }
 
     #[test]
-    fn absent_toggle_reports_the_settings_undefined_issue() {
-        let error = history_enabled_undefined();
-        assert_eq!(error.category_id(), "unknown");
-        assert_eq!(error.error_name(), "Error");
-        assert_eq!(
-            error.rendered(),
-            "[unknown] Error: Invalid settings update at app.historyEnabled: \
-             Invalid input: expected boolean, received undefined"
-        );
-        assert_eq!(
-            error.parts().app_text,
-            "Invalid settings update at app.historyEnabled: "
-        );
-        assert_eq!(
-            error.parts().detail.as_deref(),
-            Some("Invalid input: expected boolean, received undefined")
-        );
+    fn absent_toggle_reports_nothing_more_than_a_null_boolean() {
+        let patch = toggle_patch(&Value::Null);
+        assert_eq!(patch.app, Some(json!({ "historyEnabled": Value::Null })));
     }
 }

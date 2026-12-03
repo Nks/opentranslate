@@ -128,9 +128,9 @@ impl SettingsStore for FakeSettings {
             }
             _ => Err(CoreError::Unknown(ErrorParts::with_detail(
                 "Error",
-                "Invalid settings update at app.historyEnabled: Required",
+                "Invalid settings update at app.historyEnabled: must be true or false",
                 "Invalid settings update at app.historyEnabled: ",
-                "Required",
+                "must be true or false",
             ))),
         }
     }

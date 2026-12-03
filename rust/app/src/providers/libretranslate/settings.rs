@@ -4,6 +4,7 @@ use serde_json::Value;
 
 use crate::error::{CoreError, ErrorCategory};
 use crate::http::app_message_error;
+use crate::settings::url::{ENDPOINT_NON_EMPTY_MESSAGE, endpoint_url_value};
 
 #[derive(Debug)]
 pub(crate) struct LibreTranslateSettings {
@@ -18,6 +19,7 @@ impl LibreTranslateSettings {
             .get("endpoint")
             .and_then(Value::as_str)
             .ok_or_else(unvalidated_settings)?;
+        validate_endpoint(endpoint)?;
         let request_timeout_ms = settings
             .get("requestTimeoutMs")
             .and_then(Value::as_u64)
@@ -32,6 +34,15 @@ impl LibreTranslateSettings {
             allow_self_signed_tls,
         })
     }
+}
+
+fn validate_endpoint(endpoint: &str) -> Result<(), CoreError> {
+    let refusal = |text: &str| app_message_error(ErrorCategory::InternalAppError, text);
+    if endpoint.is_empty() {
+        return Err(refusal(ENDPOINT_NON_EMPTY_MESSAGE));
+    }
+    endpoint_url_value(endpoint).map_err(|err| refusal(err.message()))?;
+    Ok(())
 }
 
 fn unvalidated_settings() -> CoreError {
@@ -79,5 +90,43 @@ mod tests {
                 "libretranslate: adapter built without a validated provider settings slice"
             );
         }
+    }
+
+    fn slice_with(endpoint: &str) -> serde_json::Value {
+        json!({
+            "enabled": true,
+            "endpoint": endpoint,
+            "requestTimeoutMs": 15000,
+            "allowSelfSignedTls": false,
+        })
+    }
+
+    #[test]
+    fn an_endpoint_outside_the_rule_refuses_the_adapter_with_the_field_text() {
+        for (endpoint, text) in [
+            (
+                "http://127.0.0.1:9/api?mode=xml",
+                "endpoint must not carry user info, query or fragment",
+            ),
+            (
+                "http://user:pw@127.0.0.1:9",
+                "endpoint must not carry user info, query or fragment",
+            ),
+            ("ftp://127.0.0.1:9", "endpoint must use http or https"),
+            ("", "endpoint must be a non-empty string"),
+            ("not a url", "Invalid URL"),
+        ] {
+            let error = LibreTranslateSettings::from_value(&slice_with(endpoint)).unwrap_err();
+            assert_eq!(error.category(), ErrorCategory::InternalAppError);
+            assert_eq!(error.parts().message, text, "case: {endpoint}");
+            assert_eq!(error.parts().app_text, text);
+        }
+    }
+
+    #[test]
+    fn a_rule_passing_endpoint_text_is_carried_into_the_client_unchanged() {
+        let settings =
+            LibreTranslateSettings::from_value(&slice_with("http://127.0.0.1:9/deploy/")).unwrap();
+        assert_eq!(settings.endpoint, "http://127.0.0.1:9/deploy/");
     }
 }

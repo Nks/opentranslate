@@ -1,13 +1,12 @@
 use super::advanced_snapshot;
 use crate::settings::state::SettingsState;
-use opentranslate_core::types::js_number::JsNumber;
 
 #[test]
 fn timeout_shows_the_stored_milliseconds() {
     let state = SettingsState::initial();
     assert_eq!(advanced_snapshot(&state).timeout, 15_000.0);
     let mut changed = SettingsState::initial();
-    changed.app.advanced.request_timeout_ms = JsNumber::new(20_000.0);
+    changed.app.advanced.request_timeout_ms = 20_000;
     assert_eq!(advanced_snapshot(&changed).timeout, 20_000.0);
 }
 

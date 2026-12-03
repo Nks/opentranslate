@@ -6,7 +6,7 @@ use libadwaita::prelude::*;
 use serde_json::Value;
 
 use super::controller::SettingsWindow;
-use super::flow::SettingsSession;
+use super::flow::{SettingsSession, rounded_milliseconds};
 use super::view;
 use super::widgets::{FieldControls, FieldEntry};
 
@@ -125,13 +125,12 @@ fn wire_field(window: &Rc<SettingsWindow>, provider_id: &str, field: &FieldEntry
             let provider_id = provider_id.to_owned();
             let field_key = field.field_key.clone();
             spin.connect_value_changed(move |_| {
-                if syncing.get() {
-                    return;
-                }
-                session.change_provider_field(
+                provider_spin_changed(
+                    &syncing,
+                    &session,
                     &provider_id,
                     &field_key,
-                    &serde_json::json!(spin_widget.value()),
+                    spin_widget.value(),
                 );
             });
         }
@@ -224,6 +223,23 @@ fn provider_switch_state_set(
     }
     session.change_provider_field(provider_id, field_key, &Value::Bool(desired));
     glib::Propagation::Proceed
+}
+
+fn provider_spin_changed(
+    syncing: &Cell<bool>,
+    session: &Rc<SettingsSession>,
+    provider_id: &str,
+    field_key: &str,
+    value: f64,
+) {
+    if syncing.get() {
+        return;
+    }
+    session.change_provider_field(
+        provider_id,
+        field_key,
+        &Value::from(rounded_milliseconds(value)),
+    );
 }
 
 #[cfg(test)]
