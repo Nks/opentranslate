@@ -1108,7 +1108,7 @@
       "ticket": "RN-28",
       "title": "Linux: accessible names by GTK itself; markup builder, hidden helper labels and the app's AT-SPI client go",
       "status": "progress",
-      "branch": "rn/nlin1",
+      "branch": "rn/nlin1g",
       "criteria": [
         0,
         1
@@ -1312,6 +1312,13 @@
       "title": "macOS: typed settings surface",
       "status": "progress",
       "branch": "rn/nmac11"
+    },
+    {
+      "id": "NMAC12",
+      "ticket": "RN-28",
+      "title": "macOS: settings steppers bounded to the core ranges",
+      "status": "progress",
+      "branch": "rn/nmac12"
     },
     {
       "id": "NME2",
