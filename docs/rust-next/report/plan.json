@@ -162,6 +162,7 @@
     "NMAC13",
     "NMAC14",
     "NLA",
+    "NMAC15",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -1252,6 +1253,12 @@
       "branch": "rn/ncore15"
     },
     {
+      "id": "NC15b",
+      "ticket": "RN-28",
+      "title": "Core: an inline key left in an old settings.json is removed at startup",
+      "status": "todo"
+    },
+    {
       "id": "NC16",
       "ticket": "RN-28",
       "title": "Core: history.db and the data folder owner-only",
@@ -1349,6 +1356,28 @@
       "status": "progress",
       "branch": "rn/nmac14",
       "mr": "https://github.com/Nks/opentranslate/commit/7c7c9b1297c290bf097d19ace38b7b79d3c1fb8b"
+    },
+    {
+      "id": "NMAC15",
+      "ticket": "RN-28",
+      "title": "macOS: empty-catalog empty state; no-target editing waits for a target",
+      "status": "progress",
+      "branch": "rn/nmac15",
+      "mr": "https://github.com/Nks/opentranslate/commit/eb9590dcb57f377f4f4382ec08c2e75bc943d2a7"
+    },
+    {
+      "id": "NMAC16",
+      "ticket": "RN-28",
+      "title": "macOS: no text accepted that cannot be translated; provider-unavailable state",
+      "status": "progress",
+      "branch": "rn/nmac16"
+    },
+    {
+      "id": "NMAC17",
+      "ticket": "RN-28",
+      "title": "macOS: settings records without an API key",
+      "status": "progress",
+      "branch": "rn/nmac17"
     },
     {
       "id": "NME2",
