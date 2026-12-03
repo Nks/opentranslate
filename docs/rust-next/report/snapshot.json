@@ -798,6 +798,11 @@
       "state": "merged",
       "target": "feature branch",
       "merged_at": "2026-12-03T10:11:24-05:00"
+    },
+    "https://github.com/Nks/opentranslate/commit/b9f1a1ba4f2901c6a48984123b651b00937c4035": {
+      "state": "merged",
+      "target": "feature branch",
+      "merged_at": "2026-12-03T10:49:59-05:00"
     }
   }
 }
