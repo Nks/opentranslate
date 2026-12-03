@@ -16,7 +16,7 @@ struct TranslationOutputView: View {
                         .accessibilityIdentifier("Translated text")
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                if viewModel.translatedText.isEmpty, viewModel.inputDisabled {
+                if viewModel.translatedText.isEmpty, !viewModel.providerCanTranslate {
                     Text("Configure a provider to translate")
                         .foregroundStyle(.tertiary)
                         .padding(.top, 8)
@@ -43,7 +43,7 @@ struct TranslationOutputView: View {
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
-                if !viewModel.translatedText.isEmpty, !viewModel.inputDisabled {
+                if !viewModel.translatedText.isEmpty, viewModel.providerCanTranslate {
                     TextCopyButton(
                         text: viewModel.translatedText,
                         accessibilityLabel: "Copy translation",
@@ -52,7 +52,7 @@ struct TranslationOutputView: View {
                 }
             }
         }
-        .opacity(viewModel.inputDisabled ? 0.6 : 1)
-        .disabled(viewModel.inputDisabled)
+        .opacity(viewModel.providerCanTranslate ? 1 : 0.6)
+        .disabled(!viewModel.providerCanTranslate)
     }
 }

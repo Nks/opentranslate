@@ -39,10 +39,12 @@ final class ProviderSessionModel {
         descriptors.filter { descriptor in enabledProviderIds.contains(descriptor.id) }
     }
     var hasConfiguredProvider: Bool { !activeDescriptors.isEmpty }
-    var canTranslate: Bool {
+    var providerCanTranslate: Bool {
         activeProviderId != nil
             && capabilities?.textTranslation == true
-            && targetLanguage != nil
+    }
+    var canTranslate: Bool {
+        providerCanTranslate && targetLanguage != nil
     }
     var hasEmptyCatalog: Bool {
         activeProviderId != nil

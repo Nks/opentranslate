@@ -1,5 +1,11 @@
 import SwiftUI
 
+enum MainWorkspaceState: Equatable {
+    case emptyCatalog
+    case editor
+    case configureProvider
+}
+
 struct MainView: View {
     let viewModel: MainViewModel
 
@@ -8,7 +14,11 @@ struct MainView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if viewModel.session.hasConfiguredProvider {
+            switch viewModel.workspaceState {
+            case .emptyCatalog:
+                EmptyCatalogStateView()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            case .editor:
                 HStack(spacing: 0) {
                     TranslationInputView(viewModel: viewModel)
                         .padding()
@@ -17,7 +27,7 @@ struct MainView: View {
                         .padding()
                 }
                 .frame(maxHeight: .infinity)
-            } else {
+            case .configureProvider:
                 EmptyProviderStateView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }

@@ -82,7 +82,10 @@ final class MainWindowLanguagePairTests: OpenTranslateUITestCase {
         waitForVisible(button("es"), "Spanish row")
     }
 
-    func testProviderWithoutLanguagesDisablesSelectorsShowsReasonAndSendsNoTranslateRequest() async throws {
+    private static let emptyCatalogReasonText =
+        "Active provider returned no languages \u{2014} pick another provider in Settings"
+
+    func testProviderWithoutLanguagesShowsEmptyCatalogStateAndSendsNoTranslateRequest() async throws {
         let server = try fakeServer()
         try await server.script([
             LibreTranslateFixtures.catalogRoute(LibreTranslateFixtures.emptyCatalogJSON),
@@ -94,18 +97,11 @@ final class MainWindowLanguagePairTests: OpenTranslateUITestCase {
             waitForValue("Provider has no languages", on: button(selectorIdentifier), "selector")
             waitForEnabled(button(selectorIdentifier), false, "selector \(selectorIdentifier)")
         }
+        waitForHidden(textView("Source text"), "source pane")
         waitForVisible(
-            textElement(
-                equalTo: "Active provider returned no languages — pick another provider in Settings"
-            ),
-            "source pane empty-catalog placeholder"
+            textElement(equalTo: Self.emptyCatalogReasonText),
+            "empty-catalog reason"
         )
-        let sourcePane = textView("Source text")
-        waitForVisible(sourcePane, "source pane")
-        if sourcePane.isHittable {
-            sourcePane.typeText("Hello")
-        }
-        waitForEmptyValue(on: sourcePane, "source pane stayed empty after blocked typing")
         let translateCalls = try await server.requestLog()
             .filter { entry in entry.path == "/translate" }
         XCTAssertEqual(translateCalls.count, 0, "empty catalog reached the provider")

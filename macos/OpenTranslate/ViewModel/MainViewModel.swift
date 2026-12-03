@@ -26,8 +26,17 @@ final class MainViewModel {
     var providerErrorDetail: String? { session.providerErrorDetail }
     var appError: String? { session.appError }
     var appErrorDetail: String? { session.appErrorDetail }
-    var inputDisabled: Bool { !session.canTranslate }
+    var providerCanTranslate: Bool { session.providerCanTranslate }
     var statusLoading: Bool { translationLoading || session.providerLoading }
+    var workspaceState: MainWorkspaceState {
+        if session.hasEmptyCatalog {
+            return .emptyCatalog
+        }
+        if session.hasConfiguredProvider {
+            return .editor
+        }
+        return .configureProvider
+    }
 
     func recordHistoryEntry(translated: String, detected: String?, target: String) {
         let sourceLanguageCode: String

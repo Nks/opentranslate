@@ -70,6 +70,8 @@ final class InputPlaceholderTests: XCTestCase {
         await viewModel.changeSource("es")
         XCTAssertNil(session.targetLanguage)
         XCTAssertFalse(session.canTranslate)
+        XCTAssertTrue(viewModel.providerCanTranslate)
+        XCTAssertEqual(viewModel.workspaceState, .editor)
         let view = TranslationInputView(viewModel: viewModel)
         XCTAssertEqual(
             view.placeholder,

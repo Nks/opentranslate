@@ -18,7 +18,7 @@ struct TranslationInputView: View {
                 .scrollContentBackground(.hidden)
                 .padding(.top, 8.5)
                 .padding(.bottom, 5)
-                .disabled(viewModel.inputDisabled)
+                .disabled(!viewModel.providerCanTranslate)
                 .focused($focused)
                 .accessibilityLabel("Source text")
                 .accessibilityIdentifier("Source text")
@@ -41,7 +41,7 @@ struct TranslationInputView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Spacer()
-                if !viewModel.sourceText.isEmpty, !viewModel.inputDisabled {
+                if !viewModel.sourceText.isEmpty {
                     Button("Clear") {
                         viewModel.clearInput()
                     }
@@ -51,7 +51,7 @@ struct TranslationInputView: View {
                 }
             }
         }
-        .opacity(viewModel.inputDisabled ? 0.6 : 1)
+        .opacity(viewModel.providerCanTranslate ? 1 : 0.6)
         .task {
             if !focusedOnce {
                 focusedOnce = true
@@ -61,15 +61,12 @@ struct TranslationInputView: View {
     }
 
     var placeholder: String {
-        guard viewModel.inputDisabled else {
-            return "Type or paste text here..."
+        guard viewModel.providerCanTranslate else {
+            return "Configure a provider to translate"
         }
-        if viewModel.session.hasEmptyCatalog {
-            return LanguageSelectorView.emptyCatalogReason
-        }
-        if viewModel.session.targetLanguage == nil, !viewModel.session.languages.isEmpty {
+        if viewModel.session.targetLanguage == nil {
             return "Choose a target language to translate"
         }
-        return "Configure a provider to translate"
+        return "Type or paste text here..."
     }
 }

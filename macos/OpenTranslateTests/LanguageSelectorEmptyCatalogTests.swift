@@ -25,13 +25,11 @@ final class LanguageSelectorEmptyCatalogTests: XCTestCase {
         await viewModel.bootstrap()
         XCTAssertNil(session.targetLanguage)
         XCTAssertFalse(session.canTranslate)
+        XCTAssertTrue(session.hasEmptyCatalog)
+        XCTAssertEqual(viewModel.workspaceState, .emptyCatalog)
         viewModel.onSourceInput("Hello")
         await viewModel.scheduledTask?.value
         XCTAssertEqual(core.translateCalls.count, 0)
         XCTAssertEqual(core.historyAdds.count, 0)
-        XCTAssertEqual(
-            TranslationInputView(viewModel: viewModel).placeholder,
-            LanguageSelectorView.emptyCatalogReason
-        )
     }
 }
