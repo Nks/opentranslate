@@ -1,10 +1,3 @@
-//! The value checks of the shipped document request schemas
-//! (`shared/schemas/document-request.ts`), answered with the channel's
-//! invalid-payload texts inside the core: file paths 1 to 4096 characters
-//! without NUL, language codes matching the shared regex with the 35
-//! character cap. Field shapes (unknown keys, wrong types, the discriminated
-//! `sourceLanguage`) are enforced by serde on the request DTOs.
-
 use crate::error::{CoreError, ErrorCategory};
 use crate::http::app_message_error;
 use crate::types::documents::{DocumentSourceLanguage, DocumentTranslateRequest};

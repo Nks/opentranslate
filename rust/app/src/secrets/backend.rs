@@ -4,50 +4,28 @@ use std::sync::Mutex;
 use crate::error::CoreError;
 use crate::secrets::poisoned;
 
-/// The keystore half of the vault; secrets live here, metadata in the file.
 pub(crate) trait SecretBackend: Send + Sync {
-    /// Whether this keystore can hold secrets for the life of the process.
     fn store_available(&self) -> bool;
 
-    /// Stores the secret, replacing any previous one for the provider.
-    ///
-    /// # Errors
-    /// Unknown-category errors carrying the keystore's own failure text.
     fn store(&self, provider_id: &str, secret: &str) -> Result<(), CoreError>;
 
-    /// Reads the stored secret; `Ok(None)` means the provider has none.
-    ///
-    /// # Errors
-    /// Unknown-category errors carrying the keystore's own failure text.
     fn fetch(&self, provider_id: &str) -> Result<Option<String>, CoreError>;
 
-    /// Whether the keystore holds a secret for the provider, without
-    /// retrieving any secret data.
-    ///
-    /// # Errors
-    /// Unknown-category errors carrying the keystore's own failure text.
     fn contains(&self, provider_id: &str) -> Result<bool, CoreError>;
 
-    /// Forgets the provider's secret; an unknown provider is a no-op.
-    ///
-    /// # Errors
-    /// Unknown-category errors carrying the keystore's own failure text.
     fn remove(&self, provider_id: &str) -> Result<(), CoreError>;
 }
 
-/// The keystore for tests and the parity harness; secrets live in process memory.
 pub(crate) struct InMemoryBackend {
     available: bool,
     secrets: Mutex<HashMap<String, String>>,
 }
 
 impl InMemoryBackend {
-    /// A keystore that accepts secrets but never touches disk.
     pub(crate) fn accepting() -> Self {
         Self::with_availability(true)
     }
 
-    /// A keystore standing in for "no OS keychain": every store reports ephemeral.
     pub(crate) fn unavailable() -> Self {
         Self::with_availability(false)
     }

@@ -1,11 +1,3 @@
-//! The `translation:translate`, `translation:cancel` and `translation:detect`
-//! channels and the latest-wins sequencing of
-//! `electron/services/translation/orchestrator.ts`, ported per
-//! `rust/research/ipc-translation.md` 2.3 to 2.5 and `rust/CONTRACT.md`
-//! section 5. A cancel or a newer translate only marks the running request
-//! stale: the provider request still runs to completion and its result
-//! resolves `None` (ADR-012; aborting the socket is a separate recorded fix).
-
 use std::sync::Arc;
 use std::sync::MutexGuard;
 use std::sync::PoisonError;
@@ -34,14 +26,6 @@ pub(crate) struct Controller {
 }
 
 impl Core {
-    /// `translation:translate`: latest-wins. A translate superseded by a newer
-    /// one, or cancelled through `translate_cancel` while in flight, resolves
-    /// `None` after its provider request still completes; nothing is aborted
-    /// on the socket.
-    ///
-    /// # Errors
-    /// `internal_app_error` when no provider has been switched to yet; every
-    /// adapter error unchanged, unless the request was already superseded.
     pub async fn translate(
         &self,
         input: &TranslationInput,
@@ -63,19 +47,10 @@ impl Core {
         }
     }
 
-    /// `translation:cancel`: marks the in-flight translate stale and forgets
-    /// it; the abandoned request still completes and resolves `None`. Idle is
-    /// a no-op that never fails.
     pub fn translate_cancel(&self) {
         self.abort_current_controller();
     }
 
-    /// `translation:detect`: one detection on the active adapter. Detects are
-    /// not sequenced and not cancellable; overlapping detects all complete.
-    ///
-    /// # Errors
-    /// `internal_app_error` when no provider has been switched to yet; every
-    /// adapter error unchanged.
     pub async fn detect(&self, text: String) -> Result<LanguageDetectionResult, CoreError> {
         let Some(adapter) = self.current_adapter() else {
             return Err(app_message_error(

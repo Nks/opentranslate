@@ -1,7 +1,3 @@
-//! The per-provider language cache and the selection revalidation rules of
-//! `electron/services/language-catalog/catalog.ts`, ported per
-//! `rust/research/ipc-translation.md` 2.2.1.
-
 use std::collections::HashSet;
 
 use crate::types::languages::Language;

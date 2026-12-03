@@ -1,10 +1,3 @@
-//! Document file layer, ported from `electron/services/documents/`
-//! (`source-file.ts`, `output-file.ts`, `service.ts:69-78`) per
-//! `rust/research/ipc-documents.md` sections 7.1 to 7.7 and `rust/CONTRACT.md`
-//! 6.4 Group D. Consumed by the `Core` document channels
-//! (`rust/app/src/core/documents.rs`), which add the provider capability
-//! checks and the selection state on top of it.
-
 pub(crate) mod output_name;
 pub(crate) mod output_write;
 pub(crate) mod screening;

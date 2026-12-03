@@ -1,16 +1,3 @@
-//! The `document:status`, `document:select`, `document:drop`,
-//! `document:translate` and `document:reveal` channels, ported from
-//! `electron/services/documents/handlers.ts` and `electron/services/documents/
-//! service.ts` on top of the crate's document file layer, per
-//! `rust/research/ipc-documents.md` sections 1 to 6 and `rust/CONTRACT.md` 3.5.
-//! The native open dialog and the Finder reveal are UI-side: select answers
-//! with what the chosen file is, reveal answers with the last output path.
-//! File screening, reading and output writing run on the blocking pool
-//! (`crate::core::blocking`); the allowlist selection and the last output
-//! path live as this object's state, and every state write happens after
-//! the last await, so a dropped future leaves neither half-updated nor
-//! behind (CONTRACT section 5).
-
 use std::sync::Arc;
 use std::sync::MutexGuard;
 use std::sync::PoisonError;
@@ -48,13 +35,6 @@ pub(crate) struct DocumentSelection {
 }
 
 impl Core {
-    /// `document:status`: the capability answer for the active adapter. The
-    /// formats list is probed on every call and never cached; a formats
-    /// lookup failure rejects rather than reporting unsupported. Selects and
-    /// the last output path are untouched.
-    ///
-    /// # Errors
-    /// The adapter's own provider errors, unchanged.
     pub async fn document_status(&self) -> Result<DocumentStatus, CoreError> {
         let Some(adapter) = self.current_adapter() else {
             return Ok(status_message(false, Vec::new(), NO_PROVIDER_MESSAGE));
@@ -69,15 +49,6 @@ impl Core {
         Ok(status_message(true, formats, AVAILABLE_MESSAGE))
     }
 
-    /// `document:pick` and `document:drop` share this half: the post-dialog
-    /// selection. One fresh formats probe, full file screening on the
-    /// blocking pool, and only then the allowlist write; a failed select
-    /// keeps the previous selection, and a provider swap while the file was
-    /// being checked rejects the pick.
-    ///
-    /// # Errors
-    /// Screening, formats and provider-change errors per CONTRACT 6.4
-    /// group D.
     pub async fn document_select(
         &self,
         file_path: String,
@@ -106,13 +77,6 @@ impl Core {
         })
     }
 
-    /// `document:drop`: a file the UI resolved from the drop, guarded by the
-    /// shipped drop payload rules (1 to 4096 characters, no NUL) answered
-    /// with the drop-channel invalid-payload text before any probe runs.
-    ///
-    /// # Errors
-    /// `internal_app_error` for a payload outside the schema, then the same
-    /// errors as `document_select`.
     pub async fn document_drop(
         &self,
         file_path: String,
@@ -123,16 +87,6 @@ impl Core {
         self.document_select(file_path).await
     }
 
-    /// `document:translate`: payload value rules first, then the allowlist
-    /// (path-string equality against the latest selection plus adapter
-    /// identity), then a fresh formats probe, a re-screening re-read of the
-    /// file on the blocking pool, the upload and download, the atomic output
-    /// write on the blocking pool, and only on success the recorded last
-    /// output path.
-    ///
-    /// # Errors
-    /// Every CONTRACT 6.4 group D translate error; adapter and file errors
-    /// pass through unchanged.
     pub async fn document_translate(
         &self,
         request: &DocumentTranslateRequest,
@@ -142,12 +96,6 @@ impl Core {
         self.run_translate(request).await.map_err(to_document_error)
     }
 
-    /// `document:reveal`: the last successful translate output path,
-    /// surviving later failures, provider switches and new selections. The
-    /// UI performs the reveal on it; nothing here touches the file system.
-    ///
-    /// # Errors
-    /// `internal_app_error` when no translate has succeeded yet.
     pub fn document_reveal_target(&self) -> Result<String, CoreError> {
         self.lock_last_output()
             .clone()

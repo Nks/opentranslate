@@ -1,10 +1,3 @@
-//! The `providers:list`, `provider:switch` and `language:list` channels:
-//! registry answers, adapter activation with the settings slice and vault
-//! secret wiring, the per-provider language cache, and the main-side
-//! selection revalidation, ported from `electron/services/translation/
-//! handlers.ts` and `electron/services/language-catalog/catalog.ts` per
-//! `rust/research/ipc-translation.md` 2.1, 2.2 and 2.6.
-
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::MutexGuard;
@@ -26,25 +19,11 @@ use crate::types::providers::{
 };
 
 impl Core {
-    /// `providers:list`: the shipped descriptors, `google` then
-    /// `libretranslate`, exactly as registered. Never fails.
     #[must_use]
     pub fn providers_list(&self) -> Vec<ProviderDescriptorDto> {
         self.registry.dtos()
     }
 
-    /// `provider:switch`: activates the provider's adapter from the current
-    /// settings slice, loads its languages and capabilities as the shipped
-    /// handler does, and replaces the main-side selection with the
-    /// revalidated one. A provider that answers with an error is still
-    /// activated so the user can fix settings: the failure then travels in
-    /// the `error` field with empty languages and all-false capabilities, and
-    /// the language cache keeps its previous entry.
-    ///
-    /// # Errors
-    /// `internal_app_error` for a provider id outside the registry; an
-    /// adapter built from an unusable settings slice is rejected the same
-    /// way before activation.
     pub async fn provider_switch(
         &self,
         request: &ProviderSwitchRequest,
@@ -74,14 +53,6 @@ impl Core {
         })
     }
 
-    /// `language:list`: the cached catalog for the provider; when nothing is
-    /// cached and the provider is the live adapter, one refresh replaces the
-    /// cache entry; otherwise an empty list. A zero-length cache never
-    /// satisfies the cache hit, so an empty catalog re-fetches every call.
-    ///
-    /// # Errors
-    /// Only a live refresh can fail: the adapter's provider errors propagate.
-    /// A cached hit and an unknown provider never throw.
     pub async fn language_list(
         &self,
         request: &LanguageListRequest,

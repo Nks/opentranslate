@@ -1,9 +1,3 @@
-//! Provider contract, runtime registry and adapters, ported from
-//! `shared/providers/` and `electron/providers/` per
-//! `rust/research/ipc-translation.md` sections 3.2 to 3.4 and `rust/CONTRACT.md`
-//! 3.4. Adding a provider means adding one submodule and one line in
-//! `shipped_descriptors`; no shipped adapter is edited for it.
-
 #![allow(dead_code)]
 #![allow(clippy::module_name_repetitions)]
 
@@ -26,8 +20,6 @@ pub(crate) use descriptor::{AdapterDeps, ProviderDescriptor, SecretReader};
 pub(crate) use google::Sleeper;
 pub(crate) use registry::ProviderRegistry;
 
-/// The shipped order is the `providers:list` order (CONTRACT.md 3.4), matching
-/// `electron/providers/index.ts`: `google` then `libretranslate`.
 fn shipped_descriptors() -> Vec<ProviderDescriptor> {
     vec![
         google::provider_descriptor(),

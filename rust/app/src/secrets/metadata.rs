@@ -19,9 +19,6 @@ pub(crate) struct MetadataFile {
     clock: Arc<dyn Clock>,
 }
 
-/// A parsed `secrets.json` keeping today's raw-parse shape: property access
-/// on a non-object document behaves like JavaScript's, throwing the same
-/// `TypeError` texts instead of silently starting over from an empty map.
 #[derive(Debug)]
 pub(crate) enum MetadataDocument {
     Entries(Map<String, Value>),
@@ -29,8 +26,6 @@ pub(crate) enum MetadataDocument {
 }
 
 impl MetadataDocument {
-    /// Reads one provider's entry, like `file[providerId]`: a null document
-    /// throws where any other non-object document answers no such entry.
     pub(crate) fn read_property(&self, provider_id: &str) -> Result<Option<&Value>, CoreError> {
         match self {
             Self::Entries(entries) => Ok(entries.get(provider_id)),
@@ -41,9 +36,6 @@ impl MetadataDocument {
         }
     }
 
-    /// Assigns one provider's entry, like `file[providerId] = entry`: every
-    /// non-object document throws, the array one because `JSON.stringify`
-    /// would silently drop the named property (fixed per ADR-016).
     pub(crate) fn write_property(
         &self,
         provider_id: &str,
@@ -61,9 +53,6 @@ impl MetadataDocument {
         }
     }
 
-    /// Removes one provider's entry, like `delete file[providerId]`: a null
-    /// document throws and `None` answers a non-object document whose named
-    /// property never existed to remove.
     pub(crate) fn remove_property(
         &self,
         provider_id: &str,
@@ -90,10 +79,6 @@ impl MetadataFile {
         }
     }
 
-    /// Reads the metadata file; a file that is not valid JSON is quarantined
-    /// under a stamped name and the read continues from empty metadata,
-    /// because the file holds only `lastUpdated` values while the keys live
-    /// in the OS keystore.
     pub(crate) fn load(&self) -> Result<MetadataDocument, CoreError> {
         match fs::read_to_string(&self.path) {
             Err(error) if error.kind() == ErrorKind::NotFound => {

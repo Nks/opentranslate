@@ -39,11 +39,6 @@ pub fn error_category_label(category_id: String) -> String {
     format_error_category(&category_id).to_owned()
 }
 
-/// Splits a quick-translate accelerator into its parts for `platform`.
-///
-/// # Errors
-/// The shipped rejection text as an `unknown` error when the accelerator is
-/// not grammatical.
 #[uniffi::export]
 #[allow(clippy::needless_pass_by_value)]
 pub fn parse_quick_translate_shortcut(
@@ -54,8 +49,6 @@ pub fn parse_quick_translate_shortcut(
         .map_err(|message| CoreError::Unknown(ErrorParts::app("Error", &message)))
 }
 
-/// Validation messages for a quick-translate accelerator: empty when it
-/// parses for `platform`, one shipped rejection text otherwise.
 #[uniffi::export]
 #[must_use]
 #[allow(clippy::needless_pass_by_value)]
@@ -63,8 +56,6 @@ pub fn validate_quick_translate_shortcut(accelerator: String, platform: String) 
     opentranslate_core::validate_quick_translate_shortcut(&accelerator, &platform)
 }
 
-/// Renders a quick-translate accelerator with the display glyphs of
-/// `platform`; an accelerator that does not parse renders raw.
 #[uniffi::export]
 #[must_use]
 #[allow(clippy::needless_pass_by_value)]

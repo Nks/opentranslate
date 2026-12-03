@@ -1,11 +1,3 @@
-//! The single `Core` entry point for the channels of CONTRACT section 3 and
-//! the quick-translate and close inputs of section 7, built once from the
-//! injected dependencies of section 8: the storage channels plus the
-//! provider, language, translation and document channels, with the
-//! orchestrator sequencing, the per-provider language cache, the main-side
-//! selection, the document selection and last output path, and the
-//! quick-translate shortcut state living as this object's state.
-
 #![allow(clippy::module_name_repetitions)]
 
 mod blocking;
@@ -50,12 +42,6 @@ use crate::types::translation::SourceLanguageSelection;
 
 use deps::{SharedClock, SharedDataDir};
 
-/// One object owning one settings store, one history service, one secrets
-/// service, the provider registry with its active adapter, the language
-/// cache, the main-side selection, the document allowlist selection and last
-/// output path, the quick-translate shortcut state with its clipboard and
-/// event sinks, and the settings-side event sink; every channel is one
-/// method on it.
 pub struct Core {
     settings: Arc<SettingsStore>,
     history: HistoryService,
@@ -84,27 +70,10 @@ pub struct Core {
 }
 
 impl Core {
-    /// Builds the services over the injected set: the settings store and the
-    /// history service share the caller's clock and data directory, the
-    /// history service reads settings through the core's own store, the
-    /// provider channels read secrets through the same vault the secrets
-    /// channels write, and the document channels stamp their partial file
-    /// names from the injected id source.
-    ///
-    /// # Errors
-    /// A provider registry that cannot hold the shipped descriptors; the
-    /// builtin set always can.
     pub fn new(deps: CoreDeps) -> Result<Self, CoreError> {
         Self::build(deps, None, None)
     }
 
-    /// `Core::new` with the parity harness's endpoint overrides handed to
-    /// the provider adapters (CONTRACT section 8). Exists only under the
-    /// `parity-harness` feature, which no UI build enables.
-    ///
-    /// # Errors
-    /// A provider registry that cannot hold the shipped descriptors; the
-    /// builtin set always can.
     #[cfg(feature = "parity-harness")]
     pub fn new_with_endpoints(deps: CoreDeps, endpoints: CoreEndpoints) -> Result<Self, CoreError> {
         Self::build(

@@ -12,33 +12,16 @@ use crate::types::secrets::{
 
 const CORE_ENCRYPT_MESSAGE: &str = "safeStorage.encryptString requires a string";
 
-/// The channel surface for `secrets:set` and `secrets:test`; the vault does
-/// the storage, this layer converts request fields the way JavaScript does
-/// and rejects provider ids outside the provider registry before any vault
-/// access.
 pub struct SecretsService {
     vault: Arc<dyn SecretStore>,
 }
 
 impl SecretsService {
-    /// Wraps the injected vault (keychain-backed in production, in-memory for
-    /// tests and the parity harness).
     #[must_use]
     pub fn new(vault: Arc<dyn SecretStore>) -> Self {
         Self { vault }
     }
 
-    /// `secrets:set`: a secret that is empty after trimming whitespace
-    /// removes the provider's stored key and answers `stored: false`; any
-    /// other secret is stored exactly as given and answers `stored: true`;
-    /// `ephemeral` reflects keystore availability captured at vault
-    /// construction.
-    ///
-    /// # Errors
-    /// `Unknown provider: <id>` for an id outside the provider registry, the
-    /// core's `TypeError` for non-string secrets in persisted mode (the
-    /// Electron binding text varies, so the core authored this one), and the
-    /// vault's metadata, store or delete failures.
     pub fn secrets_set(
         &self,
         request: &SecretsSetRequest,
@@ -61,11 +44,6 @@ impl SecretsService {
         })
     }
 
-    /// `secrets:test`: presence and stored `lastUpdated`, never the secret.
-    ///
-    /// # Errors
-    /// `Unknown provider: <id>` for an id outside the provider registry, and
-    /// the vault's metadata read and keystore lookup failures.
     pub fn secrets_test(
         &self,
         request: &SecretsTestRequest,

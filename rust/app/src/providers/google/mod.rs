@@ -1,8 +1,3 @@
-//! Port of the Google Cloud Translation v2 adapter
-//! (`electron/providers/google/`) onto the core provider contract, per
-//! `rust/research/ipc-translation.md` 3.1. The bearer flow lives in `auth`;
-//! this module covers the v2 client, mapping, descriptor and registration.
-
 mod adapter;
 mod auth;
 mod client;

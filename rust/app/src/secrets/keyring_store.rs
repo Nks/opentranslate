@@ -3,8 +3,6 @@ use crate::secrets::backend::SecretBackend;
 
 const KEYRING_SERVICE: &str = "opentranslate-desktop";
 
-/// The OS keystore: macOS Keychain and Linux Secret Service via the keyring
-/// crate, one entry per provider id under the `opentranslate-desktop` service.
 pub(crate) struct KeyringBackend;
 
 impl KeyringBackend {
@@ -42,10 +40,6 @@ impl SecretBackend for KeyringBackend {
         }
     }
 
-    /// The `keyring` v1 surface exposes no lookup that answers Keychain
-    /// presence without retrieving the password: `get_attributes` falls back
-    /// to the credential's `get_secret` on the macOS store, so presence here
-    /// still reads the entry.
     #[cfg(target_os = "macos")]
     fn contains(&self, provider_id: &str) -> Result<bool, CoreError> {
         self.fetch(provider_id).map(|secret| secret.is_some())

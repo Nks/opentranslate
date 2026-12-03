@@ -42,11 +42,6 @@ pub struct CoreObject {
 
 #[uniffi::export]
 impl CoreObject {
-    /// Builds the core over the OS vault for a UI. `events` is the
-    /// `CoreEvents` callback interface: the core fires its events while it
-    /// holds the settings-write lock, so implementations return at once and
-    /// never call back into this object from inside a callback (CONTRACT
-    /// section 7, callback rule).
     #[uniffi::constructor]
     pub fn new(data_dir: String, events: Arc<dyn CoreEvents>) -> Result<Arc<Self>, CoreError> {
         Ok(Arc::new(Self {
@@ -67,26 +62,15 @@ impl CoreObject {
         self.core.translate_cancel();
     }
 
-    /// `document:reveal`: the last successful translate output path for the
-    /// UI to reveal; touches no file.
-    ///
-    /// # Errors
-    /// `internal_app_error` when no translate has succeeded yet.
     pub fn document_reveal_target(&self) -> Result<String, CoreError> {
         self.core.document_reveal_target()
     }
 
-    /// Current read-only reason for the settings window to show when it
-    /// opens; `None` while the settings store can write (S21). Reflects the
-    /// last settings read; a UI reads its settings before asking.
     #[must_use]
     pub fn settings_write_block(&self) -> Option<FfiSettingsWriteBlock> {
         self.core.settings_write_block().map(Into::into)
     }
 
-    /// The main-window close verdict for the close behavior last applied
-    /// from a settings write or reset; answers from memory, touching no
-    /// file. The UI acts on `Ask` with its own dialog.
     #[must_use]
     pub fn window_close_decision(&self, is_quitting: bool, tray_active: bool) -> CloseDecision {
         self.core.window_close_decision(is_quitting, tray_active)
@@ -96,10 +80,6 @@ impl CoreObject {
 #[cfg(feature = "test-vault")]
 #[uniffi::export]
 impl CoreObject {
-    /// Builds the core over `SecretsVault::in_memory`: secret material lives
-    /// only in this process, nothing reaches the OS keystore. Compiled only
-    /// with the `test-vault` cargo feature, which the `XCUITest` build enables
-    /// and no shipped build ever does.
     #[uniffi::constructor]
     pub fn new_with_test_vault(
         data_dir: String,

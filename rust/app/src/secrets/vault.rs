@@ -18,11 +18,6 @@ struct EphemeralEntry {
     last_updated: String,
 }
 
-/// The vault behind `secrets:set` and `secrets:test`: secrets live in the
-/// injected keystore, per-provider `lastUpdated` lives in `secrets.json` as
-/// today's file shape minus the cipher, and with no keystore reachable the
-/// vault degrades to in-memory-only operation like today's vault without
-/// encryption.
 pub(crate) struct Vault {
     backend: Arc<dyn SecretBackend>,
     available: bool,
@@ -35,8 +30,6 @@ pub(crate) struct Vault {
 }
 
 impl Vault {
-    /// Builds the vault over the keystore, reading availability once like
-    /// today's vault construction.
     pub(crate) fn new(
         backend: Arc<dyn SecretBackend>,
         data_dir: &Path,

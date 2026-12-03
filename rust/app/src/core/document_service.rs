@@ -1,8 +1,3 @@
-//! The shared plumbing behind the document channel methods on `Core`: the
-//! fresh formats probe, the provider translate-input build, the
-//! adapter-identity comparison, the status answer shapes and the shipped
-//! error mapping of `electron/services/documents/service.ts`.
-
 use std::sync::Arc;
 
 use crate::error::{CoreError, ErrorCategory};
