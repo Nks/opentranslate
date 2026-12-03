@@ -1,0 +1,98 @@
+name: Package
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Package (Linux)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install native packaging dependencies
+        uses: ./.github/actions/linux-native-deps
+        with:
+          kind: package
+
+      - name: Select the pinned toolchain
+        working-directory: rust
+        run: rustup show
+
+      - name: Build the deb
+        run: bash rust/packaging/linux/build-deb.sh
+
+      - name: Build the AppImage
+        run: bash rust/packaging/linux/build-appimage.sh
+
+      - name: Check the deb
+        run: |
+          deb_path="$(ls rust/packaging/linux/out/*.deb)"
+          dpkg-deb -I "$deb_path"
+          dpkg-deb -c "$deb_path"
+
+      - name: Check the AppImage
+        run: |
+          appimage_path="$(ls rust/packaging/linux/out/*.AppImage)"
+          check_dir="$(mktemp -d "$RUNNER_TEMP/appimage-check.XXXXXX")"
+          trap 'rm -rf "$check_dir"' EXIT
+          cp "$appimage_path" "$check_dir/OpenTranslate.AppImage"
+          ( cd "$check_dir" && ./OpenTranslate.AppImage --appimage-extract >/dev/null )
+          find "$check_dir/squashfs-root/usr/lib" -type f -print | sort
+
+      - name: Upload the Linux installers
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-linux
+          path: rust/packaging/linux/out/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+  macos:
+    name: Package (macOS)
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Select the pinned toolchain and add the Apple target
+        working-directory: rust
+        run: |
+          rustup show
+          rustup target add aarch64-apple-darwin
+
+      - name: Build the dmg
+        run: bash macos/Scripts/build-dmg.sh
+
+      - name: Check the dmg
+        run: |
+          dmg_path="$(ls macos/build/dmg/*.dmg)"
+          hdiutil verify "$dmg_path"
+          mount_dir="$RUNNER_TEMP/dmg-mount"
+          trap 'hdiutil detach "$mount_dir" >/dev/null 2>&1 || true' EXIT
+          hdiutil attach -nobrowse -readonly -mountpoint "$mount_dir" "$dmg_path" >/dev/null
+          codesign --verify --deep --strict --verbose=2 "$mount_dir/OpenTranslate.app"
+
+      - name: Upload the macOS installer
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-macos
+          path: macos/build/dmg/*.dmg
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14

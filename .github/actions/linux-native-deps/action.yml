@@ -1,0 +1,42 @@
+name: Linux native dependencies
+description: >-
+  Install the apt packages a Linux job needs. build compiles and tests the
+  Rust workspace, ui runs the GTK scenario runner headless, package builds
+  the deb and the AppImage.
+
+inputs:
+  kind:
+    description: Which apt package set to install (build, ui or package)
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Install the apt packages
+      shell: bash
+      env:
+        OPENTRANSLATE_DEPS_KIND: ${{ inputs.kind }}
+      run: |
+        case "$OPENTRANSLATE_DEPS_KIND" in
+          build)
+            packages=(build-essential pkg-config libgtk-4-dev libadwaita-1-dev)
+            ;;
+          ui)
+            packages=(xvfb dbus at-spi2-core)
+            ;;
+          package)
+            packages=(
+              build-essential pkg-config libgtk-4-dev libadwaita-1-dev
+              dpkg-dev desktop-file-utils squashfs-tools patchelf
+              libglib2.0-bin librsvg2-common dconf-gsettings-backend
+              adwaita-icon-theme gsettings-desktop-schemas
+              fontconfig-config shared-mime-info curl
+            )
+            ;;
+          *)
+            echo "linux-native-deps: unknown kind: $OPENTRANSLATE_DEPS_KIND" >&2
+            exit 1
+            ;;
+        esac
+        sudo apt-get update
+        sudo apt-get install -y "${packages[@]}"

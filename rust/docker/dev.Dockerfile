@@ -34,21 +34,6 @@ RUN apt-get update \
       libxtst6 \
  && rm -rf /var/lib/apt/lists/*
 
-ENV NODE_VERSION=24.22.3 \
-    COREPACK_HOME=/opt/corepack
-
-RUN mkdir -p ${COREPACK_HOME} \
- && cd /tmp \
- && curl -fsSL "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-x64.tar.xz" -O \
- && curl -fsSL "https://nodejs.org/dist/v${NODE_VERSION}/SHASUMS256.txt" -O \
- && grep " node-v${NODE_VERSION}-linux-x64.tar.xz$" SHASUMS256.txt | sha256sum -c - \
- && tar -xJf "node-v${NODE_VERSION}-linux-x64.tar.xz" -C /usr/local --strip-components=1 \
- && rm -f "node-v${NODE_VERSION}-linux-x64.tar.xz" SHASUMS256.txt \
- && corepack enable \
- && corepack prepare pnpm@10.34.7 --activate \
- && node --version \
- && pnpm --version
-
 ENV RUST_VERSION=1.100.1 \
     RUSTUP_HOME=/usr/local/rustup \
     CARGO_HOME=/usr/local/cargo \
@@ -68,4 +53,4 @@ RUN userdel -r ubuntu \
  && { groupdel ubuntu || true; } \
  && groupadd --gid 1000 dev \
  && useradd --uid 1000 --gid 1000 --home-dir /home/dev --create-home --shell /bin/bash dev \
- && chown -R dev:dev /home/dev ${RUSTUP_HOME} ${CARGO_HOME} ${COREPACK_HOME}
+ && chown -R dev:dev /home/dev ${RUSTUP_HOME} ${CARGO_HOME}
