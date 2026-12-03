@@ -150,6 +150,7 @@
     "NR2",
     "NR3",
     "NC7",
+    "NR4b",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -1173,7 +1174,8 @@
       "id": "NC4b",
       "ticket": "RN-28",
       "title": "Core: typed settings updates, whole numbers in the FFI, no unknown carriers",
-      "status": "todo"
+      "status": "progress",
+      "branch": "rn/ncore4t"
     },
     {
       "id": "NC6",
@@ -1312,6 +1314,34 @@
       "id": "NR4",
       "ticket": "RN-28",
       "title": "Repository: documents for the new stack",
+      "status": "progress"
+    },
+    {
+      "id": "NR4a",
+      "ticket": "RN-28",
+      "title": "Docs: AGENTS.md, CLAUDE.md, README for the native stack; old ledgers go",
+      "status": "progress",
+      "branch": "rn/nr4a"
+    },
+    {
+      "id": "NR4b",
+      "ticket": "RN-28",
+      "title": "Docs: spec and PRD for the native stack",
+      "status": "progress",
+      "branch": "rn/nr4b",
+      "mr": "https://github.com/Nks/opentranslate/commit/2a7fd0b65d0ac1253354f1a61f44c0d54e753d7b"
+    },
+    {
+      "id": "NR4c",
+      "ticket": "RN-28",
+      "title": "Docs: architecture, security and threat model for the native stack",
+      "status": "progress",
+      "branch": "rn/nr4c"
+    },
+    {
+      "id": "NR4d",
+      "ticket": "RN-28",
+      "title": "Docs: packaging, signing, install and rust/*.md for the native stack",
       "status": "todo"
     },
     {
