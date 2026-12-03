@@ -44,6 +44,12 @@ final class ProviderSessionModel {
             && capabilities?.textTranslation == true
             && targetLanguage != nil
     }
+    var hasEmptyCatalog: Bool {
+        activeProviderId != nil
+            && capabilities != nil
+            && !providerLoading
+            && languages.isEmpty
+    }
     var sourceLanguages: [Language] { languages.filter { language in language.supportsSource } }
     var targetLanguages: [Language] { languages.filter { language in language.supportsTarget } }
     var selectedSourceCode: String? {

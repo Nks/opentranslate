@@ -42,12 +42,17 @@ final class TranslateFlowTests: XCTestCase {
     }
 
     func testTranslateSendsUntrimmedTextAndFirstSupportedTarget() async {
-        let (viewModel, _, core) = await makeBootedCore()
+        let (viewModel, _, core) = await makeBootedCore(
+            languages: [
+                makeLanguage(code: "fr", supportsTarget: false),
+                makeLanguage(code: "de"),
+            ]
+        )
         viewModel.onSourceInput("  hi \n")
         await viewModel.scheduledTask?.value
         XCTAssertEqual(core.translateCalls.count, 1)
         XCTAssertEqual(core.translateCalls.first?.text, "  hi \n")
-        XCTAssertEqual(core.translateCalls.first?.targetLanguage, "en")
+        XCTAssertEqual(core.translateCalls.first?.targetLanguage, "de")
     }
 
     func testSupersededNullResultKeepsStaleOutput() async {

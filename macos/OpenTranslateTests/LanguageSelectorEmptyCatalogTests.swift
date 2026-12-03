@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import XCTest
 
 @MainActor
@@ -28,5 +29,9 @@ final class LanguageSelectorEmptyCatalogTests: XCTestCase {
         await viewModel.scheduledTask?.value
         XCTAssertEqual(core.translateCalls.count, 0)
         XCTAssertEqual(core.historyAdds.count, 0)
+        XCTAssertEqual(
+            TranslationInputView(viewModel: viewModel).placeholder,
+            LanguageSelectorView.emptyCatalogReason
+        )
     }
 }

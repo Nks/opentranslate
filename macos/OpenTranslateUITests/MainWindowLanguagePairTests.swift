@@ -100,6 +100,12 @@ final class MainWindowLanguagePairTests: OpenTranslateUITestCase {
             ),
             "source pane empty-catalog placeholder"
         )
+        let sourcePane = textView("Source text")
+        waitForVisible(sourcePane, "source pane")
+        if sourcePane.isHittable {
+            sourcePane.typeText("Hello")
+        }
+        waitForEmptyValue(on: sourcePane, "source pane stayed empty after blocked typing")
         let translateCalls = try await server.requestLog()
             .filter { entry in entry.path == "/translate" }
         XCTAssertEqual(translateCalls.count, 0, "empty catalog reached the provider")
