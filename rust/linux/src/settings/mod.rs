@@ -50,3 +50,4 @@ mod test_ports;
 mod test_support;
 
 pub use controller::SettingsWindow;
+pub(crate) use ports::SavedChange;

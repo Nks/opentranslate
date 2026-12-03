@@ -2,6 +2,7 @@
 mod return_documents_smoke {
     use std::path::Path;
     use std::rc::Rc;
+    use std::sync::Arc;
     use std::time::Duration;
 
     use glib::timeout_add_local_once;
@@ -23,9 +24,10 @@ mod return_documents_smoke {
     const RETURN_SETTLE_WAIT: Duration = Duration::from_secs(6);
     const SCENARIO_TEXT: &str = "cat food";
     const EXPECTED_TRANSLATED: &str = "Hola";
+    const LANGUAGE_CALLS_WITHOUT_A_SAVE: usize = 1;
 
     #[test]
-    fn return_from_documents_after_one_translation_records_a_second_row() {
+    fn return_from_documents_translates_nothing_and_adds_no_row() {
         if std::env::var(SMOKE_ENV).is_err() {
             return;
         }
@@ -102,32 +104,39 @@ mod return_documents_smoke {
         pump_for(&context, SUPPORT_SETTLE_WAIT);
         documents.widgets.window.close();
         pump_for(&context, RETURN_SETTLE_WAIT);
-        check_second_translation_on_return(log, &core, &endpoint);
+        log.check(
+            translator.state.borrow().translated_text == EXPECTED_TRANSLATED,
+            "returning from documents changed the translation on screen",
+        );
+        check_no_return_translation(log, &core, &endpoint, LANGUAGE_CALLS_WITHOUT_A_SAVE);
         app.quit();
     }
 
-    fn check_second_translation_on_return(
+    fn check_no_return_translation(
         log: &Rc<SmokeLog>,
-        core: &Core,
+        core: &Arc<Core>,
         endpoint: &FakeEndpoint,
+        expected_language_calls: usize,
     ) {
         let rows = history_count(core);
         log.check(
-            rows == Some(2),
+            rows == Some(1),
             &format!(
-                "history rows after returning from Documents: expected 2, found {}",
+                "history rows after returning from Documents: expected 1, found {}",
                 rows.unwrap_or_default()
             ),
         );
         let translate_calls = endpoint.translate_calls();
         log.check(
-            translate_calls == 2,
-            &format!("translate requests: expected 2, found {translate_calls}"),
+            translate_calls == 1,
+            &format!("translate requests after returning: expected 1, found {translate_calls}"),
         );
         let language_calls = endpoint.language_calls();
         log.check(
-            language_calls == 2,
-            &format!("language discovery requests: expected 2, found {language_calls}"),
+            language_calls == expected_language_calls,
+            &format!(
+                "language discovery requests: expected {expected_language_calls}, found {language_calls}"
+            ),
         );
     }
 }

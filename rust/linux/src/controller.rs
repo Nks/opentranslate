@@ -10,12 +10,19 @@ use opentranslate_core::types::translation::SourceLanguageSelection;
 
 use crate::bridge::AsyncBridge;
 use crate::build::build_window;
-use crate::model::flow::{SwitchTranslatePolicy, prepare_translate_request, translate_input};
+use crate::model::flow::{prepare_translate_request, translate_input};
 use crate::model::language_rows::AUTO_PAYLOAD;
 use crate::model::notice::failure_toast;
 use crate::model::state::UiState;
+use crate::provider_switch::RememberedSave;
 use crate::render::render_all;
 use crate::widgets::TranslatorWidgets;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SwitchOrigin {
+    User,
+    Save,
+}
 
 pub struct TranslatorApp {
     pub(crate) core: Arc<Core>,
@@ -25,6 +32,10 @@ pub struct TranslatorApp {
     debounce_id: RefCell<Option<glib::SourceId>>,
     syncing: Cell<bool>,
     session_listeners: RefCell<Vec<Rc<dyn Fn()>>>,
+    pub(crate) provider_switch_sequence: Cell<u64>,
+    pub(crate) switch_in_flight: RefCell<Option<String>>,
+    pub(crate) secret_switch: RefCell<Option<glib::SourceId>>,
+    pub(crate) remembered_save: RefCell<RememberedSave>,
 }
 
 impl TranslatorApp {
@@ -42,6 +53,10 @@ impl TranslatorApp {
             debounce_id: RefCell::new(None),
             syncing: Cell::new(false),
             session_listeners: RefCell::new(Vec::new()),
+            provider_switch_sequence: Cell::new(0),
+            switch_in_flight: RefCell::new(None),
+            secret_switch: RefCell::new(None),
+            remembered_save: RefCell::new(RememberedSave::default()),
         });
         this.wire_signals();
         this.render();
@@ -154,24 +169,20 @@ impl TranslatorApp {
             .status
             .copy_detail
             .connect_clicked(move |_| app.do_copy_detail());
+        let app = Rc::clone(self);
+        self.widgets
+            .window
+            .connect_destroy(move |_| app.cancel_secret_switch());
     }
 
     pub fn boot(self: &Rc<Self>) {
-        self.load_session(SwitchTranslatePolicy::TranslateWhenTextPresent);
-    }
-
-    pub(crate) fn reload_from_settings(self: &Rc<Self>) {
-        self.load_session(SwitchTranslatePolicy::KeepExistingTranslation);
-    }
-
-    fn load_session(self: &Rc<Self>, policy: SwitchTranslatePolicy) {
         self.state.borrow_mut().descriptors = self.core.providers_list();
         self.render();
         let core = Arc::clone(&self.core);
         let app = Rc::clone(self);
         self.bridge
             .submit(async move { core.settings_get() }, move |outcome| {
-                app.on_settings_loaded(outcome, policy);
+                app.on_settings_loaded(outcome);
             });
     }
 

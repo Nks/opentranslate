@@ -64,22 +64,6 @@ pub fn needs_translate_after_switch(state: &UiState) -> bool {
     state.can_translate() && !is_blank(&state.source_text)
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SwitchTranslatePolicy {
-    TranslateWhenTextPresent,
-    KeepExistingTranslation,
-}
-
-#[must_use]
-pub fn schedules_after_switch(policy: SwitchTranslatePolicy, state: &UiState) -> bool {
-    policy == SwitchTranslatePolicy::TranslateWhenTextPresent && needs_translate_after_switch(state)
-}
-
-#[must_use]
-pub fn keeps_pending_debounce(policy: SwitchTranslatePolicy) -> bool {
-    policy == SwitchTranslatePolicy::KeepExistingTranslation
-}
-
 pub fn swap(state: &mut UiState) -> bool {
     if state.pair.source == SourceLanguageSelection::Auto {
         return false;
@@ -95,9 +79,8 @@ pub fn swap(state: &mut UiState) -> bool {
 #[cfg(test)]
 mod tests {
     use super::{
-        SwitchTranslatePolicy, apply_translate_error, clear_input, is_blank,
-        keeps_pending_debounce, needs_translate_after_switch, prepare_translate_request,
-        schedules_after_switch, swap, translate_input,
+        apply_translate_error, clear_input, is_blank, needs_translate_after_switch,
+        prepare_translate_request, swap, translate_input,
     };
     use crate::model::state::UiState;
     use opentranslate_core::types::translation::SourceLanguageSelection;
@@ -196,38 +179,6 @@ mod tests {
         assert!(needs_translate_after_switch(&state));
         state.source_text = " ".to_owned();
         assert!(!needs_translate_after_switch(&state));
-    }
-
-    #[test]
-    fn a_settings_reload_switch_keeps_the_existing_translation_while_a_user_switch_translates() {
-        let mut state = UiState::initial();
-        state.source_text = "Hi".to_owned();
-        state.active_provider_id = Some("google".to_owned());
-        state.capabilities = Some(opentranslate_core::types::providers::ProviderCapabilities {
-            text_translation: true,
-            language_detection: true,
-            supported_languages_discovery: true,
-            document_translation: false,
-        });
-        assert!(schedules_after_switch(
-            SwitchTranslatePolicy::TranslateWhenTextPresent,
-            &state
-        ));
-        assert!(!schedules_after_switch(
-            SwitchTranslatePolicy::KeepExistingTranslation,
-            &state
-        ));
-        state.source_text = String::new();
-        assert!(!schedules_after_switch(
-            SwitchTranslatePolicy::TranslateWhenTextPresent,
-            &state
-        ));
-        assert!(keeps_pending_debounce(
-            SwitchTranslatePolicy::KeepExistingTranslation
-        ));
-        assert!(!keeps_pending_debounce(
-            SwitchTranslatePolicy::TranslateWhenTextPresent
-        ));
     }
 
     #[test]

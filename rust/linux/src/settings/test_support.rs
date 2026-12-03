@@ -2,21 +2,19 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use super::flow::SettingsSession;
-use super::ports::{FakePort, SettingsHost, SettingsPort};
+use super::ports::{FakePort, SavedChange, SettingsHost, SettingsPort};
 use super::state::SettingsState;
 pub use super::test_ports::{HeldPickPort, HeldUpdatePort};
 
-use opentranslate_core::types::languages::Language;
 use opentranslate_core::types::providers::{
-    ProviderCapabilities, ProviderDescriptorDto, ProviderSwitchResponse, Selection,
+    ProviderCapabilities, ProviderCheckResponse, ProviderDescriptorDto,
 };
 use opentranslate_core::types::secrets::{SecretsSetResponse, SecretsTestResponse};
-use opentranslate_core::types::settings::{PickFileResponse, PickFileValidation, SettingsSnapshot};
-use opentranslate_core::types::translation::SourceLanguageSelection;
+use opentranslate_core::types::settings::{
+    AppSettings, PickFileResponse, PickFileValidation, SettingsSnapshot,
+};
 use opentranslate_core::{CoreError, ErrorParts};
 use serde_json::{Map, json};
-
-use super::state::default_app_settings;
 
 #[must_use]
 pub fn app_error(message: &str) -> CoreError {
@@ -67,7 +65,7 @@ pub fn libretranslate_descriptor() -> ProviderDescriptorDto {
 
 #[must_use]
 pub fn snapshot_with_active(active: Option<&str>) -> SettingsSnapshot {
-    let mut app = default_app_settings();
+    let mut app = AppSettings::default();
     app.active_provider.provider_id = active.map(str::to_owned);
     SettingsSnapshot {
         app,
@@ -81,26 +79,14 @@ pub fn saved_snapshot() -> SettingsSnapshot {
 }
 
 #[must_use]
-pub fn switch_response(language_count: usize, error: Option<&str>) -> ProviderSwitchResponse {
-    ProviderSwitchResponse {
-        languages: (0..language_count)
-            .map(|index| Language {
-                code: format!("l{index}"),
-                name: format!("Language {index}"),
-                provider_code: format!("l{index}"),
-                supports_source: true,
-                supports_target: true,
-            })
-            .collect(),
+pub fn check_response(language_count: u32, error: Option<&str>) -> ProviderCheckResponse {
+    ProviderCheckResponse {
+        language_count,
         capabilities: ProviderCapabilities {
             text_translation: true,
             language_detection: true,
             supported_languages_discovery: true,
             document_translation: false,
-        },
-        selection: Selection {
-            source: SourceLanguageSelection::Auto,
-            target: None,
         },
         error: error.map(str::to_owned),
     }
@@ -146,6 +132,7 @@ pub fn string(value: &str) -> serde_json::Value {
 #[derive(Default)]
 pub struct RecordingHost {
     pub events: RefCell<Vec<String>>,
+    pub applied_snapshots: RefCell<Vec<SettingsSnapshot>>,
 }
 
 impl RecordingHost {
@@ -181,8 +168,23 @@ impl SettingsHost for RecordingHost {
             .push(format!("failure:{description}"));
     }
 
-    fn reload_main_window(&self) {
-        self.events.borrow_mut().push("reload".to_owned());
+    fn settings_saved(&self, change: &SavedChange, snapshot: &SettingsSnapshot) {
+        let kind = match change {
+            SavedChange::App => "app".to_owned(),
+            SavedChange::Provider(provider_id) => format!("provider:{provider_id}"),
+            SavedChange::Secret(provider_id) => format!("secret:{provider_id}"),
+            SavedChange::Reset => "reset".to_owned(),
+        };
+        self.events
+            .borrow_mut()
+            .push(format!("settings-saved:{kind}"));
+        self.applied_snapshots.borrow_mut().push(snapshot.clone());
+    }
+
+    fn secret_saved(&self, provider_id: &str) {
+        self.events
+            .borrow_mut()
+            .push(format!("secret-saved:{provider_id}"));
     }
 }
 

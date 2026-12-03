@@ -6,7 +6,9 @@ use gtk::prelude::*;
 use libadwaita::Toast;
 use libadwaita::prelude::*;
 use opentranslate_core::Core;
+use opentranslate_core::types::settings::SettingsSnapshot;
 
+use super::SavedChange;
 use super::build::build_settings_window;
 use super::copy;
 use super::flow::SettingsSession;
@@ -63,8 +65,12 @@ impl SettingsHost for ControllerHost {
         });
     }
 
-    fn reload_main_window(&self) {
-        self.with_window(|window| window.main.reload_from_settings());
+    fn settings_saved(&self, change: &SavedChange, snapshot: &SettingsSnapshot) {
+        self.with_window(|window| window.main.settings_saved(change, snapshot));
+    }
+
+    fn secret_saved(&self, provider_id: &str) {
+        self.with_window(|window| window.main.secret_saved(provider_id));
     }
 }
 
@@ -226,6 +232,5 @@ impl SettingsWindow {
         self.recorder.borrow_mut().cancel();
         self.widgets.window.set_visible(false);
         self.render();
-        self.main.boot();
     }
 }

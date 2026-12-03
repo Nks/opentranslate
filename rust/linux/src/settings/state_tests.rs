@@ -1,10 +1,10 @@
-use super::{SettingsState, default_app_settings};
-use opentranslate_core::types::settings::{SettingsSnapshot, Theme};
+use super::SettingsState;
+use opentranslate_core::types::settings::{AppSettings, SettingsSnapshot, Theme};
 use serde_json::{Map, json};
 
 #[test]
 fn defaults_match_the_shipped_settings_schema() {
-    let app = default_app_settings();
+    let app = AppSettings::default();
     assert_eq!(app.theme, Theme::System);
     assert_eq!(app.debounce_ms, 350);
     assert!(app.history_enabled);
@@ -42,7 +42,7 @@ fn snapshot_load_refreshes_app_slices_and_clears_typed_text() {
     let mut state = SettingsState::initial();
     state.set_typed_secret("google", "apiKey", "abc");
     let snapshot = SettingsSnapshot {
-        app: default_app_settings(),
+        app: AppSettings::default(),
         providers: Map::new(),
     };
     state.apply_snapshot(snapshot);

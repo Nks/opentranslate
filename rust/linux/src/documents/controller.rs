@@ -126,7 +126,6 @@ impl DocumentsWindow {
 
     pub(super) fn hide_window(&self) {
         self.widgets.window.set_visible(false);
-        self.main.boot();
     }
 
     pub(super) fn open_file_picker(&self) {

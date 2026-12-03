@@ -20,14 +20,18 @@ mod return_rows_smoke {
     const SMOKE_ENV: &str = "OPENTRANSLATE_SMOKE_DISPLAY";
     const GIVE_UP_BOUND: Duration = Duration::from_secs(100);
     const STEP_BOUND: Duration = Duration::from_secs(20);
-    const RELOAD_SETTLE_WAIT: Duration = Duration::from_secs(2);
+    const SYNC_SETTLE_WAIT: Duration = Duration::from_secs(2);
     const RETURN_SETTLE_WAIT: Duration = Duration::from_secs(6);
-    const EDITED_DEBOUNCE: f64 = 500.0;
+    const EARLY_TRANSLATION_CHECK_WAIT: Duration = Duration::from_millis(1200);
+    const EDITED_DEBOUNCE: f64 = 3000.0;
     const SCENARIO_TEXT: &str = "cat food";
+    const SECOND_TEXT: &str = "fresh milk";
     const EXPECTED_TRANSLATED: &str = "Hola";
+    const LANGUAGE_CALLS_AFTER_DEBOUNCE_SAVE: usize = 1;
+    const LANGUAGE_CALLS_WITHOUT_A_SAVE: usize = 1;
 
     #[test]
-    fn close_settings_after_a_debounce_edit_records_a_second_translation_row() {
+    fn a_saved_debounce_edit_applies_at_save_and_returning_translates_nothing() {
         if std::env::var(SMOKE_ENV).is_err() {
             return;
         }
@@ -63,7 +67,7 @@ mod return_rows_smoke {
     }
 
     #[test]
-    fn return_from_history_after_one_translation_records_a_second_row() {
+    fn return_from_history_translates_nothing_and_adds_no_row() {
         if std::env::var(SMOKE_ENV).is_err() {
             return;
         }
@@ -143,14 +147,14 @@ mod return_rows_smoke {
             .general
             .debounce_spin
             .set_value(EDITED_DEBOUNCE);
-        let reloaded = settle(&context, STEP_BOUND, || {
+        let applied = settle(&context, STEP_BOUND, || {
             translator.state.borrow().debounce_ms == EDITED_DEBOUNCE
         });
         log.check(
-            reloaded,
+            applied,
             "the debounce edit did not reach the main window state",
         );
-        pump_for(&context, RELOAD_SETTLE_WAIT);
+        pump_for(&context, SYNC_SETTLE_WAIT);
         let saved_translate_calls = endpoint.translate_calls();
         log.check(
             saved_translate_calls == 1,
@@ -160,7 +164,25 @@ mod return_rows_smoke {
         );
         window.widgets.window.close();
         pump_for(&context, RETURN_SETTLE_WAIT);
-        check_second_translation_on_return(log, &core, &endpoint, 3);
+        log.check(
+            translator.state.borrow().translated_text == EXPECTED_TRANSLATED,
+            "returning from settings changed the translation on screen",
+        );
+        check_no_return_translation(log, &core, &endpoint, LANGUAGE_CALLS_AFTER_DEBOUNCE_SAVE);
+        translator.widgets.input.view.buffer().set_text(SECOND_TEXT);
+        pump_for(&context, EARLY_TRANSLATION_CHECK_WAIT);
+        let early_calls = endpoint.translate_calls();
+        log.check(
+            early_calls == 1,
+            &format!("the next translation ran before the edited debounce elapsed: {early_calls}"),
+        );
+        let second_row = settle(&context, STEP_BOUND, || {
+            endpoint.translate_calls() == 2 && history_count(&core) == Some(2)
+        });
+        log.check(
+            second_row,
+            "the next translation did not run with the edited debounce",
+        );
         app.quit();
     }
 
@@ -187,13 +209,7 @@ mod return_rows_smoke {
         }
         let port: Rc<dyn HistoryPort> =
             Rc::new(CoreHistoryPort::new(Arc::clone(&core), Rc::clone(&bridge)));
-        let back_target = Rc::clone(&translator);
-        let history = HistoryWindow::new(
-            app,
-            port,
-            Rc::new(|_entry| {}),
-            Rc::new(move || back_target.boot()),
-        );
+        let history = HistoryWindow::new(app, port, Rc::new(|_entry| {}));
         history.wire_signals();
         history.show_window();
         let row_shown = settle(&context, STEP_BOUND, || {
@@ -205,11 +221,16 @@ mod return_rows_smoke {
         );
         history.widgets.window.close();
         pump_for(&context, RETURN_SETTLE_WAIT);
-        check_second_translation_on_return(log, &core, &endpoint, 2);
+        log.check(
+            translator.state.borrow().source_text == SCENARIO_TEXT
+                && translator.state.borrow().translated_text == EXPECTED_TRANSLATED,
+            "returning from history changed the editor contents",
+        );
+        check_no_return_translation(log, &core, &endpoint, LANGUAGE_CALLS_WITHOUT_A_SAVE);
         app.quit();
     }
 
-    fn check_second_translation_on_return(
+    fn check_no_return_translation(
         log: &Rc<SmokeLog>,
         core: &Arc<Core>,
         endpoint: &FakeEndpoint,
@@ -217,16 +238,16 @@ mod return_rows_smoke {
     ) {
         let rows = history_count(core);
         log.check(
-            rows == Some(2),
+            rows == Some(1),
             &format!(
-                "history rows after returning to the translator: expected 2, found {}",
+                "history rows after returning to the translator: expected 1, found {}",
                 rows.unwrap_or_default()
             ),
         );
         let translate_calls = endpoint.translate_calls();
         log.check(
-            translate_calls == 2,
-            &format!("translate requests: expected 2, found {translate_calls}"),
+            translate_calls == 1,
+            &format!("translate requests after returning: expected 1, found {translate_calls}"),
         );
         let language_calls = endpoint.language_calls();
         log.check(

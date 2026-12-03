@@ -123,7 +123,7 @@ fn run(app: &libadwaita::Application, log: &Rc<ShotLog>, dir: &Path, data_dir: &
     translator.widgets.window.present();
     let port: Rc<dyn crate::history::HistoryPort> =
         Rc::new(CoreHistoryPort::new(Arc::clone(&core), Rc::clone(&bridge)));
-    let history = HistoryWindow::new(app, port, Rc::new(|_entry| {}), Rc::new(|| {}));
+    let history = HistoryWindow::new(app, port, Rc::new(|_entry| {}));
     history.wire_signals();
     history.show_window();
     let documents = DocumentsWindow::new(

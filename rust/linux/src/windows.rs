@@ -98,7 +98,6 @@ impl Session {
             Rc::clone(&self.bridge),
         ));
         let reopen_target = Rc::clone(translator);
-        let back_target = Rc::clone(translator);
         let created = HistoryWindow::new(
             app,
             port,
@@ -106,7 +105,6 @@ impl Session {
                 reopen_target.apply_reopen(&entry);
                 reopen_target.window_present();
             }),
-            Rc::new(move || back_target.boot()),
         );
         created.wire_signals();
         *self.history.borrow_mut() = Some(Rc::clone(&created));

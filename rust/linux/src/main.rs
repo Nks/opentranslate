@@ -20,6 +20,7 @@ mod history;
 mod model;
 mod picker;
 mod provider;
+mod provider_switch;
 mod quick_translate;
 mod render;
 mod settings;

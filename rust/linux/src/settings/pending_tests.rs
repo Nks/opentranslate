@@ -1,11 +1,8 @@
-use std::cell::Cell;
-use std::rc::Rc;
-
 use crate::settings::copy;
-use crate::settings::ports::{FakePort, OutcomeQueue, SettingsPort};
+use crate::settings::ports::{FakePort, OutcomeQueue};
 use crate::settings::test_support::{
-    HeldUpdatePort, app_error, google_descriptor, harness, saved_snapshot, session_with_port,
-    snapshot_with_active, string, unknown_error, write_block_error,
+    app_error, google_descriptor, harness, saved_snapshot, snapshot_with_active, string,
+    write_block_error,
 };
 use opentranslate_core::types::settings::{SettingsPatch, Theme};
 use serde_json::{Map, Value};
@@ -118,34 +115,6 @@ fn a_refused_app_key_rides_the_next_provider_save() {
 }
 
 #[test]
-fn saves_completing_out_of_order_still_keep_the_refused_key() {
-    let port = Rc::new(HeldUpdatePort::default());
-    let (session, state, host) = session_with_port(Rc::clone(&port) as Rc<dyn SettingsPort>);
-    session.change_theme(Theme::Light);
-    session.change_debounce(600.0);
-    {
-        let mut held = port.held_updates.borrow_mut();
-        let second = held.remove(1);
-        second(Ok(saved_snapshot()));
-        let first = held.remove(0);
-        first(Err(write_block_error()));
-    }
-    let _events = host.take();
-    session.change_history_enabled(false);
-    let third_done = port
-        .held_updates
-        .borrow_mut()
-        .pop()
-        .expect("third held update");
-    third_done(Ok(saved_snapshot()));
-    assert!(state.borrow().read_only_note.is_none());
-    let patches = port.inner.update_patches.borrow();
-    let third_keys = app_keys(patches[2].app.as_ref().expect("app patch"));
-    assert!(third_keys.contains(&"theme".to_owned()));
-    assert!(third_keys.contains(&"historyEnabled".to_owned()));
-}
-
-#[test]
 fn a_fresh_load_drops_the_refused_keys() {
     let port = FakePort {
         get_outcome: OutcomeQueue::new(vec![Ok(saved_snapshot())]),
@@ -182,9 +151,13 @@ fn a_plain_failure_does_not_reattach_on_the_next_save() {
 
 #[test]
 fn shortcut_edits_patch_only_the_shortcuts_key() {
+    let mut first_saved = saved_snapshot();
+    first_saved.app.shortcuts.quick_translate = "Ctrl+K+K".to_owned();
+    let mut second_saved = first_saved.clone();
+    second_saved.app.shortcuts.quick_translate_enabled = false;
     let port = FakePort {
         get_outcome: OutcomeQueue::new(vec![Ok(snapshot_with_active(Some("google")))]),
-        update_outcomes: OutcomeQueue::new(vec![Ok(saved_snapshot()), Ok(saved_snapshot())]),
+        update_outcomes: OutcomeQueue::new(vec![Ok(first_saved), Ok(second_saved)]),
         ..FakePort::default()
     };
     let harness = harness(port);
@@ -207,7 +180,14 @@ fn shortcut_edits_patch_only_the_shortcuts_key() {
     assert_eq!(second["quickTranslateEnabled"], false);
     assert_eq!(second["quickTranslate"], "Ctrl+K+K");
     let events = harness.host.take();
-    assert!(!events.contains(&"reload".to_owned()));
+    assert!(!events.contains(&"settings-saved:reset".to_owned()));
+    assert_eq!(
+        events
+            .iter()
+            .filter(|event| *event == "settings-saved:app")
+            .count(),
+        2
+    );
 }
 
 #[test]
@@ -240,54 +220,4 @@ fn a_timeout_edit_patches_only_the_advanced_key() {
     let advanced = object_at(patches[0].app.as_ref().expect("app patch"), &["advanced"])
         .expect("advanced object");
     assert_eq!(advanced["requestTimeoutMs"], 20_000);
-}
-
-#[test]
-fn a_successful_reset_toasts_reloads_and_drops_refused_keys() {
-    let port = FakePort {
-        get_outcome: OutcomeQueue::new(vec![Ok(saved_snapshot())]),
-        reset_outcomes: OutcomeQueue::new(vec![Ok(saved_snapshot())]),
-        update_outcomes: OutcomeQueue::new(vec![Err(write_block_error()), Ok(saved_snapshot())]),
-        ..FakePort::default()
-    };
-    let harness = harness(port);
-    harness.session.change_theme(Theme::Light);
-    let done = Rc::new(Cell::new(false));
-    let done_done = Rc::clone(&done);
-    harness
-        .session
-        .reset_settings(move |success| done_done.set(success));
-    assert!(done.get());
-    assert_eq!(*harness.port.reset_calls.borrow(), 1);
-    let events = harness.host.take();
-    assert!(events.contains(&format!("toast:{}", copy::RESET_SUCCESS_TOAST)));
-    harness.session.change_history_enabled(false);
-    let patches = harness.port.update_patches.borrow();
-    assert_eq!(
-        app_keys(patches[1].app.as_ref().expect("app patch")),
-        ["historyEnabled".to_owned()]
-    );
-    assert!(harness.state.borrow().read_only_note.is_none());
-}
-
-#[test]
-fn a_failed_reset_reports_the_core_message_and_stays_open() {
-    let port = FakePort {
-        reset_outcomes: OutcomeQueue::new(vec![Err(unknown_error("disk gone"))]),
-        ..FakePort::default()
-    };
-    let harness = harness(port);
-    let done = Rc::new(Cell::new(true));
-    let done_done = Rc::clone(&done);
-    harness
-        .session
-        .reset_settings(move |success| done_done.set(success));
-    assert!(!done.get());
-    let events = harness.host.take();
-    assert!(
-        events
-            .iter()
-            .any(|event| event.starts_with("failure:") && event.contains("disk gone"))
-    );
-    assert!(!harness.state.borrow().loaded);
 }

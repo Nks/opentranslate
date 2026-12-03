@@ -10,22 +10,12 @@ use super::state::SettingsState;
 
 impl SettingsSession {
     pub fn change_provider_field(self: &Rc<Self>, provider_id: &str, key: &str, value: &Value) {
-        let posts_change = {
+        {
             let mut state = self.state.borrow_mut();
             let mut slice = state.slice(provider_id);
             super::slices::set_slice_value(&mut slice, key, value.clone());
             state.store_slice(provider_id, slice);
-            let is_active = state
-                .active_provider_id()
-                .is_some_and(|active| active == provider_id);
-            is_active || key == "enabled"
-        };
-        let reapply = self
-            .state
-            .borrow()
-            .active_provider_id()
-            .is_some_and(|active| active == provider_id)
-            .then(|| provider_id.to_owned());
+        }
         let riding = self.is_pending_provider(provider_id);
         let app_keys = self.current_pending_app_keys();
         let mut provider_ids = self.current_pending_provider_ids();
@@ -55,7 +45,7 @@ impl SettingsSession {
             app_keys,
             provider_ids,
         };
-        self.submit_update(patch, posts_change, reapply, sent);
+        self.submit_update(patch, sent);
     }
 
     pub fn change_secret(self: &Rc<Self>, provider_id: &str, field_key: &str, text: &str) {
@@ -70,10 +60,13 @@ impl SettingsSession {
             text.to_owned(),
             Box::new(move |outcome| {
                 match outcome {
-                    Ok(response) => session
-                        .state
-                        .borrow_mut()
-                        .note_secret_set(&observed_provider, response.ephemeral),
+                    Ok(response) => {
+                        session
+                            .state
+                            .borrow_mut()
+                            .note_secret_set(&observed_provider, response.ephemeral);
+                        session.host.secret_saved(&observed_provider);
+                    }
                     Err(error) => session.report_failure(&error),
                 }
                 session.host.render();
@@ -87,13 +80,13 @@ impl SettingsSession {
         let provider_id = provider_id.to_owned();
         let session = Rc::clone(self);
         let observed_provider = provider_id.clone();
-        self.port.provider_switch(
+        self.port.provider_check(
             provider_id,
             Box::new(move |outcome| {
                 let result = match outcome {
                     Ok(response) => response
                         .error
-                        .unwrap_or_else(|| copy::test_result_ok(response.languages.len())),
+                        .unwrap_or_else(|| copy::test_result_ok(response.language_count)),
                     Err(error) => error.parts().message.clone(),
                 };
                 session
@@ -179,18 +172,6 @@ impl SettingsSession {
             self.change_provider_field(provider_id, field_key, &Value::String(file_path));
         }
     }
-
-    pub(super) fn reapply_provider(self: &Rc<Self>, provider_id: &str) {
-        let session = Rc::clone(self);
-        self.port.provider_switch(
-            provider_id.to_owned(),
-            Box::new(move |outcome| {
-                if let Err(error) = outcome {
-                    session.report_failure(&error);
-                }
-            }),
-        );
-    }
 }
 
 fn credential_profile(
@@ -211,6 +192,9 @@ fn credential_profile(
         .and_then(|field| field.validate)
 }
 
+#[cfg(test)]
+#[path = "flow_providers_secret_tests.rs"]
+mod secret_tests;
 #[cfg(test)]
 #[path = "flow_providers_tests.rs"]
 mod tests;

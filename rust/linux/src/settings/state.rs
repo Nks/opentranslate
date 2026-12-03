@@ -26,7 +26,7 @@ impl SettingsState {
     pub fn initial() -> Self {
         Self {
             descriptors: Vec::new(),
-            app: default_app_settings(),
+            app: AppSettings::default(),
             provider_slices: Map::new(),
             secret_presence: HashMap::new(),
             ephemeral_providers: HashSet::new(),
@@ -39,11 +39,6 @@ impl SettingsState {
             save_error: None,
             loaded: false,
         }
-    }
-
-    #[must_use]
-    pub fn active_provider_id(&self) -> Option<&String> {
-        self.app.active_provider.provider_id.as_ref()
     }
 
     #[must_use]
@@ -160,11 +155,6 @@ impl SettingsState {
     pub fn clear_save_error(&mut self) {
         self.save_error = None;
     }
-}
-
-#[must_use]
-pub fn default_app_settings() -> AppSettings {
-    AppSettings::default()
 }
 
 #[cfg(test)]

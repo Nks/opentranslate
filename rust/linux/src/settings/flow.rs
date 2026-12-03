@@ -8,7 +8,7 @@ use opentranslate_core::{CoreError, Thrown, format_error_message};
 use serde_json::{Map, Value};
 
 use super::copy;
-use super::ports::{SettingsHost, SettingsPort};
+use super::ports::{SavedChange, SettingsHost, SettingsPort};
 use super::state::SettingsState;
 
 pub(super) struct SaveItems {
@@ -82,25 +82,25 @@ impl SettingsSession {
 
     pub fn change_theme(self: &Rc<Self>, theme: Theme) {
         self.state.borrow_mut().app.theme = theme;
-        self.save_app_key("theme", false);
+        self.save_app_key("theme");
     }
 
     pub fn change_debounce(self: &Rc<Self>, value: f64) {
         self.state.borrow_mut().app.debounce_ms = rounded_milliseconds(value);
-        self.save_app_key("debounceMs", true);
+        self.save_app_key("debounceMs");
     }
 
     pub fn change_history_enabled(self: &Rc<Self>, enabled: bool) {
         self.state.borrow_mut().app.history_enabled = enabled;
-        self.save_app_key("historyEnabled", false);
+        self.save_app_key("historyEnabled");
     }
 
     pub fn change_retention(self: &Rc<Self>, mode: HistoryRetentionMode) {
         self.state.borrow_mut().app.history_retention_mode = mode;
-        self.save_app_key("historyRetentionMode", false);
+        self.save_app_key("historyRetentionMode");
     }
 
-    pub(super) fn save_app_key(self: &Rc<Self>, key: &str, posts_change: bool) {
+    pub(super) fn save_app_key(self: &Rc<Self>, key: &str) {
         let app_keys = merged_app_keys(&self.pending_app_keys.borrow(), key);
         let provider_ids = self.pending_provider_ids.borrow().clone();
         let app_patch = {
@@ -119,21 +119,15 @@ impl SettingsSession {
             app_keys,
             provider_ids,
         };
-        self.submit_update(patch, posts_change, None, sent);
+        self.submit_update(patch, sent);
     }
 
-    pub(super) fn submit_update(
-        self: &Rc<Self>,
-        patch: SettingsPatch,
-        posts_change: bool,
-        reapply_provider: Option<String>,
-        sent: SaveItems,
-    ) {
+    pub(super) fn submit_update(self: &Rc<Self>, patch: SettingsPatch, sent: SaveItems) {
         let session = Rc::clone(self);
         self.port.settings_update(
             patch,
             Box::new(move |outcome| {
-                session.after_save(outcome, posts_change, reapply_provider, &sent);
+                session.after_save(outcome, &sent);
                 session.host.render();
             }),
         );
@@ -154,25 +148,14 @@ impl SettingsSession {
             .any(|id| id == provider_id)
     }
 
-    fn after_save(
-        self: &Rc<Self>,
-        outcome: Result<SettingsSnapshot, CoreError>,
-        posts_change: bool,
-        reapply_provider: Option<String>,
-        sent: &SaveItems,
-    ) {
+    fn after_save(self: &Rc<Self>, outcome: Result<SettingsSnapshot, CoreError>, sent: &SaveItems) {
         match outcome {
-            Ok(_) => {
+            Ok(snapshot) => {
                 self.state.borrow_mut().clear_read_only();
                 self.state.borrow_mut().clear_save_error();
                 self.settle_pending_saves(sent);
                 self.host.toast_saved();
-                if posts_change {
-                    self.host.reload_main_window();
-                }
-                if let Some(provider_id) = reapply_provider {
-                    self.reapply_provider(&provider_id);
-                }
+                self.post_saved_changes(sent, &snapshot);
             }
             Err(error) => {
                 let is_write_block = error.parts().app_text.starts_with(copy::WRITE_BLOCK_PREFIX);
@@ -185,6 +168,16 @@ impl SettingsSession {
                 self.state.borrow_mut().note_save_error(&note);
                 self.report_failure(&error);
             }
+        }
+    }
+
+    fn post_saved_changes(self: &Rc<Self>, sent: &SaveItems, snapshot: &SettingsSnapshot) {
+        for provider_id in &sent.provider_ids {
+            let change = SavedChange::Provider(provider_id.clone());
+            self.host.settings_saved(&change, snapshot);
+        }
+        if !sent.app_keys.is_empty() {
+            self.host.settings_saved(&SavedChange::App, snapshot);
         }
     }
 
@@ -285,3 +278,11 @@ mod tests;
 #[cfg(test)]
 #[path = "pending_tests.rs"]
 mod pending;
+
+#[cfg(test)]
+#[path = "late_save_tests.rs"]
+mod late_saves;
+
+#[cfg(test)]
+#[path = "flow_reset_tests.rs"]
+mod reset_tests;

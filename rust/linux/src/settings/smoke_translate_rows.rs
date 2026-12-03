@@ -25,7 +25,7 @@ mod translate_rows_smoke {
     const GIVE_UP_BOUND: Duration = Duration::from_secs(100);
     const STEP_BOUND: Duration = Duration::from_secs(20);
     const POST_RESET_WAIT: Duration = Duration::from_secs(5);
-    const RELOAD_SETTLE_WAIT: Duration = Duration::from_secs(3);
+    const SYNC_SETTLE_WAIT: Duration = Duration::from_secs(3);
     const THEME_DARK_INDEX: u32 = 2;
     const EDITED_DEBOUNCE: f64 = 500.0;
     const TYPED_API_KEY: &str = "test-libre-key";
@@ -123,14 +123,14 @@ mod translate_rows_smoke {
             return;
         }
         type_the_scenario_edits(&window);
-        let reloaded = settle(&context, STEP_BOUND, || {
+        let applied = settle(&context, STEP_BOUND, || {
             translator.state.borrow().debounce_ms == EDITED_DEBOUNCE
         });
         log.check(
-            reloaded,
+            applied,
             "the debounce edit did not reach the main window state",
         );
-        pump_for(&context, RELOAD_SETTLE_WAIT);
+        pump_for(&context, SYNC_SETTLE_WAIT);
         window
             .widgets
             .advanced
@@ -196,7 +196,9 @@ mod translate_rows_smoke {
         let language_calls = endpoint.language_calls();
         log.check(
             language_calls == 2,
-            &format!("language discovery requests: expected 2, found {language_calls}"),
+            &format!(
+                "language discovery requests: expected 2 (boot plus the active key save), found {language_calls}"
+            ),
         );
         let stored_codes = core
             .history_list(&HistoryListRequest::default())

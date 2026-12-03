@@ -9,16 +9,13 @@ use opentranslate_core::Core;
 use opentranslate_core::CoreError;
 #[cfg(test)]
 use opentranslate_core::ErrorParts;
-use opentranslate_core::types::providers::{
-    ProviderDescriptorDto, ProviderSwitchRequest, ProviderSwitchResponse,
-};
+use opentranslate_core::types::providers::{ProviderCheckResponse, ProviderDescriptorDto};
 use opentranslate_core::types::secrets::{
     SecretsSetRequest, SecretsSetResponse, SecretsTestRequest, SecretsTestResponse,
 };
 use opentranslate_core::types::settings::{
     CredentialProfile, PickFileResponse, SettingsPatch, SettingsSnapshot,
 };
-use serde_json::json;
 
 use super::serial::SerialQueue;
 use crate::bridge::AsyncBridge;
@@ -26,17 +23,25 @@ use crate::bridge::AsyncBridge;
 pub type GetDone = Box<dyn FnOnce(Result<SettingsSnapshot, CoreError>)>;
 pub type UpdateDone = Box<dyn FnOnce(Result<SettingsSnapshot, CoreError>)>;
 pub type ResetDone = Box<dyn FnOnce(Result<SettingsSnapshot, CoreError>)>;
-pub type SwitchDone = Box<dyn FnOnce(Result<ProviderSwitchResponse, CoreError>)>;
+pub type CheckDone = Box<dyn FnOnce(Result<ProviderCheckResponse, CoreError>)>;
 pub type SecretSetDone = Box<dyn FnOnce(Result<SecretsSetResponse, CoreError>)>;
 pub type SecretTestDone = Box<dyn FnOnce(Result<SecretsTestResponse, CoreError>)>;
 pub type PickDone = Box<dyn FnOnce(Result<PickFileResponse, CoreError>)>;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SavedChange {
+    App,
+    Provider(String),
+    Secret(String),
+    Reset,
+}
 
 pub trait SettingsPort {
     fn providers_list(&self) -> Vec<ProviderDescriptorDto>;
     fn settings_get(&self, done: GetDone);
     fn settings_update(&self, patch: SettingsPatch, done: UpdateDone);
     fn settings_reset(&self, done: ResetDone);
-    fn provider_switch(&self, provider_id: String, done: SwitchDone);
+    fn provider_check(&self, provider_id: String, done: CheckDone);
     fn secrets_set(&self, provider_id: String, secret: String, done: SecretSetDone);
     fn secrets_test(&self, provider_id: String, done: SecretTestDone);
     fn pick_credentials_file(
@@ -113,13 +118,10 @@ impl SettingsPort for CorePort {
         });
     }
 
-    fn provider_switch(&self, provider_id: String, done: SwitchDone) {
+    fn provider_check(&self, provider_id: String, done: CheckDone) {
         let core = Arc::clone(&self.core);
-        let request = ProviderSwitchRequest {
-            provider_id: Some(json!(provider_id)),
-        };
         self.bridge
-            .submit(async move { core.provider_switch(&request).await }, done);
+            .submit(async move { core.provider_check(&provider_id).await }, done);
     }
 
     fn secrets_set(&self, provider_id: String, secret: String, done: SecretSetDone) {
@@ -164,7 +166,8 @@ pub trait SettingsHost {
     fn toast_saved(&self);
     fn toast(&self, text: &str);
     fn toast_failure(&self, description: &str);
-    fn reload_main_window(&self);
+    fn settings_saved(&self, change: &SavedChange, snapshot: &SettingsSnapshot);
+    fn secret_saved(&self, provider_id: &str);
 }
 
 #[cfg(test)]
@@ -209,13 +212,13 @@ pub struct FakePort {
     pub get_outcome: OutcomeQueue<SettingsSnapshot>,
     pub update_outcomes: OutcomeQueue<SettingsSnapshot>,
     pub reset_outcomes: OutcomeQueue<SettingsSnapshot>,
-    pub switch_outcomes: OutcomeQueue<ProviderSwitchResponse>,
+    pub check_outcomes: OutcomeQueue<ProviderCheckResponse>,
     pub secret_set_outcomes: OutcomeQueue<SecretsSetResponse>,
     pub secret_test_outcomes: OutcomeQueue<SecretsTestResponse>,
     pub pick_outcomes: OutcomeQueue<PickFileResponse>,
     pub update_patches: RefCell<Vec<SettingsPatch>>,
     pub reset_calls: RefCell<usize>,
-    pub switch_requests: RefCell<Vec<String>>,
+    pub check_requests: RefCell<Vec<String>>,
     pub secret_set_requests: RefCell<Vec<(String, String)>>,
     pub secret_test_requests: RefCell<Vec<String>>,
     pub pick_requests: RefCell<Vec<(Option<String>, Option<CredentialProfile>)>>,
@@ -241,9 +244,9 @@ impl SettingsPort for FakePort {
         done(self.reset_outcomes.next("fake settings_reset exhausted"));
     }
 
-    fn provider_switch(&self, provider_id: String, done: SwitchDone) {
-        self.switch_requests.borrow_mut().push(provider_id);
-        done(self.switch_outcomes.next("fake provider_switch exhausted"));
+    fn provider_check(&self, provider_id: String, done: CheckDone) {
+        self.check_requests.borrow_mut().push(provider_id);
+        done(self.check_outcomes.next("fake provider_check exhausted"));
     }
 
     fn secrets_set(&self, provider_id: String, secret: String, done: SecretSetDone) {

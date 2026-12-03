@@ -1,8 +1,8 @@
 use std::cell::RefCell;
 
 use super::ports::{
-    FakePort, GetDone, PickDone, ResetDone, SecretSetDone, SecretTestDone, SettingsPort,
-    SwitchDone, UpdateDone,
+    CheckDone, FakePort, GetDone, PickDone, ResetDone, SecretSetDone, SecretTestDone, SettingsPort,
+    UpdateDone,
 };
 use opentranslate_core::types::providers::ProviderDescriptorDto;
 use opentranslate_core::types::settings::{CredentialProfile, SettingsPatch};
@@ -39,8 +39,8 @@ impl SettingsPort for HeldUpdatePort {
         self.inner.settings_reset(done);
     }
 
-    fn provider_switch(&self, provider_id: String, done: SwitchDone) {
-        self.inner.provider_switch(provider_id, done);
+    fn provider_check(&self, provider_id: String, done: CheckDone) {
+        self.inner.provider_check(provider_id, done);
     }
 
     fn secrets_set(&self, provider_id: String, secret: String, done: SecretSetDone) {
@@ -92,8 +92,8 @@ impl SettingsPort for HeldPickPort {
         self.inner.settings_reset(done);
     }
 
-    fn provider_switch(&self, provider_id: String, done: SwitchDone) {
-        self.inner.provider_switch(provider_id, done);
+    fn provider_check(&self, provider_id: String, done: CheckDone) {
+        self.inner.provider_check(provider_id, done);
     }
 
     fn secrets_set(&self, provider_id: String, secret: String, done: SecretSetDone) {

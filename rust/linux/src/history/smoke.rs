@@ -82,7 +82,7 @@ mod display_smoke {
         };
         let port: Rc<dyn HistoryPort> =
             Rc::new(CoreHistoryPort::new(Arc::clone(&core), Rc::clone(&bridge)));
-        let window = HistoryWindow::new(app, port, Rc::new(|_entry| {}), Rc::new(|| {}));
+        let window = HistoryWindow::new(app, port, Rc::new(|_entry| {}));
         window.wire_signals();
         window.show_window();
         {

@@ -1,10 +1,14 @@
 use crate::settings::ports::{FakePort, OutcomeQueue};
 use crate::settings::test_support::{
     app_error, google_descriptor, harness, libretranslate_descriptor, saved_snapshot,
-    secret_test_response, snapshot_with_active, unknown_error, write_block_error,
+    secret_test_response, snapshot_with_active, string, unknown_error, write_block_error,
 };
 use opentranslate_core::types::settings::Theme;
-use serde_json::Value;
+use serde_json::{Value, json};
+
+fn settings_saved_event(kind: &str) -> String {
+    format!("settings-saved:{kind}")
+}
 
 #[test]
 fn load_populates_state_and_probes_presence_only_for_providers_with_secrets() {
@@ -70,7 +74,7 @@ fn load_failure_toasts_and_probe_failures_are_swallowed() {
 }
 
 #[test]
-fn theme_save_patches_only_the_theme_key_and_leaves_the_main_window_alone() {
+fn theme_save_patches_only_the_theme_key_and_reports_an_app_change() {
     let port = FakePort {
         update_outcomes: OutcomeQueue::new(vec![Ok(saved_snapshot())]),
         ..FakePort::default()
@@ -88,7 +92,31 @@ fn theme_save_patches_only_the_theme_key_and_leaves_the_main_window_alone() {
     assert!(!app.contains_key("shortcuts"));
     let events = harness.host.take();
     assert!(events.contains(&"saved".to_owned()));
-    assert!(!events.contains(&"reload".to_owned()));
+    assert!(events.contains(&settings_saved_event("app")));
+    assert!(harness.port.check_requests.borrow().is_empty());
+}
+
+#[test]
+fn a_save_answer_never_rewrites_the_form_the_user_is_editing() {
+    let mut rolling_back = saved_snapshot();
+    rolling_back.app.theme = Theme::System;
+    rolling_back.providers.insert(
+        "libretranslate".to_owned(),
+        json!({ "enabled": false, "endpoint": "https://old" }),
+    );
+    let port = FakePort {
+        update_outcomes: OutcomeQueue::new(vec![Ok(rolling_back.clone()), Ok(rolling_back)]),
+        ..FakePort::default()
+    };
+    let harness = harness(port);
+    harness.session.change_theme(Theme::Light);
+    assert_eq!(harness.state.borrow().app.theme, Theme::Light);
+    harness
+        .session
+        .change_provider_field("libretranslate", "endpoint", &string("https://mine"));
+    let state = harness.state.borrow();
+    assert_eq!(state.app.theme, Theme::Light);
+    assert_eq!(state.slice("libretranslate")["endpoint"], "https://mine");
 }
 
 #[test]
@@ -125,9 +153,11 @@ fn a_main_window_selection_survives_because_settings_never_rewrite_it() {
 }
 
 #[test]
-fn debounce_save_asks_the_main_window_to_reload() {
+fn a_debounce_save_reports_an_app_change_carrying_the_saved_snapshot() {
+    let mut applied = saved_snapshot();
+    applied.app.debounce_ms = 600;
     let port = FakePort {
-        update_outcomes: OutcomeQueue::new(vec![Ok(saved_snapshot())]),
+        update_outcomes: OutcomeQueue::new(vec![Ok(applied)]),
         ..FakePort::default()
     };
     let harness = harness(port);
@@ -138,11 +168,16 @@ fn debounce_save_asks_the_main_window_to_reload() {
     };
     assert_eq!(app.len(), 1);
     assert_eq!(app["debounceMs"], 600);
-    assert!(harness.host.take().contains(&"reload".to_owned()));
+    drop(patches);
+    let events = harness.host.take();
+    assert!(events.contains(&settings_saved_event("app")));
+    let snapshots = harness.host.applied_snapshots.borrow();
+    assert_eq!(snapshots.len(), 1);
+    assert_eq!(snapshots[0].app.debounce_ms, 600);
 }
 
 #[test]
-fn history_and_retention_save_their_keys_without_a_main_reload() {
+fn history_and_retention_saves_report_app_changes_without_switching_anything() {
     let port = FakePort {
         update_outcomes: OutcomeQueue::new(vec![Ok(saved_snapshot()), Ok(saved_snapshot())]),
         ..FakePort::default()
@@ -169,7 +204,14 @@ fn history_and_retention_save_their_keys_without_a_main_reload() {
     );
     let events = harness.host.take();
     assert_eq!(events.iter().filter(|event| *event == "saved").count(), 2);
-    assert!(!events.contains(&"reload".to_owned()));
+    assert_eq!(
+        events
+            .iter()
+            .filter(|event| *event == &settings_saved_event("app"))
+            .count(),
+        2
+    );
+    assert!(harness.port.check_requests.borrow().is_empty());
 }
 
 #[test]
@@ -210,4 +252,21 @@ fn write_block_note_persists_until_a_later_save_succeeds() {
     harness.session.change_theme(Theme::Dark);
     assert!(harness.state.borrow().read_only_note.is_none());
     assert_eq!(harness.port.update_patches.borrow().len(), 2);
+}
+
+#[test]
+fn a_write_block_answer_reports_no_saved_change_to_the_main_window() {
+    let port = FakePort {
+        update_outcomes: OutcomeQueue::new(vec![Err(write_block_error())]),
+        ..FakePort::default()
+    };
+    let harness = harness(port);
+    harness.session.change_theme(Theme::Light);
+    let events = harness.host.take();
+    assert!(
+        !events
+            .iter()
+            .any(|event| event.starts_with("settings-saved"))
+    );
+    assert!(!events.contains(&"saved".to_owned()));
 }

@@ -106,6 +106,6 @@ pub fn test_connection_name(display_name: &str) -> String {
 }
 
 #[must_use]
-pub fn test_result_ok(language_count: usize) -> String {
+pub fn test_result_ok(language_count: u32) -> String {
     format!("OK \u{2014} {language_count} languages loaded")
 }
