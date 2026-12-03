@@ -144,6 +144,7 @@
     "NMC",
     "NC9",
     "NC6",
+    "NLB",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -1112,7 +1113,8 @@
       "criteria": [
         0,
         1
-      ]
+      ],
+      "mr": "https://github.com/Nks/opentranslate/commit/1122475b6c1ce0e74cf5203240f4bb89ad2e3748"
     },
     {
       "id": "NMA",
