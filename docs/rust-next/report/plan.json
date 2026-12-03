@@ -1147,6 +1147,108 @@
       ]
     },
     {
+      "id": "NC4b",
+      "ticket": "RN-28",
+      "title": "Core: typed settings updates, whole numbers in the FFI, no unknown carriers",
+      "status": "todo"
+    },
+    {
+      "id": "NC6",
+      "ticket": "RN-28",
+      "title": "Core: JSON and numbers by serde",
+      "status": "todo"
+    },
+    {
+      "id": "NC7",
+      "ticket": "RN-28",
+      "title": "Core: errors without a rendered string",
+      "status": "todo"
+    },
+    {
+      "id": "NC8",
+      "ticket": "RN-28",
+      "title": "Core: typed requests and records",
+      "status": "todo"
+    },
+    {
+      "id": "NC9",
+      "ticket": "RN-28",
+      "title": "Core: history typed, native texts",
+      "status": "todo"
+    },
+    {
+      "id": "NC12",
+      "ticket": "RN-28",
+      "title": "Callers of the typed core on Linux and macOS",
+      "status": "todo"
+    },
+    {
+      "id": "NLC",
+      "ticket": "RN-28",
+      "title": "Linux: shortcuts as GActions",
+      "status": "todo"
+    },
+    {
+      "id": "NLD",
+      "ticket": "RN-28",
+      "title": "Linux: model text rules",
+      "status": "todo"
+    },
+    {
+      "id": "NLE",
+      "ticket": "RN-28",
+      "title": "Linux: scenarios with native names",
+      "status": "todo"
+    },
+    {
+      "id": "NLF",
+      "ticket": "RN-28",
+      "title": "Linux: scenario runner without coordinates and tables; exit code and bus start",
+      "status": "todo"
+    },
+    {
+      "id": "NME",
+      "ticket": "RN-28",
+      "title": "macOS: plain XCUITest suite",
+      "status": "todo"
+    },
+    {
+      "id": "NMF",
+      "ticket": "RN-28",
+      "title": "macOS: shortcut plumbing",
+      "status": "todo"
+    },
+    {
+      "id": "NMG",
+      "ticket": "RN-28",
+      "title": "macOS: leftovers",
+      "status": "todo"
+    },
+    {
+      "id": "NR1",
+      "ticket": "RN-28",
+      "title": "Repository: scenario data and icons move out of the old app",
+      "status": "todo"
+    },
+    {
+      "id": "NR2",
+      "ticket": "RN-28",
+      "title": "Repository: Electron, Nuxt, TypeScript and their CI go",
+      "status": "todo"
+    },
+    {
+      "id": "NR3",
+      "ticket": "RN-28",
+      "title": "Repository: native CI, packaging and release workflows",
+      "status": "todo"
+    },
+    {
+      "id": "NR4",
+      "ticket": "RN-28",
+      "title": "Repository: documents for the new stack",
+      "status": "todo"
+    },
+    {
       "id": "K1",
       "ticket": "RN-32",
       "title": "Linux: deb package on Ubuntu 22.04",
