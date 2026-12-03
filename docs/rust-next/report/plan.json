@@ -140,6 +140,7 @@
     "NMD",
     "NC4",
     "NC5",
+    "NC10",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -1073,7 +1074,8 @@
       "criteria": [
         0,
         1
-      ]
+      ],
+      "mr": "https://github.com/Nks/opentranslate/commit/b560659da616d481e8814721a20bdcb9e35f8a2d"
     },
     {
       "id": "NC5",
