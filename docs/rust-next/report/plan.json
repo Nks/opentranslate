@@ -163,6 +163,8 @@
     "NMAC14",
     "NLA",
     "NMAC15",
+    "NC15",
+    "NMAC17",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -1250,7 +1252,8 @@
       "ticket": "RN-28",
       "title": "Core: no inline API key in settings, the snapshot or the Google fallback (security)",
       "status": "progress",
-      "branch": "rn/ncore15"
+      "branch": "rn/ncore15",
+      "mr": "https://github.com/Nks/opentranslate/commit/d3ed3684b0ea3a9f3d8d3e5fe4f075729916e281"
     },
     {
       "id": "NC15b",
@@ -1377,7 +1380,8 @@
       "ticket": "RN-28",
       "title": "macOS: settings records without an API key",
       "status": "progress",
-      "branch": "rn/nmac17"
+      "branch": "rn/nmac17",
+      "mr": "https://github.com/Nks/opentranslate/commit/d3ed3684b0ea3a9f3d8d3e5fe4f075729916e281"
     },
     {
       "id": "NME2",
