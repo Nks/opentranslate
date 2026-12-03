@@ -2,7 +2,7 @@ use std::fs;
 use std::io::ErrorKind;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use crate::data_file::{set_aside, write_private};
+use crate::data_file::{ensure_private_dir, set_aside, write_private};
 use crate::deps::{Clock, DataDir};
 use crate::error::CoreError;
 use crate::settings::accelerator::SettingsPlatform;
@@ -117,7 +117,7 @@ impl SettingsStore {
 
     fn write_settings_file(&self, file: &SettingsFile) -> Result<(), CoreError> {
         let dir = self.data_dir.root();
-        fs::create_dir_all(dir).map_err(|err| io_error(&err))?;
+        ensure_private_dir(&dir).map_err(|err| io_error(&err))?;
         let target = self.data_dir.resolve(SETTINGS_FILE_NAME);
         let data = serde_json::to_string_pretty(file).map_err(|err| serialize_error(&err))?;
         write_private(&target, data.as_bytes()).map_err(|err| io_error(&err))

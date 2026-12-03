@@ -4,6 +4,7 @@ use std::sync::{Mutex, MutexGuard};
 use rusqlite::types::ValueRef;
 use rusqlite::{Connection, ToSql, named_params};
 
+use crate::data_file::ensure_private_file;
 use crate::error::CoreError;
 use crate::types::history::{
     HistoryAddRequest, HistoryEntry, HistoryListRequest, HistorySearchRequest,
@@ -56,10 +57,12 @@ pub(crate) struct HistoryStore {
 }
 
 impl HistoryStore {
-    pub(crate) fn open(path: &Path) -> Result<Self, rusqlite::Error> {
-        let conn = Connection::open(path)?;
-        conn.pragma_update(None, "journal_mode", "WAL")?;
-        conn.execute_batch(SCHEMA_SQL)?;
+    pub(crate) fn open(path: &Path) -> Result<Self, CoreError> {
+        ensure_private_file(path).map_err(open_cause)?;
+        let conn = Connection::open(path).map_err(open_cause)?;
+        conn.pragma_update(None, "journal_mode", "WAL")
+            .map_err(open_cause)?;
+        conn.execute_batch(SCHEMA_SQL).map_err(open_cause)?;
         Ok(Self {
             conn: Mutex::new(conn),
         })
@@ -162,6 +165,12 @@ impl HistoryStore {
 fn statement_error(prefix: &str, cause: &str) -> CoreError {
     CoreError::InternalAppError {
         message: format!("{prefix}{cause}"),
+    }
+}
+
+fn open_cause(cause: impl std::fmt::Display) -> CoreError {
+    CoreError::InternalAppError {
+        message: cause.to_string(),
     }
 }
 

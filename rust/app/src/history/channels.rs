@@ -17,7 +17,7 @@ const UNAVAILABLE_PREFIX: &str =
     "History is unavailable: the history database could not be opened: ";
 
 pub struct HistoryService {
-    store: Result<HistoryStore, String>,
+    store: Result<HistoryStore, CoreError>,
     settings: Arc<dyn SettingsStore>,
     clock: Arc<dyn Clock>,
     ids: Arc<dyn IdSource>,
@@ -32,7 +32,7 @@ impl HistoryService {
         ids: Arc<dyn IdSource>,
     ) -> Self {
         let db_path = data_dir_path(data_dir);
-        let store = HistoryStore::open(&db_path).map_err(|error| error.to_string());
+        let store = HistoryStore::open(&db_path);
         Self {
             store,
             settings,
@@ -90,7 +90,9 @@ impl HistoryService {
     }
 
     fn ready(&self) -> Result<&HistoryStore, CoreError> {
-        self.store.as_ref().map_err(|cause| unavailable(cause))
+        self.store
+            .as_ref()
+            .map_err(|error| unavailable(error.message()))
     }
 
     fn apply_retention(
