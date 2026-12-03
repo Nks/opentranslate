@@ -10,10 +10,9 @@ async fn an_unknown_provider_id_is_the_same_typed_error_as_provider_switch() {
         .await
         .expect_err("unknown provider ids throw");
     assert_eq!(check_error.category_id(), "internal_app_error");
-    assert_eq!(check_error.error_name(), "AppError");
-    assert_eq!(check_error.parts().message, "unknown provider \"deepl\"");
+    assert_eq!(check_error.message(), "unknown provider \"deepl\"");
     let switch_error = harness.switch_error("deepl").await;
-    assert_eq!(switch_error.parts().message, check_error.parts().message);
+    assert_eq!(switch_error.message(), check_error.message());
     assert_eq!(harness.google.request_count(), 0);
     assert_eq!(harness.libre.request_count(), 0);
 }

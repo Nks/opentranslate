@@ -1,20 +1,11 @@
 mod secrets_harness;
 
 use opentranslate_core::CoreError;
-use secrets_harness::{
-    START_ISO, name_and_category, persisted_harness, read_log, set_input, test_input,
-};
+use secrets_harness::{START_ISO, category_of, persisted_harness, read_log, set_input, test_input};
 
 fn assert_rejection(error: &CoreError, text: &str, case: &str) {
-    let (name, category) = name_and_category(error);
-    assert_eq!(
-        (name.as_str(), category),
-        ("Error", "unknown"),
-        "case: {case}"
-    );
-    assert_eq!(error.parts().app_text, text, "case: {case}");
-    assert_eq!(error.parts().message, text, "case: {case}");
-    assert_eq!(error.parts().detail, None, "case: {case}");
+    assert_eq!(category_of(error), "internal_app_error", "case: {case}");
+    assert_eq!(error.message(), text, "case: {case}");
 }
 
 #[test]
@@ -58,17 +49,17 @@ fn rejected_ids_never_read_or_rewrite_the_metadata_file() {
             .service
             .secrets_set(&set_input(provider_id, "x"))
             .unwrap_err();
-        assert_eq!(set_error.parts().app_text, expected, "case: set");
+        assert_eq!(set_error.message(), expected, "case: set");
         let delete_error = h
             .service
             .secrets_set(&set_input(provider_id, ""))
             .unwrap_err();
-        assert_eq!(delete_error.parts().app_text, expected, "case: delete");
+        assert_eq!(delete_error.message(), expected, "case: delete");
         let test_error = h
             .service
             .secrets_test(&test_input(provider_id))
             .unwrap_err();
-        assert_eq!(test_error.parts().app_text, expected, "case: test");
+        assert_eq!(test_error.message(), expected, "case: test");
         assert_eq!(h.dir.file_bytes(), stored, "provider_id: {provider_id:?}");
         assert_eq!(h.dir.entries(), 1, "provider_id: {provider_id:?}");
     }

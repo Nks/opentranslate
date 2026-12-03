@@ -7,8 +7,6 @@ use std::sync::Arc;
 
 use opentranslate_core::Core;
 use opentranslate_core::CoreError;
-#[cfg(test)]
-use opentranslate_core::ErrorParts;
 use opentranslate_core::types::providers::{ProviderCheckResponse, ProviderDescriptorDto};
 use opentranslate_core::types::secrets::{
     SecretsSetRequest, SecretsSetResponse, SecretsTestRequest, SecretsTestResponse,
@@ -198,9 +196,9 @@ impl<T: Clone> OutcomeQueue<T> {
         let mut queue = self.outcomes.borrow_mut();
         match queue.pop_front() {
             Some(outcome) => outcome,
-            None => Err(CoreError::InternalAppError(ErrorParts::app(
-                "AppError", exhausted,
-            ))),
+            None => Err(CoreError::InternalAppError {
+                message: exhausted.to_owned(),
+            }),
         }
     }
 }

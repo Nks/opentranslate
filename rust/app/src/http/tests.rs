@@ -96,16 +96,26 @@ pub(crate) fn post_request(path: &str, body: RequestBody) -> ExecuteRequest<'_> 
 
 pub(crate) fn assert_app_error(error: &CoreError, category: ErrorCategory, app_text: &str) {
     assert_eq!(error.category(), category);
-    assert_eq!(error.parts().name, "AppError");
     assert!(
-        error.parts().message.starts_with(app_text),
+        error.message().starts_with(app_text),
         "message {:?} must start with {app_text:?}",
-        error.parts().message
+        error.message()
+    );
+}
+
+pub(crate) fn assert_cause_survives(error: &CoreError, app_text: &str) {
+    assert!(
+        error
+            .message()
+            .strip_prefix(app_text)
+            .is_some_and(|cause| !cause.is_empty()),
+        "the underlying cause must survive in the message: {}",
+        error.message()
     );
 }
 
 #[tokio::test]
-async fn execute_resolves_parsed_json_on_2xx_kernel_3_0() {
+async fn execute_resolves_parsed_json_on_2xx_kernel() {
     let server = fake_server(vec![ScriptedResponse::status(200).json(r#"{"ok":true}"#)]).await;
     let kernel = kernel_for(&server, None, test_mapper());
     let value = kernel.execute(get_request("/translate")).await.unwrap();
@@ -113,7 +123,7 @@ async fn execute_resolves_parsed_json_on_2xx_kernel_3_0() {
 }
 
 #[tokio::test]
-async fn execute_concatenates_base_url_and_path_without_normalization_kernel_3_0() {
+async fn execute_concatenates_base_url_and_path_without_normalization_kernel() {
     let server = fake_server(vec![ScriptedResponse::status(200).json("{}")]).await;
     let kernel = kernel_for(&server, None, test_mapper());
     kernel
@@ -126,7 +136,7 @@ async fn execute_concatenates_base_url_and_path_without_normalization_kernel_3_0
 }
 
 #[tokio::test]
-async fn execute_sends_accept_json_by_default_and_override_kernel_3_0() {
+async fn execute_sends_accept_json_by_default_and_override_kernel() {
     let server = fake_server(vec![
         ScriptedResponse::status(200).json("{}"),
         ScriptedResponse::status(200).json("{}"),
@@ -143,7 +153,7 @@ async fn execute_sends_accept_json_by_default_and_override_kernel_3_0() {
 }
 
 #[tokio::test]
-async fn execute_sends_extra_headers_kernel_3_0() {
+async fn execute_sends_extra_headers_kernel() {
     let server = fake_server(vec![ScriptedResponse::status(200).json("{}")]).await;
     let kernel = kernel_for(&server, None, test_mapper());
     let mut request = get_request("/a");
@@ -153,7 +163,7 @@ async fn execute_sends_extra_headers_kernel_3_0() {
 }
 
 #[tokio::test]
-async fn execute_attaches_auth_header_last_so_it_wins_provider_http_152_156() {
+async fn execute_attaches_auth_header_last_so_it_wins_provider_http() {
     let server = fake_server(vec![ScriptedResponse::status(200).json("{}")]).await;
     let auth = Arc::new(StaticAuth {
         headers: vec![("x-auth".to_owned(), "secret".to_owned())],
@@ -166,17 +176,17 @@ async fn execute_attaches_auth_header_last_so_it_wins_provider_http_152_156() {
 }
 
 #[tokio::test]
-async fn auth_failure_propagates_untouched_without_transport_wrap_provider_http_155() {
+async fn auth_failure_propagates_untouched_without_transport_wrap_provider_http() {
     let server = fake_server(vec![]).await;
     let kernel = kernel_for(&server, Some(Arc::new(FailingAuth)), test_mapper());
     let error = kernel.execute(get_request("/a")).await.unwrap_err();
     assert_eq!(error.category(), ErrorCategory::AuthenticationFailure);
-    assert_eq!(error.parts().message, "auth boom");
+    assert_eq!(error.message(), "auth boom");
     assert_eq!(server.request_count(), 0);
 }
 
 #[tokio::test]
-async fn post_form_body_sets_urlencoded_content_type_and_wire_shape_kernel_3_0() {
+async fn post_form_body_sets_urlencoded_content_type_and_wire_shape_kernel() {
     let server = fake_server(vec![ScriptedResponse::status(200).json("{}")]).await;
     let kernel = kernel_for(&server, None, test_mapper());
     let body = RequestBody::Form(vec![
@@ -236,7 +246,7 @@ async fn form_body_percent_encodes_every_other_byte_like_urlsearchparams_tostrin
 }
 
 #[tokio::test]
-async fn multipart_body_streams_without_forced_content_type_kernel_3_0() {
+async fn multipart_body_streams_without_forced_content_type_kernel() {
     let server = fake_server(vec![ScriptedResponse::status(200).json("{}")]).await;
     let kernel = kernel_for(&server, None, test_mapper());
     let form = reqwest::multipart::Form::new().text("q", "hello");
@@ -254,7 +264,7 @@ async fn multipart_body_streams_without_forced_content_type_kernel_3_0() {
 }
 
 #[test]
-fn strip_trailing_slash_provider_http_92() {
+fn strip_trailing_slash_provider_http() {
     assert_eq!(
         strip_trailing_slash("http://host:1234/"),
         "http://host:1234"
@@ -265,7 +275,7 @@ fn strip_trailing_slash_provider_http_92() {
 }
 
 #[test]
-fn document_timeout_is_max_of_request_timeout_and_five_minutes_limits_10() {
+fn document_timeout_is_max_of_request_timeout_and_five_minutes_limits() {
     assert_eq!(
         document_request_timeout(Duration::from_secs(15)),
         Duration::from_secs(300)

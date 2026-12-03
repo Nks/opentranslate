@@ -71,25 +71,20 @@ fn invalid_settings_patch_json_throws_the_unknown_error() {
             providers: None,
         }))
         .expect_err("bad json rejected at the boundary");
-    let CoreError::Unknown(parts) = &error else {
-        panic!("unknown expected, got {error:?}");
+    let CoreError::InternalAppError { message } = &error else {
+        panic!("internal_app_error expected, got {error:?}");
     };
-    assert_eq!(error.category_id(), "unknown");
-    assert_eq!(parts.name, "Error");
-    assert_eq!(parts.app_text, "Invalid settings patch JSON at app: ");
-    assert!(parts.detail.is_some());
-    assert_eq!(
-        parts.message,
-        format!(
-            "{}{}",
-            parts.app_text,
-            parts.detail.as_deref().expect("detail")
-        )
+    assert_eq!(error.category_id(), "internal_app_error");
+    assert!(
+        message
+            .strip_prefix("Invalid settings patch JSON at app: ")
+            .is_some_and(|cause| !cause.is_empty()),
+        "the parser cause must survive: {message}"
     );
 }
 
 #[test]
-fn an_overly_deep_settings_patch_json_throws_the_unknown_error() {
+fn an_overly_deep_settings_patch_json_is_refused_with_a_cause() {
     let recorder = Arc::new(EventRecorder::default());
     let (_temp, core) = open_core("patch-deep", recorder);
     let runtime = tokio::runtime::Runtime::new().expect("runtime for the async surface");
@@ -101,13 +96,16 @@ fn an_overly_deep_settings_patch_json_throws_the_unknown_error() {
             providers: None,
         }))
         .expect_err("depth past the serde_json limit rejected at the boundary");
-    let CoreError::Unknown(parts) = &error else {
-        panic!("unknown expected, got {error:?}");
+    let CoreError::InternalAppError { message } = &error else {
+        panic!("internal_app_error expected, got {error:?}");
     };
-    assert_eq!(error.category_id(), "unknown");
-    assert_eq!(parts.name, "Error");
-    assert_eq!(parts.app_text, "Invalid settings patch JSON at app: ");
-    assert!(parts.detail.is_some());
+    assert_eq!(error.category_id(), "internal_app_error");
+    assert!(
+        message
+            .strip_prefix("Invalid settings patch JSON at app: ")
+            .is_some_and(|cause| !cause.is_empty()),
+        "the parser cause must survive: {message}"
+    );
 }
 
 #[test]
@@ -268,12 +266,10 @@ fn history_paging_rejects_numbers_that_are_not_whole_u32_bounds() {
                 offset: None,
             }))
             .expect_err("fractional, negative, oversized and NaN limits are rejected");
-        assert_eq!(error.category_id(), "unknown");
-        assert_eq!(error.error_name(), "Error");
-        assert_eq!(
-            error.parts().app_text,
+        assert_eq!(error.category_id(), "internal_app_error");
+        assert!(error.message().starts_with(
             "Invalid history request: limit must be a whole number from 0 to 4294967295: "
-        );
+        ));
     }
     let offset_error = runtime
         .block_on(core.history_list(FfiHistoryListRequest {
@@ -281,18 +277,16 @@ fn history_paging_rejects_numbers_that_are_not_whole_u32_bounds() {
             offset: Some(1.5),
         }))
         .expect_err("fractional offsets are rejected");
-    assert_eq!(
-        offset_error.parts().app_text,
+    assert!(offset_error.message().starts_with(
         "Invalid history request: offset must be a whole number from 0 to 4294967295: "
-    );
+    ));
     let search_limit_error = runtime
         .block_on(core.history_search(FfiHistorySearchRequest {
             query: "ell".to_owned(),
             limit: Some(-2.0),
         }))
         .expect_err("negative search limits are rejected");
-    assert_eq!(
-        search_limit_error.parts().app_text,
+    assert!(search_limit_error.message().starts_with(
         "Invalid history request: limit must be a whole number from 0 to 4294967295: "
-    );
+    ));
 }

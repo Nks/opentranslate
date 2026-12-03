@@ -7,7 +7,6 @@ use crate::core::blocking::run_on_blocking;
 use crate::core::document_payload::{assert_translate_payload, is_valid_file_path};
 use crate::core::document_service::{
     internal_app_error, provider_document_input, resolve_formats, same_adapter, status_message,
-    to_document_error,
 };
 use crate::document_layer::output_name::build_output_filename;
 use crate::document_layer::output_write::write_document_atomically;
@@ -28,6 +27,7 @@ const PROVIDER_CHANGED_SINCE_SELECT: &str = "document:translate: the provider ch
 const PROVIDER_CHANGED_DURING_CHECK: &str = "document:select: the provider changed while the file was being checked \u{2014} Select the file again.";
 const NOTHING_TO_REVEAL_MESSAGE: &str = "document:reveal: no translated file to show yet";
 const NO_ACTIVE_ADAPTER_MESSAGE: &str = "no active provider adapter";
+const UNEXPECTED_FAILURE_MESSAGE: &str = "document: translation failed unexpectedly";
 
 pub(crate) struct DocumentSelection {
     pub(crate) file_path: String,
@@ -39,10 +39,7 @@ impl Core {
         let Some(adapter) = self.current_adapter() else {
             return Ok(status_message(false, Vec::new(), NO_PROVIDER_MESSAGE));
         };
-        let formats = adapter
-            .get_supported_document_formats()
-            .await
-            .map_err(to_document_error)?;
+        let formats = adapter.get_supported_document_formats().await?;
         if formats.is_empty() {
             return Ok(status_message(false, Vec::new(), UNSUPPORTED_MESSAGE));
         }
@@ -57,12 +54,12 @@ impl Core {
         let Some(active) = adapter.as_ref() else {
             return Err(internal_app_error(NO_ACTIVE_ADAPTER_MESSAGE));
         };
-        let formats = resolve_formats(active).await.map_err(to_document_error)?;
+        let formats = resolve_formats(active).await?;
         let screening_path = file_path.clone();
         let screened = run_on_blocking(move || inspect_source_document(&screening_path, &formats))
             .await
-            .map_err(to_document_error)?;
-        let document = screened.map_err(to_document_error)?;
+            .map_err(|_| internal_app_error(UNEXPECTED_FAILURE_MESSAGE))?;
+        let document = screened?;
         if !same_adapter(adapter.as_ref(), self.current_adapter().as_ref()) {
             return Err(internal_app_error(PROVIDER_CHANGED_DURING_CHECK));
         }
@@ -93,7 +90,7 @@ impl Core {
     ) -> Result<DocumentTranslateResponse, CoreError> {
         assert_translate_payload(request)?;
         self.assert_selected(&request.file_path)?;
-        self.run_translate(request).await.map_err(to_document_error)
+        self.run_translate(request).await
     }
 
     pub fn document_reveal_target(&self) -> Result<String, CoreError> {
@@ -125,7 +122,9 @@ impl Core {
         };
         let formats = resolve_formats(&adapter).await?;
         let load_path = request.file_path.clone();
-        let loaded = run_on_blocking(move || load_source_document(&load_path, &formats)).await??;
+        let loaded = run_on_blocking(move || load_source_document(&load_path, &formats))
+            .await
+            .map_err(|_| internal_app_error(UNEXPECTED_FAILURE_MESSAGE))??;
         let source_path = loaded.document.path;
         let file_name = loaded.document.file_name;
         let translated = adapter
@@ -138,7 +137,8 @@ impl Core {
         run_on_blocking(move || {
             write_document_atomically(&write_path, &write_content, ids.as_ref())
         })
-        .await??;
+        .await
+        .map_err(|_| internal_app_error(UNEXPECTED_FAILURE_MESSAGE))??;
         *self.lock_last_output() = Some(output_path.clone());
         Ok(DocumentTranslateResponse {
             output_path,
@@ -161,22 +161,19 @@ impl Core {
 
 #[cfg(test)]
 mod tests {
+    use super::UNEXPECTED_FAILURE_MESSAGE;
     use crate::core::blocking::run_on_blocking;
-    use crate::core::document_service::to_document_error;
+    use crate::core::document_service::internal_app_error;
     use crate::error::{CoreError, ErrorCategory};
 
     #[tokio::test]
-    async fn a_panicking_screening_task_joins_as_a_document_error() {
+    async fn a_panicking_screening_task_answers_the_unexpected_document_text() {
         let joined: Result<i32, CoreError> =
             run_on_blocking(|| -> i32 { panic!("the screening task panicked") }).await;
-        let Err(mapped) = joined.map_err(to_document_error) else {
+        let Err(mapped) = joined.map_err(|_| internal_app_error(UNEXPECTED_FAILURE_MESSAGE)) else {
             panic!("a panicking blocking task must not join as Ok");
         };
         assert_eq!(mapped.category(), ErrorCategory::InternalAppError);
-        assert_eq!(
-            mapped.parts().message,
-            "document: translation failed unexpectedly"
-        );
-        assert_eq!(mapped.parts().detail, None);
+        assert_eq!(mapped.message(), UNEXPECTED_FAILURE_MESSAGE);
     }
 }

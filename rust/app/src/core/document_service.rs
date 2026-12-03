@@ -6,8 +6,6 @@ use crate::providers::{DocumentTranslationInput, TranslationProvider};
 use crate::types::documents::{DocumentSourceLanguage, DocumentStatus, DocumentTranslateRequest};
 use crate::types::translation::SourceLanguageSelection;
 
-const UNEXPECTED_FAILURE_MESSAGE: &str = "document: translation failed unexpectedly";
-
 pub(crate) async fn resolve_formats(
     adapter: &Arc<dyn TranslationProvider>,
 ) -> Result<Vec<String>, CoreError> {
@@ -47,13 +45,6 @@ pub(crate) fn same_adapter(
     }
 }
 
-pub(crate) fn to_document_error(error: CoreError) -> CoreError {
-    match error {
-        CoreError::Unknown(_) => internal_app_error(UNEXPECTED_FAILURE_MESSAGE),
-        categorized => categorized,
-    }
-}
-
 pub(crate) fn status_message(
     supported: bool,
     formats: Vec<String>,
@@ -79,29 +70,16 @@ fn unsupported_provider(adapter_id: &str) -> CoreError {
 
 #[cfg(test)]
 mod tests {
-    use super::to_document_error;
-    use crate::error::{CoreError, ErrorCategory, ErrorParts};
+    use super::unsupported_provider;
+    use crate::error::ErrorCategory;
 
     #[test]
-    fn an_uncategorized_failure_answers_the_unexpected_text_only() {
-        let raw = CoreError::Unknown(ErrorParts::with_detail(
-            "TypeError",
-            "cannot read properties",
-            "",
-            "cannot read properties",
-        ));
-        let mapped = to_document_error(raw);
-        assert_eq!(mapped.category(), ErrorCategory::InternalAppError);
+    fn an_unsupported_provider_names_itself_in_the_message() {
+        let error = unsupported_provider("deepl");
+        assert_eq!(error.category(), ErrorCategory::UnsupportedDocumentType);
         assert_eq!(
-            mapped.parts().message,
-            "document: translation failed unexpectedly"
+            error.message(),
+            "provider \"deepl\" does not support document translation"
         );
-        assert_eq!(mapped.parts().app_text, mapped.parts().message);
-        assert_eq!(mapped.parts().detail, None);
-        let categorized = CoreError::RateLimited(ErrorParts::app(
-            "AppError",
-            "libretranslate: http 429 \u{2014} Too Many Requests",
-        ));
-        assert_eq!(to_document_error(categorized.clone()), categorized);
     }
 }

@@ -3,7 +3,7 @@ use std::rc::Rc;
 
 use crate::settings::copy;
 use crate::settings::ports::{FakePort, OutcomeQueue};
-use crate::settings::test_support::{harness, saved_snapshot, unknown_error, write_block_error};
+use crate::settings::test_support::{app_error, harness, saved_snapshot, write_block_error};
 use opentranslate_core::types::settings::Theme;
 use serde_json::Value;
 
@@ -46,7 +46,7 @@ fn a_successful_reset_adopts_the_snapshot_posts_it_and_drops_refused_keys() {
 #[test]
 fn a_failed_reset_reports_the_core_message_and_stays_open() {
     let port = FakePort {
-        reset_outcomes: OutcomeQueue::new(vec![Err(unknown_error("disk gone"))]),
+        reset_outcomes: OutcomeQueue::new(vec![Err(app_error("disk gone"))]),
         ..FakePort::default()
     };
     let harness = harness(port);

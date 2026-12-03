@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use crate::error::{CoreError, ErrorParts};
+use crate::error::CoreError;
 use crate::secrets::backend::{InMemoryBackend, SecretBackend};
 use crate::secrets::store::{SecretRead, SecretReadObserver, SecretStore};
 use crate::secrets::tests::FixedClock;
@@ -56,34 +56,23 @@ fn quarantined(dir: &Path) -> PathBuf {
 }
 
 fn assert_cause_failure(error: &CoreError, base: &str, case: &str) {
-    assert_eq!(error.category_id(), "unknown", "case: {case}");
-    assert_eq!(error.error_name(), "Error", "case: {case}");
-    assert_eq!(
-        error.parts().app_text,
-        error.parts().message,
-        "case: {case}"
-    );
-    assert_eq!(error.parts().detail, None, "case: {case}");
+    assert_eq!(error.category_id(), "internal_app_error", "case: {case}");
     assert!(
         error
-            .parts()
-            .app_text
+            .message()
             .strip_prefix(&format!("{base}: "))
             .is_some_and(|cause| !cause.is_empty()),
         "case: {case}, text: {}",
-        error.parts().app_text
+        error.message()
     );
 }
 
 struct RefusingBackend;
 
 fn keystore_refusal() -> CoreError {
-    CoreError::Unknown(ErrorParts::with_detail(
-        "Error",
-        "keychain refused",
-        "",
-        "keychain refused",
-    ))
+    CoreError::InternalAppError {
+        message: "keychain refused".to_owned(),
+    }
 }
 
 impl SecretBackend for RefusingBackend {
@@ -219,10 +208,8 @@ fn set_writes_no_metadata_when_the_keystore_refuses() {
     let dir = scratch("store-refusal");
     let vault = Vault::new(Arc::new(RefusingBackend), &dir, fixed_clock(), None);
     let error = vault.set("google", "s").unwrap_err();
-    assert_eq!(
-        (error.error_name(), error.category_id()),
-        ("Error", "unknown")
-    );
+    assert_eq!(error.category_id(), "internal_app_error");
+    assert_eq!(error.message(), "keychain refused");
     assert!(!dir.join("secrets.json").exists());
 }
 

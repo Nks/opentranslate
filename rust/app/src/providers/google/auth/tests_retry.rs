@@ -30,10 +30,9 @@ async fn retryable_status_classes_reach_the_full_retry_budget() {
         let error = case.client.token().await.expect_err("retry budget spent");
         assert_eq!(error.category(), category);
         assert_eq!(
-            error.parts().message,
+            error.message(),
             format!("{FAILED_TOKEN_APP_TEXT}server_error: transient")
         );
-        assert_eq!(error.parts().app_text, FAILED_TOKEN_APP_TEXT);
         assert_eq!(case.server.request_count(), 4);
         assert_eq!(
             case.client.sleeper.delays_taken(),
@@ -57,7 +56,7 @@ async fn client_status_errors_never_retry_the_token_post() {
         let error = case.client.token().await.expect_err("client error");
         assert_eq!(error.category(), ErrorCategory::AuthenticationFailure);
         assert_eq!(
-            error.parts().message,
+            error.message(),
             format!("{FAILED_TOKEN_APP_TEXT}invalid_grant: assertion malformed")
         );
         assert_eq!(case.server.request_count(), 1);
@@ -89,13 +88,14 @@ async fn transport_failure_retries_twice_and_keeps_the_unreachable_category() {
 
     let error = client.token().await.expect_err("connect refused");
     assert_eq!(error.category(), ErrorCategory::EndpointUnreachable);
-    assert_eq!(error.parts().app_text, FAILED_TOKEN_APP_TEXT);
-    assert!(error.parts().detail.is_some());
+    assert!(error.message().starts_with(FAILED_TOKEN_APP_TEXT));
     assert!(
         error
-            .parts()
-            .message
-            .starts_with(&format!("{FAILED_TOKEN_APP_TEXT}{NETWORK_ERROR_APP_TEXT}"))
+            .message()
+            .strip_prefix(&format!("{FAILED_TOKEN_APP_TEXT}{NETWORK_ERROR_APP_TEXT}"))
+            .is_some_and(|detail| !detail.is_empty()),
+        "the transport cause must survive in the message: {}",
+        error.message()
     );
     assert_eq!(
         client.sleeper.delays_taken(),
@@ -119,11 +119,10 @@ async fn slow_token_endpoint_stops_at_the_request_timeout() {
 
     let error = client.token().await.expect_err("token request timed out");
     assert_eq!(error.category(), ErrorCategory::EndpointUnreachable);
-    assert_eq!(error.parts().app_text, FAILED_TOKEN_APP_TEXT);
+    assert!(error.message().starts_with(FAILED_TOKEN_APP_TEXT));
     assert!(
         error
-            .parts()
-            .message
+            .message()
             .starts_with(&format!("{FAILED_TOKEN_APP_TEXT}{NETWORK_ERROR_APP_TEXT}")),
         "unexpected text: {error:?}"
     );

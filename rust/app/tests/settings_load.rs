@@ -139,18 +139,15 @@ fn schema_version_newer_than_the_current_one_loads_read_only() {
     assert_eq!(block.reason, SettingsWriteReason::NewerVersion);
     assert_eq!(block.path, fixture.file_path_text());
     assert_eq!(block.detail, "schemaVersion 2");
-    let parts = settings_common::internal_parts(
+    settings_common::assert_read_only_block(
         fixture
             .update(json!({"app": {"debounceMs": 400}}))
             .expect_err("blocked"),
+        NEWER_APP_TEXT,
+        "schemaVersion 2",
     );
-    assert_eq!(parts.app_text, NEWER_APP_TEXT);
-    assert_eq!(parts.detail.as_deref(), Some("schemaVersion 2"));
     let error = fixture.reset().expect_err("blocked");
-    assert_eq!(
-        settings_common::internal_parts(error).app_text,
-        NEWER_APP_TEXT
-    );
+    assert!(settings_common::read_only_message(error).starts_with(NEWER_APP_TEXT));
     assert_eq!(fixture.read_text(), seeded);
     assert_eq!(fixture.get().app.theme, Theme::Dark);
 }
@@ -210,18 +207,9 @@ fn unreadable_file_loads_defaults_blocks_writes_and_never_overwrites() {
         .update(json!({"app": {"debounceMs": 400}}))
         .expect_err("blocked");
     assert_eq!(error.category_id(), "internal_app_error");
-    let parts = settings_common::internal_parts(error);
-    assert_eq!(parts.name, "AppError");
-    assert_eq!(parts.app_text, UNREADABLE_APP_TEXT);
-    assert_eq!(
-        parts.message,
-        format!("{UNREADABLE_APP_TEXT} {}", block.detail)
-    );
+    settings_common::assert_read_only_block(error, UNREADABLE_APP_TEXT, &block.detail);
     let error = fixture.reset().expect_err("blocked");
-    assert_eq!(
-        settings_common::internal_parts(error).app_text,
-        UNREADABLE_APP_TEXT
-    );
+    assert!(settings_common::read_only_message(error).starts_with(UNREADABLE_APP_TEXT));
     fixture.set_file_mode(0o600);
     assert_eq!(fixture.read_text(), seeded);
 }
@@ -260,13 +248,13 @@ fn read_retry_switches_the_block_when_the_file_grew_newer() {
     let first = fixture.block().expect("unreadable first");
     assert_eq!(first.reason, SettingsWriteReason::Unreadable);
     fixture.set_file_mode(0o600);
-    let parts = settings_common::internal_parts(
+    settings_common::assert_read_only_block(
         fixture
             .update(json!({"app": {"debounceMs": 400}}))
             .expect_err("newer blocks"),
+        NEWER_APP_TEXT,
+        "schemaVersion 2",
     );
-    assert_eq!(parts.app_text, NEWER_APP_TEXT);
-    assert_eq!(parts.detail.as_deref(), Some("schemaVersion 2"));
     let after = fixture.block().expect("newer after retry");
     assert_eq!(after.reason, SettingsWriteReason::NewerVersion);
     assert_eq!(fixture.read_text(), seeded);

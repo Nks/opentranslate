@@ -1,4 +1,4 @@
-use crate::error::{CoreError, ErrorParts};
+use crate::error::CoreError;
 use crate::secrets::backend::SecretBackend;
 
 const KEYRING_SERVICE: &str = "opentranslate-desktop";
@@ -71,7 +71,7 @@ fn keyring_failure(base: &str, error: &keyring::v1::Error) -> CoreError {
         | keyring::v1::Error::NotSupportedByStore(..) => format!("{base}: {error}"),
         _ => base.to_owned(),
     };
-    CoreError::Unknown(ErrorParts::app("Error", &text))
+    CoreError::InternalAppError { message: text }
 }
 
 #[cfg(test)]
@@ -89,11 +89,8 @@ mod tests {
     }
 
     fn assert_plain_app_text(error: &crate::error::CoreError, text: &str, case: &str) {
-        assert_eq!(error.error_name(), "Error", "case: {case}");
-        assert_eq!(error.category_id(), "unknown", "case: {case}");
-        assert_eq!(error.parts().app_text, text, "case: {case}");
-        assert_eq!(error.parts().message, text, "case: {case}");
-        assert_eq!(error.parts().detail, None, "case: {case}");
+        assert_eq!(error.category_id(), "internal_app_error", "case: {case}");
+        assert_eq!(error.message(), text, "case: {case}");
     }
 
     #[test]
@@ -133,10 +130,7 @@ mod tests {
         ] {
             let mapped = keyring_failure(STORE_FAILURE, &error);
             assert!(
-                mapped
-                    .parts()
-                    .app_text
-                    .starts_with(&format!("{STORE_FAILURE}: ")),
+                mapped.message().starts_with(&format!("{STORE_FAILURE}: ")),
                 "case: {error:?}"
             );
         }
@@ -145,9 +139,9 @@ mod tests {
             &Error::NoStorageAccess(platform_error("collection is locked")),
         );
         assert!(
-            locked.parts().app_text.contains("collection is locked"),
+            locked.message().contains("collection is locked"),
             "text: {}",
-            locked.parts().app_text
+            locked.message()
         );
     }
 

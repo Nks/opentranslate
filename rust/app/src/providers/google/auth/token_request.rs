@@ -4,10 +4,8 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, from_value};
 
-use crate::error::{CoreError, ErrorCategory, ErrorParts, map_http_status_to_category};
-use crate::http::{
-    ExecuteRequest, HttpMethod, ProviderErrorMapper, ProviderHttp, RequestBody, error_from_parts,
-};
+use crate::error::{CoreError, ErrorCategory, map_http_status_to_category};
+use crate::http::{ExecuteRequest, HttpMethod, ProviderErrorMapper, ProviderHttp, RequestBody};
 
 use super::sleeper::Sleeper;
 use super::{
@@ -65,10 +63,7 @@ impl ProviderErrorMapper for TokenErrorMapper {
     fn map_error(&self, status: u16, body: Option<Value>) -> CoreError {
         let message = compose_token_error(status, body.as_ref());
         *self.last() = Some(status);
-        error_from_parts(
-            token_error_category(status),
-            ErrorParts::app("AppError", &message),
-        )
+        CoreError::new(token_error_category(status), message)
     }
 }
 
@@ -113,7 +108,7 @@ pub(crate) fn is_retryable_status(status: u16) -> bool {
 
 fn is_network_failure(err: &CoreError) -> bool {
     err.category() == ErrorCategory::EndpointUnreachable
-        && err.parts().app_text == NETWORK_ERROR_APP_TEXT
+        && err.message().starts_with(NETWORK_ERROR_APP_TEXT)
 }
 
 pub(crate) async fn fetch_token(
@@ -136,7 +131,7 @@ pub(crate) async fn fetch_token(
                 if !retryable {
                     return Err(RefreshError::Inner(
                         err.category(),
-                        err.parts().message.clone(),
+                        err.message().to_owned(),
                     ));
                 }
                 sleeper.sleep(RETRY_DELAYS_MS[attempts - 1]).await;

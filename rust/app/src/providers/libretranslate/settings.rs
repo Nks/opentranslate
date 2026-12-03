@@ -86,7 +86,7 @@ mod tests {
             let error = LibreTranslateSettings::from_value(&value).unwrap_err();
             assert_eq!(error.category(), ErrorCategory::InternalAppError);
             assert_eq!(
-                error.parts().message,
+                error.message(),
                 "libretranslate: adapter built without a validated provider settings slice"
             );
         }
@@ -118,8 +118,7 @@ mod tests {
         ] {
             let error = LibreTranslateSettings::from_value(&slice_with(endpoint)).unwrap_err();
             assert_eq!(error.category(), ErrorCategory::InternalAppError);
-            assert_eq!(error.parts().message, text, "case: {endpoint}");
-            assert_eq!(error.parts().app_text, text);
+            assert_eq!(error.message(), text, "case: {endpoint}");
         }
     }
 

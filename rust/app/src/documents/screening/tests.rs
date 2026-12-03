@@ -26,7 +26,7 @@ fn path_in(dir: &TempDir, name: &str) -> String {
 }
 
 fn message(error: &CoreError) -> &str {
-    error.parts().message.as_str()
+    error.message()
 }
 
 fn make_sparse(path: &str, bytes: u64) {

@@ -23,7 +23,7 @@ fn blank_query_loads_the_list_with_core_defaults() {
 }
 
 #[test]
-fn typed_query_loads_through_search_with_the_raw_text_use_history_22_26() {
+fn typed_query_loads_through_search_with_the_raw_text() {
     let port = FakeHistoryPort::default();
     port.search_outcomes
         .borrow_mut()
@@ -37,7 +37,7 @@ fn typed_query_loads_through_search_with_the_raw_text_use_history_22_26() {
 }
 
 #[test]
-fn whitespace_query_reloads_the_full_list_use_history_22_pn_2() {
+fn whitespace_query_reloads_the_full_list() {
     let h = harness(FakeHistoryPort::default());
     h.session.on_query("   ".to_owned());
     h.session.cancel_timer();
@@ -47,7 +47,7 @@ fn whitespace_query_reloads_the_full_list_use_history_22_pn_2() {
 }
 
 #[test]
-fn failed_load_shows_the_core_detail_use_history_27_28() {
+fn failed_load_shows_the_core_detail() {
     let port = FakeHistoryPort::default();
     port.list_outcomes
         .borrow_mut()
@@ -57,13 +57,13 @@ fn failed_load_shows_the_core_detail_use_history_27_28() {
     let state = h.state.borrow();
     assert_eq!(
         state.error.as_deref(),
-        Some("[internal_app_error] AppError: History store is unavailable.")
+        Some("History store is unavailable.")
     );
     assert!(!state.loading);
 }
 
 #[test]
-fn delete_success_filters_the_row_without_a_confirmation_use_history_36_43() {
+fn delete_success_filters_the_row_without_a_confirmation() {
     let mut state = HistoryState::initial();
     state.entries = vec![entry("a", "Hello", "Hallo"), entry("b", "Hi", "Halo")];
     let h = harness_with(FakeHistoryPort::default(), state);
@@ -75,7 +75,7 @@ fn delete_success_filters_the_row_without_a_confirmation_use_history_36_43() {
 }
 
 #[test]
-fn delete_failure_sets_the_error_state_pn_3() {
+fn delete_failure_sets_the_error_state() {
     let port = FakeHistoryPort::default();
     port.delete_outcomes
         .borrow_mut()
@@ -90,7 +90,7 @@ fn delete_failure_sets_the_error_state_pn_3() {
 }
 
 #[test]
-fn clear_empties_the_local_list_use_history_45_52() {
+fn clear_empties_the_local_list() {
     let mut state = HistoryState::initial();
     state.entries = vec![entry("a", "Hello", "Hallo")];
     let h = harness_with(FakeHistoryPort::default(), state);
@@ -137,7 +137,7 @@ fn a_fired_search_timer_leaves_no_id_for_the_next_query() {
 }
 
 #[test]
-fn typing_schedules_one_debounce_per_keystroke_use_history_33_54() {
+fn typing_schedules_one_debounce_per_keystroke() {
     let h = harness(FakeHistoryPort::default());
     h.session.on_query("cat".to_owned());
     h.session.on_query("cats".to_owned());

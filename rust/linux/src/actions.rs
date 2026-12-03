@@ -4,8 +4,8 @@ use std::time::Duration;
 
 use glib::timeout_add_local_once;
 use gtk::gdk::prelude::*;
+use opentranslate_core::format_error_message;
 use opentranslate_core::types::settings::{ActiveProviderSelection, SettingsPatch};
-use opentranslate_core::{Thrown, format_error_message};
 use serde_json::{Map, json};
 
 use crate::controller::TranslatorApp;
@@ -66,7 +66,7 @@ impl TranslatorApp {
             async move { core.settings_update(&patch) },
             move |outcome| {
                 if let Err(error) = outcome {
-                    app.notify_failure(&format_error_message(Thrown::Core(&error)).detail);
+                    app.notify_failure(&format_error_message(&error).detail);
                 }
                 app.persist_selection();
                 if schedule {
@@ -85,7 +85,7 @@ impl TranslatorApp {
         self.bridge
             .submit(async move { core.history_add(&history) }, move |outcome| {
                 if let Err(error) = outcome {
-                    app.notify_failure(&format_error_message(Thrown::Core(&error)).detail);
+                    app.notify_failure(&format_error_message(&error).detail);
                 }
             });
         self.finish_auto_switch();
@@ -103,7 +103,7 @@ impl TranslatorApp {
 
     pub(crate) fn finish_translate_error(self: &Rc<Self>, error: &CoreError) {
         self.state.borrow_mut().translate_loading = false;
-        let formatted = format_error_message(Thrown::Core(error));
+        let formatted = format_error_message(error);
         apply_translate_error(
             &mut self.state.borrow_mut(),
             &formatted.short,
@@ -178,7 +178,7 @@ impl TranslatorApp {
             async move { core.settings_update(&patch) },
             move |outcome| {
                 if let Err(error) = outcome {
-                    app.notify_failure(&format_error_message(Thrown::Core(&error)).detail);
+                    app.notify_failure(&format_error_message(&error).detail);
                 }
             },
         );

@@ -3,7 +3,7 @@ use std::sync::Arc;
 use opentranslate_core::Clipboard;
 use opentranslate_core::KeyEvent;
 use opentranslate_core::QuickTranslateEvents;
-use opentranslate_core::error::{CoreError, ErrorParts};
+use opentranslate_core::error::{CoreError, ErrorCategory};
 
 use crate::object::CoreObject;
 use crate::runtime::spawn_detached;
@@ -21,7 +21,7 @@ impl CoreObject {
     pub fn set_shortcut(&self, accelerator: String, enabled: bool) -> Result<(), CoreError> {
         self.core
             .set_shortcut(accelerator, enabled)
-            .map_err(|reason| CoreError::Unknown(ErrorParts::app("Error", &reason)))
+            .map_err(|reason| CoreError::new(ErrorCategory::InternalAppError, reason))
     }
 
     #[allow(clippy::needless_pass_by_value)]

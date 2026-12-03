@@ -6,7 +6,7 @@ use serde_json::Value;
 
 use crate::data_file::{set_aside, write_private};
 use crate::deps::{Clock, DataDir};
-use crate::error::{CoreError, ErrorParts};
+use crate::error::CoreError;
 use crate::settings::accelerator::SettingsPlatform;
 use crate::settings::defaults::SETTINGS_FILE_NAME;
 use crate::settings::load::{file_from_root, newer_schema_version, parse_root};
@@ -143,8 +143,9 @@ fn snapshot_of(file: &SettingsFile) -> Result<SettingsSnapshot, CoreError> {
 }
 
 fn io_error(err: &std::io::Error) -> CoreError {
-    let message = err.to_string();
-    CoreError::Unknown(ErrorParts::with_detail("Error", &message, "", &message))
+    CoreError::InternalAppError {
+        message: err.to_string(),
+    }
 }
 
 fn serialize_error(err: &serde_json::Error) -> CoreError {
@@ -152,5 +153,7 @@ fn serialize_error(err: &serde_json::Error) -> CoreError {
 }
 
 fn serialize_error_text(message: &str) -> CoreError {
-    CoreError::Unknown(ErrorParts::with_detail("Error", message, "", message))
+    CoreError::InternalAppError {
+        message: message.to_owned(),
+    }
 }

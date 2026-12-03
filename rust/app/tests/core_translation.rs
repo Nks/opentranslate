@@ -91,7 +91,6 @@ async fn translate_sends_the_ordered_libre_form_and_appends_the_key() {
     let output = harness.core.translate(&input).await.unwrap().unwrap();
     assert_eq!(output.provider, "libretranslate");
     assert_eq!(output.translated_text, "Hola");
-    assert_eq!(output.raw_metadata, None);
     assert_eq!(output.detected_source_language, None);
     assert_eq!(
         harness.provider.bodies()[2],

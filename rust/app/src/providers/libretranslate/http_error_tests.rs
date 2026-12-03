@@ -7,13 +7,13 @@ fn expect_http_error(status: u16, body: Option<&Value>, category: ErrorCategory,
     let error = libre_http_error(status, body);
     assert_eq!(error.category(), category, "status {status}");
     assert_eq!(
-        error.parts().message,
+        error.message(),
         format!("libretranslate: http {status} {MESSAGE_SEPARATOR} {detail}")
     );
 }
 
 #[test]
-fn http_errors_map_detail_and_category_mapper_153() {
+fn http_errors_map_detail_and_category_mapper() {
     expect_http_error(
         401,
         Some(&json!({ "error": "Invalid API key" })),
@@ -36,7 +36,7 @@ fn http_errors_map_detail_and_category_mapper_153() {
 }
 
 #[test]
-fn document_rejection_regex_beats_the_status_table_mapper_162() {
+fn document_rejection_regex_beats_the_status_table_mapper() {
     for (status, detail) in [
         (400, "Invalid request: file format not supported"),
         (403, "Files translation are disabled on this server."),
@@ -58,22 +58,21 @@ fn document_rejection_regex_beats_the_status_table_mapper_162() {
 }
 
 #[test]
-fn oversized_details_truncate_to_200_units_mapper_158() {
+fn oversized_details_truncate_to_200_units_mapper() {
     let long = "x".repeat(10_000);
     let body = json!({ "error": long });
     let error = libre_http_error(500, Some(&body));
     let truncated = truncate_provider_detail(&long);
     assert!(truncated.ends_with('\u{2026}'));
     assert_eq!(
-        error.parts().message,
+        error.message(),
         format!("libretranslate: http 500 {MESSAGE_SEPARATOR} {truncated}")
     );
-    assert!(error.parts().message.chars().count() < 260);
-    assert_eq!(error.parts().detail, None);
+    assert!(error.message().chars().count() < 260);
 }
 
 #[test]
-fn unusable_error_bodies_fall_back_to_unknown_mapper_171() {
+fn unusable_error_bodies_fall_back_to_unknown_mapper() {
     for body in [
         json!(""),
         json!({ "error": "" }),

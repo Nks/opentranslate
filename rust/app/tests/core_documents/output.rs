@@ -110,8 +110,6 @@ async fn an_occupied_output_path_maps_to_the_save_text_with_no_path_or_partial()
         "document: could not save the translated file (EISDIR) \
          \u{2014} Check that the folder is writable and has free space."
     );
-    assert_eq!(error.parts().detail.as_deref(), Some("EISDIR"));
-    assert!(error.parts().app_text.contains("translated file ()"));
     assert!(!message(&error).contains(&docs.to_string_lossy().into_owned()));
     assert_eq!(
         entry_names(&docs),

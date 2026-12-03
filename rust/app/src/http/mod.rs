@@ -24,7 +24,7 @@ mod tests_error_mapping;
 #[cfg(test)]
 mod tests_key_leak;
 
-use crate::error::{CoreError, ErrorCategory, ErrorParts};
+use crate::error::{CoreError, ErrorCategory};
 
 pub(crate) use provider::{
     BoxFuture, ExecuteRequest, HttpMethod, ProviderErrorMapper, ProviderHttp, ProviderHttpConfig,
@@ -34,24 +34,8 @@ pub(crate) use provider::{
 pub(crate) const MESSAGE_SEPARATOR: &str = "\u{2014}";
 
 #[must_use]
-pub(crate) fn error_from_parts(category: ErrorCategory, parts: ErrorParts) -> CoreError {
-    match category {
-        ErrorCategory::NetworkUnavailable => CoreError::NetworkUnavailable(parts),
-        ErrorCategory::EndpointUnreachable => CoreError::EndpointUnreachable(parts),
-        ErrorCategory::TlsError => CoreError::TlsError(parts),
-        ErrorCategory::AuthenticationFailure => CoreError::AuthenticationFailure(parts),
-        ErrorCategory::UnsupportedLanguage => CoreError::UnsupportedLanguage(parts),
-        ErrorCategory::UnsupportedDocumentType => CoreError::UnsupportedDocumentType(parts),
-        ErrorCategory::QuotaExceeded => CoreError::QuotaExceeded(parts),
-        ErrorCategory::RateLimited => CoreError::RateLimited(parts),
-        ErrorCategory::InvalidProviderResponse => CoreError::InvalidProviderResponse(parts),
-        ErrorCategory::InternalAppError => CoreError::InternalAppError(parts),
-    }
-}
-
-#[must_use]
 pub(crate) fn app_message_error(category: ErrorCategory, message: &str) -> CoreError {
-    error_from_parts(category, ErrorParts::app("AppError", message))
+    CoreError::new(category, message.to_owned())
 }
 
 #[must_use]
@@ -60,9 +44,5 @@ pub(crate) fn detail_message_error(
     app_text: &str,
     detail: &str,
 ) -> CoreError {
-    let message = format!("{app_text}{detail}");
-    error_from_parts(
-        category,
-        ErrorParts::with_detail("AppError", &message, app_text, detail),
-    )
+    CoreError::new(category, format!("{app_text}{detail}"))
 }

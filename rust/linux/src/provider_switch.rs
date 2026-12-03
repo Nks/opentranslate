@@ -1,7 +1,7 @@
 use std::rc::Rc;
 use std::sync::Arc;
 
-use opentranslate_core::{Thrown, format_error_message};
+use opentranslate_core::format_error_message;
 
 use crate::controller::{SwitchOrigin, TranslatorApp};
 use crate::model::flow::needs_translate_after_switch;
@@ -132,7 +132,7 @@ impl TranslatorApp {
                     Err(error) => {
                         state.capabilities = None;
                         state.languages = Vec::new();
-                        state.banner_error = Some(format_error_message(Thrown::Core(&error)).short);
+                        state.banner_error = Some(format_error_message(&error).short);
                         false
                     }
                 };

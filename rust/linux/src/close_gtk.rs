@@ -157,7 +157,7 @@ impl CloseActions for GtkCloseActions {
             async move { core.settings_update(&patch) },
             move |outcome| {
                 if let Err(error) = outcome {
-                    main.notify_failure(&error.parts().message);
+                    main.notify_failure(error.message());
                 }
                 settled_for_write.settle();
             },

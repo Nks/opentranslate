@@ -21,12 +21,13 @@ fn a_fraction_above_the_current_schema_version_blocks_writes() {
     let block = fixture.block().expect("1.5 is newer than 1");
     assert_eq!(block.reason, SettingsWriteReason::NewerVersion);
     assert_eq!(block.detail, "schemaVersion 1.5");
-    let parts = settings_common::internal_parts(
+    settings_common::assert_read_only_block(
         fixture
             .update(json!({"app": {"debounceMs": 400}}))
             .expect_err("blocked"),
+        NEWER_APP_TEXT,
+        "schemaVersion 1.5",
     );
-    assert_eq!(parts.app_text, NEWER_APP_TEXT);
     assert!(fixture.read_text().contains("\"schemaVersion\":1.5"));
 }
 
@@ -98,8 +99,7 @@ fn a_damaged_file_that_cannot_be_set_aside_blocks_writes() {
     let error = fixture
         .update(json!({"app": {"debounceMs": 400}}))
         .expect_err("blocked");
-    let parts = settings_common::internal_parts(error);
-    assert_eq!(parts.app_text, UNREADABLE_APP_TEXT);
+    settings_common::assert_read_only_block(error, UNREADABLE_APP_TEXT, &block.detail);
     fixture.reset().expect_err("still blocked");
     assert_eq!(fixture.read_text(), damaged);
     fixture.set_dir_mode(0o700);

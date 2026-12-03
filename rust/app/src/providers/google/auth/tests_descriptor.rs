@@ -63,11 +63,9 @@ async fn service_account_token_refusal_surfaces_on_the_translate_call() {
         .await
         .expect_err("token endpoint refused");
     assert_eq!(error.category(), ErrorCategory::EndpointUnreachable);
-    assert_eq!(error.parts().app_text, FAILED_TOKEN_APP_TEXT);
     assert!(
         error
-            .parts()
-            .message
+            .message()
             .starts_with(&format!("{FAILED_TOKEN_APP_TEXT}{NETWORK_ERROR_APP_TEXT}")),
         "unexpected text: {error:?}"
     );
@@ -96,8 +94,7 @@ async fn descriptor_settings_timeout_stops_the_token_request() {
     assert_eq!(error.category(), ErrorCategory::EndpointUnreachable);
     assert!(
         error
-            .parts()
-            .message
+            .message()
             .starts_with(&format!("{FAILED_TOKEN_APP_TEXT}{NETWORK_ERROR_APP_TEXT}")),
         "unexpected text: {error:?}"
     );

@@ -57,7 +57,7 @@ mod tests {
     }
 
     #[test]
-    fn success_overwrites_output_and_detected_language_use_translation_55_57() {
+    fn success_overwrites_output_and_detected_language() {
         let mut state = UiState::initial();
         state.translated_text = "old".to_owned();
         apply_success(
@@ -66,7 +66,6 @@ mod tests {
                 translated_text: "Hola".to_owned(),
                 detected_source_language: Some("es".to_owned()),
                 provider: "libretranslate".to_owned(),
-                raw_metadata: None,
             },
         );
         assert_eq!(state.translated_text, "Hola");
@@ -74,7 +73,7 @@ mod tests {
     }
 
     #[test]
-    fn history_payload_falls_back_through_detected_explicit_auto_use_translation_105_120() {
+    fn history_payload_falls_back_through_detected_explicit_auto() {
         let mut state = UiState::initial();
         state.source_text = "Hello".to_owned();
         state.translated_text = "Hola".to_owned();
@@ -96,7 +95,7 @@ mod tests {
     }
 
     #[test]
-    fn auto_switch_fires_only_on_detected_equal_target_from_history_use_translation_71_103() {
+    fn auto_switch_fires_only_on_detected_equal_target_from_history() {
         let mut state = UiState::initial();
         state.detected = Some("de".to_owned());
         state.pair.target = Some("de".to_owned());

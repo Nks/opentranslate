@@ -4,7 +4,7 @@ use std::sync::{Mutex, MutexGuard};
 use rusqlite::types::ValueRef;
 use rusqlite::{Connection, ToSql, named_params};
 
-use crate::error::{CoreError, ErrorParts};
+use crate::error::CoreError;
 use crate::types::history::{
     HistoryAddRequest, HistoryEntry, HistoryListRequest, HistorySearchRequest,
 };
@@ -129,11 +129,8 @@ impl HistoryStore {
     }
 
     fn lock(&self) -> Result<MutexGuard<'_, Connection>, CoreError> {
-        self.conn.lock().map_err(|_| {
-            CoreError::InternalAppError(ErrorParts::app(
-                "Error",
-                "History store connection lock is poisoned.",
-            ))
+        self.conn.lock().map_err(|_| CoreError::InternalAppError {
+            message: "History store connection lock is poisoned.".to_owned(),
         })
     }
 
@@ -163,8 +160,9 @@ impl HistoryStore {
 }
 
 fn statement_error(prefix: &str, cause: &str) -> CoreError {
-    let message = format!("{prefix}{cause}");
-    CoreError::Unknown(ErrorParts::with_detail("Error", &message, prefix, cause))
+    CoreError::InternalAppError {
+        message: format!("{prefix}{cause}"),
+    }
 }
 
 fn search_pattern(query: &str) -> String {

@@ -1,6 +1,6 @@
 #![allow(dead_code)]
 
-use opentranslate_core::error::{CoreError, ErrorParts};
+use opentranslate_core::error::CoreError;
 use opentranslate_core::settings::{
     Clock, PathDataDir, SettingsPlatform, SettingsStore, SettingsWriteBlock,
 };
@@ -200,16 +200,22 @@ where
     assert_eq!(serde_json::to_value(&parsed).expect("serialize"), original);
 }
 
-pub fn unknown_parts(error: CoreError) -> ErrorParts {
+pub fn internal_message(error: CoreError) -> String {
     match error {
-        CoreError::Unknown(parts) => parts,
-        other => panic!("expected unknown category, got {other:?}"),
+        CoreError::InternalAppError { message } => message,
+        other => panic!("expected internal_app_error category, got {other:?}"),
     }
 }
 
-pub fn internal_parts(error: CoreError) -> ErrorParts {
+pub fn read_only_message(error: CoreError) -> String {
     match error {
-        CoreError::InternalAppError(parts) => parts,
-        other => panic!("expected internal_app_error category, got {other:?}"),
+        CoreError::SettingsReadOnly { message } => message,
+        other => panic!("expected settings_read_only variant, got {other:?}"),
     }
+}
+
+pub fn assert_read_only_block(error: CoreError, app_text: &str, detail: &str) -> String {
+    let message = read_only_message(error);
+    assert_eq!(message, format!("{app_text} {detail}"));
+    message
 }

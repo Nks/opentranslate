@@ -144,11 +144,7 @@ pub async fn translate_full(
 }
 
 pub fn message(error: &CoreError) -> String {
-    error.parts().message.clone()
-}
-
-pub fn rendered(error: &CoreError) -> String {
-    error.rendered()
+    error.message().to_owned()
 }
 
 pub fn entry_names(dir: &Path) -> Vec<String> {

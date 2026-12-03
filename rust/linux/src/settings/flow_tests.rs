@@ -1,7 +1,7 @@
 use crate::settings::ports::{FakePort, OutcomeQueue};
 use crate::settings::test_support::{
     app_error, google_descriptor, harness, libretranslate_descriptor, saved_snapshot,
-    secret_test_response, snapshot_with_active, string, unknown_error, write_block_error,
+    secret_test_response, snapshot_with_active, string, write_block_error,
 };
 use opentranslate_core::types::settings::Theme;
 use serde_json::{Value, json};
@@ -41,7 +41,7 @@ fn a_failed_presence_probe_renders_nothing_extra() {
     let port = FakePort {
         descriptors: vec![google_descriptor()],
         get_outcome: OutcomeQueue::new(vec![Ok(saved_snapshot())]),
-        secret_test_outcomes: OutcomeQueue::new(vec![Err(unknown_error("probe down"))]),
+        secret_test_outcomes: OutcomeQueue::new(vec![Err(app_error("probe down"))]),
         ..FakePort::default()
     };
     let harness = harness(port);
@@ -55,7 +55,7 @@ fn a_failed_presence_probe_renders_nothing_extra() {
 fn load_failure_toasts_and_probe_failures_are_swallowed() {
     let failing_port = FakePort {
         descriptors: vec![google_descriptor()],
-        get_outcome: OutcomeQueue::new(vec![Err(unknown_error("unreadable"))]),
+        get_outcome: OutcomeQueue::new(vec![Err(app_error("unreadable"))]),
         ..FakePort::default()
     };
     let failing = harness(failing_port);
@@ -65,7 +65,7 @@ fn load_failure_toasts_and_probe_failures_are_swallowed() {
     let quiet_port = FakePort {
         descriptors: vec![google_descriptor()],
         get_outcome: OutcomeQueue::new(vec![Ok(saved_snapshot())]),
-        secret_test_outcomes: OutcomeQueue::new(vec![Err(unknown_error("probe down"))]),
+        secret_test_outcomes: OutcomeQueue::new(vec![Err(app_error("probe down"))]),
         ..FakePort::default()
     };
     let quiet = harness(quiet_port);

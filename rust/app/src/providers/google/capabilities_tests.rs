@@ -8,7 +8,7 @@ use super::PRODUCTION_BASE_URL;
 use super::test_support::{assert_error, build_api_key_adapter};
 
 #[tokio::test]
-async fn capabilities_are_static_and_make_no_requests_ipc_510() {
+async fn capabilities_are_static_and_make_no_requests_ipc() {
     let server = fake_server(vec![]).await;
     let (adapter, _reads) = build_api_key_adapter(&server.base_url, Some("k"), "");
     let capabilities = adapter.get_capabilities().await.unwrap();
@@ -34,7 +34,7 @@ async fn capabilities_derive_document_flag_from_the_support_function() {
 }
 
 #[tokio::test]
-async fn document_methods_report_no_support_adapter_ts_47() {
+async fn document_methods_report_no_support_adapter_ts() {
     let server = fake_server(vec![]).await;
     let (adapter, _reads) = build_api_key_adapter(&server.base_url, None, "");
     let formats = adapter.get_supported_document_formats().await.unwrap();
@@ -50,14 +50,14 @@ async fn document_methods_report_no_support_adapter_ts_47() {
         .unwrap_err();
     assert_eq!(error.category(), ErrorCategory::UnsupportedDocumentType);
     assert_eq!(
-        error.parts().message,
+        error.message(),
         "provider \"google\" does not support document translation"
     );
     assert_eq!(server.request_count(), 0);
 }
 
 #[tokio::test]
-async fn health_runs_languages_once_and_reports_the_outcome_ipc_506() {
+async fn health_runs_languages_once_and_reports_the_outcome_ipc() {
     let ok_server = fake_server(vec![
         ScriptedResponse::status(200).json(r#"{"data":{"languages":[]}}"#),
         ScriptedResponse::status(500).text("<html>"),
@@ -74,7 +74,7 @@ async fn health_runs_languages_once_and_reports_the_outcome_ipc_506() {
 }
 
 #[tokio::test]
-async fn http_errors_run_through_the_google_mapper_ipc_486() {
+async fn http_errors_run_through_the_google_mapper_ipc() {
     let server = fake_server(vec![ScriptedResponse::status(400).json(
         r#"{"error":{"code":400,"message":"Language not supported","status":"INVALID_ARGUMENT"}}"#,
     )])
@@ -89,7 +89,7 @@ async fn http_errors_run_through_the_google_mapper_ipc_486() {
 }
 
 #[tokio::test]
-async fn empty_translated_text_is_accepted_unlike_libre_trap_3() {
+async fn empty_translated_text_is_accepted_unlike_libre_trap() {
     let server = fake_server(vec![
         ScriptedResponse::status(200).json(r#"{"data":{"translations":[{"translatedText":""}]}}"#),
     ])
@@ -110,7 +110,7 @@ async fn empty_translated_text_is_accepted_unlike_libre_trap_3() {
 }
 
 #[tokio::test]
-async fn translated_text_is_forwarded_verbatim_trap_1() {
+async fn translated_text_is_forwarded_verbatim_trap() {
     let server = fake_server(vec![ScriptedResponse::status(200).json(
         r#"{"data":{"translations":[{"translatedText":"&#39;  spaced  &amp; text ","detectedSourceLanguage":"en"}]}}"#,
     )])
@@ -130,7 +130,7 @@ async fn translated_text_is_forwarded_verbatim_trap_1() {
 }
 
 #[test]
-fn v2_base_url_is_the_fixed_production_host_ipc_425() {
+fn v2_base_url_is_the_fixed_production_host_ipc() {
     assert_eq!(
         PRODUCTION_BASE_URL,
         "https://translation.googleapis.com/language/translate/v2"

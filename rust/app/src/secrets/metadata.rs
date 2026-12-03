@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::Clock;
 use crate::data_file::{set_aside, write_private};
-use crate::error::{CoreError, ErrorParts};
+use crate::error::CoreError;
 use crate::types::secrets::REDACTED;
 
 pub(crate) const SECRETS_FILE: &str = "secrets.json";
@@ -84,5 +84,7 @@ impl MetadataFile {
 }
 
 fn cause_failure(base: &str, cause: &str) -> CoreError {
-    CoreError::Unknown(ErrorParts::app("Error", &format!("{base}: {cause}")))
+    CoreError::InternalAppError {
+        message: format!("{base}: {cause}"),
+    }
 }

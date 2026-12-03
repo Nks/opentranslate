@@ -2,7 +2,7 @@ mod settings_common;
 
 use opentranslate_core::settings::SettingsPlatform;
 use serde_json::json;
-use settings_common::{DEFAULT_BYTES, Fixture, default_file, snapshot_json, unknown_parts};
+use settings_common::{DEFAULT_BYTES, Fixture, default_file, internal_message, snapshot_json};
 
 #[test]
 fn fresh_dir_get_returns_defaults_and_creates_no_file() {
@@ -100,14 +100,13 @@ fn an_endpoint_with_user_info_is_rejected() {
         "https://x.example/api?timeout=5",
         "https://x.example/api#frag",
     ] {
-        let parts = unknown_parts(
+        let message = internal_message(
             fixture
                 .update(json!({"providers": {"libretranslate": {"endpoint": bad}}}))
                 .expect_err("reject"),
         );
-        assert_eq!(
-            parts.detail.as_deref(),
-            Some("endpoint must not carry user info, query or fragment"),
+        assert!(
+            message.ends_with("endpoint must not carry user info, query or fragment"),
             "case: {bad}"
         );
     }
@@ -208,16 +207,13 @@ fn endpoint_rule_rejects_with_its_own_message_and_leaves_the_file_untouched() {
         ("", "endpoint must be a non-empty string"),
     ];
     for (value, tail) in cases {
-        let parts = unknown_parts(
+        let message = internal_message(
             fixture
                 .update(json!({"providers": {"libretranslate": {"endpoint": value}}}))
                 .expect_err("reject"),
         );
-        assert_eq!(
-            parts.app_text,
-            "Invalid settings patch for provider \"libretranslate\": "
-        );
-        assert_eq!(parts.detail.as_deref(), Some(tail));
+        assert!(message.starts_with("Invalid settings patch for provider \"libretranslate\": "));
+        assert!(message.ends_with(tail));
     }
     assert_eq!(fixture.read_text(), before);
 }
@@ -225,16 +221,13 @@ fn endpoint_rule_rejects_with_its_own_message_and_leaves_the_file_untouched() {
 #[test]
 fn null_provider_slice_patch_is_rejected_naming_the_provider() {
     let fixture = Fixture::new();
-    let parts = unknown_parts(
+    let message = internal_message(
         fixture
             .update(json!({"providers": {"google": null}}))
             .expect_err("reject"),
     );
-    assert_eq!(
-        parts.app_text,
-        "Invalid settings patch for provider \"google\": "
-    );
-    assert_eq!(parts.detail.as_deref(), Some("slice must be an object"));
+    assert!(message.starts_with("Invalid settings patch for provider \"google\": "));
+    assert!(message.ends_with("slice must be an object"));
 }
 
 #[test]

@@ -96,7 +96,6 @@ pub fn about_version(version: &str) -> String {
 pub const NO_PROVIDERS: &str = "No providers registered.";
 pub const VAULT_NOTE: &str =
     "The key is kept only until you quit, because no system keychain was found.";
-pub const WRITE_BLOCK_PREFIX: &str = "Settings can't be saved:";
 pub const SAVE_ERROR_PREFIX: &str = "Error: ";
 pub const SAVED: &str = "Saved";
 

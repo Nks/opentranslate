@@ -39,16 +39,14 @@ fn set_shortcut_accepts_the_shape_and_throws_the_registrar_reason() {
     let error = core
         .set_shortcut("Shift+F5".to_owned(), true)
         .expect_err("shift primary is rejected");
-    let CoreError::Unknown(parts) = &error else {
-        panic!("unknown expected, got {error:?}");
+    let CoreError::InternalAppError { message } = &error else {
+        panic!("internal_app_error expected, got {error:?}");
     };
-    assert_eq!(error.category_id(), "unknown");
-    assert_eq!(parts.name, "Error");
+    assert_eq!(error.category_id(), "internal_app_error");
     assert_eq!(
-        parts.message,
+        message,
         "Primary modifier \"shift\" is not supported for the global quick-translate shortcut"
     );
-    assert!(parts.detail.is_none());
 }
 
 #[test]
@@ -167,15 +165,15 @@ fn settings_write_block_round_trips_the_read_only_state() {
             providers: None,
         }))
         .expect_err("writes stay refused");
-    let CoreError::InternalAppError(parts) = &error else {
-        panic!("internal app error expected, got {error:?}");
+    let CoreError::SettingsReadOnly { message } = &error else {
+        panic!("settings_read_only expected, got {error:?}");
     };
     assert_eq!(
-        parts.message,
+        message,
         "Settings can't be saved: they were written by a newer version of OpenTranslate. schemaVersion 2"
     );
-    assert_eq!(block.app_text, parts.app_text);
-    assert_eq!(block.message, parts.message);
+    assert!(message.starts_with(&block.app_text));
+    assert_eq!(&block.message, message);
 }
 
 #[test]
@@ -212,11 +210,11 @@ fn unreadable_write_block_exports_the_refused_write_texts() {
             providers: None,
         }))
         .expect_err("writes stay refused");
-    let CoreError::InternalAppError(parts) = &error else {
-        panic!("internal app error expected, got {error:?}");
+    let CoreError::SettingsReadOnly { message } = &error else {
+        panic!("settings_read_only expected, got {error:?}");
     };
-    assert_eq!(block.app_text, parts.app_text);
-    assert_eq!(block.message, parts.message);
+    assert!(message.starts_with(&block.app_text));
+    assert_eq!(&block.message, message);
     assert_eq!(
         block.message,
         format!("{} {}", block.app_text, block.detail)

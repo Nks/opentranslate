@@ -9,7 +9,7 @@ mod runtime;
 
 pub use object::CoreObject;
 
-use opentranslate_core::error::{ErrorParts, Thrown, format_error_category, format_error_message};
+use opentranslate_core::error::{ErrorCategory, format_error_category, format_error_message};
 use opentranslate_core::types::quick_translate::ParsedShortcut;
 use opentranslate_core::{CoreError, FormattedError};
 
@@ -29,7 +29,7 @@ pub fn app_get_platform() -> String {
 #[must_use]
 #[allow(clippy::needless_pass_by_value)]
 pub fn format_error(error: CoreError) -> FormattedError {
-    format_error_message(Thrown::Core(&error))
+    format_error_message(&error)
 }
 
 #[uniffi::export]
@@ -46,7 +46,7 @@ pub fn parse_quick_translate_shortcut(
     platform: String,
 ) -> Result<ParsedShortcut, CoreError> {
     opentranslate_core::parse_quick_translate_shortcut(&accelerator, &platform)
-        .map_err(|message| CoreError::Unknown(ErrorParts::app("Error", &message)))
+        .map_err(|message| CoreError::new(ErrorCategory::InternalAppError, message))
 }
 
 #[uniffi::export]
@@ -65,8 +65,11 @@ pub fn format_shortcut_for_display(accelerator: String, platform: String) -> Str
 
 #[cfg(test)]
 mod tests {
-    use super::{app_get_platform, app_get_version, error_category_label, format_error};
-    use opentranslate_core::{CoreError, ErrorParts};
+    use super::{
+        app_get_platform, app_get_version, error_category_label, format_error,
+        parse_quick_translate_shortcut,
+    };
+    use opentranslate_core::{CoreError, ErrorCategory};
 
     #[test]
     fn app_get_version_matches_core_version() {
@@ -85,12 +88,16 @@ mod tests {
 
     #[test]
     fn format_error_renders_the_category_of_a_core_error() {
-        let error = CoreError::RateLimited(ErrorParts::app(
-            "AppError",
-            "libretranslate: http 429 \u{2014} Too Many Requests",
-        ));
+        let error = CoreError::new(
+            ErrorCategory::RateLimited,
+            "libretranslate: http 429 \u{2014} Too Many Requests".to_owned(),
+        );
         let formatted = format_error(error);
         assert_eq!(formatted.category, "rate_limited");
+        assert_eq!(
+            formatted.detail,
+            "libretranslate: http 429 \u{2014} Too Many Requests"
+        );
         assert!(
             formatted
                 .short
@@ -105,5 +112,13 @@ mod tests {
             "Rate limited"
         );
         assert_eq!(error_category_label("nope".to_owned()), "Unknown error");
+    }
+
+    #[test]
+    fn a_bad_accelerator_answers_an_internal_app_error() {
+        let error =
+            parse_quick_translate_shortcut("nope+".to_owned(), "linux".to_owned()).unwrap_err();
+        assert_eq!(error.category_id(), "internal_app_error");
+        assert_ne!(error.message(), "");
     }
 }

@@ -43,22 +43,14 @@ fn entries(pairs: &[(&str, MetadataEntry)]) -> MetadataEntries {
 }
 
 fn assert_cause_failure(error: &CoreError, base: &str, case: &str) {
-    assert_eq!(error.category_id(), "unknown", "case: {case}");
-    assert_eq!(error.error_name(), "Error", "case: {case}");
-    assert_eq!(
-        error.parts().app_text,
-        error.parts().message,
-        "case: {case}"
-    );
-    assert_eq!(error.parts().detail, None, "case: {case}");
+    assert_eq!(error.category_id(), "internal_app_error", "case: {case}");
     assert!(
         error
-            .parts()
-            .app_text
+            .message()
             .strip_prefix(&format!("{base}: "))
             .is_some_and(|cause| !cause.is_empty()),
         "case: {case}, text: {}",
-        error.parts().app_text
+        error.message()
     );
 }
 

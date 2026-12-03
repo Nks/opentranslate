@@ -35,7 +35,7 @@ impl TranslationProvider for LibreTranslateAdapter {
                 },
                 Err(error) => HealthStatus {
                     ok: false,
-                    details: Some(error.parts().message.clone()),
+                    details: Some(error.message().to_owned()),
                 },
             }
         })

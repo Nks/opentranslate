@@ -10,7 +10,7 @@ use crate::error::{CoreError, ErrorCategory};
 use super::provider::{ProviderErrorMapper, ProviderHttp, ProviderHttpConfig};
 use super::server::fake_server;
 use super::server_script::ScriptedResponse;
-use super::tests::{assert_app_error, get_request, kernel_for, test_mapper};
+use super::tests::{assert_app_error, assert_cause_survives, get_request, kernel_for, test_mapper};
 use super::transport::send_error_category;
 use super::{MESSAGE_SEPARATOR, app_message_error};
 
@@ -47,7 +47,7 @@ fn redirect_message(status: u16) -> String {
 }
 
 #[tokio::test]
-async fn every_3xx_status_is_refused_without_following_provider_http_111() {
+async fn every_3xx_status_is_refused_without_following_provider_http() {
     for status in [301_u16, 302, 303, 307, 308] {
         let server = fake_server(vec![ScriptedResponse::status(status)]).await;
         let kernel = kernel_for(&server, None, test_mapper());
@@ -57,13 +57,13 @@ async fn every_3xx_status_is_refused_without_following_provider_http_111() {
             ErrorCategory::EndpointUnreachable,
             &redirect_message(status),
         );
-        assert_eq!(error.parts().message, redirect_message(status));
+        assert_eq!(error.message(), redirect_message(status));
         assert_eq!(server.request_count(), 1);
     }
 }
 
 #[tokio::test]
-async fn non_ok_reads_parsed_json_body_then_calls_error_mapper_provider_http_137() {
+async fn non_ok_reads_parsed_json_body_then_calls_error_mapper_provider_http() {
     let server = fake_server(vec![
         ScriptedResponse::status(500).json(r#"{"error":"boom"}"#),
     ])
@@ -71,7 +71,7 @@ async fn non_ok_reads_parsed_json_body_then_calls_error_mapper_provider_http_137
     let mapper = test_mapper();
     let kernel = kernel_for(&server, None, Arc::clone(&mapper));
     let error = kernel.execute(get_request("/a")).await.unwrap_err();
-    assert_eq!(error.parts().message, "mapped http 500");
+    assert_eq!(error.message(), "mapped http 500");
     assert_eq!(
         mapper.seen(),
         Some((500, Some(serde_json::json!({"error": "boom"}))))
@@ -79,7 +79,7 @@ async fn non_ok_reads_parsed_json_body_then_calls_error_mapper_provider_http_137
 }
 
 #[tokio::test]
-async fn error_mapper_gets_text_when_error_body_is_not_json_provider_http_147() {
+async fn error_mapper_gets_text_when_error_body_is_not_json_provider_http() {
     let server = fake_server(vec![ScriptedResponse::status(400).text("bad request")]).await;
     let mapper = test_mapper();
     let kernel = kernel_for(&server, None, Arc::clone(&mapper));
@@ -101,7 +101,7 @@ async fn an_overly_deep_error_body_reaches_mapper_as_plain_text() {
 }
 
 #[tokio::test]
-async fn oversized_error_body_reaches_mapper_as_null_bounds_93() {
+async fn oversized_error_body_reaches_mapper_as_null_bounds() {
     let huge = "x".repeat(64 * 1024 + 1);
     let server = fake_server(vec![ScriptedResponse::status(503).text(&huge)]).await;
     let mapper = test_mapper();
@@ -111,7 +111,7 @@ async fn oversized_error_body_reaches_mapper_as_null_bounds_93() {
 }
 
 #[tokio::test]
-async fn error_body_at_the_cap_still_reaches_mapper_bounds_115() {
+async fn error_body_at_the_cap_still_reaches_mapper_bounds() {
     let at_cap = "x".repeat(64 * 1024);
     let server = fake_server(vec![ScriptedResponse::status(503).text(&at_cap)]).await;
     let mapper = test_mapper();
@@ -125,7 +125,7 @@ async fn error_body_at_the_cap_still_reaches_mapper_bounds_115() {
 }
 
 #[tokio::test]
-async fn parsed_json_null_error_body_reaches_mapper_as_null_response_body_21() {
+async fn parsed_json_null_error_body_reaches_mapper_as_null_response_body() {
     let server = fake_server(vec![ScriptedResponse::status(422).json("null")]).await;
     let mapper = test_mapper();
     let kernel = kernel_for(&server, None, Arc::clone(&mapper));
@@ -134,7 +134,7 @@ async fn parsed_json_null_error_body_reaches_mapper_as_null_response_body_21() {
 }
 
 #[tokio::test]
-async fn interrupted_error_body_reaches_mapper_as_null_response_body_26() {
+async fn interrupted_error_body_reaches_mapper_as_null_response_body() {
     let server = fake_server(vec![
         ScriptedResponse::status(500)
             .chunks(vec![b"{\"a\"".to_vec(), b":1}".to_vec()])
@@ -148,7 +148,7 @@ async fn interrupted_error_body_reaches_mapper_as_null_response_body_26() {
 }
 
 #[tokio::test]
-async fn execute_or_null_returns_null_on_404_without_mapper_provider_http_184() {
+async fn execute_or_null_returns_null_on_404_without_mapper_provider_http() {
     let server = fake_server(vec![ScriptedResponse::status(404).text("not json at all")]).await;
     let mapper = test_mapper();
     let kernel = kernel_for(&server, None, Arc::clone(&mapper));
@@ -162,7 +162,7 @@ async fn execute_or_null_returns_null_on_404_without_mapper_provider_http_184() 
 }
 
 #[tokio::test]
-async fn execute_or_null_maps_errors_for_other_statuses_provider_http_193() {
+async fn execute_or_null_maps_errors_for_other_statuses_provider_http() {
     let server = fake_server(vec![ScriptedResponse::status(403).json("{}")]).await;
     let mapper = test_mapper();
     let kernel = kernel_for(&server, None, Arc::clone(&mapper));
@@ -170,7 +170,7 @@ async fn execute_or_null_maps_errors_for_other_statuses_provider_http_193() {
         .execute_or_null(get_request("/frontend/settings"))
         .await
         .unwrap_err();
-    assert_eq!(error.parts().message, "mapped http 403");
+    assert_eq!(error.message(), "mapped http 403");
     assert_eq!(mapper.seen(), Some((403, Some(serde_json::json!({})))));
 }
 
@@ -196,7 +196,7 @@ fn send_wraps_other_transport_failures_as_endpoint_unreachable() {
 }
 
 #[tokio::test]
-async fn invalid_header_name_fails_as_network_error_without_sending_provider_http_125() {
+async fn invalid_header_name_fails_as_network_error_without_sending_provider_http() {
     let server = fake_server(vec![]).await;
     let kernel = kernel_for(&server, None, test_mapper());
     let mut request = get_request("/a");
@@ -211,7 +211,7 @@ async fn invalid_header_name_fails_as_network_error_without_sending_provider_htt
 }
 
 #[tokio::test]
-async fn invalid_header_value_fails_as_network_error_without_sending_provider_http_125() {
+async fn invalid_header_value_fails_as_network_error_without_sending_provider_http() {
     let server = fake_server(vec![]).await;
     let kernel = kernel_for(&server, None, test_mapper());
     let mut request = get_request("/a");
@@ -226,7 +226,7 @@ async fn invalid_header_value_fails_as_network_error_without_sending_provider_ht
 }
 
 #[tokio::test]
-async fn transport_failure_wraps_with_network_error_text_provider_http_125() {
+async fn transport_failure_wraps_with_network_error_text_provider_http() {
     let server = fake_server(vec![]).await;
     let base_url = server.base_url.clone();
     server.closed().await;
@@ -242,11 +242,8 @@ async fn transport_failure_wraps_with_network_error_text_provider_http_125() {
     })
     .unwrap();
     let error = kernel.execute(get_request("/a")).await.unwrap_err();
-    assert_app_error(
-        &error,
-        ErrorCategory::EndpointUnreachable,
-        &format!("testprovider: network error {MESSAGE_SEPARATOR} "),
-    );
-    assert!(error.parts().detail.is_some());
+    let app_text = format!("testprovider: network error {MESSAGE_SEPARATOR} ");
+    assert_app_error(&error, ErrorCategory::EndpointUnreachable, &app_text);
+    assert_cause_survives(&error, &app_text);
     assert_eq!(mapper.seen(), None);
 }

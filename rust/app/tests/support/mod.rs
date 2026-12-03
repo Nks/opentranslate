@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicI64, AtomicU64, AtomicUsize, Ordering};
 
-use opentranslate_core::error::{CoreError, ErrorParts};
+use opentranslate_core::error::CoreError;
 use opentranslate_core::history::iso_utc;
 use opentranslate_core::types::history::{HistoryAddRequest, HistoryEntry, HistoryListRequest};
 use opentranslate_core::types::settings::{SettingsPatch, SettingsSnapshot};
@@ -99,12 +99,10 @@ impl SettingsStore for FakeSettings {
                 self.snapshot.lock().unwrap().app.history_enabled = *flag;
                 Ok(())
             }
-            _ => Err(CoreError::Unknown(ErrorParts::with_detail(
-                "Error",
-                "Invalid settings update at app.historyEnabled: must be true or false",
-                "Invalid settings update at app.historyEnabled: ",
-                "must be true or false",
-            ))),
+            _ => Err(CoreError::InternalAppError {
+                message: "Invalid settings update at app.historyEnabled: must be true or false"
+                    .to_owned(),
+            }),
         }
     }
 }
@@ -189,6 +187,6 @@ pub fn list_ids(h: &Harness) -> Vec<String> {
     ids_of(&rows)
 }
 
-pub fn name_of(error: &CoreError) -> (&str, &str) {
-    (error.category_id(), error.error_name())
+pub fn category_of(error: &CoreError) -> &'static str {
+    error.category_id()
 }

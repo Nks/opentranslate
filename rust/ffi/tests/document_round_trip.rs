@@ -54,13 +54,10 @@ fn document_status_drop_translate_and_reveal_round_trip_over_the_exported_object
     let early_reveal = core
         .document_reveal_target()
         .expect_err("no translate has succeeded yet");
-    let CoreError::InternalAppError(parts) = &early_reveal else {
+    let CoreError::InternalAppError { message } = &early_reveal else {
         panic!("internal_app_error expected, got {early_reveal:?}");
     };
-    assert_eq!(
-        parts.message,
-        "document:reveal: no translated file to show yet"
-    );
+    assert_eq!(message, "document:reveal: no translated file to show yet");
 
     let docs = temp.path().join("docs");
     fs::create_dir_all(&docs).expect("docs dir");

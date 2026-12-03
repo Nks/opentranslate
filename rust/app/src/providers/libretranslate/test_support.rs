@@ -90,6 +90,5 @@ pub(crate) fn request_paths(server: &FakeServer) -> Vec<String> {
 
 pub(crate) fn assert_error(error: &CoreError, category: ErrorCategory, message: &str) {
     assert_eq!(error.category(), category);
-    assert_eq!(error.error_name(), "AppError");
-    assert_eq!(error.parts().message, message);
+    assert_eq!(error.message(), message);
 }

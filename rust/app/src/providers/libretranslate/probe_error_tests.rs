@@ -8,7 +8,7 @@ use crate::http::server_script::ScriptedResponse;
 use crate::types::translation::SourceLanguageSelection;
 
 #[tokio::test]
-async fn http_errors_keep_the_secret_out_of_every_text_ipc_597() {
+async fn http_errors_keep_the_secret_out_of_every_text_ipc() {
     let server = fake_server(vec![
         ScriptedResponse::status(401).json(r#"{"error":"Invalid API key"}"#),
     ])
@@ -29,18 +29,11 @@ async fn http_errors_keep_the_secret_out_of_every_text_ipc_597() {
         ErrorCategory::AuthenticationFailure,
         &format!("libretranslate: http 401 {MESSAGE_SEPARATOR} Invalid API key"),
     );
-    assert!(!error.parts().message.contains("SENSITIVE-6f1c2a7e"));
-    assert!(
-        !error
-            .parts()
-            .detail
-            .as_deref()
-            .is_some_and(|span| span.contains("SENSITIVE-6f1c2a7e"))
-    );
+    assert!(!error.message().contains("SENSITIVE-6f1c2a7e"));
 }
 
 #[tokio::test]
-async fn document_rejection_on_translate_beats_the_status_map_ipc_854() {
+async fn document_rejection_on_translate_beats_the_status_map_ipc() {
     let server = fake_server(vec![
         ScriptedResponse::status(400)
             .json(r#"{"error":"Invalid request: file format not supported"}"#),
@@ -60,7 +53,7 @@ async fn document_rejection_on_translate_beats_the_status_map_ipc_854() {
 }
 
 #[tokio::test]
-async fn languages_404_maps_to_endpoint_unreachable_ipc_845() {
+async fn languages_404_maps_to_endpoint_unreachable_ipc() {
     let server = fake_server(vec![ScriptedResponse::status(404).text("not found")]).await;
     let (adapter, _reads) = build_adapter(libre_settings(&server.base_url), None);
     let error = adapter.get_supported_languages().await.unwrap_err();
@@ -72,7 +65,7 @@ async fn languages_404_maps_to_endpoint_unreachable_ipc_845() {
 }
 
 #[tokio::test]
-async fn health_wraps_the_languages_call_ipc_609() {
+async fn health_wraps_the_languages_call_ipc() {
     let healthy = fake_server(vec![ScriptedResponse::status(200).json("[]")]).await;
     let (adapter, _reads) = build_adapter(libre_settings(&healthy.base_url), None);
     let status = adapter.get_health().await;
@@ -93,7 +86,7 @@ async fn health_wraps_the_languages_call_ipc_609() {
 }
 
 #[tokio::test]
-async fn formats_404_is_empty_not_an_error_ipc_553() {
+async fn formats_404_is_empty_not_an_error_ipc() {
     let server = fake_server(vec![
         ScriptedResponse::status(404).text("Not Found"),
         ScriptedResponse::status(404).text("Not Found"),
@@ -109,7 +102,7 @@ async fn formats_404_is_empty_not_an_error_ipc_553() {
 }
 
 #[tokio::test]
-async fn formats_probe_normalizes_and_swallows_failures_ipc_589() {
+async fn formats_probe_normalizes_and_swallows_failures_ipc() {
     let server = fake_server(vec![
         ScriptedResponse::status(200)
             .json(r#"{"filesTranslation":true,"supportedFilesFormat":[".TXT","pdf"]}"#),
@@ -128,7 +121,7 @@ async fn formats_probe_normalizes_and_swallows_failures_ipc_589() {
 }
 
 #[tokio::test]
-async fn capabilities_and_switch_shape_reprobe_every_call_ipc_611() {
+async fn capabilities_and_switch_shape_reprobe_every_call_ipc() {
     let server = fake_server(vec![
         ScriptedResponse::status(200).json(r#"[{"code":"en","name":"English"}]"#),
         ScriptedResponse::status(200)

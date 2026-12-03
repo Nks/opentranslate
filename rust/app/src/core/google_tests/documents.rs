@@ -16,7 +16,7 @@ async fn google_select_rejects_the_provider_without_a_request() {
         .expect_err("google has no documents");
     assert_eq!(error.category_id(), "unsupported_document_type");
     assert_eq!(
-        error.parts().message,
+        error.message(),
         "provider \"google\" does not support document translation"
     );
     assert_eq!(harness.server.request_count(), before);

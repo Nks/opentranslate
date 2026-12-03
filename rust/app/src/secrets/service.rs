@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use crate::error::{CoreError, ErrorParts};
+use crate::error::CoreError;
 use crate::providers::known_provider_ids;
 use crate::secrets::store::SecretStore;
 use crate::types::secrets::{
@@ -54,8 +54,7 @@ fn ensure_known_provider(provider_id: &str) -> Result<(), CoreError> {
     if known_provider_ids().contains(&provider_id) {
         return Ok(());
     }
-    Err(CoreError::Unknown(ErrorParts::app(
-        "Error",
-        &format!("Unknown provider: {provider_id}"),
-    )))
+    Err(CoreError::InternalAppError {
+        message: format!("Unknown provider: {provider_id}"),
+    })
 }

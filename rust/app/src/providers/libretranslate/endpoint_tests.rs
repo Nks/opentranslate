@@ -72,7 +72,7 @@ async fn switching_to_a_saved_endpoint_outside_the_rule_sends_no_request() {
     let error = core.provider_switch("libretranslate").await.unwrap_err();
     assert_eq!(error.category(), ErrorCategory::InternalAppError);
     assert_eq!(
-        error.parts().app_text,
+        error.message(),
         "endpoint must not carry user info, query or fragment"
     );
     assert_eq!(

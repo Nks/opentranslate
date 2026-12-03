@@ -5,7 +5,7 @@ use super::{
 use crate::error::{CoreError, ErrorCategory};
 
 fn message(error: &CoreError) -> &str {
-    error.parts().message.as_str()
+    error.message()
 }
 
 fn listed(items: &[&str]) -> Vec<String> {

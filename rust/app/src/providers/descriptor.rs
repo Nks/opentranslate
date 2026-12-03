@@ -47,17 +47,16 @@ impl ProviderDescriptor {
 #[cfg(test)]
 mod tests {
     use super::{AdapterDeps, CreateAdapter, ProviderDescriptor, SecretReader};
-    use crate::error::{CoreError, ErrorParts};
+    use crate::error::CoreError;
     use crate::providers::contract::TranslationProvider;
     use crate::providers::test_support::{FixedClock, NoopSleeper};
     use serde_json::Value;
     use std::sync::Arc;
 
     fn reject_adapter(_deps: AdapterDeps) -> Result<Arc<dyn TranslationProvider>, CoreError> {
-        Err(CoreError::Unknown(ErrorParts::app(
-            "Error",
-            "no adapter in test",
-        )))
+        Err(CoreError::InternalAppError {
+            message: "no adapter in test".to_owned(),
+        })
     }
 
     fn test_descriptor(id: &'static str) -> ProviderDescriptor {
@@ -72,7 +71,7 @@ mod tests {
     }
 
     #[test]
-    fn dto_carries_only_the_ipc_fields_descriptor_101() {
+    fn dto_carries_only_the_ipc_fields() {
         let dto_value = serde_json::to_value(test_descriptor("x").dto()).unwrap();
         let mut keys: Vec<&str> = dto_value
             .as_object()
@@ -105,7 +104,7 @@ mod tests {
             api_base_url_override: None,
         }) {
             Ok(_) => panic!("test factory must refuse"),
-            Err(error) => assert_eq!(error.parts().message, "no adapter in test"),
+            Err(error) => assert_eq!(error.message(), "no adapter in test"),
         }
     }
 }

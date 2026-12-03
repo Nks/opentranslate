@@ -21,13 +21,8 @@ async fn missing_credentials_file_fails_before_any_request() {
     );
     let error = client.token().await.expect_err("no credentials");
     assert_eq!(error.category(), ErrorCategory::AuthenticationFailure);
-    assert_eq!(error.parts().app_text, FAILED_TOKEN_APP_TEXT);
-    assert!(
-        error
-            .parts()
-            .message
-            .contains("absent-service-account.json")
-    );
+    assert!(error.message().starts_with(FAILED_TOKEN_APP_TEXT));
+    assert!(error.message().contains("absent-service-account.json"));
     assert_eq!(server.request_count(), 0);
 }
 
@@ -37,14 +32,13 @@ async fn invalid_json_credentials_files_say_the_file_is_not_valid_json() {
         let case = file_case(file_text).await;
         let error = failed_token_message(&case).await;
         assert_eq!(error.category(), ErrorCategory::AuthenticationFailure);
-        assert_eq!(error.parts().app_text, FAILED_TOKEN_APP_TEXT);
         assert!(
             error
-                .parts()
-                .detail
-                .as_deref()
-                .is_some_and(|detail| detail.starts_with(NOT_VALID_JSON)),
-            "case {file_text:?}: {error:?}"
+                .message()
+                .strip_prefix(FAILED_TOKEN_APP_TEXT)
+                .is_some_and(|cause| cause.starts_with(NOT_VALID_JSON)),
+            "case {file_text:?}: {}",
+            error.message()
         );
         assert_eq!(case.server.request_count(), 0);
     }
@@ -64,7 +58,7 @@ async fn non_object_credentials_roots_are_rejected() {
         let case = file_case(file_text).await;
         let error = failed_token_message(&case).await;
         assert_token_failure(&error, NOT_A_SERVICE_ACCOUNT_OBJECT);
-        assert!(!error.parts().message.contains(echo_marker));
+        assert!(!error.message().contains(echo_marker));
         assert_eq!(case.server.request_count(), 0);
     }
 }
@@ -110,10 +104,17 @@ async fn unparsable_private_key_never_echoes_key_material() {
     let case = file_case(&value.to_string()).await;
     let error = failed_token_message(&case).await;
     assert_eq!(error.category(), ErrorCategory::AuthenticationFailure);
-    assert_eq!(error.parts().app_text, FAILED_TOKEN_APP_TEXT);
-    assert!(error.parts().detail.is_some());
-    assert!(!error.parts().message.contains("PRIVATE"));
-    assert!(!error.parts().message.contains("BEGIN"));
-    assert!(!error.parts().message.contains("bm90LWEta2V5"));
+    assert!(error.message().starts_with(FAILED_TOKEN_APP_TEXT));
+    assert!(
+        error
+            .message()
+            .strip_prefix(FAILED_TOKEN_APP_TEXT)
+            .is_some_and(|cause| !cause.is_empty()),
+        "the key parse failure must survive in the message: {}",
+        error.message()
+    );
+    assert!(!error.message().contains("PRIVATE"));
+    assert!(!error.message().contains("BEGIN"));
+    assert!(!error.message().contains("bm90LWEta2V5"));
     assert_eq!(case.server.request_count(), 0);
 }

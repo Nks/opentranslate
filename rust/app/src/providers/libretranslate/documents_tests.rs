@@ -41,7 +41,7 @@ fn part_headers(body: &[u8], field: &str) -> String {
 }
 
 #[tokio::test]
-async fn upload_is_multipart_and_download_bytes_are_verbatim_ipc_555() {
+async fn upload_is_multipart_and_download_bytes_are_verbatim_ipc() {
     let server = fake_server(vec![]).await;
     server.push_response(upload_ok(&server.url_for(DOWNLOAD_PATH)));
     server.push_response(ScriptedResponse::status(200).bytes_body(&TRANSLATED_BYTES));
@@ -79,7 +79,7 @@ async fn upload_is_multipart_and_download_bytes_are_verbatim_ipc_555() {
 }
 
 #[tokio::test]
-async fn explicit_source_code_reaches_the_upload_form_ipc_555() {
+async fn explicit_source_code_reaches_the_upload_form_ipc() {
     let server = fake_server(vec![]).await;
     server.push_response(upload_ok(&server.url_for(DOWNLOAD_PATH)));
     server.push_response(ScriptedResponse::status(200).bytes_body(&TRANSLATED_BYTES));
@@ -98,7 +98,7 @@ async fn explicit_source_code_reaches_the_upload_form_ipc_555() {
 }
 
 #[tokio::test]
-async fn upload_appends_the_api_key_last_and_the_download_stays_clean_ipc_567() {
+async fn upload_appends_the_api_key_last_and_the_download_stays_clean_ipc() {
     let server = fake_server(vec![]).await;
     server.push_response(upload_ok(&server.url_for(DOWNLOAD_PATH)));
     server.push_response(ScriptedResponse::status(200).bytes_body(&TRANSLATED_BYTES));
@@ -121,21 +121,21 @@ async fn upload_appends_the_api_key_last_and_the_download_stays_clean_ipc_567() 
 }
 
 #[tokio::test]
-async fn upload_response_without_a_url_rejects_and_never_downloads_ipc_561() {
+async fn upload_response_without_a_url_rejects_and_never_downloads_ipc() {
     let server = fake_server(vec![ScriptedResponse::status(200).json(r#"{"ok":true}"#)]).await;
     let error = document_output(&server, SourceLanguageSelection::Auto, None)
         .await
         .unwrap_err();
     assert_eq!(error.category(), ErrorCategory::InvalidProviderResponse);
     assert_eq!(
-        error.parts().message,
+        error.message(),
         "libretranslate: /translate_file response missing translatedFileUrl"
     );
     assert_eq!(request_paths(&server), ["/translate_file".to_owned()]);
 }
 
 #[tokio::test]
-async fn translated_file_url_off_origin_is_refused_before_contact_ipc_567() {
+async fn translated_file_url_off_origin_is_refused_before_contact_ipc() {
     let server = fake_server(vec![]).await;
     let off_origin = server.base_url.replace("127.0.0.1", "localhost");
     server.push_response(upload_ok(&format!("{off_origin}{DOWNLOAD_PATH}")));
@@ -144,15 +144,15 @@ async fn translated_file_url_off_origin_is_refused_before_contact_ipc_567() {
         .unwrap_err();
     assert_eq!(error.category(), ErrorCategory::InvalidProviderResponse);
     assert_eq!(
-        error.parts().message,
+        error.message(),
         "libretranslate: download URL is not on the configured endpoint origin"
     );
-    assert!(!error.parts().message.contains(API_KEY));
+    assert!(!error.message().contains(API_KEY));
     assert_eq!(request_paths(&server), ["/translate_file".to_owned()]);
 }
 
 #[tokio::test]
-async fn download_declared_over_the_cap_is_refused_ipc_565() {
+async fn download_declared_over_the_cap_is_refused_ipc() {
     let server = fake_server(vec![]).await;
     server.push_response(upload_ok(&server.url_for(DOWNLOAD_PATH)));
     server.push_response(ScriptedResponse::raw_wire(
@@ -163,13 +163,13 @@ async fn download_declared_over_the_cap_is_refused_ipc_565() {
         .unwrap_err();
     assert_eq!(error.category(), ErrorCategory::InvalidProviderResponse);
     assert_eq!(
-        error.parts().message,
+        error.message(),
         format!("libretranslate: downloaded file exceeds {MAX_DOCUMENT_DOWNLOAD_BYTES} bytes")
     );
 }
 
 #[tokio::test]
-async fn upload_http_failures_map_through_the_libre_table_ipc_597() {
+async fn upload_http_failures_map_through_the_libre_table_ipc() {
     for (status, detail, category) in [
         (
             400_u16,
@@ -194,14 +194,14 @@ async fn upload_http_failures_map_through_the_libre_table_ipc_597() {
             .unwrap_err();
         assert_eq!(error.category(), category, "status {status}");
         assert_eq!(
-            error.parts().message,
+            error.message(),
             format!("libretranslate: http {status} {MESSAGE_SEPARATOR} {detail}")
         );
     }
 }
 
 #[tokio::test]
-async fn document_probe_failure_never_breaks_the_boolean_ipc_849() {
+async fn document_probe_failure_never_breaks_the_boolean_ipc() {
     let server = fake_server(vec![
         ScriptedResponse::status(500).json(r#"{"error":"boom"}"#),
     ])

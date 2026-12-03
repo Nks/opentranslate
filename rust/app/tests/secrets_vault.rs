@@ -1,14 +1,14 @@
 mod secrets_harness;
 
 use secrets_harness::{
-    START_ISO, build_harness, name_and_category, persisted_harness, set_input, test_input,
+    START_ISO, build_harness, category_of, persisted_harness, set_input, test_input,
 };
 
 use opentranslate_core::SecretStore;
 use serde_json::json;
 
 #[test]
-fn case25_stored_set_then_test_answers_and_the_file_holds_only_metadata() {
+fn stored_set_then_test_answers_and_the_file_holds_only_metadata() {
     let h = persisted_harness();
     let response = h
         .service
@@ -31,7 +31,7 @@ fn case25_stored_set_then_test_answers_and_the_file_holds_only_metadata() {
 }
 
 #[test]
-fn case26_test_on_fresh_dir_is_absent_and_creates_nothing() {
+fn test_on_fresh_dir_is_absent_and_creates_nothing() {
     let h = persisted_harness();
     let presence = h
         .service
@@ -45,7 +45,7 @@ fn case26_test_on_fresh_dir_is_absent_and_creates_nothing() {
 }
 
 #[test]
-fn case27_ephemeral_vault_stores_reads_and_never_touches_disk() {
+fn ephemeral_vault_stores_reads_and_never_touches_disk() {
     let h = build_harness(true);
     let response = h
         .service
@@ -71,20 +71,19 @@ fn case27_ephemeral_vault_stores_reads_and_never_touches_disk() {
 }
 
 #[test]
-fn case28_unknown_provider_ids_reject_before_any_storage() {
+fn unknown_provider_ids_reject_before_any_storage() {
     let h = persisted_harness();
     let error = h.service.secrets_set(&set_input("bogus", "x")).unwrap_err();
-    let (name, category) = name_and_category(&error);
-    assert_eq!((name.as_str(), category), ("Error", "unknown"));
-    assert_eq!(error.parts().app_text, "Unknown provider: bogus");
+    assert_eq!(category_of(&error), "internal_app_error");
+    assert_eq!(error.message(), "Unknown provider: bogus");
     assert!(h.vault.is_available());
     let test_error = h.service.secrets_test(&test_input("bogus")).unwrap_err();
-    assert_eq!(test_error.parts().app_text, "Unknown provider: bogus");
+    assert_eq!(test_error.message(), "Unknown provider: bogus");
     assert!(!h.dir.has_file());
 }
 
 #[test]
-fn case30_no_response_and_no_file_ever_carries_the_secret() {
+fn no_response_and_no_file_ever_carries_the_secret() {
     let h = persisted_harness();
     let response = h
         .service

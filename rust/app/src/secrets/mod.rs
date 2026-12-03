@@ -8,7 +8,7 @@ mod service;
 mod store;
 mod vault;
 
-use crate::error::{CoreError, ErrorParts};
+use crate::error::CoreError;
 
 pub use handle::SecretsVault;
 pub use service::SecretsService;
@@ -16,10 +16,9 @@ pub(crate) use store::SecretRead;
 pub use store::{SecretReadObserver, SecretStore};
 
 pub(crate) fn poisoned(what: &str) -> CoreError {
-    CoreError::InternalAppError(ErrorParts::app(
-        "Error",
-        &format!("Secrets vault {what} lock is poisoned."),
-    ))
+    CoreError::InternalAppError {
+        message: format!("Secrets vault {what} lock is poisoned."),
+    }
 }
 
 #[cfg(test)]

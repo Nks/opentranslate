@@ -124,7 +124,6 @@ pub struct FfiTranslationOutput {
     pub translated_text: String,
     pub detected_source_language: Option<String>,
     pub provider: String,
-    pub raw_metadata: Option<String>,
 }
 
 #[derive(Debug, uniffi::Record)]

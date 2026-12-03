@@ -50,13 +50,7 @@ pub(crate) async fn failed_token_message(case: &ErrorCase) -> CoreError {
 
 pub(crate) fn assert_wrapped_failure(error: &CoreError, category: ErrorCategory, inner: &str) {
     assert_eq!(error.category(), category);
-    assert_eq!(error.error_name(), "AppError");
-    assert_eq!(error.parts().app_text, FAILED_TOKEN_APP_TEXT);
-    assert_eq!(error.parts().detail.as_deref(), Some(inner));
-    assert_eq!(
-        error.parts().message,
-        format!("{FAILED_TOKEN_APP_TEXT}{inner}")
-    );
+    assert_eq!(error.message(), format!("{FAILED_TOKEN_APP_TEXT}{inner}"));
 }
 
 pub(crate) fn assert_token_failure(error: &CoreError, inner: &str) {

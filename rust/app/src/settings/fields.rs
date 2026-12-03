@@ -1,7 +1,7 @@
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
-use crate::error::{CoreError, ErrorParts};
+use crate::error::CoreError;
 use crate::settings::defaults::MAX_DEBOUNCE_MS;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -27,9 +27,9 @@ impl FieldError {
 pub(crate) struct OptionalField(pub Option<String>);
 
 pub(crate) fn update_error(label: &str, tail: &str) -> CoreError {
-    let app_text = format!("Invalid settings update at {label}: ");
-    let message = format!("{app_text}{tail}");
-    CoreError::Unknown(ErrorParts::with_detail("Error", &message, &app_text, tail))
+    CoreError::InternalAppError {
+        message: format!("Invalid settings update at {label}: {tail}"),
+    }
 }
 
 pub(crate) fn app_field_error(field: &str, tail: &str) -> CoreError {
@@ -37,9 +37,9 @@ pub(crate) fn app_field_error(field: &str, tail: &str) -> CoreError {
 }
 
 pub(crate) fn provider_slice_error(provider_id: &str, tail: &str) -> CoreError {
-    let app_text = format!("Invalid settings patch for provider \"{provider_id}\": ");
-    let message = format!("{app_text}{tail}");
-    CoreError::Unknown(ErrorParts::with_detail("Error", &message, &app_text, tail))
+    CoreError::InternalAppError {
+        message: format!("Invalid settings patch for provider \"{provider_id}\": {tail}"),
+    }
 }
 
 pub(crate) fn bool_field(
@@ -242,37 +242,24 @@ mod tests {
 
     #[test]
     fn error_templates_carry_the_field_and_the_detail() {
-        let CoreError::Unknown(parts) = app_field_error("debounceMs", "must be a whole number")
-        else {
-            panic!("unknown expected");
-        };
+        let field_error = app_field_error("debounceMs", "must be a whole number");
+        assert!(matches!(field_error, CoreError::InternalAppError { .. }));
         assert_eq!(
-            parts.app_text,
-            "Invalid settings update at app.debounceMs: "
-        );
-        assert_eq!(
-            parts.message,
+            field_error.message(),
             "Invalid settings update at app.debounceMs: must be a whole number"
         );
-        assert_eq!(parts.detail.as_deref(), Some("must be a whole number"));
-        assert_eq!(parts.name, "Error");
-        let CoreError::Unknown(parts) = update_error("app", "must be an object") else {
-            panic!("unknown expected");
-        };
-        assert_eq!(parts.app_text, "Invalid settings update at app: ");
-        let CoreError::Unknown(parts) = update_error("providers", "must be an object") else {
-            panic!("unknown expected");
-        };
-        assert_eq!(parts.app_text, "Invalid settings update at providers: ");
-        let CoreError::Unknown(parts) = provider_slice_error("libretranslate", "Invalid URL")
-        else {
-            panic!("unknown expected");
-        };
         assert_eq!(
-            parts.app_text,
-            "Invalid settings patch for provider \"libretranslate\": "
+            update_error("app", "must be an object").message(),
+            "Invalid settings update at app: must be an object"
         );
-        assert_eq!(parts.detail.as_deref(), Some("Invalid URL"));
+        assert_eq!(
+            update_error("providers", "must be an object").message(),
+            "Invalid settings update at providers: must be an object"
+        );
+        assert_eq!(
+            provider_slice_error("libretranslate", "Invalid URL").message(),
+            "Invalid settings patch for provider \"libretranslate\": Invalid URL"
+        );
     }
 
     #[test]
@@ -284,8 +271,9 @@ mod tests {
         .expect_err("reject");
         let nested = issue.under("shortcuts");
         assert_eq!(
-            app_field_error(&nested.field, nested.tail).parts().app_text,
-            "Invalid settings update at app.shortcuts.quickTranslateEnabled: "
+            app_field_error(&nested.field, nested.tail).message(),
+            "Invalid settings update at app.shortcuts.quickTranslateEnabled: must be true or \
+             false"
         );
     }
 }

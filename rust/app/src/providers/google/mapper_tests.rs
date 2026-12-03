@@ -6,12 +6,11 @@ use super::mapper::{map_google_detection, map_google_languages, map_google_trans
 
 fn expect_invalid(error: &CoreError, message: &str) {
     assert_eq!(error.category(), ErrorCategory::InvalidProviderResponse);
-    assert_eq!(error.error_name(), "AppError");
-    assert_eq!(error.parts().message, message);
+    assert_eq!(error.message(), message);
 }
 
 #[test]
-fn languages_map_through_normalize_language_ipc_469() {
+fn languages_map_through_normalize_language_ipc() {
     let languages = map_google_languages(&json!({
         "data": { "languages": [
             { "language": " zh-TW ", "name": "  Chinese  " },
@@ -29,13 +28,13 @@ fn languages_map_through_normalize_language_ipc_469() {
 }
 
 #[test]
-fn empty_language_array_is_not_an_error_ipc_466() {
+fn empty_language_array_is_not_an_error_ipc() {
     let languages = map_google_languages(&json!({ "data": { "languages": [] } })).unwrap();
     assert!(matches!(languages.as_slice(), []));
 }
 
 #[test]
-fn missing_languages_list_is_the_verbatim_error_mapper_62() {
+fn missing_languages_list_is_the_verbatim_error_mapper() {
     for body in [
         json!({}),
         json!({"data": {}}),
@@ -78,7 +77,7 @@ fn blank_language_fields_are_invalid_provider_responses() {
 }
 
 #[test]
-fn translation_maps_first_entry_and_optional_detection_mapper_80() {
+fn translation_maps_first_entry_and_optional_detection_mapper() {
     let output = map_google_translation(&json!({
         "data": { "translations": [
             { "translatedText": "hola", "detectedSourceLanguage": "en" },
@@ -89,11 +88,10 @@ fn translation_maps_first_entry_and_optional_detection_mapper_80() {
     assert_eq!(output.translated_text, "hola");
     assert_eq!(output.detected_source_language.as_deref(), Some("en"));
     assert_eq!(output.provider, "google");
-    assert_eq!(output.raw_metadata, None);
 }
 
 #[test]
-fn truthy_non_string_detection_is_omitted_in_rust_mapper_102() {
+fn truthy_non_string_detection_is_omitted_in_rust_mapper() {
     let output = map_google_translation(&json!({
         "data": { "translations": [{ "translatedText": "x", "detectedSourceLanguage": 42 }] }
     }))
@@ -108,7 +106,7 @@ fn truthy_non_string_detection_is_omitted_in_rust_mapper_102() {
 }
 
 #[test]
-fn missing_translation_fields_are_verbatim_errors_mapper_83() {
+fn missing_translation_fields_are_verbatim_errors_mapper() {
     expect_invalid(
         &map_google_translation(&json!({"data": {"translations": []}})).unwrap_err(),
         "google: /v2 response missing data.translations",
@@ -131,7 +129,7 @@ fn missing_translation_fields_are_verbatim_errors_mapper_83() {
 }
 
 #[test]
-fn detection_uses_only_the_first_cell_of_the_first_row_mapper_109() {
+fn detection_uses_only_the_first_cell_of_the_first_row_mapper() {
     let result = map_google_detection(&json!({
         "data": { "detections": [
             [ { "language": "en", "confidence": 0.9 }, { "language": "de" } ],
@@ -144,7 +142,7 @@ fn detection_uses_only_the_first_cell_of_the_first_row_mapper_109() {
 }
 
 #[test]
-fn detection_omits_non_number_confidence_mapper_135() {
+fn detection_omits_non_number_confidence_mapper() {
     for confidence in [json!("high"), json!(null), json!(true)] {
         let result = map_google_detection(&json!({
             "data": { "detections": [[{ "language": "en", "confidence": confidence }]] }
@@ -155,7 +153,7 @@ fn detection_omits_non_number_confidence_mapper_135() {
 }
 
 #[test]
-fn detection_errors_are_verbatim_mapper_112() {
+fn detection_errors_are_verbatim_mapper() {
     expect_invalid(
         &map_google_detection(&json!({"data": {}})).unwrap_err(),
         "google: /v2/detect response missing detections",

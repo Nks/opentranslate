@@ -11,7 +11,7 @@ use opentranslate_core::types::history::{
 };
 use serde_json::json;
 use support::{
-    FakeSettings, FixedClock, START_MS, SeqIds, add_text, base_add, harness, ids_of, name_of,
+    FakeSettings, FixedClock, START_MS, SeqIds, add_text, base_add, category_of, harness, ids_of,
 };
 
 const UNAVAILABLE_APP_TEXT: &str =
@@ -139,16 +139,15 @@ fn unavailable_init_failure_gates_every_channel() {
     let failures = every_channel_fails(&service);
     assert_eq!(failures.len(), 6);
     for error in &failures {
-        assert_eq!(name_of(error), ("unknown", "Error"));
-        assert_eq!(error.parts().app_text, UNAVAILABLE_APP_TEXT);
-        assert!(error.parts().message.starts_with(UNAVAILABLE_APP_TEXT));
-        assert_ne!(error.parts().message, error.parts().app_text);
+        assert_eq!(category_of(error), "internal_app_error");
+        assert!(error.message().starts_with(UNAVAILABLE_APP_TEXT));
         assert!(
             error
-                .parts()
-                .message
-                .ends_with(error.parts().detail.as_deref().expect("cause kept")),
-            "message carries the cause after the app text"
+                .message()
+                .strip_prefix(UNAVAILABLE_APP_TEXT)
+                .is_some_and(|cause| !cause.is_empty()),
+            "message carries the cause after the app text: {}",
+            error.message()
         );
     }
     assert!(settings.patches.lock().unwrap().is_empty());
@@ -168,9 +167,15 @@ fn a_damaged_database_file_stays_untouched_and_gates_every_channel() {
         Arc::new(SeqIds::default()),
     );
     for error in every_channel_fails(&service) {
-        assert_eq!(name_of(&error), ("unknown", "Error"));
-        assert_eq!(error.parts().app_text, UNAVAILABLE_APP_TEXT);
-        assert!(error.parts().detail.is_some());
+        assert_eq!(category_of(&error), "internal_app_error");
+        assert!(
+            error
+                .message()
+                .strip_prefix(UNAVAILABLE_APP_TEXT)
+                .is_some_and(|cause| !cause.is_empty()),
+            "message carries the cause after the app text: {}",
+            error.message()
+        );
     }
     assert_eq!(
         fs::read(dir.path().join("history.db")).expect("file still readable"),

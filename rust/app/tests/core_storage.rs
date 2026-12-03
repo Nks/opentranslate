@@ -108,8 +108,8 @@ fn secrets_set_and_test_round_trip_through_core() {
         .core
         .secrets_set(&request(json!({ "providerId": "deepl", "secret": "x" })))
         .expect_err("registry rejects unknown ids");
-    assert_eq!(unknown.category_id(), "unknown");
-    assert_eq!(unknown.parts().message, "Unknown provider: deepl");
+    assert_eq!(unknown.category_id(), "internal_app_error");
+    assert_eq!(unknown.message(), "Unknown provider: deepl");
 }
 
 #[test]
@@ -193,7 +193,7 @@ fn reapply_events_follow_contract_note_one() {
         .core
         .settings_update(&patch(json!({ "debounceMs": "x" })))
         .expect_err("invalid value rejected");
-    assert_eq!(invalid.category_id(), "unknown");
+    assert_eq!(invalid.category_id(), "internal_app_error");
     assert_eq!(harness.events.events().len(), 0);
 
     harness

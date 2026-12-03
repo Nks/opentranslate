@@ -1,8 +1,8 @@
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
+use opentranslate_core::CoreError;
 use opentranslate_core::types::history::HistoryEntry;
-use opentranslate_core::{CoreError, ErrorParts};
 
 use super::flow::{HistoryHost, HistorySession, SEARCH_DEBOUNCE};
 use super::port::{HistoryPort, ListDone, MutationDone};
@@ -31,7 +31,9 @@ pub fn entry_with_codes(source_code: &str, target_code: &str) -> HistoryEntry {
 
 #[must_use]
 pub fn app_error(message: &str) -> CoreError {
-    CoreError::InternalAppError(ErrorParts::app("AppError", message))
+    CoreError::InternalAppError {
+        message: message.to_owned(),
+    }
 }
 
 #[derive(Default)]

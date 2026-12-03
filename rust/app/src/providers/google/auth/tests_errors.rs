@@ -65,8 +65,8 @@ async fn non_string_error_fields_fall_back_to_the_http_status() {
         let case = response_case(vec![status_json(403, body)]).await;
         let error = failed_token_message(&case).await;
         assert_token_failure(&error, "google: token endpoint returned HTTP status 403");
-        assert!(!error.parts().message.contains("undefined"));
-        assert!(!error.parts().message.contains("object"));
+        assert!(!error.message().contains("undefined"));
+        assert!(!error.message().contains("object"));
     }
 }
 
@@ -198,7 +198,7 @@ async fn malformed_token_response_bodies_are_rejected() {
         let error = case.client.token().await.expect_err("malformed body");
         assert_eq!(error.category(), ErrorCategory::InvalidProviderResponse);
         assert_eq!(
-            error.parts().message,
+            error.message(),
             format!("{FAILED_TOKEN_APP_TEXT}{COULD_NOT_REFRESH_MESSAGE}")
         );
         assert_eq!(case.server.request_count(), 1);
@@ -214,14 +214,7 @@ async fn malformed_token_response_never_echoes_the_response_body() {
     ))])
     .await;
     let error = case.client.token().await.expect_err("malformed body");
-    assert!(!error.parts().message.contains(marker));
-    assert!(
-        !error
-            .parts()
-            .detail
-            .as_deref()
-            .is_some_and(|detail| detail.contains(marker))
-    );
+    assert!(!error.message().contains(marker));
 }
 
 #[tokio::test]

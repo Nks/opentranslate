@@ -10,22 +10,15 @@ const SENTINEL_KEY: &str = "SENTINEL-SECRET-123";
 
 fn assert_error_prefix(error: &CoreError, category: ErrorCategory, prefix: &str) {
     assert_eq!(error.category(), category);
-    assert_eq!(error.error_name(), "AppError");
     assert!(
-        error.parts().message.starts_with(prefix),
+        error.message().starts_with(prefix),
         "message {:?} must start with {prefix:?}",
-        error.parts().message
+        error.message(),
     );
 }
 
 fn assert_every_error_text_omits_the_key(error: &CoreError) {
-    let texts = [
-        error.parts().message.clone(),
-        error.parts().app_text.clone(),
-        error.parts().detail.clone().unwrap_or_default(),
-        error.rendered(),
-        error.to_string(),
-    ];
+    let texts = [error.message().to_owned(), error.to_string()];
     for text in &texts {
         assert!(!text.contains(SENTINEL_KEY), "{text:?} leaks the api key");
         assert!(!text.contains("key="), "{text:?} leaks the key parameter");

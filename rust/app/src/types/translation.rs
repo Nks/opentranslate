@@ -1,5 +1,4 @@
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
@@ -18,8 +17,6 @@ pub struct TranslationOutput {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub detected_source_language: Option<String>,
     pub provider: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub raw_metadata: Option<Value>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -48,7 +45,7 @@ mod tests {
     use crate::types::test_support::assert_round_trips;
 
     #[test]
-    fn translation_input_auto_omits_optional_keys_contract_503() {
+    fn translation_input_auto_omits_optional_keys_contract() {
         let parsed: TranslationInput =
             serde_json::from_str(r#"{"text":"Hi","source":{"mode":"auto"},"targetLanguage":"es"}"#)
                 .unwrap();
@@ -59,7 +56,7 @@ mod tests {
     }
 
     #[test]
-    fn translation_input_explicit_carries_format_ipc_translation_179() {
+    fn translation_input_explicit_carries_format_ipc_translation() {
         let json = r#"{"text":"Hello","source":{"mode":"explicit","code":"en"},"targetLanguage":"es","format":"html"}"#;
         assert_round_trips::<TranslationInput>(json);
         let parsed: TranslationInput = serde_json::from_str(json).unwrap();
@@ -73,7 +70,7 @@ mod tests {
     }
 
     #[test]
-    fn translation_input_maps_null_and_absent_format_to_none_ipc_translation_183() {
+    fn translation_input_maps_null_and_absent_format_to_none_ipc_translation() {
         for case in [
             r#"{"text":"Hi","source":{"mode":"auto"},"targetLanguage":"es","format":null}"#,
             r#"{"text":"Hi","source":{"mode":"auto"},"targetLanguage":"es"}"#,
@@ -88,7 +85,7 @@ mod tests {
     }
 
     #[test]
-    fn translation_input_rejects_payloads_that_are_not_their_types_ipc_translation_183() {
+    fn translation_input_rejects_payloads_that_are_not_their_types_ipc_translation() {
         for case in [
             r#"{"text":42,"source":{"mode":"auto"},"targetLanguage":"es"}"#,
             r#"{"text":null,"source":{"mode":"auto"},"targetLanguage":"es"}"#,
@@ -104,7 +101,7 @@ mod tests {
     }
 
     #[test]
-    fn translation_output_omits_unset_fields_ipc_translation_203() {
+    fn translation_output_omits_unset_fields_ipc_translation() {
         let parsed: TranslationOutput =
             serde_json::from_str(r#"{"translatedText":"Hola","provider":"google"}"#).unwrap();
         assert_eq!(
@@ -114,14 +111,14 @@ mod tests {
     }
 
     #[test]
-    fn translation_output_with_detected_source_ipc_translation_206() {
+    fn translation_output_with_detected_source_ipc_translation() {
         let json = r#"{"translatedText":"Hola","detectedSourceLanguage":"es","provider":"google"}"#;
         let parsed: TranslationOutput = serde_json::from_str(json).unwrap();
         assert_eq!(serde_json::to_string(&parsed).unwrap(), json);
     }
 
     #[test]
-    fn detection_result_optional_confidence_ipc_translation_288() {
+    fn detection_result_optional_confidence_ipc_translation() {
         let with_confidence: LanguageDetectionResult =
             serde_json::from_str(r#"{"detectedLanguage":"es","confidence":0.95}"#).unwrap();
         assert_eq!(
@@ -137,7 +134,7 @@ mod tests {
     }
 
     #[test]
-    fn detection_result_integral_confidence_ipc_translation_288() {
+    fn detection_result_integral_confidence_ipc_translation() {
         let parsed: LanguageDetectionResult =
             serde_json::from_str(r#"{"detectedLanguage":"es","confidence":1}"#).unwrap();
         assert_eq!(parsed.confidence, Some(1.0));
@@ -148,7 +145,7 @@ mod tests {
     }
 
     #[test]
-    fn source_selection_spellings_ipc_translation_179() {
+    fn source_selection_spellings_ipc_translation() {
         assert_eq!(
             serde_json::to_string(&SourceLanguageSelection::Auto).unwrap(),
             r#"{"mode":"auto"}"#

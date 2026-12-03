@@ -1,4 +1,4 @@
-use crate::error::{CoreError, ErrorParts};
+use crate::error::CoreError;
 use crate::types::providers::ProviderDescriptorDto;
 
 use super::descriptor::ProviderDescriptor;
@@ -81,24 +81,25 @@ fn too_many_secrets_text(provider_id: &str, secret_count: usize) -> String {
 }
 
 fn plain_error(message: &str) -> CoreError {
-    CoreError::Unknown(ErrorParts::app("Error", message))
+    CoreError::InternalAppError {
+        message: message.to_owned(),
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::ProviderRegistry;
+    use crate::CoreError;
     use crate::error::ErrorCategory;
     use crate::providers::contract::TranslationProvider;
     use crate::providers::descriptor::{AdapterDeps, ProviderDescriptor};
     use crate::types::providers::ProviderSecretField;
-    use crate::{CoreError, ErrorParts};
     use std::sync::Arc;
 
     fn reject_adapter(_deps: AdapterDeps) -> Result<Arc<dyn TranslationProvider>, CoreError> {
-        Err(CoreError::Unknown(ErrorParts::app(
-            "Error",
-            "no adapter in test",
-        )))
+        Err(CoreError::InternalAppError {
+            message: "no adapter in test".to_owned(),
+        })
     }
 
     fn secret_field(key: &'static str) -> ProviderSecretField {
@@ -123,7 +124,7 @@ mod tests {
     }
 
     #[test]
-    fn registration_keeps_shipped_order_registry_37() {
+    fn registration_keeps_shipped_order() {
         let mut registry = ProviderRegistry::new();
         registry
             .register(test_descriptor("libretranslate", &[]))
@@ -137,32 +138,26 @@ mod tests {
     }
 
     #[test]
-    fn duplicate_id_is_rejected_with_the_typescript_text_registry_19() {
+    fn duplicate_id_is_rejected_with_the_pinned_text() {
         let mut registry = ProviderRegistry::new();
         registry.register(test_descriptor("google", &[])).unwrap();
         let error = registry
             .register(test_descriptor("google", &[]))
             .unwrap_err();
-        assert_eq!(error.category_id(), "unknown");
         assert_eq!(error.category(), ErrorCategory::InternalAppError);
-        assert_eq!(error.error_name(), "Error");
-        assert_eq!(
-            error.parts().message,
-            "provider \"google\" is already registered"
-        );
+        assert_eq!(error.message(), "provider \"google\" is already registered");
         assert_eq!(registry.ids(), ["google"]);
     }
 
     #[test]
-    fn multi_secret_descriptor_is_rejected_with_the_typescript_text_registry_29() {
+    fn multi_secret_descriptor_is_rejected_with_the_pinned_text() {
         let mut registry = ProviderRegistry::new();
         let error = registry
             .register(test_descriptor("greedy", &["apiKey", "otherKey"]))
             .unwrap_err();
-        assert_eq!(error.category_id(), "unknown");
-        assert_eq!(error.error_name(), "Error");
+        assert_eq!(error.category(), ErrorCategory::InternalAppError);
         assert_eq!(
-            error.parts().message,
+            error.message(),
             "provider \"greedy\" declares 2 secret fields, but the secrets vault currently \
              stores one secret per provider. See backlog B-G-16 for the multi-secret refactor."
         );
@@ -170,7 +165,7 @@ mod tests {
     }
 
     #[test]
-    fn single_secret_descriptor_is_accepted_registry_29() {
+    fn single_secret_descriptor_is_accepted() {
         let mut registry = ProviderRegistry::new();
         registry
             .register(test_descriptor("libretranslate", &["apiKey"]))

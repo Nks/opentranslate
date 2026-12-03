@@ -26,13 +26,12 @@ fn parse_resolves_command_or_control_to_ctrl_and_orders_modifiers() {
 fn rejection(accelerator: &str, platform: &str) -> String {
     parse_quick_translate_shortcut(accelerator.to_owned(), platform.to_owned())
         .expect_err("rejection expected")
-        .parts()
-        .message
-        .clone()
+        .message()
+        .to_owned()
 }
 
 #[test]
-fn parse_answers_the_shipped_rejection_texts_as_unknown_errors() {
+fn parse_answers_the_shipped_rejection_texts_as_internal_app_errors() {
     assert_eq!(
         rejection("", "darwin"),
         "Shortcut accelerator must be a non-empty string"
@@ -55,8 +54,7 @@ fn parse_answers_the_shipped_rejection_texts_as_unknown_errors() {
     );
     let error = parse_quick_translate_shortcut("Ctrl".to_owned(), "darwin".to_owned())
         .expect_err("single token rejected");
-    assert_eq!(error.category_id(), "unknown");
-    assert_eq!(error.error_name(), "Error");
+    assert_eq!(error.category_id(), "internal_app_error");
 }
 
 #[test]

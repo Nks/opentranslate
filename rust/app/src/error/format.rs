@@ -1,4 +1,4 @@
-use super::{ErrorCategory, Thrown};
+use super::CoreError;
 use serde::{Deserialize, Serialize};
 
 #[cfg_attr(feature = "ffi", derive(uniffi::Record))]
@@ -10,48 +10,19 @@ pub struct FormattedError {
     pub category: String,
 }
 
-const APP_ERROR_PREFIX: &str = "AppError:";
-
 const PROVIDER_HINT_SEPARATOR: char = '\u{2014}';
 
 #[must_use]
-pub fn format_error_message(err: Thrown<'_>) -> FormattedError {
-    let raw = err.raw_message();
-    let (raw_id, body) = split_category_prefix(&raw);
-    let category = ErrorCategory::from_id(raw_id);
-    let body = match body.strip_prefix(APP_ERROR_PREFIX) {
-        Some(stripped) => stripped.trim_start(),
-        None => body,
-    };
-    let friendly = category.map_or_else(
-        || ErrorCategory::InternalAppError.friendly_text(),
-        ErrorCategory::friendly_text,
-    );
-    let short = extract_provider_hint(body)
+pub fn format_error_message(error: &CoreError) -> FormattedError {
+    let message = error.message();
+    let friendly = error.category().friendly_text();
+    let short = extract_provider_hint(message)
         .map_or_else(|| friendly.to_owned(), |hint| format!("{friendly} {hint}"));
     FormattedError {
         short,
-        detail: raw,
-        category: category.map_or("unknown", ErrorCategory::as_id).to_owned(),
+        detail: message.to_owned(),
+        category: error.category_id().to_owned(),
     }
-}
-
-fn split_category_prefix(message: &str) -> (&str, &str) {
-    let Some(rest) = message.strip_prefix('[') else {
-        return ("", message);
-    };
-    let Some(end) = rest.find(']') else {
-        return ("", message);
-    };
-    let id = &rest[..end];
-    let well_formed = !id.is_empty()
-        && id
-            .chars()
-            .all(|symbol| symbol == '_' || symbol.is_ascii_lowercase());
-    if !well_formed {
-        return ("", message);
-    }
-    (id, rest[end + 1..].trim_start())
 }
 
 fn extract_provider_hint(message: &str) -> Option<String> {
@@ -75,15 +46,18 @@ fn extract_provider_hint(message: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::{FormattedError, extract_provider_hint, format_error_message};
-    use crate::error::{CoreError, ErrorCategory, ErrorParts, Thrown};
-    use std::io::Error as IoError;
+    use crate::error::{CoreError, ErrorCategory};
 
     const DASH: &str = "\u{2014}";
     const EN_DASH: &str = "\u{2013}";
     const HORIZONTAL_BAR: &str = "\u{2015}";
 
-    fn thrown(message: &str) -> FormattedError {
-        format_error_message(Thrown::Std(&IoError::other(message)))
+    fn formatted(category: ErrorCategory, message: &str) -> FormattedError {
+        format_error_message(&CoreError::new(category, message.to_owned()))
+    }
+
+    fn internal(message: &str) -> FormattedError {
+        formatted(ErrorCategory::InternalAppError, message)
     }
 
     fn hint(message: &str) -> Option<String> {
@@ -91,27 +65,23 @@ mod tests {
     }
 
     #[test]
-    fn detects_the_category_from_a_prefix() {
-        let formatted = thrown("[authentication_failure] AppError: provider rejected key");
-        assert_eq!(formatted.category, "authentication_failure");
-        assert!(formatted.short.to_lowercase().contains("credentials"));
-    }
-
-    #[test]
-    fn keeps_the_detail_verbatim() {
-        let formatted = thrown("[invalid_provider_response] AppError: libretranslate: http 400");
-        assert_eq!(
-            formatted.detail,
-            "[invalid_provider_response] AppError: libretranslate: http 400"
+    fn keeps_the_detail_as_the_plain_message() {
+        let formatted = formatted(
+            ErrorCategory::InvalidProviderResponse,
+            "libretranslate: http 400",
         );
+        assert_eq!(formatted.detail, "libretranslate: http 400");
     }
 
     #[test]
     fn appends_the_provider_hint_to_the_friendly_sentence() {
-        let formatted = thrown(&format!(
-            "[invalid_provider_response] AppError: libretranslate: http 400 {DASH} Visit \
-             https://portal.libretranslate.com to get an API key"
-        ));
+        let formatted = formatted(
+            ErrorCategory::InvalidProviderResponse,
+            &format!(
+                "libretranslate: http 400 {DASH} Visit https://portal.libretranslate.com to get \
+                 an API key"
+            ),
+        );
         assert!(
             formatted
                 .short
@@ -126,35 +96,27 @@ mod tests {
     }
 
     #[test]
-    fn falls_back_to_internal_friendly_copy_when_category_is_unknown() {
-        let formatted = thrown("boom");
-        assert_eq!(formatted.category, "unknown");
+    fn gives_the_internal_friendly_copy_and_id_for_a_read_only_block() {
+        let blocked = CoreError::settings_read_only(
+            "Settings can't be saved: they were written by a newer version of OpenTranslate. \
+             schemaVersion 2"
+                .to_owned(),
+        );
+        let formatted = format_error_message(&blocked);
+        assert_eq!(formatted.category, "internal_app_error");
         assert!(
             formatted
                 .short
                 .to_lowercase()
                 .contains("something went wrong")
         );
-        assert_eq!(formatted.detail, "boom");
-    }
-
-    #[test]
-    fn handles_plain_strings_by_using_them_verbatim() {
-        let formatted = format_error_message(Thrown::Text("plain string error"));
-        assert_eq!(formatted.detail, "plain string error");
-        assert!(
-            formatted
-                .short
-                .to_lowercase()
-                .contains("something went wrong")
-        );
+        assert!(formatted.detail.starts_with("Settings can't be saved:"));
     }
 
     #[test]
     fn maps_every_defined_category_to_its_friendly_sentence() {
         for category in ErrorCategory::ALL {
-            let message = format!("[{}] AppError: synthetic", category.as_id());
-            let formatted = thrown(&message);
+            let formatted = formatted(category, "synthetic");
             assert_eq!(formatted.category, category.as_id());
             assert_eq!(formatted.short, category.friendly_text());
             assert!(formatted.short.chars().count() > 10);
@@ -162,16 +124,16 @@ mod tests {
     }
 
     #[test]
-    fn formats_a_core_error_from_its_rendered_line() {
-        let error = CoreError::RateLimited(ErrorParts::app(
-            "AppError",
-            &format!("libretranslate: http 429 {DASH} Too Many Requests"),
-        ));
-        let formatted = format_error_message(Thrown::Core(&error));
+    fn formats_a_rate_limited_error_with_its_provider_hint() {
+        let error = CoreError::new(
+            ErrorCategory::RateLimited,
+            format!("libretranslate: http 429 {DASH} Too Many Requests"),
+        );
+        let formatted = format_error_message(&error);
         assert_eq!(formatted.category, "rate_limited");
         assert_eq!(
             formatted.detail,
-            format!("[rate_limited] AppError: libretranslate: http 429 {DASH} Too Many Requests")
+            format!("libretranslate: http 429 {DASH} Too Many Requests")
         );
         assert_eq!(
             formatted.short,
@@ -181,7 +143,7 @@ mod tests {
 
     #[test]
     fn keeps_no_trailing_space_when_the_hint_is_empty() {
-        let formatted = thrown(&format!("boom {DASH}   "));
+        let formatted = internal(&format!("boom {DASH}   "));
         assert_eq!(
             formatted.short,
             "Something went wrong. See details for the underlying error."

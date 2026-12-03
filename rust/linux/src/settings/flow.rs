@@ -4,7 +4,7 @@ use std::rc::Rc;
 use opentranslate_core::types::settings::{
     AppSettings, HistoryRetentionMode, SettingsPatch, SettingsSnapshot, Theme,
 };
-use opentranslate_core::{CoreError, Thrown, format_error_message};
+use opentranslate_core::{CoreError, format_error_message};
 use serde_json::{Map, Value};
 
 use super::copy;
@@ -158,13 +158,11 @@ impl SettingsSession {
                 self.post_saved_changes(sent, &snapshot);
             }
             Err(error) => {
-                let is_write_block = error.parts().app_text.starts_with(copy::WRITE_BLOCK_PREFIX);
-                if is_write_block {
-                    let note = error.parts().message.clone();
-                    self.state.borrow_mut().note_read_only(&note);
+                if matches!(error, CoreError::SettingsReadOnly { .. }) {
+                    self.state.borrow_mut().note_read_only(error.message());
                     self.retain_pending_saves(sent);
                 }
-                let note = format!("{}{}", copy::SAVE_ERROR_PREFIX, error.parts().message);
+                let note = format!("{}{}", copy::SAVE_ERROR_PREFIX, error.message());
                 self.state.borrow_mut().note_save_error(&note);
                 self.report_failure(&error);
             }
@@ -182,7 +180,7 @@ impl SettingsSession {
     }
 
     pub(super) fn report_failure(self: &Rc<Self>, error: &CoreError) {
-        let formatted = format_error_message(Thrown::Core(error));
+        let formatted = format_error_message(error);
         self.host.toast_failure(&formatted.detail);
     }
 

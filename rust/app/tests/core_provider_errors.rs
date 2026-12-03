@@ -10,10 +10,7 @@ use serde_json::json;
 
 fn assert_app_error(error: &CoreError, category_id: &str, message: &str) {
     assert_eq!(error.category_id(), category_id);
-    assert_eq!(error.error_name(), "AppError");
-    assert_eq!(error.parts().message, message);
-    assert_eq!(error.parts().app_text, message);
-    assert_eq!(error.parts().detail, None);
+    assert_eq!(error.message(), message);
 }
 
 async fn with_libre() -> ProviderHarness {
@@ -204,7 +201,7 @@ async fn malformed_and_oversized_success_bodies_are_refused() {
 }
 
 #[tokio::test]
-async fn transport_failures_split_app_text_and_detail() {
+async fn transport_failures_keep_the_network_prefix_and_a_cause() {
     let harness = with_libre().await;
     let closed = settings_providers_patch(json!({
         "libretranslate": core_support::libre_slice("http://127.0.0.1:9"),
@@ -221,11 +218,12 @@ async fn transport_failures_split_app_text_and_detail() {
         .await
         .unwrap_err();
     assert_eq!(error.category_id(), "endpoint_unreachable");
-    assert_eq!(error.error_name(), "AppError");
-    assert_eq!(
-        error.parts().app_text,
-        "libretranslate: network error \u{2014} "
+    assert!(
+        error
+            .message()
+            .strip_prefix("libretranslate: network error \u{2014} ")
+            .is_some_and(|cause| !cause.is_empty()),
+        "the transport cause must survive: {}",
+        error.message()
     );
-    let detail = error.parts().detail.as_ref().expect("transport detail");
-    assert_ne!(detail, "");
 }

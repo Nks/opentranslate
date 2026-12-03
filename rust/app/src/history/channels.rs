@@ -4,7 +4,7 @@ use std::sync::Arc;
 use serde_json::{Map, Value};
 
 use crate::deps::{Clock, IdSource};
-use crate::error::{CoreError, ErrorParts};
+use crate::error::CoreError;
 use crate::history::deps::{RETENTION_30_DAYS_MS, SettingsStore, iso_utc};
 use crate::history::store::HistoryStore;
 use crate::types::history::{
@@ -116,13 +116,9 @@ fn data_dir_path(data_dir: &Path) -> PathBuf {
 }
 
 fn unavailable(cause: &str) -> CoreError {
-    let message = format!("{UNAVAILABLE_PREFIX}{cause}");
-    CoreError::Unknown(ErrorParts::with_detail(
-        "Error",
-        &message,
-        UNAVAILABLE_PREFIX,
-        cause,
-    ))
+    CoreError::InternalAppError {
+        message: format!("{UNAVAILABLE_PREFIX}{cause}"),
+    }
 }
 
 fn toggle_patch(enabled: bool) -> SettingsPatch {
@@ -146,21 +142,12 @@ mod tests {
     }
 
     #[test]
-    fn init_failure_shows_the_plain_unavailable_text_and_hides_the_cause_as_detail() {
+    fn init_failure_keeps_the_unavailable_text_and_the_cause_in_one_message() {
         let error = unavailable("unable to open database file");
-        assert_eq!(error.category_id(), "unknown");
-        assert_eq!(error.error_name(), "Error");
+        assert_eq!(error.category_id(), "internal_app_error");
         assert_eq!(
-            error.parts().message,
+            error.message(),
             "History is unavailable: the history database could not be opened: unable to open database file"
-        );
-        assert_eq!(
-            error.parts().app_text,
-            "History is unavailable: the history database could not be opened: "
-        );
-        assert_eq!(
-            error.parts().detail.as_deref(),
-            Some("unable to open database file")
         );
     }
 

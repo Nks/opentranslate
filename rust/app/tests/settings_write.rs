@@ -115,10 +115,9 @@ fn a_file_made_newer_after_the_last_get_blocks_update_and_reset() {
     let error = fixture
         .update(json!({"app": {"theme": "light"}}))
         .expect_err("newer blocks");
-    assert_eq!(
-        settings_common::internal_parts(error).app_text,
+    assert!(settings_common::read_only_message(error).starts_with(
         "Settings can't be saved: they were written by a newer version of OpenTranslate."
-    );
+    ));
     fixture.reset().expect_err("newer blocks");
     assert_eq!(fixture.read_text(), newer.to_string());
 }
@@ -133,14 +132,14 @@ fn a_file_made_unreadable_after_the_last_get_blocks_update_and_reset() {
     let error = fixture
         .update(json!({"app": {"theme": "light"}}))
         .expect_err("unreadable blocks");
-    assert_eq!(
-        settings_common::internal_parts(error).app_text,
-        "Settings can't be saved: the settings file could not be read."
+    assert!(
+        settings_common::read_only_message(error)
+            .starts_with("Settings can't be saved: the settings file could not be read.")
     );
     let error = fixture.reset().expect_err("unreadable blocks");
-    assert_eq!(
-        settings_common::internal_parts(error).app_text,
-        "Settings can't be saved: the settings file could not be read."
+    assert!(
+        settings_common::read_only_message(error)
+            .starts_with("Settings can't be saved: the settings file could not be read.")
     );
     fixture.set_file_mode(0o600);
     assert!(fixture.read_text().contains("\"theme\": \"dark\""));
@@ -188,7 +187,7 @@ fn a_failed_write_leaves_the_old_file_whole() {
     let error = fixture
         .update(json!({"app": {"debounceMs": 700}}))
         .expect_err("write blocked");
-    assert_eq!(error.category_id(), "unknown");
+    assert_eq!(error.category_id(), "internal_app_error");
     assert_eq!(fixture.read_text(), before);
     assert_eq!(fixture.get().app.debounce_ms, 600);
     fixture.set_dir_mode(0o700);
@@ -205,9 +204,8 @@ fn reset_reads_the_file_first_so_a_newer_file_blocks_it() {
     fixture.seed(&file);
     fixture.get();
     let error = fixture.reset().expect_err("newer blocks");
-    assert_eq!(
-        settings_common::internal_parts(error).app_text,
+    assert!(settings_common::read_only_message(error).starts_with(
         "Settings can't be saved: they were written by a newer version of OpenTranslate."
-    );
+    ));
     assert_eq!(fixture.read_text(), file.to_string());
 }

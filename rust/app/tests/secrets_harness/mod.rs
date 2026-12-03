@@ -127,6 +127,6 @@ pub fn test_input(provider_id: &str) -> SecretsTestRequest {
     }
 }
 
-pub fn name_and_category(error: &CoreError) -> (String, &'static str) {
-    (error.error_name().to_owned(), error.category_id())
+pub fn category_of(error: &CoreError) -> &'static str {
+    error.category_id()
 }

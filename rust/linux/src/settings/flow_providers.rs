@@ -87,7 +87,7 @@ impl SettingsSession {
                     Ok(response) => response
                         .error
                         .unwrap_or_else(|| copy::test_result_ok(response.language_count)),
-                    Err(error) => error.parts().message.clone(),
+                    Err(error) => error.message().to_owned(),
                 };
                 session
                     .state

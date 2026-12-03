@@ -4,7 +4,7 @@ use std::rc::Rc;
 use opentranslate_core::types::documents::{
     DocumentPickResponse, DocumentStatus, DocumentTranslateRequest, DocumentTranslateResponse,
 };
-use opentranslate_core::{CoreError, ErrorParts, FormattedError};
+use opentranslate_core::{CoreError, FormattedError};
 
 use super::flow::{DocumentsHost, DocumentsSession};
 use super::port::{DocumentsPort, PickDone, RevealDone, StatusDone, TranslateDone};
@@ -13,7 +13,9 @@ use super::state::DocumentsState;
 
 #[must_use]
 pub fn app_error(message: &str) -> CoreError {
-    CoreError::InternalAppError(ErrorParts::app("AppError", message))
+    CoreError::InternalAppError {
+        message: message.to_owned(),
+    }
 }
 
 #[must_use]

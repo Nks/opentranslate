@@ -47,15 +47,11 @@ pub(crate) fn map_libre_languages(native: &Value) -> Result<Vec<Language>, CoreE
 struct LibreLanguageEntry {
     code: String,
     name: String,
-    targets: Option<Value>,
+    targets: Option<Vec<String>>,
 }
 
 fn map_language_entry(entry: &Value) -> Result<Language, CoreError> {
-    let parsed = match entry {
-        Value::Object(_) => serde_json::from_value::<LibreLanguageEntry>(entry.clone()).ok(),
-        _ => None,
-    };
-    let Some(parsed) = parsed else {
+    let Ok(parsed) = serde_json::from_value::<LibreLanguageEntry>(entry.clone()) else {
         return Err(invalid_response("/languages entry missing code or name"));
     };
     normalize_language(NormalizeLanguageInput {
@@ -64,17 +60,12 @@ fn map_language_entry(entry: &Value) -> Result<Language, CoreError> {
         name: parsed.name,
         code: None,
         supports_source: true,
-        supports_target: targets_allow_target(parsed.targets.as_ref()),
+        supports_target: targets_allow_target(parsed.targets.as_deref()),
     })
 }
 
-fn targets_allow_target(targets: Option<&Value>) -> bool {
-    match targets {
-        None | Some(Value::Null | Value::Bool(false) | Value::String(_)) => true,
-        Some(Value::Array(items)) => !items.is_empty(),
-        Some(Value::Number(number)) => number.as_f64() == Some(0.0),
-        Some(_) => false,
-    }
+fn targets_allow_target(targets: Option<&[String]>) -> bool {
+    targets.is_none_or(|codes| !codes.is_empty())
 }
 
 pub(crate) fn map_libre_detection(native: &Value) -> Result<LanguageDetectionResult, CoreError> {
@@ -111,26 +102,36 @@ pub(crate) fn map_libre_translation(native: &Value) -> Result<TranslationOutput,
         translated_text: translated_text.to_owned(),
         detected_source_language: detected,
         provider: PROVIDER_ID.to_owned(),
-        raw_metadata: None,
     })
 }
 
+#[derive(Deserialize)]
+struct LibreFrontendSettings {
+    #[serde(rename = "filesTranslation")]
+    files_translation: Option<bool>,
+    #[serde(rename = "supportedFilesFormat", default)]
+    supported_files_format: Option<Vec<String>>,
+}
+
 pub(crate) fn map_libre_file_formats(native: &Value) -> Result<Vec<String>, CoreError> {
-    if !matches!(native, Value::Object(_) | Value::Array(_)) {
+    if !matches!(native, Value::Object(_)) {
         return Err(invalid_response(
             "/frontend/settings response must be an object",
         ));
     }
-    if field_value(native, "filesTranslation")
-        .is_some_and(|value| matches!(value, Value::Bool(false)))
-    {
+    let Ok(settings) = serde_json::from_value::<LibreFrontendSettings>(native.clone()) else {
+        return Err(invalid_response(
+            "/frontend/settings response fields have the wrong shape",
+        ));
+    };
+    if settings.files_translation == Some(false) {
         return Ok(Vec::new());
     }
-    let Some(formats) = native.get("supportedFilesFormat").and_then(Value::as_array) else {
+    let Some(formats) = settings.supported_files_format else {
         return Ok(Vec::new());
     };
     Ok(normalize_document_formats(
-        formats.iter().filter_map(Value::as_str).map(str::trim),
+        formats.iter().map(String::as_str).map(str::trim),
     ))
 }
 

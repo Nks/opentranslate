@@ -1,6 +1,6 @@
 use std::sync::{Arc, Mutex};
 
-use crate::error::{CoreError, ErrorParts};
+use crate::error::CoreError;
 use crate::secrets::service::SecretsService;
 use crate::secrets::store::SecretStore;
 use crate::types::secrets::{SecretsSetRequest, SecretsTestRequest};
@@ -80,30 +80,21 @@ impl SecretStore for ThrowingVault {
     }
 
     fn set(&self, _provider_id: &str, _secret: &str) -> Result<(), CoreError> {
-        Err(CoreError::Unknown(ErrorParts::with_detail(
-            "SyntaxError",
-            "tail",
-            "",
-            "tail",
-        )))
+        Err(CoreError::InternalAppError {
+            message: "tail".to_owned(),
+        })
     }
 
     fn test(&self, _provider_id: &str) -> Result<(bool, Option<String>), CoreError> {
-        Err(CoreError::Unknown(ErrorParts::with_detail(
-            "SyntaxError",
-            "tail",
-            "",
-            "tail",
-        )))
+        Err(CoreError::InternalAppError {
+            message: "tail".to_owned(),
+        })
     }
 
     fn delete(&self, _provider_id: &str) -> Result<(), CoreError> {
-        Err(CoreError::Unknown(ErrorParts::with_detail(
-            "SyntaxError",
-            "tail",
-            "",
-            "tail",
-        )))
+        Err(CoreError::InternalAppError {
+            message: "tail".to_owned(),
+        })
     }
 }
 
@@ -114,14 +105,16 @@ fn set_rejects_ids_outside_the_registry() {
         let error = service
             .secrets_set(&set_request(provider_id, "s"))
             .unwrap_err();
-        assert_eq!(error.category_id(), "unknown", "case: {provider_id:?}");
-        assert_eq!(error.error_name(), "Error", "case: {provider_id:?}");
         assert_eq!(
-            error.parts().app_text,
+            error.category_id(),
+            "internal_app_error",
+            "case: {provider_id:?}"
+        );
+        assert_eq!(
+            error.message(),
             format!("Unknown provider: {provider_id}"),
             "case: {provider_id:?}"
         );
-        assert_eq!(error.parts().detail, None, "case: {provider_id:?}");
         assert!(vault.calls().is_empty(), "case: {provider_id:?}");
     }
 }
@@ -133,10 +126,13 @@ fn test_rejects_ids_outside_the_registry_without_vault_access() {
         let error = service
             .secrets_test(&test_request(provider_id))
             .unwrap_err();
-        assert_eq!(error.category_id(), "unknown", "case: {provider_id:?}");
-        assert_eq!(error.error_name(), "Error", "case: {provider_id:?}");
         assert_eq!(
-            error.parts().app_text,
+            error.category_id(),
+            "internal_app_error",
+            "case: {provider_id:?}"
+        );
+        assert_eq!(
+            error.message(),
             format!("Unknown provider: {provider_id}"),
             "case: {provider_id:?}"
         );
@@ -228,18 +224,15 @@ fn secrets_test_passes_the_registry_id_and_returns_the_vault_answer() {
 #[test]
 fn vault_errors_surface_unchanged_through_the_channels() {
     let service = SecretsService::new(Arc::new(ThrowingVault));
-    assert_eq!(
-        service
-            .secrets_set(&set_request("libretranslate", "s"))
-            .unwrap_err()
-            .error_name(),
-        "SyntaxError"
-    );
+    let set_error = service
+        .secrets_set(&set_request("libretranslate", "s"))
+        .unwrap_err();
+    assert_eq!(set_error.category_id(), "internal_app_error");
+    assert_eq!(set_error.message(), "tail");
     let test_error = service
         .secrets_test(&test_request("libretranslate"))
         .unwrap_err();
-    assert_eq!(test_error.error_name(), "SyntaxError");
-    assert_eq!(test_error.category_id(), "unknown");
+    assert_eq!(test_error.message(), "tail");
 }
 
 #[test]
@@ -248,11 +241,8 @@ fn empty_secret_delete_failure_surfaces_unchanged_through_the_channel() {
     let error = service
         .secrets_set(&set_request("libretranslate", ""))
         .unwrap_err();
-    assert_eq!(error.category_id(), "unknown");
-    assert_eq!(error.error_name(), "SyntaxError");
-    assert_eq!(error.parts().message, "tail");
-    assert_eq!(error.parts().app_text, "");
-    assert_eq!(error.parts().detail.as_deref(), Some("tail"));
+    assert_eq!(error.category_id(), "internal_app_error");
+    assert_eq!(error.message(), "tail");
 }
 
 #[test]

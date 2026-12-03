@@ -2,10 +2,7 @@ use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
 
 use crate::deps::IdSource;
-use crate::error::{CoreError, ErrorParts};
-
-const SAVE_FAILURE_APP_TEXT: &str = "document: could not save the translated file () \
-                                     \u{2014} Check that the folder is writable and has free space.";
+use crate::error::CoreError;
 
 const ERRNO_NAMES: [(&str, i32); 15] = [
     ("EISDIR", libc::EISDIR),
@@ -56,16 +53,12 @@ fn remove_partial(partial_path: &str) {
 
 fn could_not_save(failure: &io::Error) -> CoreError {
     let code = errno_name(failure);
-    let message = format!(
-        "document: could not save the translated file ({code}) \
-         \u{2014} Check that the folder is writable and has free space."
-    );
-    CoreError::InternalAppError(ErrorParts::with_detail(
-        "AppError",
-        &message,
-        SAVE_FAILURE_APP_TEXT,
-        code,
-    ))
+    CoreError::InternalAppError {
+        message: format!(
+            "document: could not save the translated file ({code}) \
+             \u{2014} Check that the folder is writable and has free space."
+        ),
+    }
 }
 
 fn errno_name(failure: &io::Error) -> &'static str {
@@ -90,7 +83,7 @@ mod tests {
 
     use super::{errno_name, write_document_atomically};
     use crate::deps::IdSource;
-    use crate::error::{CoreError, ErrorCategory};
+    use crate::error::ErrorCategory;
 
     struct FixedIds {
         uuid: String,
@@ -136,10 +129,6 @@ mod tests {
                     .into_owned()
             })
             .collect()
-    }
-
-    fn message(error: &CoreError) -> &str {
-        error.parts().message.as_str()
     }
 
     #[test]
@@ -201,15 +190,12 @@ mod tests {
             .expect_err("directory target");
 
         assert_eq!(error.category(), ErrorCategory::InternalAppError);
-        assert_eq!(error.parts().detail.as_deref(), Some("EISDIR"));
-        assert!(message(&error).contains("(EISDIR)"));
         assert!(
             error
-                .parts()
-                .app_text
-                .contains("document: could not save the translated file () \u{2014}")
+                .message()
+                .contains("document: could not save the translated file (EISDIR)")
         );
-        assert!(!message(&error).contains(&real_dir(&dir)));
+        assert!(!error.message().contains(&real_dir(&dir)));
         assert_eq!(entry_names(&dir), vec!["occupied.ru.translated.txt"]);
     }
 
@@ -223,7 +209,7 @@ mod tests {
         let error =
             write_document_atomically(&output_path, &[1], &fixed_ids()).expect_err("EEXIST");
 
-        assert_eq!(error.parts().detail.as_deref(), Some("EEXIST"));
+        assert!(error.message().contains("(EEXIST)"));
         assert!(!Path::new(&taken_partial).exists());
         let leftovers = entry_names(&dir);
         assert!(leftovers.is_empty(), "leftover entries {leftovers:?}");

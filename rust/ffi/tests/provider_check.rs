@@ -15,12 +15,11 @@ fn provider_check_answers_in_band_without_installing_or_caching_anything() {
     let unknown = runtime
         .block_on(core.provider_check("deepl".to_owned()))
         .expect_err("an unknown provider id throws");
-    let CoreError::InternalAppError(parts) = &unknown else {
+    let CoreError::InternalAppError { message } = &unknown else {
         panic!("internal_app_error expected, got {unknown:?}");
     };
     assert_eq!(unknown.category_id(), "internal_app_error");
-    assert_eq!(unknown.error_name(), "AppError");
-    assert_eq!(parts.message, "unknown provider \"deepl\"");
+    assert_eq!(message, "unknown provider \"deepl\"");
 
     runtime
         .block_on(core.settings_update(FfiSettingsPatch {
@@ -46,10 +45,10 @@ fn provider_check_answers_in_band_without_installing_or_caching_anything() {
     let missing_adapter = runtime
         .block_on(core.translate(translation_input()))
         .expect_err("the check installed no adapter");
-    let CoreError::InternalAppError(parts) = &missing_adapter else {
+    let CoreError::InternalAppError { message } = &missing_adapter else {
         panic!("internal_app_error expected, got {missing_adapter:?}");
     };
-    assert_eq!(parts.message, "No provider is active.");
+    assert_eq!(message, "No provider is active.");
 
     let listed = runtime
         .block_on(core.language_list(FfiLanguageListRequest {

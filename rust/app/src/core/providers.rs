@@ -204,14 +204,14 @@ async fn probe(
                 Err(error) => ProviderProbe {
                     languages: Some(languages),
                     capabilities: disabled_capabilities(),
-                    error: Some(error.parts().message.clone()),
+                    error: Some(error.message().to_owned()),
                 },
             }
         }
         Err(error) => ProviderProbe {
             languages: None,
             capabilities: disabled_capabilities(),
-            error: Some(error.parts().message.clone()),
+            error: Some(error.message().to_owned()),
         },
     }
 }

@@ -11,7 +11,7 @@ fn invalid_message(reason: &str) -> String {
 }
 
 #[test]
-fn languages_normalize_in_provider_order_mapper_54() {
+fn languages_normalize_in_provider_order() {
     let languages = map_libre_languages(&json!([
         { "code": "en", "name": "English", "targets": ["de", "fr"] },
         { "code": "de", "name": "German", "targets": ["en"] },
@@ -25,49 +25,45 @@ fn languages_normalize_in_provider_order_mapper_54() {
 }
 
 #[test]
-fn empty_targets_means_no_target_support_mapper_62() {
+fn empty_targets_means_no_target_support() {
     let languages =
         map_libre_languages(&json!([{ "code": "xx", "name": "Test", "targets": [] }])).unwrap();
     assert!(!languages[0].supports_target);
     let without = map_libre_languages(&json!([{ "code": "xx", "name": "Test" }])).unwrap();
     assert!(without[0].supports_target);
-    let disabled =
-        map_libre_languages(&json!([{ "code": "xx", "name": "T", "targets": false }])).unwrap();
-    assert!(disabled[0].supports_target);
-    let other =
-        map_libre_languages(&json!([{ "code": "xx", "name": "T", "targets": {} }])).unwrap();
-    assert!(!other[0].supports_target);
+    let null_targets =
+        map_libre_languages(&json!([{ "code": "xx", "name": "T", "targets": null }])).unwrap();
+    assert!(null_targets[0].supports_target);
+    let listed =
+        map_libre_languages(&json!([{ "code": "xx", "name": "T", "targets": ["de"] }])).unwrap();
+    assert!(listed[0].supports_target);
 }
 
 #[test]
-fn targets_shapes_answer_the_javascript_expression() {
-    for (targets, allowed) in [
-        (json!(null), true),
-        (json!(false), true),
-        (json!(true), false),
-        (json!(""), true),
-        (json!("en"), true),
-        (json!("0"), true),
-        (json!(0), true),
-        (json!(42), false),
-        (json!([]), false),
-        (json!(["de"]), true),
-        (json!({}), false),
-    ] {
-        let languages =
+fn targets_that_are_not_a_list_of_codes_reject_the_entry() {
+    for targets in [json!(false), json!(true), json!("en"), json!(0), json!({})] {
+        let error =
             map_libre_languages(&json!([{ "code": "xx", "name": "T", "targets": targets }]))
-                .unwrap();
-        assert_eq!(languages[0].supports_target, allowed, "targets {targets}");
+                .unwrap_err();
+        assert_eq!(
+            error.category(),
+            ErrorCategory::InvalidProviderResponse,
+            "targets {targets}"
+        );
+        assert_eq!(
+            error.message(),
+            invalid_message("/languages entry missing code or name"),
+            "targets {targets}"
+        );
     }
 }
 
 #[test]
-fn non_array_languages_reject_verbatim_mapper_55() {
+fn non_array_languages_reject_verbatim() {
     let error = map_libre_languages(&json!("not-an-array")).unwrap_err();
     assert_eq!(error.category(), ErrorCategory::InvalidProviderResponse);
-    assert_eq!(error.error_name(), "AppError");
     assert_eq!(
-        error.parts().message,
+        error.message(),
         invalid_message("/languages response must be an array")
     );
 }
@@ -92,7 +88,7 @@ fn garbage_language_entries_are_invalid_responses() {
             "entry {entry}"
         );
         assert_eq!(
-            error.parts().message,
+            error.message(),
             invalid_message("/languages entry missing code or name"),
             "entry {entry}"
         );
@@ -103,20 +99,13 @@ fn garbage_language_entries_are_invalid_responses() {
 fn blank_language_fields_are_invalid_provider_responses() {
     let code = map_libre_languages(&json!([{ "code": "  ", "name": "English" }])).unwrap_err();
     assert_eq!(code.category(), ErrorCategory::InvalidProviderResponse);
-    assert_eq!(code.error_name(), "AppError");
-    assert_eq!(
-        code.parts().message,
-        invalid_message("language without a code")
-    );
+    assert_eq!(code.message(), invalid_message("language without a code"));
     let name = map_libre_languages(&json!([{ "code": "en", "name": "" }])).unwrap_err();
-    assert_eq!(
-        name.parts().message,
-        invalid_message("language without a name")
-    );
+    assert_eq!(name.message(), invalid_message("language without a name"));
 }
 
 #[test]
-fn detection_picks_the_first_row_with_optional_confidence_mapper_70() {
+fn detection_picks_the_first_row_with_optional_confidence() {
     let result = map_libre_detection(&json!([
         { "language": "en", "confidence": 0.9 },
         { "language": "de", "confidence": 0.1 },
@@ -131,15 +120,15 @@ fn detection_picks_the_first_row_with_optional_confidence_mapper_70() {
 }
 
 #[test]
-fn detection_rejects_empty_rows_and_missing_language_mapper_73() {
+fn detection_rejects_empty_rows_and_missing_language() {
     let empty = map_libre_detection(&json!([])).unwrap_err();
     assert_eq!(
-        empty.parts().message,
+        empty.message(),
         invalid_message("/detect response must be a non-empty array")
     );
     let not_array = map_libre_detection(&json!({})).unwrap_err();
     assert_eq!(
-        not_array.parts().message,
+        not_array.message(),
         invalid_message("/detect response must be a non-empty array")
     );
     for bad in [
@@ -150,14 +139,14 @@ fn detection_rejects_empty_rows_and_missing_language_mapper_73() {
         let error = map_libre_detection(&bad).unwrap_err();
         assert_eq!(error.category(), ErrorCategory::InvalidProviderResponse);
         assert_eq!(
-            error.parts().message,
+            error.message(),
             invalid_message("/detect response missing language field")
         );
     }
 }
 
 #[test]
-fn translation_maps_text_provider_and_detected_source_mapper_98() {
+fn translation_maps_text_provider_and_detected_source() {
     let output = map_libre_translation(&json!({
         "translatedText": "hola",
         "detectedLanguage": { "language": "en" },
@@ -166,7 +155,6 @@ fn translation_maps_text_provider_and_detected_source_mapper_98() {
     assert_eq!(output.translated_text, "hola");
     assert_eq!(output.detected_source_language.as_deref(), Some("en"));
     assert_eq!(output.provider, "libretranslate");
-    assert_eq!(output.raw_metadata, None);
     let plain = map_libre_translation(&json!({ "translatedText": "hola" })).unwrap();
     assert_eq!(plain.detected_source_language, None);
     let blank_detected = map_libre_translation(&json!({
@@ -178,7 +166,7 @@ fn translation_maps_text_provider_and_detected_source_mapper_98() {
 }
 
 #[test]
-fn empty_translated_text_is_an_error_unlike_google_ipc_585() {
+fn empty_translated_text_is_an_error_unlike_google() {
     for native in [
         json!({ "translatedText": "" }),
         json!({}),
@@ -188,17 +176,17 @@ fn empty_translated_text_is_an_error_unlike_google_ipc_585() {
         let error = map_libre_translation(&native).unwrap_err();
         assert_eq!(error.category(), ErrorCategory::InvalidProviderResponse);
         assert_eq!(
-            error.parts().message,
+            error.message(),
             invalid_message("/translate response missing translatedText")
         );
     }
 }
 
 #[test]
-fn frontend_settings_formats_are_normalized_mapper_121() {
+fn frontend_settings_formats_are_normalized() {
     let formats = map_libre_file_formats(&json!({
         "filesTranslation": true,
-        "supportedFilesFormat": [".TXT", "pdf", ".docx", 7],
+        "supportedFilesFormat": [".TXT", "pdf", ".docx"],
     }))
     .unwrap();
     assert_eq!(formats, [".txt", ".pdf", ".docx"]);
@@ -210,10 +198,29 @@ fn frontend_settings_formats_are_normalized_mapper_121() {
     assert_eq!(disabled, Vec::<String>::new());
     let missing = map_libre_file_formats(&json!({})).unwrap();
     assert_eq!(missing, Vec::<String>::new());
-    let wrong_type = map_libre_file_formats(&json!({ "supportedFilesFormat": "txt" })).unwrap();
-    assert_eq!(wrong_type, Vec::<String>::new());
-    let array_root = map_libre_file_formats(&json!(["txt"])).unwrap();
-    assert_eq!(array_root, Vec::<String>::new());
+    let null_formats = map_libre_file_formats(&json!({ "supportedFilesFormat": null })).unwrap();
+    assert_eq!(null_formats, Vec::<String>::new());
+}
+
+#[test]
+fn frontend_settings_fields_of_the_wrong_shape_are_invalid_responses() {
+    for native in [
+        json!({ "supportedFilesFormat": "txt" }),
+        json!({ "filesTranslation": "yes" }),
+        json!({ "supportedFilesFormat": ["txt", 7] }),
+    ] {
+        let error = map_libre_file_formats(&native).unwrap_err();
+        assert_eq!(
+            error.category(),
+            ErrorCategory::InvalidProviderResponse,
+            "response {native}"
+        );
+        assert_eq!(
+            error.message(),
+            invalid_message("/frontend/settings response fields have the wrong shape"),
+            "response {native}"
+        );
+    }
 }
 
 #[test]
@@ -227,19 +234,25 @@ fn frontend_settings_formats_are_trimmed_before_the_extension_rule() {
 }
 
 #[test]
-fn non_object_frontend_settings_reject_verbatim_mapper_121() {
-    for native in [json!("nope"), json!(7), json!(null)] {
+fn non_object_frontend_settings_reject_verbatim() {
+    for native in [
+        json!("nope"),
+        json!(7),
+        json!(null),
+        json!(["txt"]),
+        json!([]),
+    ] {
         let error = map_libre_file_formats(&native).unwrap_err();
         assert_eq!(error.category(), ErrorCategory::InvalidProviderResponse);
         assert_eq!(
-            error.parts().message,
+            error.message(),
             invalid_message("/frontend/settings response must be an object")
         );
     }
 }
 
 #[test]
-fn translated_file_url_must_be_a_non_empty_string_mapper_138() {
+fn translated_file_url_must_be_a_non_empty_string() {
     let url = map_libre_file_translation(&json!({ "translatedFileUrl": "http://x/f" })).unwrap();
     assert_eq!(url, "http://x/f");
     for native in [
@@ -250,24 +263,14 @@ fn translated_file_url_must_be_a_non_empty_string_mapper_138() {
     ] {
         let error = map_libre_file_translation(&native).unwrap_err();
         assert_eq!(
-            error.parts().message,
+            error.message(),
             invalid_message("/translate_file response missing translatedFileUrl")
         );
     }
 }
 
 #[test]
-fn float_zero_targets_allow_target() {
-    for targets in [json!(0.0), json!(-0.0)] {
-        let languages =
-            map_libre_languages(&json!([{ "code": "xx", "name": "T", "targets": targets }]))
-                .unwrap();
-        assert!(languages[0].supports_target);
-    }
-}
-
-#[test]
-fn source_selection_maps_auto_and_explicit_mapper_50() {
+fn source_selection_maps_auto_and_explicit() {
     assert_eq!(to_libre_source_code(&SourceLanguageSelection::Auto), "auto");
     assert_eq!(
         to_libre_source_code(&SourceLanguageSelection::Explicit {

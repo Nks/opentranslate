@@ -6,18 +6,17 @@ use super::mapper::google_http_error;
 
 fn expect_invalid(error: &CoreError, message: &str) {
     assert_eq!(error.category(), ErrorCategory::InvalidProviderResponse);
-    assert_eq!(error.error_name(), "AppError");
-    assert_eq!(error.parts().message, message);
+    assert_eq!(error.message(), message);
 }
 
 #[test]
-fn http_error_detail_comes_from_the_body_or_the_status_mapper_145() {
+fn http_error_detail_comes_from_the_body_or_the_status_mapper() {
     let with_message = google_http_error(
         429,
         Some(&json!({"error": {"message": "Too Many Requests"}})),
     );
     assert_eq!(
-        with_message.parts().message,
+        with_message.message(),
         "google: Too Many Requests",
         "detail text reaches the message"
     );
@@ -33,14 +32,11 @@ fn http_error_detail_comes_from_the_body_or_the_status_mapper_145() {
         ),
         "google: http 400",
     );
-    assert_eq!(
-        google_http_error(503, None).parts().message,
-        "google: http 503"
-    );
+    assert_eq!(google_http_error(503, None).message(), "google: http 503");
 }
 
 #[test]
-fn status_table_drives_categories_without_a_400_body_mapper_500() {
+fn status_table_drives_categories_without_a_400_body_mapper() {
     for (status, category) in [
         (401_u16, ErrorCategory::AuthenticationFailure),
         (403, ErrorCategory::AuthenticationFailure),
@@ -54,7 +50,7 @@ fn status_table_drives_categories_without_a_400_body_mapper_500() {
         let error = google_http_error(status, None);
         assert_eq!(error.category(), category, "status {status}");
         assert_eq!(
-            error.parts().message,
+            error.message(),
             format!("google: http {status}"),
             "status {status}"
         );
@@ -62,7 +58,7 @@ fn status_table_drives_categories_without_a_400_body_mapper_500() {
 }
 
 #[test]
-fn four_hundred_disambiguation_runs_only_for_400_mapper_152() {
+fn four_hundred_disambiguation_runs_only_for_400_mapper() {
     let language_body = json!({
         "error": { "status": "INVALID_ARGUMENT", "message": "Language code xx is not supported" }
     });
@@ -94,7 +90,7 @@ fn four_hundred_disambiguation_runs_only_for_400_mapper_152() {
 }
 
 #[test]
-fn unsupported_language_needles_match_like_the_regex_mapper_166() {
+fn unsupported_language_needles_match_like_the_regex_mapper() {
     for message in [
         "Language 'xx' is not supported",
         "Locale not supported",
@@ -126,14 +122,11 @@ fn unsupported_language_needles_match_like_the_regex_mapper_166() {
 }
 
 #[test]
-fn provider_detail_truncates_at_200_chars_mapper_490() {
+fn provider_detail_truncates_at_200_chars_mapper() {
     let long = "x".repeat(201);
     let error = google_http_error(429, Some(&json!({"error": {"message": long}})));
     let expected = truncate_provider_detail(&long);
-    assert_eq!(error.parts().message, format!("google: {expected}"));
+    assert_eq!(error.message(), format!("google: {expected}"));
     assert_eq!(expected.chars().count(), 201);
     assert!(expected.ends_with('\u{2026}'));
-    let parts = error.parts();
-    assert_eq!(parts.app_text, parts.message);
-    assert_eq!(parts.detail, None);
 }

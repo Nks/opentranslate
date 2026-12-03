@@ -1,7 +1,7 @@
 mod documents;
 mod history;
 
-use opentranslate_core::error::{CoreError, ErrorParts};
+use opentranslate_core::error::{CoreError, ErrorCategory};
 use opentranslate_core::settings::{SettingsWriteBlock, SettingsWriteReason, block_texts};
 use opentranslate_core::types::providers::{ProviderDescriptorDto, ProviderSettingsField};
 use opentranslate_core::types::secrets::{SecretsSetRequest, SecretsTestRequest};
@@ -84,14 +84,10 @@ fn parse_json_field(label: &str, text: Option<String>) -> Result<Option<Value>, 
     };
     match serde_json::from_str::<Value>(&text) {
         Ok(value) => Ok(Some(value)),
-        Err(error) => {
-            let app_text = format!("Invalid settings patch JSON at {label}: ");
-            let detail = error.to_string();
-            let message = format!("{app_text}{detail}");
-            Err(CoreError::Unknown(ErrorParts::with_detail(
-                "Error", &message, &app_text, &detail,
-            )))
-        }
+        Err(error) => Err(CoreError::new(
+            ErrorCategory::InternalAppError,
+            format!("Invalid settings patch JSON at {label}: {error}"),
+        )),
     }
 }
 
@@ -135,7 +131,6 @@ impl From<TranslationOutput> for FfiTranslationOutput {
             translated_text: output.translated_text,
             detected_source_language: output.detected_source_language,
             provider: output.provider,
-            raw_metadata: output.raw_metadata.as_ref().map(value_json),
         }
     }
 }

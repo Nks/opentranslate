@@ -2,7 +2,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use opentranslate_core::types::documents::{DocumentPickResponse, DocumentTranslateRequest};
-use opentranslate_core::{CoreError, Thrown, format_error_message};
+use opentranslate_core::{CoreError, format_error_message};
 
 use super::copy;
 use super::port::{DocumentsPort, PickDone, RevealDone, StatusDone, TranslateDone};
@@ -50,7 +50,7 @@ impl DocumentsSession {
                     Ok(status) => state.status = Some(status),
                     Err(error) => {
                         state.status = None;
-                        let formatted = format_error_message(Thrown::Core(&error));
+                        let formatted = format_error_message(&error);
                         toast_text = Some(formatted.detail.clone());
                         state.status_error = Some(formatted);
                     }
@@ -120,7 +120,7 @@ impl DocumentsSession {
                     state.output_path = None;
                     state.error = None;
                 }
-                Err(error) => state.error = Some(format_error_message(Thrown::Core(&error))),
+                Err(error) => state.error = Some(format_error_message(&error)),
             }
         }
         self.host.render();
@@ -147,7 +147,7 @@ impl DocumentsSession {
                 match outcome {
                     Ok(result) => state.output_path = Some(result.output_path),
                     Err(error) => {
-                        state.error = Some(format_error_message(Thrown::Core(&error)));
+                        state.error = Some(format_error_message(&error));
                     }
                 }
                 state.translating = false;
@@ -165,7 +165,7 @@ impl DocumentsSession {
                 Ok(path) => revealer
                     .reveal_folder(&path)
                     .map_err(|message| text_error(&message)),
-                Err(error) => Err(format_error_message(Thrown::Core(&error))),
+                Err(error) => Err(format_error_message(&error)),
             };
             if let Err(failure) = shown {
                 session.state.borrow_mut().error = Some(failure);

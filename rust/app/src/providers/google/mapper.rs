@@ -78,7 +78,6 @@ pub(crate) fn map_google_translation(native: &Value) -> Result<TranslationOutput
             .filter(|text| !text.is_empty())
             .map(str::to_owned),
         provider: PROVIDER_ID.to_owned(),
-        raw_metadata: None,
     })
 }
 

@@ -5,7 +5,7 @@ use crate::core_support::core_harness;
 use crate::core_support::fake_provider::Reply;
 use crate::support::{
     SETTINGS_DISABLED, SETTINGS_MIXED, SETTINGS_TXT, libre_documents_harness, message,
-    queue_settings, rendered,
+    queue_settings,
 };
 
 async fn status_wire(core: &opentranslate_core::core::Core) -> serde_json::Value {
@@ -72,9 +72,9 @@ async fn status_rejects_endpoint_failure_instead_of_reporting_unsupported() {
         .expect_err("503 rejects");
     assert_eq!(failure.category(), ErrorCategory::EndpointUnreachable);
     assert!(
-        rendered(&failure).starts_with("[endpoint_unreachable] AppError: libretranslate: http 503"),
+        message(&failure).starts_with("libretranslate: http 503"),
         "{}",
-        rendered(&failure)
+        message(&failure)
     );
     harness.provider.push(Reply::json(200, "42"));
     let shape_failure = harness

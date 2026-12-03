@@ -8,8 +8,8 @@ use opentranslate_core::types::history::{
     HistoryDeleteRequest, HistoryEntry, HistoryListRequest, HistorySearchRequest,
 };
 use support::{
-    FakeSettings, FixedClock, START_ISO, START_MS, SeqIds, add_text, base_add, harness, name_of,
-    open_raw,
+    FakeSettings, FixedClock, START_ISO, START_MS, SeqIds, add_text, base_add, category_of,
+    harness, open_raw,
 };
 
 fn service_over(dir: &std::path::Path) -> HistoryService {
@@ -159,15 +159,13 @@ fn a_lost_table_fails_reading_with_the_read_text_and_no_leaks() {
         .service
         .history_list(&HistoryListRequest::default())
         .expect_err("reading a lost table fails");
-    assert_eq!(name_of(&list_error), ("unknown", "Error"));
-    assert_eq!(list_error.parts().app_text, "History could not be read: ");
+    assert_eq!(category_of(&list_error), "internal_app_error");
     assert!(
         list_error
-            .parts()
-            .message
+            .message()
             .starts_with("History could not be read: ")
     );
-    assert!(list_error.parts().message.contains("no such table"));
+    assert!(list_error.message().contains("no such table"));
     let search_error = h
         .service
         .history_search(&HistorySearchRequest {
@@ -175,12 +173,7 @@ fn a_lost_table_fails_reading_with_the_read_text_and_no_leaks() {
             limit: None,
         })
         .expect_err("searching a lost table fails");
-    let haystack = format!(
-        "{}{}{}",
-        search_error.parts().message,
-        search_error.parts().app_text,
-        search_error.parts().detail.as_deref().unwrap_or_default()
-    );
+    let haystack = search_error.to_string();
     assert!(!haystack.contains("needle"));
     assert!(!haystack.contains("stored"));
 }
@@ -276,12 +269,11 @@ fn a_read_only_database_file_still_reads_and_refuses_saving() {
     let error = service
         .history_add(&base_add())
         .expect_err("add answers with the saved text");
-    assert_eq!(name_of(&error), ("unknown", "Error"));
-    assert_eq!(error.parts().app_text, "History could not be saved: ");
-    let cause = error.parts().detail.as_deref().expect("cause kept");
-    assert_eq!(
-        error.parts().message,
-        format!("History could not be saved: {cause}")
-    );
-    assert!(!error.parts().message.contains("Hello"));
+    assert_eq!(category_of(&error), "internal_app_error");
+    let cause = error
+        .message()
+        .strip_prefix("History could not be saved: ")
+        .unwrap_or_default();
+    assert!(!cause.is_empty(), "the cause must survive");
+    assert!(!error.message().contains("Hello"));
 }

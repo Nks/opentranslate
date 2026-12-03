@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use glib::timeout_add_local_once;
 use opentranslate_core::types::settings::SettingsSnapshot;
-use opentranslate_core::{CoreError, Thrown, format_error_message};
+use opentranslate_core::{CoreError, format_error_message};
 
 use crate::controller::TranslatorApp;
 use crate::model::boot::{bootstrap_choice, enabled_provider_ids, hydrate_selection};
@@ -20,7 +20,7 @@ impl TranslatorApp {
     ) {
         let snapshot = match outcome {
             Err(error) => {
-                self.notify_failure(&format_error_message(Thrown::Core(&error)).detail);
+                self.notify_failure(&format_error_message(&error).detail);
                 return;
             }
             Ok(snapshot) => snapshot,

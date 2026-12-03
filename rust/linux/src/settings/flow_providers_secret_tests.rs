@@ -2,14 +2,14 @@ use crate::settings::copy;
 use crate::settings::ports::{FakePort, OutcomeQueue, SettingsPort};
 use crate::settings::test_support::{
     HeldPickPort, app_error, check_response, google_descriptor, harness, pick_response,
-    saved_snapshot, secret_set_response, session_with_port, unknown_error,
+    saved_snapshot, secret_set_response, session_with_port,
 };
 use opentranslate_core::types::settings::{CredentialProfile, PickFileValidation, Theme};
 use serde_json::Value;
 use std::rc::Rc;
 
 #[test]
-fn test_connection_reports_ok_error_or_thrown_text() {
+fn test_connection_reports_ok_error_or_failure_text() {
     let port = FakePort {
         check_outcomes: OutcomeQueue::new(vec![
             Ok(check_response(3, None)),
@@ -17,7 +17,7 @@ fn test_connection_reports_ok_error_or_thrown_text() {
                 0,
                 Some("google: no access token returned by auth client"),
             )),
-            Err(app_error("[endpoint_unreachable] AppError: down")),
+            Err(app_error("down")),
         ]),
         ..FakePort::default()
     };
@@ -33,10 +33,7 @@ fn test_connection_reports_ok_error_or_thrown_text() {
         "google: no access token returned by auth client"
     );
     harness.session.test_connection("google");
-    assert_eq!(
-        harness.state.borrow().test_results["google"],
-        "[endpoint_unreachable] AppError: down"
-    );
+    assert_eq!(harness.state.borrow().test_results["google"], "down");
     assert!(harness.state.borrow().testing_provider.is_none());
     assert!(harness.port.update_patches.borrow().is_empty());
     assert!(harness.port.secret_set_requests.borrow().is_empty());
@@ -49,7 +46,7 @@ fn a_stored_secret_reaches_the_main_window_and_a_failed_one_does_not() {
         secret_set_outcomes: OutcomeQueue::new(vec![
             Ok(secret_set_response(false)),
             Ok(secret_set_response(false)),
-            Err(unknown_error("vault unavailable")),
+            Err(app_error("vault unavailable")),
         ]),
         ..FakePort::default()
     };

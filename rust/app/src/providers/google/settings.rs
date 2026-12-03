@@ -182,9 +182,8 @@ mod tests {
         ] {
             let error = GoogleProviderSettings::from_value(&slice).unwrap_err();
             assert_eq!(error.category(), ErrorCategory::InternalAppError);
-            assert_eq!(error.error_name(), "AppError");
             assert_eq!(
-                error.parts().message,
+                error.message(),
                 "google: adapter built without a validated provider settings slice"
             );
         }

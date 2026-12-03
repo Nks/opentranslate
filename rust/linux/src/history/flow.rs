@@ -3,7 +3,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use opentranslate_core::types::history::HistoryEntry;
-use opentranslate_core::{CoreError, Thrown, format_error_message};
+use opentranslate_core::{CoreError, format_error_message};
 
 use super::port::{HistoryPort, ListDone, MutationDone};
 use super::state::{HistoryState, ReopenHandler};
@@ -78,7 +78,7 @@ impl HistorySession {
             let mut state = self.state.borrow_mut();
             match outcome {
                 Ok(entries) => state.entries = entries,
-                Err(error) => state.error = Some(format_error_message(Thrown::Core(&error)).detail),
+                Err(error) => state.error = Some(format_error_message(&error).detail),
             }
             state.loading = false;
         }
@@ -100,7 +100,7 @@ impl HistorySession {
                 match outcome {
                     Ok(()) => state.entries.retain(|entry| entry.id != id_for_done),
                     Err(error) => {
-                        state.error = Some(format_error_message(Thrown::Core(&error)).detail);
+                        state.error = Some(format_error_message(&error).detail);
                     }
                 }
             }
@@ -117,7 +117,7 @@ impl HistorySession {
                 match outcome {
                     Ok(()) => state.entries.clear(),
                     Err(error) => {
-                        state.error = Some(format_error_message(Thrown::Core(&error)).detail);
+                        state.error = Some(format_error_message(&error).detail);
                     }
                 }
             }

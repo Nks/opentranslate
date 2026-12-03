@@ -114,23 +114,13 @@ mod tests {
         let error = normalize_language(input("   ", "English")).unwrap_err();
         assert_eq!(error.category_id(), "invalid_provider_response");
         assert_eq!(error.category(), ErrorCategory::InvalidProviderResponse);
-        assert_eq!(error.error_name(), "AppError");
-        assert_eq!(
-            error.parts().message,
-            "testprovider: language without a code"
-        );
-        assert_eq!(error.parts().app_text, error.parts().message);
-        assert_eq!(error.parts().detail, None);
+        assert_eq!(error.message(), "testprovider: language without a code");
     }
 
     #[test]
     fn empty_name_is_an_invalid_provider_response() {
         let error = normalize_language(input("en", "  \t")).unwrap_err();
-        assert_eq!(error.error_name(), "AppError");
-        assert_eq!(
-            error.parts().message,
-            "testprovider: language without a name"
-        );
+        assert_eq!(error.message(), "testprovider: language without a name");
         assert_eq!(error.category(), ErrorCategory::InvalidProviderResponse);
     }
 
@@ -148,16 +138,11 @@ mod tests {
     #[test]
     fn newline_only_fields_are_invalid_provider_responses() {
         let provider_code = normalize_language(input("\r\n", "English")).unwrap_err();
-        assert_eq!(provider_code.error_name(), "AppError");
         assert_eq!(
-            provider_code.parts().message,
+            provider_code.message(),
             "testprovider: language without a code"
         );
         let name = normalize_language(input("en", "\n")).unwrap_err();
-        assert_eq!(name.error_name(), "AppError");
-        assert_eq!(
-            name.parts().message,
-            "testprovider: language without a name"
-        );
+        assert_eq!(name.message(), "testprovider: language without a name");
     }
 }

@@ -15,8 +15,8 @@ pub mod types;
 pub use core::{CloseDecision, Core, CoreDeps};
 pub use deps::{Clipboard, CoreEvents, NoopCoreEvents, QuickTranslateEvents};
 pub use error::{
-    CoreError, ErrorCategory, ErrorParts, FormattedError, Thrown, format_error_category,
-    format_error_message, is_known_category, map_http_status_to_category, to_error_category,
+    CoreError, ErrorCategory, FormattedError, format_error_category, format_error_message,
+    is_known_category, map_http_status_to_category,
 };
 pub use history::{Clock, HistoryService, IdSource, SettingsStore};
 pub use quick_translate::{

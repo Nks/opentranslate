@@ -192,8 +192,5 @@ async fn google_core(script: Vec<ScriptedResponse>) -> GoogleCore {
 
 fn assert_app_error(error: &CoreError, category_id: &str, message: &str) {
     assert_eq!(error.category_id(), category_id);
-    assert_eq!(error.error_name(), "AppError");
-    assert_eq!(error.parts().message, message);
-    assert_eq!(error.parts().app_text, message);
-    assert_eq!(error.parts().detail, None);
+    assert_eq!(error.message(), message);
 }

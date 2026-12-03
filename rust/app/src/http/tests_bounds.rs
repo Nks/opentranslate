@@ -12,7 +12,8 @@ use super::gzip_fixtures::GZIP_ZEROS_1048577;
 use super::server::fake_server;
 use super::server_script::ScriptedResponse;
 use super::tests::{
-    assert_app_error, get_request, kernel_for, kernel_for_with_timeout, test_mapper,
+    assert_app_error, assert_cause_survives, get_request, kernel_for, kernel_for_with_timeout,
+    test_mapper,
 };
 
 fn oversize_message() -> String {
@@ -24,7 +25,7 @@ fn invalid_json_message() -> String {
 }
 
 #[tokio::test]
-async fn json_body_over_the_cap_reports_oversize_response_body_46() {
+async fn json_body_over_the_cap_reports_oversize_response_body() {
     let body = format!("\"{}\"", "a".repeat(MAX_JSON_BODY_BYTES - 1));
     let server = fake_server(vec![
         ScriptedResponse::status(200).bytes_body(body.as_bytes()),
@@ -37,12 +38,11 @@ async fn json_body_over_the_cap_reports_oversize_response_body_46() {
         ErrorCategory::InvalidProviderResponse,
         &oversize_message(),
     );
-    assert_eq!(error.parts().message, oversize_message());
-    assert_eq!(error.parts().detail, None);
+    assert_eq!(error.message(), oversize_message());
 }
 
 #[tokio::test]
-async fn json_body_exactly_at_the_cap_parses_response_body_46() {
+async fn json_body_exactly_at_the_cap_parses_response_body() {
     let body = format!("\"{}\"", "a".repeat(MAX_JSON_BODY_BYTES - 2));
     let server = fake_server(vec![
         ScriptedResponse::status(200).bytes_body(body.as_bytes()),
@@ -57,7 +57,7 @@ async fn json_body_exactly_at_the_cap_parses_response_body_46() {
 }
 
 #[tokio::test]
-async fn json_cap_counts_decompressed_gzip_bytes_bounded_body_30() {
+async fn json_cap_counts_decompressed_gzip_bytes_bounded_body() {
     let server = fake_server(vec![
         ScriptedResponse::status(200)
             .bytes_body(GZIP_ZEROS_1048577)
@@ -66,12 +66,12 @@ async fn json_cap_counts_decompressed_gzip_bytes_bounded_body_30() {
     .await;
     let kernel = kernel_for(&server, None, test_mapper());
     let error = kernel.execute(get_request("/a")).await.unwrap_err();
-    assert_eq!(error.parts().message, oversize_message());
+    assert_eq!(error.message(), oversize_message());
     assert_eq!(error.category(), ErrorCategory::InvalidProviderResponse);
 }
 
 #[tokio::test]
-async fn gzip_body_is_decompressed_before_parse_response_body_33() {
+async fn gzip_body_is_decompressed_before_parse_response_body() {
     let payload = gzip_stored(br#"{"ok":true}"#);
     let server = fake_server(vec![
         ScriptedResponse::status(200)
@@ -85,7 +85,7 @@ async fn gzip_body_is_decompressed_before_parse_response_body_33() {
 }
 
 #[tokio::test]
-async fn chunked_body_is_assembled_before_parse_bounded_body_43() {
+async fn chunked_body_is_assembled_before_parse_bounded_body() {
     let server = fake_server(vec![
         ScriptedResponse::status(200).chunks(vec![b"{\"a\"".to_vec(), b":1}".to_vec()]),
     ])
@@ -96,20 +96,20 @@ async fn chunked_body_is_assembled_before_parse_bounded_body_43() {
 }
 
 #[tokio::test]
-async fn empty_body_is_invalid_json_response_body_53() {
+async fn empty_body_is_invalid_json_response_body() {
     let server = fake_server(vec![ScriptedResponse::status(200)]).await;
     let kernel = kernel_for(&server, None, test_mapper());
     let error = kernel.execute(get_request("/a")).await.unwrap_err();
-    assert_eq!(error.parts().message, invalid_json_message());
+    assert_eq!(error.message(), invalid_json_message());
     assert_eq!(error.category(), ErrorCategory::InvalidProviderResponse);
 }
 
 #[tokio::test]
-async fn non_json_body_is_invalid_json_response_body_53() {
+async fn non_json_body_is_invalid_json_response_body() {
     let server = fake_server(vec![ScriptedResponse::status(200).text("not json")]).await;
     let kernel = kernel_for(&server, None, test_mapper());
     let error = kernel.execute(get_request("/a")).await.unwrap_err();
-    assert_eq!(error.parts().message, invalid_json_message());
+    assert_eq!(error.message(), invalid_json_message());
 }
 
 #[tokio::test]
@@ -121,7 +121,7 @@ async fn json_body_nested_deeper_than_the_parser_limit_is_invalid_json() {
     .await;
     let kernel = kernel_for(&server, None, test_mapper());
     let error = kernel.execute(get_request("/a")).await.unwrap_err();
-    assert_eq!(error.parts().message, invalid_json_message());
+    assert_eq!(error.message(), invalid_json_message());
     assert_eq!(error.category(), ErrorCategory::InvalidProviderResponse);
 }
 
@@ -138,7 +138,7 @@ async fn json_body_nested_within_the_parser_limit_parses() {
 }
 
 #[tokio::test]
-async fn malformed_utf8_body_decodes_with_replacement_characters_response_body_11() {
+async fn malformed_utf8_body_decodes_with_replacement_characters_response_body() {
     let server = fake_server(vec![
         ScriptedResponse::status(200).bytes_body(b"{\"a\":\"\xff\"}"),
     ])
@@ -149,7 +149,7 @@ async fn malformed_utf8_body_decodes_with_replacement_characters_response_body_1
 }
 
 #[tokio::test]
-async fn per_request_timeout_override_reaches_the_transport_provider_http_161() {
+async fn per_request_timeout_override_reaches_the_transport_provider_http() {
     let server = fake_server(vec![
         ScriptedResponse::status(200)
             .json("{}")
@@ -168,7 +168,7 @@ async fn per_request_timeout_override_reaches_the_transport_provider_http_161() 
 }
 
 #[tokio::test]
-async fn config_default_timeout_applies_without_override_provider_http_161() {
+async fn config_default_timeout_applies_without_override_provider_http() {
     let server = fake_server(vec![
         ScriptedResponse::status(200)
             .json("{}")
@@ -185,7 +185,7 @@ async fn config_default_timeout_applies_without_override_provider_http_161() {
 }
 
 #[tokio::test]
-async fn bom_prefixed_json_body_parses_response_body_11() {
+async fn bom_prefixed_json_body_parses_response_body() {
     let server = fake_server(vec![
         ScriptedResponse::status(200).bytes_body(b"\xEF\xBB\xBF{\"ok\":true}"),
     ])
@@ -196,7 +196,7 @@ async fn bom_prefixed_json_body_parses_response_body_11() {
 }
 
 #[tokio::test]
-async fn bom_prefixed_error_body_reaches_mapper_parsed_response_body_11() {
+async fn bom_prefixed_error_body_reaches_mapper_parsed_response_body() {
     let server = fake_server(vec![
         ScriptedResponse::status(500).bytes_body(b"\xEF\xBB\xBF{\"error\":\"boom\"}"),
     ])
@@ -220,16 +220,13 @@ async fn timeout_covers_body_reads_after_headers_core_crates_a4() {
     .await;
     let kernel = kernel_for_with_timeout(&server, Duration::from_millis(200), None, test_mapper());
     let error = kernel.execute(get_request("/a")).await.unwrap_err();
-    assert_app_error(
-        &error,
-        ErrorCategory::EndpointUnreachable,
-        &format!("testprovider: response interrupted {MESSAGE_SEPARATOR} "),
-    );
-    assert!(error.parts().detail.is_some());
+    let app_text = format!("testprovider: response interrupted {MESSAGE_SEPARATOR} ");
+    assert_app_error(&error, ErrorCategory::EndpointUnreachable, &app_text);
+    assert_cause_survives(&error, &app_text);
 }
 
 #[tokio::test]
-async fn body_closed_mid_stream_reports_interrupted_response_body_38() {
+async fn body_closed_mid_stream_reports_interrupted_response_body() {
     let server = fake_server(vec![
         ScriptedResponse::status(200)
             .chunks(vec![b"{\"a\"".to_vec(), b":1}".to_vec()])
@@ -238,10 +235,7 @@ async fn body_closed_mid_stream_reports_interrupted_response_body_38() {
     .await;
     let kernel = kernel_for(&server, None, test_mapper());
     let error = kernel.execute(get_request("/a")).await.unwrap_err();
-    assert_app_error(
-        &error,
-        ErrorCategory::EndpointUnreachable,
-        &format!("testprovider: response interrupted {MESSAGE_SEPARATOR} "),
-    );
-    assert!(error.parts().detail.is_some());
+    let app_text = format!("testprovider: response interrupted {MESSAGE_SEPARATOR} ");
+    assert_app_error(&error, ErrorCategory::EndpointUnreachable, &app_text);
+    assert_cause_survives(&error, &app_text);
 }

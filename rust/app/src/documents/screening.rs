@@ -3,7 +3,7 @@ use std::io::{self, Read};
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::path::Path;
 
-use crate::error::{CoreError, ErrorParts};
+use crate::error::CoreError;
 
 use super::normalize_document_extension;
 
@@ -109,10 +109,9 @@ pub(crate) fn assert_same_opened_file(
     if is_same_file {
         return Ok(());
     }
-    Err(CoreError::InternalAppError(ErrorParts::app(
-        "AppError",
-        CHANGED_WHILE_OPENING_MESSAGE,
-    )))
+    Err(CoreError::InternalAppError {
+        message: CHANGED_WHILE_OPENING_MESSAGE.to_owned(),
+    })
 }
 
 pub(crate) fn assert_supported_extension(
@@ -128,10 +127,11 @@ pub(crate) fn assert_supported_extension(
         format!("\"{}\"", document.extension)
     };
     let supported = formats.join(", ");
-    Err(CoreError::UnsupportedDocumentType(ErrorParts::app(
-        "AppError",
-        &format!("document: unsupported file type {label} \u{2014} Supported formats: {supported}"),
-    )))
+    Err(CoreError::UnsupportedDocumentType {
+        message: format!(
+            "document: unsupported file type {label} \u{2014} Supported formats: {supported}"
+        ),
+    })
 }
 
 fn open_source(file_path: &str) -> Result<OpenedSource, CoreError> {
@@ -152,16 +152,14 @@ fn open_source(file_path: &str) -> Result<OpenedSource, CoreError> {
 
 fn assert_local_absolute_path(file_path: &str) -> Result<(), CoreError> {
     if is_network_path(file_path) {
-        return Err(CoreError::UnsupportedDocumentType(ErrorParts::app(
-            "AppError",
-            NETWORK_PATH_MESSAGE,
-        )));
+        return Err(CoreError::UnsupportedDocumentType {
+            message: NETWORK_PATH_MESSAGE.to_owned(),
+        });
     }
     if !file_path.starts_with('/') {
-        return Err(CoreError::InternalAppError(ErrorParts::app(
-            "AppError",
-            PATH_NOT_ABSOLUTE_MESSAGE,
-        )));
+        return Err(CoreError::InternalAppError {
+            message: PATH_NOT_ABSOLUTE_MESSAGE.to_owned(),
+        });
     }
     Ok(())
 }
@@ -184,16 +182,14 @@ fn open_real_path(file_path: &str) -> io::Result<(String, File)> {
 
 fn assert_usable_source(stats: &fs::Metadata) -> Result<(), CoreError> {
     if !stats.is_file() {
-        return Err(CoreError::UnsupportedDocumentType(ErrorParts::app(
-            "AppError",
-            NOT_REGULAR_MESSAGE,
-        )));
+        return Err(CoreError::UnsupportedDocumentType {
+            message: NOT_REGULAR_MESSAGE.to_owned(),
+        });
     }
     if stats.len() == 0 {
-        return Err(CoreError::UnsupportedDocumentType(ErrorParts::app(
-            "AppError",
-            EMPTY_MESSAGE,
-        )));
+        return Err(CoreError::UnsupportedDocumentType {
+            message: EMPTY_MESSAGE.to_owned(),
+        });
     }
     if stats.len() > MAX_DOCUMENT_UPLOAD_BYTES {
         return Err(file_is_too_large());
@@ -233,15 +229,16 @@ fn read_at_most(reader: &mut impl Read, max_bytes: u64) -> io::Result<BoundedRea
 }
 
 fn could_not_be_opened() -> CoreError {
-    CoreError::InternalAppError(ErrorParts::app("AppError", COULD_NOT_OPEN_MESSAGE))
+    CoreError::InternalAppError {
+        message: COULD_NOT_OPEN_MESSAGE.to_owned(),
+    }
 }
 
 fn file_is_too_large() -> CoreError {
     let limit_label = format!("{} MiB", MAX_DOCUMENT_UPLOAD_BYTES / (1024 * 1024));
-    CoreError::UnsupportedDocumentType(ErrorParts::app(
-        "AppError",
-        &format!("document: file is too large \u{2014} Maximum size is {limit_label}."),
-    ))
+    CoreError::UnsupportedDocumentType {
+        message: format!("document: file is too large \u{2014} Maximum size is {limit_label}."),
+    }
 }
 
 #[cfg(test)]

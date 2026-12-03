@@ -1,15 +1,16 @@
 use std::future::Future;
 use std::sync::OnceLock;
 
-use opentranslate_core::error::{CoreError, ErrorParts};
+use opentranslate_core::error::{CoreError, ErrorCategory};
 use tokio::runtime::{Builder, Runtime};
 
 static CORE_RUNTIME: OnceLock<Result<Runtime, String>> = OnceLock::new();
 
 fn runtime_build_error(text: &str) -> CoreError {
-    let app_text = "Core runtime is unavailable: ".to_owned();
-    let message = format!("{app_text}{text}");
-    CoreError::Unknown(ErrorParts::with_detail("Error", &message, &app_text, text))
+    CoreError::new(
+        ErrorCategory::InternalAppError,
+        format!("Core runtime is unavailable: {text}"),
+    )
 }
 
 pub(crate) fn core_runtime() -> Result<&'static Runtime, CoreError> {
@@ -55,8 +56,7 @@ pub(crate) fn spawn_detached(
 }
 
 fn task_join_error(error: &tokio::task::JoinError) -> CoreError {
-    let text = error.to_string();
-    CoreError::Unknown(ErrorParts::with_detail("Error", &text, "", &text))
+    CoreError::new(ErrorCategory::InternalAppError, error.to_string())
 }
 
 #[cfg(test)]

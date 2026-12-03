@@ -14,12 +14,7 @@ const API_KEY_QUERY: &str = "key=SENTINEL-SECRET-123";
 const API_KEY_SENTINEL: &str = "SENTINEL-SECRET-123";
 
 fn assert_free_of_query_key(error: &CoreError) {
-    let detail = error.parts().detail.as_deref().unwrap_or_default();
-    let texts = [
-        error.parts().message.as_str(),
-        error.parts().app_text.as_str(),
-        detail,
-    ];
+    let texts = [error.message().to_owned(), error.to_string()];
     for text in texts {
         assert!(
             !text.contains(API_KEY_SENTINEL),
@@ -45,7 +40,7 @@ fn closed_server_kernel(base_url: String) -> ProviderHttp {
 }
 
 #[tokio::test]
-async fn connect_failure_error_text_omits_query_key_google_http_client_54() {
+async fn connect_failure_error_text_omits_query_key_google_http_client() {
     let server = fake_server(vec![]).await;
     let base_url = server.base_url.clone();
     server.closed().await;
@@ -63,7 +58,7 @@ async fn connect_failure_error_text_omits_query_key_google_http_client_54() {
 }
 
 #[tokio::test]
-async fn timeout_error_text_omits_query_key_google_http_client_54() {
+async fn timeout_error_text_omits_query_key_google_http_client() {
     let server = fake_server(vec![
         ScriptedResponse::status(200)
             .json("{}")
@@ -84,7 +79,7 @@ async fn timeout_error_text_omits_query_key_google_http_client_54() {
 }
 
 #[tokio::test]
-async fn interrupted_body_error_text_omits_query_key_google_http_client_54() {
+async fn interrupted_body_error_text_omits_query_key_google_http_client() {
     let server = fake_server(vec![
         ScriptedResponse::status(200)
             .chunks(vec![b"{\"a\"".to_vec(), b":1}".to_vec()])
@@ -105,7 +100,7 @@ async fn interrupted_body_error_text_omits_query_key_google_http_client_54() {
 }
 
 #[tokio::test]
-async fn interrupted_download_error_text_omits_query_key_google_http_client_54() {
+async fn interrupted_download_error_text_omits_query_key_google_http_client() {
     let server = fake_server(vec![
         ScriptedResponse::status(200)
             .chunks(vec![vec![b'a'; 64], vec![b'a'; 64]])

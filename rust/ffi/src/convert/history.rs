@@ -1,4 +1,4 @@
-use opentranslate_core::error::{CoreError, ErrorParts};
+use opentranslate_core::error::{CoreError, ErrorCategory};
 use opentranslate_core::types::history::{
     HistoryAddRequest, HistoryDeleteRequest, HistoryEntry, HistoryListRequest,
     HistorySearchRequest, HistoryToggleRequest,
@@ -15,15 +15,14 @@ fn whole_u32(field: &str, value: Option<f64>) -> Result<Option<u32>, CoreError> 
         return Ok(None);
     };
     if number.fract() != 0.0 || number < 0.0 || number > f64::from(u32::MAX) {
-        let app_text = format!(
-            "Invalid history request: {field} must be a whole number from 0 to {}: ",
-            u32::MAX
-        );
-        let detail = number.to_string();
-        let message = format!("{app_text}{detail}");
-        return Err(CoreError::Unknown(ErrorParts::with_detail(
-            "Error", &message, &app_text, &detail,
-        )));
+        return Err(CoreError::new(
+            ErrorCategory::InternalAppError,
+            format!(
+                "Invalid history request: {field} must be a whole number from 0 to {}: {}",
+                u32::MAX,
+                number,
+            ),
+        ));
     }
     Ok(Some(number as u32))
 }

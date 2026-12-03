@@ -8,8 +8,8 @@ mod display_smoke {
     use glib::timeout_add_local_once;
     use gtk::prelude::*;
     use opentranslate_core::Core;
+    use opentranslate_core::CoreError;
     use opentranslate_core::types::settings::SettingsPatch;
-    use opentranslate_core::{CoreError, ErrorParts};
     use serde_json::json;
 
     use crate::bridge::AsyncBridge;
@@ -93,10 +93,9 @@ mod display_smoke {
         settings.show();
         settings
             .session
-            .report_failure(&CoreError::Unknown(ErrorParts::app(
-                "AppError",
-                "smoke failure toast",
-            )));
+            .report_failure(&CoreError::InternalAppError {
+                message: "smoke failure toast".to_owned(),
+            });
         build_and_destroy_filechooser_native(&settings.widgets.window);
         check_recorder_controller_floor(log, &settings);
         check_reset_dialog_floor(log, &settings.widgets.window);

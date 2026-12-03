@@ -6,6 +6,7 @@ use super::ports::{FakePort, SavedChange, SettingsHost, SettingsPort};
 use super::state::SettingsState;
 pub use super::test_ports::{HeldPickPort, HeldUpdatePort};
 
+use opentranslate_core::CoreError;
 use opentranslate_core::types::providers::{
     ProviderCapabilities, ProviderCheckResponse, ProviderDescriptorDto,
 };
@@ -13,17 +14,13 @@ use opentranslate_core::types::secrets::{SecretsSetResponse, SecretsTestResponse
 use opentranslate_core::types::settings::{
     AppSettings, PickFileResponse, PickFileValidation, SettingsSnapshot,
 };
-use opentranslate_core::{CoreError, ErrorParts};
 use serde_json::{Map, json};
 
 #[must_use]
 pub fn app_error(message: &str) -> CoreError {
-    CoreError::InternalAppError(ErrorParts::app("AppError", message))
-}
-
-#[must_use]
-pub fn unknown_error(message: &str) -> CoreError {
-    CoreError::Unknown(ErrorParts::app("Error", message))
+    CoreError::InternalAppError {
+        message: message.to_owned(),
+    }
 }
 
 #[must_use]
@@ -118,10 +115,10 @@ pub fn pick_response(file_path: &str, validation: Option<PickFileValidation>) ->
 
 #[must_use]
 pub fn write_block_error() -> CoreError {
-    CoreError::InternalAppError(ErrorParts::app(
-        "AppError",
-        "Settings can't be saved: the settings file could not be read. /data/settings.json: PermissionDenied",
-    ))
+    CoreError::settings_read_only(
+        "Settings can't be saved: the settings file could not be read. /data/settings.json: PermissionDenied"
+            .to_owned(),
+    )
 }
 
 #[must_use]

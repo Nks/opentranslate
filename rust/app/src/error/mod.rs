@@ -1,284 +1,183 @@
 mod category;
 mod format;
 mod http;
-mod mapper;
-mod thrown;
 
-use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 pub use category::{ErrorCategory, format_error_category, is_known_category};
 pub use format::{FormattedError, format_error_message};
 pub use http::{map_http_status_to_category, truncate_provider_detail};
-pub use mapper::to_error_category;
-pub use thrown::Thrown;
-
-#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub struct ErrorParts {
-    pub name: String,
-    pub message: String,
-    pub app_text: String,
-    pub detail: Option<String>,
-}
-
-impl ErrorParts {
-    #[must_use]
-    pub fn app(name: &str, message: &str) -> Self {
-        Self {
-            name: name.to_owned(),
-            message: message.to_owned(),
-            app_text: message.to_owned(),
-            detail: None,
-        }
-    }
-
-    #[must_use]
-    pub fn with_detail(name: &str, message: &str, app_text: &str, detail: &str) -> Self {
-        Self {
-            name: name.to_owned(),
-            message: message.to_owned(),
-            app_text: app_text.to_owned(),
-            detail: Some(detail.to_owned()),
-        }
-    }
-}
 
 #[cfg_attr(feature = "ffi", derive(uniffi::Error))]
 #[derive(Error, Debug, Clone, PartialEq, Eq)]
 pub enum CoreError {
-    #[error("{name}: {message}", name = .0.name, message = .0.message)]
-    NetworkUnavailable(ErrorParts),
-    #[error("{name}: {message}", name = .0.name, message = .0.message)]
-    EndpointUnreachable(ErrorParts),
-    #[error("{name}: {message}", name = .0.name, message = .0.message)]
-    TlsError(ErrorParts),
-    #[error("{name}: {message}", name = .0.name, message = .0.message)]
-    AuthenticationFailure(ErrorParts),
-    #[error("{name}: {message}", name = .0.name, message = .0.message)]
-    UnsupportedLanguage(ErrorParts),
-    #[error("{name}: {message}", name = .0.name, message = .0.message)]
-    UnsupportedDocumentType(ErrorParts),
-    #[error("{name}: {message}", name = .0.name, message = .0.message)]
-    QuotaExceeded(ErrorParts),
-    #[error("{name}: {message}", name = .0.name, message = .0.message)]
-    RateLimited(ErrorParts),
-    #[error("{name}: {message}", name = .0.name, message = .0.message)]
-    InvalidProviderResponse(ErrorParts),
-    #[error("{name}: {message}", name = .0.name, message = .0.message)]
-    InternalAppError(ErrorParts),
-    #[error("{message}", message = .0.message)]
-    Unknown(ErrorParts),
+    #[error("{message}")]
+    NetworkUnavailable { message: String },
+    #[error("{message}")]
+    EndpointUnreachable { message: String },
+    #[error("{message}")]
+    TlsError { message: String },
+    #[error("{message}")]
+    AuthenticationFailure { message: String },
+    #[error("{message}")]
+    UnsupportedLanguage { message: String },
+    #[error("{message}")]
+    UnsupportedDocumentType { message: String },
+    #[error("{message}")]
+    QuotaExceeded { message: String },
+    #[error("{message}")]
+    RateLimited { message: String },
+    #[error("{message}")]
+    InvalidProviderResponse { message: String },
+    #[error("{message}")]
+    InternalAppError { message: String },
+    #[error("{message}")]
+    SettingsReadOnly { message: String },
 }
 
 impl CoreError {
     #[must_use]
-    pub fn parts(&self) -> &ErrorParts {
+    pub fn new(category: ErrorCategory, message: String) -> Self {
+        match category {
+            ErrorCategory::NetworkUnavailable => Self::NetworkUnavailable { message },
+            ErrorCategory::EndpointUnreachable => Self::EndpointUnreachable { message },
+            ErrorCategory::TlsError => Self::TlsError { message },
+            ErrorCategory::AuthenticationFailure => Self::AuthenticationFailure { message },
+            ErrorCategory::UnsupportedLanguage => Self::UnsupportedLanguage { message },
+            ErrorCategory::UnsupportedDocumentType => Self::UnsupportedDocumentType { message },
+            ErrorCategory::QuotaExceeded => Self::QuotaExceeded { message },
+            ErrorCategory::RateLimited => Self::RateLimited { message },
+            ErrorCategory::InvalidProviderResponse => Self::InvalidProviderResponse { message },
+            ErrorCategory::InternalAppError => Self::InternalAppError { message },
+        }
+    }
+
+    #[must_use]
+    pub fn settings_read_only(message: String) -> Self {
+        Self::SettingsReadOnly { message }
+    }
+
+    #[must_use]
+    pub fn message(&self) -> &str {
         match self {
-            Self::NetworkUnavailable(parts)
-            | Self::EndpointUnreachable(parts)
-            | Self::TlsError(parts)
-            | Self::AuthenticationFailure(parts)
-            | Self::UnsupportedLanguage(parts)
-            | Self::UnsupportedDocumentType(parts)
-            | Self::QuotaExceeded(parts)
-            | Self::RateLimited(parts)
-            | Self::InvalidProviderResponse(parts)
-            | Self::InternalAppError(parts)
-            | Self::Unknown(parts) => parts,
+            Self::NetworkUnavailable { message }
+            | Self::EndpointUnreachable { message }
+            | Self::TlsError { message }
+            | Self::AuthenticationFailure { message }
+            | Self::UnsupportedLanguage { message }
+            | Self::UnsupportedDocumentType { message }
+            | Self::QuotaExceeded { message }
+            | Self::RateLimited { message }
+            | Self::InvalidProviderResponse { message }
+            | Self::InternalAppError { message }
+            | Self::SettingsReadOnly { message } => message,
         }
     }
 
     #[must_use]
     pub fn category(&self) -> ErrorCategory {
         match self {
-            Self::NetworkUnavailable(_) => ErrorCategory::NetworkUnavailable,
-            Self::EndpointUnreachable(_) => ErrorCategory::EndpointUnreachable,
-            Self::TlsError(_) => ErrorCategory::TlsError,
-            Self::AuthenticationFailure(_) => ErrorCategory::AuthenticationFailure,
-            Self::UnsupportedLanguage(_) => ErrorCategory::UnsupportedLanguage,
-            Self::UnsupportedDocumentType(_) => ErrorCategory::UnsupportedDocumentType,
-            Self::QuotaExceeded(_) => ErrorCategory::QuotaExceeded,
-            Self::RateLimited(_) => ErrorCategory::RateLimited,
-            Self::InvalidProviderResponse(_) => ErrorCategory::InvalidProviderResponse,
-            Self::InternalAppError(_) | Self::Unknown(_) => ErrorCategory::InternalAppError,
+            Self::NetworkUnavailable { .. } => ErrorCategory::NetworkUnavailable,
+            Self::EndpointUnreachable { .. } => ErrorCategory::EndpointUnreachable,
+            Self::TlsError { .. } => ErrorCategory::TlsError,
+            Self::AuthenticationFailure { .. } => ErrorCategory::AuthenticationFailure,
+            Self::UnsupportedLanguage { .. } => ErrorCategory::UnsupportedLanguage,
+            Self::UnsupportedDocumentType { .. } => ErrorCategory::UnsupportedDocumentType,
+            Self::QuotaExceeded { .. } => ErrorCategory::QuotaExceeded,
+            Self::RateLimited { .. } => ErrorCategory::RateLimited,
+            Self::InvalidProviderResponse { .. } => ErrorCategory::InvalidProviderResponse,
+            Self::InternalAppError { .. } | Self::SettingsReadOnly { .. } => {
+                ErrorCategory::InternalAppError
+            }
         }
     }
 
     #[must_use]
     pub fn category_id(&self) -> &'static str {
-        match self {
-            Self::Unknown(_) => "unknown",
-            _ => self.category().as_id(),
-        }
-    }
-
-    #[must_use]
-    pub fn error_name(&self) -> &str {
-        match self {
-            Self::Unknown(parts) => parts.name.as_str(),
-            _ => "AppError",
-        }
-    }
-
-    #[must_use]
-    pub fn rendered(&self) -> String {
-        format!(
-            "[{}] {}: {}",
-            self.category_id(),
-            self.error_name(),
-            self.parts().message
-        )
+        self.category().as_id()
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{CoreError, ErrorParts};
+    use super::{CoreError, ErrorCategory};
 
-    fn sample_parts() -> ErrorParts {
-        ErrorParts::app("AppError", "sample message")
+    fn sample_error(category: ErrorCategory) -> CoreError {
+        CoreError::new(category, "sample message".to_owned())
     }
 
     #[test]
-    fn error_parts_wire_shape_contract_253() {
-        let flat = serde_json::to_string(&sample_parts()).unwrap();
-        assert_eq!(
-            flat,
-            r#"{"name":"AppError","message":"sample message","appText":"sample message","detail":null}"#
-        );
-        let with_span = ErrorParts::with_detail(
-            "AppError",
-            "prefix \u{2014} span",
-            "prefix \u{2014} ",
-            "span",
-        );
-        let nested: serde_json::Value =
-            serde_json::from_str(&serde_json::to_string(&with_span).unwrap()).unwrap();
-        let mut keys: Vec<&str> = nested
-            .as_object()
-            .unwrap()
-            .keys()
-            .map(String::as_str)
-            .collect();
-        keys.sort_unstable();
-        assert_eq!(keys, ["appText", "detail", "message", "name"]);
-        assert_eq!(nested["name"], "AppError");
-        assert_eq!(nested["message"], with_span.message);
-        assert_eq!(nested["appText"], "prefix \u{2014} ");
-        assert_eq!(nested["detail"], "span");
-        let parsed: ErrorParts = serde_json::from_value(nested).unwrap();
-        assert_eq!(parsed, with_span);
+    fn every_variant_displays_and_carries_its_plain_message() {
+        for category in ErrorCategory::ALL {
+            let error = sample_error(category);
+            assert_eq!(error.message(), "sample message");
+            assert_eq!(error.to_string(), "sample message");
+            assert_eq!(error.category(), category);
+        }
+        let read_only = CoreError::settings_read_only("settings are read only".to_owned());
+        assert_eq!(read_only.message(), "settings are read only");
+        assert_eq!(read_only.to_string(), "settings are read only");
+        assert_eq!(read_only.category(), ErrorCategory::InternalAppError);
     }
 
     #[test]
-    fn app_constructor_has_no_detail_contract_284() {
-        let parts = ErrorParts::app("AppError", "no underlying span");
-        assert_eq!(parts.app_text, parts.message);
-        assert_eq!(parts.detail, None);
-    }
-
-    #[test]
-    fn category_ids_are_verbatim_contract_300() {
-        let categories = [
+    fn category_ids_are_verbatim_for_every_variant() {
+        let ids = [
+            (ErrorCategory::NetworkUnavailable, "network_unavailable"),
+            (ErrorCategory::EndpointUnreachable, "endpoint_unreachable"),
+            (ErrorCategory::TlsError, "tls_error"),
             (
-                CoreError::NetworkUnavailable(sample_parts()),
-                "network_unavailable",
-            ),
-            (
-                CoreError::EndpointUnreachable(sample_parts()),
-                "endpoint_unreachable",
-            ),
-            (CoreError::TlsError(sample_parts()), "tls_error"),
-            (
-                CoreError::AuthenticationFailure(sample_parts()),
+                ErrorCategory::AuthenticationFailure,
                 "authentication_failure",
             ),
+            (ErrorCategory::UnsupportedLanguage, "unsupported_language"),
             (
-                CoreError::UnsupportedLanguage(sample_parts()),
-                "unsupported_language",
-            ),
-            (
-                CoreError::UnsupportedDocumentType(sample_parts()),
+                ErrorCategory::UnsupportedDocumentType,
                 "unsupported_document_type",
             ),
-            (CoreError::QuotaExceeded(sample_parts()), "quota_exceeded"),
-            (CoreError::RateLimited(sample_parts()), "rate_limited"),
+            (ErrorCategory::QuotaExceeded, "quota_exceeded"),
+            (ErrorCategory::RateLimited, "rate_limited"),
             (
-                CoreError::InvalidProviderResponse(sample_parts()),
+                ErrorCategory::InvalidProviderResponse,
                 "invalid_provider_response",
             ),
-            (
-                CoreError::InternalAppError(sample_parts()),
-                "internal_app_error",
-            ),
-            (CoreError::Unknown(sample_parts()), "unknown"),
+            (ErrorCategory::InternalAppError, "internal_app_error"),
         ];
-        for (error, id) in categories {
-            assert_eq!(error.category_id(), id);
+        for (category, id) in ids {
+            assert_eq!(sample_error(category).category_id(), id);
         }
-    }
-
-    #[test]
-    fn category_errors_display_name_and_message_contract_264() {
-        let error = CoreError::RateLimited(ErrorParts::app(
-            "AppError",
-            "libretranslate: http 429 \u{2014} Too Many Requests",
-        ));
         assert_eq!(
-            error.to_string(),
-            "AppError: libretranslate: http 429 \u{2014} Too Many Requests"
-        );
-        assert_eq!(error.error_name(), "AppError");
-    }
-
-    #[test]
-    fn rendered_first_line_no_detail_span_contract_307() {
-        let message = "libretranslate: http 429 \u{2014} Too Many Requests";
-        let error = CoreError::RateLimited(ErrorParts::app("AppError", message));
-        assert_eq!(error.parts().detail, None);
-        assert_eq!(error.parts().app_text, message);
-        assert_eq!(
-            error.rendered(),
-            format!("[rate_limited] AppError: {message}")
+            CoreError::settings_read_only("blocked".to_owned()).category_id(),
+            "internal_app_error"
         );
     }
 
     #[test]
-    fn rendered_second_line_with_detail_span_contract_308() {
-        let detail = "connect ECONNREFUSED 127.0.0.1:8002";
-        let app_text = "libretranslate: network error \u{2014} ";
-        let message = format!("{app_text}{detail}");
-        let error = CoreError::EndpointUnreachable(ErrorParts::with_detail(
-            "AppError", &message, app_text, detail,
-        ));
-        assert_eq!(
-            error.rendered(),
-            format!("[endpoint_unreachable] AppError: {message}")
+    fn rate_limited_error_keeps_the_provider_sentence_in_its_message() {
+        let error = CoreError::new(
+            ErrorCategory::RateLimited,
+            "libretranslate: http 429 \u{2014} Too Many Requests".to_owned(),
         );
-        assert_eq!(error.parts().app_text, app_text);
-        assert_eq!(error.parts().detail.as_deref(), Some(detail));
+        assert_eq!(
+            error.message(),
+            "libretranslate: http 429 \u{2014} Too Many Requests"
+        );
     }
 
     #[test]
-    fn unknown_renders_with_thrown_name_ipc_storage_683_698() {
-        let message = "Unexpected token < in JSON at position 0";
-        let error =
-            CoreError::Unknown(ErrorParts::with_detail("SyntaxError", message, "", message));
-        assert_eq!(error.category_id(), "unknown");
-        assert_eq!(error.error_name(), "SyntaxError");
-        assert_eq!(
-            error.rendered(),
-            format!("[unknown] SyntaxError: {message}")
+    fn every_category_builds_a_distinct_variant() {
+        let errors: Vec<CoreError> = ErrorCategory::ALL
+            .iter()
+            .map(|category| CoreError::new(*category, "x".to_owned()))
+            .collect();
+        for (left_index, left) in errors.iter().enumerate() {
+            for right in errors.iter().skip(left_index + 1) {
+                assert_ne!(left, right);
+            }
+        }
+        assert_ne!(
+            CoreError::settings_read_only("x".to_owned()),
+            CoreError::new(ErrorCategory::InternalAppError, "x".to_owned())
         );
-        assert_eq!(error.to_string(), message);
-    }
-
-    #[test]
-    fn parts_accessor_matches_variant_payload_contract_279() {
-        let parts = ErrorParts::app("Error", "History store is unavailable.");
-        let error = CoreError::Unknown(parts.clone());
-        assert_eq!(error.parts(), &parts);
     }
 }
