@@ -1,9 +1,17 @@
+use std::collections::VecDeque;
+use std::sync::OnceLock;
+
+use atspi::State;
 use atspi::connection::AccessibilityConnection;
 use atspi::proxy::accessible::AccessibleProxy;
 use atspi::zbus::Connection;
 
-use crate::node::walk_children;
+use crate::node::{Node, walk_children};
 use crate::timeouts;
+use crate::visibility::{
+    VISIBILITY_CLASSIFY_TIMEOUT, VISIBILITY_SCAN_NODE_LIMIT, VisibilityRule, VisibilitySample,
+    classify_visibility, rule_node_is_visible,
+};
 
 #[must_use]
 pub fn normalize_text(text: &str) -> String {
@@ -24,6 +32,7 @@ pub use crate::node::{
 pub struct Tree {
     connection: AccessibilityConnection,
     bus: &'static Connection,
+    visibility_rule: OnceLock<VisibilityRule>,
 }
 
 impl Tree {
@@ -32,7 +41,72 @@ impl Tree {
             .await
             .map_err(|error| format!("atspi connect failed: {error}"))?;
         let bus: &'static Connection = Box::leak(Box::new(connection.connection().clone()));
-        Ok(Self { connection, bus })
+        Ok(Self {
+            connection,
+            bus,
+            visibility_rule: OnceLock::new(),
+        })
+    }
+
+    #[must_use]
+    pub fn visibility_rule(&self) -> VisibilityRule {
+        self.visibility_rule
+            .get()
+            .copied()
+            .unwrap_or(VisibilityRule::StateBelowFrame)
+    }
+
+    pub async fn ensure_visibility_rule(&self) {
+        if self.visibility_rule.get().is_some() {
+            return;
+        }
+        let deadline = tokio::time::Instant::now() + VISIBILITY_CLASSIFY_TIMEOUT;
+        loop {
+            let samples = self.visibility_samples().await;
+            if let Some(rule) = classify_visibility(&samples) {
+                let _ = self.visibility_rule.set(rule);
+                eprintln!(
+                    "scenario-linux: visibility rule {rule:?} from {} sampled nodes",
+                    samples.len()
+                );
+                return;
+            }
+            if tokio::time::Instant::now() > deadline {
+                eprintln!(
+                    "scenario-linux: visibility rule undecided after {} sampled nodes, keeping Showing and Visible",
+                    samples.len()
+                );
+                return;
+            }
+            tokio::time::sleep(timeouts::POLL_INTERVAL).await;
+        }
+    }
+
+    async fn visibility_samples(&self) -> Vec<VisibilitySample> {
+        let mut samples = Vec::new();
+        let mut queue: VecDeque<AccessibleProxy<'static>> =
+            self.app_proxies().await.into_iter().collect();
+        while let Some(node) = queue.pop_front() {
+            if samples.len() >= VISIBILITY_SCAN_NODE_LIMIT {
+                break;
+            }
+            if let Ok(inspected) = inspect(&node).await {
+                samples.push(VisibilitySample {
+                    is_frame: inspected.role == "frame",
+                    showing: inspected.states.contains(State::Showing),
+                });
+            }
+            queue.extend(walk_children(&node, self.bus).await);
+        }
+        samples
+    }
+
+    pub async fn node_is_visible(
+        &self,
+        inspected: &Node,
+        proxy: &AccessibleProxy<'static>,
+    ) -> Result<bool, String> {
+        rule_node_is_visible(self.visibility_rule(), inspected, proxy).await
     }
 
     pub async fn app_proxies(&self) -> Vec<AccessibleProxy<'static>> {

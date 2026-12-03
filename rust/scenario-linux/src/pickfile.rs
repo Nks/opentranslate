@@ -152,7 +152,11 @@ async fn chooser_frame(tree: &tree::Tree) -> Option<AccessibleProxy<'static>> {
         if inspected.name == MAIN_WINDOW_TITLE || inspected.name == HISTORY_WINDOW_TITLE {
             continue;
         }
-        if inspected.states.contains(State::Showing) {
+        if tree
+            .node_is_visible(&inspected, &window)
+            .await
+            .unwrap_or(false)
+        {
             return Some(window);
         }
     }

@@ -9,7 +9,7 @@ mod a11y_names_smoke {
     use gtk::prelude::*;
     use libadwaita::prelude::*;
 
-    use crate::atspi_reader::{NamesOutcome, NamesProbe};
+    use crate::atspi_visible::{VisibleNodesProbe, WalkOutcome};
     use crate::bridge::AsyncBridge;
     use crate::controller::TranslatorApp;
     use crate::settings::SettingsWindow;
@@ -98,7 +98,7 @@ mod a11y_names_smoke {
             .widgets
             .window
             .set_visible_page(&settings.widgets.providers_page);
-        let probe = Rc::new(std::cell::RefCell::new(NamesProbe::start(
+        let probe = Rc::new(std::cell::RefCell::new(VisibleNodesProbe::start(
             SMOKE_APP_NAME.to_owned(),
             copy::SETTINGS_TITLE.to_owned(),
             Duration::from_secs(45),
@@ -119,8 +119,14 @@ mod a11y_names_smoke {
                     return glib::ControlFlow::Continue;
                 };
                 match outcome {
-                    NamesOutcome::Nodes(nodes) => check_names(&log, &nodes),
-                    NamesOutcome::Failed(reason) => {
+                    WalkOutcome::Nodes(collected) => {
+                        let nodes: Vec<(String, String, String)> = collected
+                            .into_iter()
+                            .map(|node| (node.role, node.name, node.text))
+                            .collect();
+                        check_names(&log, &nodes);
+                    }
+                    WalkOutcome::Failed(reason) => {
                         log.check(false, &format!("atspi probe failed: {reason}"));
                     }
                 }

@@ -6,22 +6,43 @@ use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use zbus::Connection;
-use zbus::zvariant::OwnedObjectPath;
-
-use crate::atspi_reader::{
-    children, connect_a11y_bus, role_name, root_path, states_of, string_property, text_content,
-};
+use crate::atspi_reader::{connect_a11y_bus, walk_app_nodes};
 use crate::smoke_support::{SmokeLog, settle};
 
-const MAX_NODES: usize = 6000;
 const HARD_SLACK: Duration = Duration::from_secs(5);
-const STATE_WORDS: usize = 2;
+const VISIBILITY_MIN_SAMPLED_NODES: usize = 24;
 const SHOWING_BIT: u32 = 1 << 25;
 const VISIBLE_BIT: u32 = 1 << 30;
-const WALK_BATCH: usize = 32;
 
-type Walked = (Option<VisibleNode>, Vec<(String, OwnedObjectPath)>);
+#[must_use]
+pub(crate) fn states_showing(states: &[u32]) -> bool {
+    states.first().is_some_and(|word| *word & SHOWING_BIT != 0)
+}
+
+#[must_use]
+pub(crate) fn states_contain_visible(states: &[u32]) -> bool {
+    states.first().is_some_and(|word| *word & VISIBLE_BIT != 0)
+}
+
+#[must_use]
+pub(crate) fn node_passes_extents(role: &str, states: &[u32], width: i32, height: i32) -> bool {
+    if role == "frame" {
+        return true;
+    }
+    states_contain_visible(states) && width > 0 && height > 0
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum VisibilityRule {
+    StateBelowFrame,
+    ExtentsBelowFrame,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct VisibilitySample {
+    pub(crate) is_frame: bool,
+    pub(crate) showing: bool,
+}
 
 pub(crate) struct VisibleNode {
     pub(crate) role: String,
@@ -31,8 +52,22 @@ pub(crate) struct VisibleNode {
 }
 
 #[must_use]
-pub(crate) fn states_showing_and_visible(states: &[u32]) -> bool {
-    states.len() == STATE_WORDS && states[0] & SHOWING_BIT != 0 && states[0] & VISIBLE_BIT != 0
+pub(crate) fn classify_visibility(samples: &[VisibilitySample]) -> Option<VisibilityRule> {
+    let showing_frames = samples
+        .iter()
+        .filter(|sample| sample.is_frame && sample.showing)
+        .count();
+    let showing_below_frame = samples
+        .iter()
+        .filter(|sample| !sample.is_frame && sample.showing)
+        .count();
+    if showing_below_frame > 0 {
+        return Some(VisibilityRule::StateBelowFrame);
+    }
+    if showing_frames > 0 && samples.len() >= VISIBILITY_MIN_SAMPLED_NODES {
+        return Some(VisibilityRule::ExtentsBelowFrame);
+    }
+    None
 }
 
 pub(crate) enum WalkOutcome {
@@ -52,10 +87,10 @@ impl VisibleNodesProbe {
         let stop = Arc::new(AtomicBool::new(false));
         let stop_worker = Arc::clone(&stop);
         let worker = std::thread::spawn(move || {
-            let built = tokio::runtime::Builder::new_current_thread()
+            let Ok(runtime) = tokio::runtime::Builder::new_current_thread()
                 .enable_all()
-                .build();
-            let Ok(runtime) = built else {
+                .build()
+            else {
                 let _ignored =
                     sender.send(WalkOutcome::Failed("probe runtime unavailable".to_owned()));
                 return;
@@ -97,10 +132,6 @@ impl VisibleNodesProbe {
     pub(crate) fn stop(&mut self) {
         self.stop.store(true, Ordering::Relaxed);
         if let Some(worker) = self.worker.take() {
-            let deadline = Instant::now() + Duration::from_secs(2);
-            while Instant::now() < deadline && !worker.is_finished() {
-                std::thread::sleep(Duration::from_millis(20));
-            }
             let _ignored = worker.join();
         }
     }
@@ -114,104 +145,35 @@ async fn collect_visible(
 ) -> Result<Vec<VisibleNode>, String> {
     let deadline = Instant::now() + timeout;
     let a11y = connect_a11y_bus().await?;
+    let mut rule: Option<VisibilityRule> = None;
     let mut last_error = String::from("application node never appeared");
     while Instant::now() < deadline {
         if stop.load(Ordering::Relaxed) {
             return Err("probe stopped by the smoke".to_owned());
         }
-        match walk_app_nodes(&a11y, &app_name).await {
-            Ok(nodes) => {
+        let walk_rule = rule.unwrap_or(VisibilityRule::ExtentsBelowFrame);
+        match walk_app_nodes(&a11y, &app_name, walk_rule).await {
+            Ok((nodes, samples)) => {
+                if rule.is_none() {
+                    rule = classify_visibility(&samples);
+                }
                 let frame_found = nodes
                     .iter()
                     .any(|node| node.role == "frame" && node.name == window_title);
-                if frame_found {
+                if frame_found && rule == Some(walk_rule) {
                     return Ok(nodes);
                 }
-                let frames: Vec<String> = nodes
-                    .iter()
-                    .filter(|node| node.role == "frame")
-                    .map(|node| node.name.clone())
-                    .collect();
-                let buttons = nodes
-                    .iter()
-                    .filter(|node| node.role == "push button")
-                    .count();
-                last_error = format!(
-                    "window {window_title:?} missing; frames {frames:?} buttons {buttons} nodes {}",
-                    nodes.len()
-                );
+                last_error = if frame_found {
+                    format!("visibility rule undecided; nodes {}", nodes.len())
+                } else {
+                    format!("window {window_title:?} missing; nodes {}", nodes.len())
+                };
             }
             Err(reason) => last_error = reason,
         }
         tokio::time::sleep(Duration::from_millis(300)).await;
     }
     Err(last_error)
-}
-
-async fn walk_node(
-    a11y: Connection,
-    dest: String,
-    path: OwnedObjectPath,
-) -> Result<Walked, String> {
-    let node_states = states_of(&a11y, &dest, &path).await?;
-    if !states_showing_and_visible(&node_states) {
-        return Ok((None, Vec::new()));
-    }
-    let role = role_name(&a11y, &dest, &path).await?;
-    let label = string_property(&a11y, &dest, &path, "Name").await?;
-    let text = text_content(&a11y, &dest, &path).await;
-    let kids = children(&a11y, &dest, &path).await?;
-    let node = VisibleNode {
-        role,
-        name: label,
-        text,
-        states: node_states,
-    };
-    Ok((Some(node), kids))
-}
-
-async fn walk_app_nodes(a11y: &Connection, app_name: &str) -> Result<Vec<VisibleNode>, String> {
-    let root = root_path()?;
-    let apps = children(a11y, "org.a11y.atspi.Registry", &root).await?;
-    for (dest, path) in apps {
-        let name = string_property(a11y, &dest, &path, "Name").await?;
-        if name != app_name {
-            continue;
-        }
-        let mut collected = Vec::new();
-        // the application node itself carries no Showing state, so descent starts at its children
-        let mut frontier = children(a11y, &dest, &path).await?;
-        while !frontier.is_empty() && collected.len() < MAX_NODES {
-            let mut settled = Vec::with_capacity(frontier.len());
-            for chunk in frontier.chunks(WALK_BATCH) {
-                let mut tasks = Vec::with_capacity(chunk.len());
-                for (node_dest, node_path) in chunk {
-                    tasks.push(tokio::spawn(walk_node(
-                        a11y.clone(),
-                        node_dest.clone(),
-                        node_path.clone(),
-                    )));
-                }
-                for task in tasks {
-                    let joined = task
-                        .await
-                        .map_err(|_| format!("walk task ended for app {app_name}"))?;
-                    settled.push(joined);
-                }
-            }
-            let mut next = Vec::new();
-            for outcome in settled {
-                let (node, kids) = outcome?;
-                if let Some(visible) = node {
-                    collected.push(visible);
-                }
-                next.extend(kids);
-            }
-            frontier = next;
-        }
-        return Ok(collected);
-    }
-    Err(format!("app {app_name} not on the a11y bus"))
 }
 
 pub(crate) fn walk_visible_nodes(
@@ -251,9 +213,7 @@ pub(crate) fn walk_visible_nodes(
 }
 
 pub(crate) fn first_visible<'a>(nodes: &'a [VisibleNode], name: &str) -> Option<&'a VisibleNode> {
-    nodes
-        .iter()
-        .find(|node| node.name == name && states_showing_and_visible(&node.states))
+    nodes.iter().find(|node| node.name == name)
 }
 
 pub(crate) fn dump_named(nodes: &[VisibleNode], name: &str, when: &str) {
@@ -281,18 +241,57 @@ pub(crate) fn check_present(log: &Rc<SmokeLog>, nodes: &[VisibleNode], name: &st
 
 #[cfg(test)]
 mod tests {
-    use super::states_showing_and_visible;
+    use super::{
+        VisibilityRule, VisibilitySample, classify_visibility, node_passes_extents,
+        states_contain_visible, states_showing,
+    };
 
-    #[test]
-    fn both_bits_in_the_two_words_mean_visible() {
-        assert!(states_showing_and_visible(&[1 << 25 | 1 << 30, 0]));
+    fn sample(is_frame: bool, showing: bool) -> VisibilitySample {
+        VisibilitySample { is_frame, showing }
+    }
+
+    fn tree(showing_children: usize, hidden_children: usize) -> Vec<VisibilitySample> {
+        let mut samples = vec![sample(true, true)];
+        samples.extend((0..showing_children).map(|_| sample(false, true)));
+        samples.extend((0..hidden_children).map(|_| sample(false, false)));
+        samples
     }
 
     #[test]
-    fn missing_showing_or_visible_fails() {
-        assert!(!states_showing_and_visible(&[1 << 30, 0]));
-        assert!(!states_showing_and_visible(&[1 << 25, 0]));
-        assert!(!states_showing_and_visible(&[]));
-        assert!(!states_showing_and_visible(&[0, 0]));
+    fn each_state_bit_reads_only_its_own_word() {
+        assert!(states_showing(&[1 << 25, 0]) && states_contain_visible(&[1 << 30, 0]));
+        assert!(!states_showing(&[1 << 30, 0]));
+        assert!(!states_contain_visible(&[1 << 25, 0]));
+        assert!(!states_showing(&[]));
+        assert!(!states_contain_visible(&[0, 0]));
+    }
+
+    #[test]
+    fn showing_children_keep_the_state_rule_and_a_showing_frame_alone_selects_extents() {
+        assert_eq!(
+            classify_visibility(&tree(30, 10)),
+            Some(VisibilityRule::StateBelowFrame)
+        );
+        assert_eq!(
+            classify_visibility(&tree(0, 40)),
+            Some(VisibilityRule::ExtentsBelowFrame)
+        );
+    }
+
+    #[test]
+    fn a_tree_without_a_showing_frame_or_enough_nodes_stays_undecided() {
+        let no_showing: Vec<VisibilitySample> = (0..40).map(|_| sample(false, false)).collect();
+        assert_eq!(classify_visibility(&no_showing), None);
+        assert_eq!(classify_visibility(&tree(0, 3)), None);
+    }
+
+    #[test]
+    fn the_extents_rule_keeps_frames_and_positive_visible_area() {
+        let shown = [1_u32 | (1 << 30), 0];
+        let unseen = [0_u32, 0];
+        assert!(node_passes_extents("frame", &[], 0, 0));
+        assert!(node_passes_extents("label", &shown, 120, 20));
+        assert!(!node_passes_extents("label", &shown, 0, 0));
+        assert!(!node_passes_extents("label", &unseen, 120, 20));
     }
 }

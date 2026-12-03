@@ -1,44 +1,15 @@
-use std::time::Duration;
-
 use zbus::Connection;
 use zbus::zvariant::{OwnedObjectPath, OwnedValue, Value};
 
-use crate::atspi_visible::{VisibleNodesProbe, WalkOutcome};
+use crate::atspi_visible::{
+    VisibilityRule, VisibilitySample, VisibleNode, node_passes_extents, states_contain_visible,
+    states_showing,
+};
 
 const ROOT_PATH: &str = "/org/a11y/atspi/accessible/root";
-
-pub(crate) enum NamesOutcome {
-    Nodes(Vec<(String, String, String)>),
-    Failed(String),
-}
-
-pub(crate) struct NamesProbe {
-    inner: VisibleNodesProbe,
-}
-
-impl NamesProbe {
-    pub(crate) fn start(app_name: String, window_title: String, timeout: Duration) -> Self {
-        Self {
-            inner: VisibleNodesProbe::start(app_name, window_title, timeout),
-        }
-    }
-
-    pub(crate) fn poll(&self) -> Option<NamesOutcome> {
-        self.inner.poll().map(|outcome| match outcome {
-            WalkOutcome::Nodes(nodes) => NamesOutcome::Nodes(
-                nodes
-                    .into_iter()
-                    .map(|node| (node.role, node.name, node.text))
-                    .collect(),
-            ),
-            WalkOutcome::Failed(reason) => NamesOutcome::Failed(reason),
-        })
-    }
-
-    pub(crate) fn stop(&mut self) {
-        self.inner.stop();
-    }
-}
+const WINDOW_COORD_TYPE: u32 = 1;
+const MAX_VISITED: usize = 6000;
+const WALK_BATCH: usize = 32;
 
 pub(crate) async fn connect_a11y_bus() -> Result<Connection, String> {
     let session = zbus::connection::Builder::session()
@@ -65,10 +36,6 @@ pub(crate) async fn connect_a11y_bus() -> Result<Connection, String> {
         .build()
         .await
         .map_err(|error| format!("a11y connect: {error}"))
-}
-
-pub(crate) fn root_path() -> Result<OwnedObjectPath, String> {
-    OwnedObjectPath::try_from(ROOT_PATH).map_err(|error| format!("root path: {error}"))
 }
 
 pub(crate) async fn children(
@@ -192,6 +159,136 @@ pub(crate) async fn states_of(
         .deserialize()
         .map_err(|error| format!("state body: {error}"))?;
     Ok(states)
+}
+pub(crate) async fn extents_of(
+    a11y: &Connection,
+    dest: &str,
+    path: &OwnedObjectPath,
+) -> Result<(i32, i32, i32, i32), String> {
+    let response = a11y
+        .call_method(
+            Some(dest),
+            path.as_ref(),
+            Some("org.a11y.atspi.Component"),
+            "GetExtents",
+            &(WINDOW_COORD_TYPE,),
+        )
+        .await
+        .map_err(|error| format!("extents: {error}"))?;
+    response
+        .body()
+        .deserialize::<(i32, i32, i32, i32)>()
+        .map_err(|error| format!("extents body: {error}"))
+}
+
+type Walked = (
+    Option<VisibleNode>,
+    Vec<VisibilitySample>,
+    Vec<(String, OwnedObjectPath)>,
+);
+async fn walk_node(
+    a11y: Connection,
+    dest: String,
+    path: OwnedObjectPath,
+    rule: VisibilityRule,
+) -> Result<Walked, String> {
+    let node_states = states_of(&a11y, &dest, &path).await?;
+    if rule == VisibilityRule::StateBelowFrame
+        && !(states_showing(&node_states) && states_contain_visible(&node_states))
+    {
+        return Ok((None, Vec::new(), Vec::new()));
+    }
+    let node_role = role_name(&a11y, &dest, &path).await?;
+    let is_frame = node_role == "frame";
+    let collect = match rule {
+        VisibilityRule::StateBelowFrame => true,
+        VisibilityRule::ExtentsBelowFrame => {
+            let (width, height) = match (is_frame, states_contain_visible(&node_states)) {
+                (true, _) => (1, 1),
+                (false, true) => extents_of(&a11y, &dest, &path)
+                    .await
+                    .map_or((0, 0), |(_, _, width, height)| (width, height)),
+                (false, false) => (0, 0),
+            };
+            node_passes_extents(&node_role, &node_states, width, height)
+        }
+    };
+    let kids = children(&a11y, &dest, &path).await?;
+    let samples = match rule {
+        VisibilityRule::StateBelowFrame => Vec::new(),
+        VisibilityRule::ExtentsBelowFrame => vec![VisibilitySample {
+            is_frame,
+            showing: states_showing(&node_states),
+        }],
+    };
+    if !collect {
+        return Ok((None, samples, kids));
+    }
+    let label = string_property(&a11y, &dest, &path, "Name").await?;
+    let text = text_content(&a11y, &dest, &path).await;
+    Ok((
+        Some(VisibleNode {
+            role: node_role,
+            name: label,
+            text,
+            states: node_states,
+        }),
+        samples,
+        kids,
+    ))
+}
+
+pub(crate) async fn walk_app_nodes(
+    a11y: &Connection,
+    app_name: &str,
+    rule: VisibilityRule,
+) -> Result<(Vec<VisibleNode>, Vec<VisibilitySample>), String> {
+    let root =
+        OwnedObjectPath::try_from(ROOT_PATH).map_err(|error| format!("root path: {error}"))?;
+    let apps = children(a11y, "org.a11y.atspi.Registry", &root).await?;
+    for (dest, path) in apps {
+        let name = string_property(a11y, &dest, &path, "Name").await?;
+        if name != app_name {
+            continue;
+        }
+        let mut collected = Vec::new();
+        let mut samples = Vec::new();
+        let mut visited = 0_usize;
+        let mut frontier = children(a11y, &dest, &path).await?;
+        while !frontier.is_empty() && visited < MAX_VISITED {
+            visited += frontier.len();
+            let mut settled = Vec::with_capacity(frontier.len());
+            for chunk in frontier.chunks(WALK_BATCH) {
+                let mut tasks = Vec::with_capacity(chunk.len());
+                for (node_dest, node_path) in chunk {
+                    tasks.push(tokio::spawn(walk_node(
+                        a11y.clone(),
+                        node_dest.clone(),
+                        node_path.clone(),
+                        rule,
+                    )));
+                }
+                for task in tasks {
+                    let outcome = task
+                        .await
+                        .map_err(|_| format!("walk task ended for app {app_name}"))?;
+                    settled.push(outcome);
+                }
+            }
+            let mut next = Vec::new();
+            for outcome in settled {
+                let (node, node_samples, kids) = outcome?;
+                if let Some(visible) = node {
+                    collected.push(visible);
+                }
+                samples.extend(node_samples);
+                next.extend(kids);
+            }
+            frontier = next;
+        }
+        return Ok((collected, samples));
+    }
+    Err(format!("app {app_name} not on the a11y bus"))
 }
 
 fn value_to_string(value: OwnedValue) -> String {

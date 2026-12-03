@@ -171,6 +171,7 @@ impl Session {
         let app = App::spawn(&self.app_bin, &self.xdg_dir, &self.display)?;
         self.app = Some(app);
         self.tree.poll_window(MAIN_WINDOW_TITLE).await?;
+        self.tree.ensure_visibility_rule().await;
         Ok(())
     }
 

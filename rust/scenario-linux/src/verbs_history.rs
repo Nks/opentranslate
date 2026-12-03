@@ -1,10 +1,11 @@
+use atspi::proxy::accessible::AccessibleProxy;
+
 use crate::actionable::row_counts_match;
 use crate::exec::{HISTORY_OPEN_BUTTON, HISTORY_WINDOW_TITLE, Session};
 use crate::node::walk_children;
 use crate::scenario::StepTarget;
 use crate::timeouts;
 use crate::tree;
-use crate::tree_walk::node_is_visible;
 
 impl Session {
     pub async fn expect_history_rows(&self, count: u64) -> Result<(), String> {
@@ -44,15 +45,24 @@ impl Session {
         let mut rows = 0_usize;
         for list in self.tree.find_named_visible(&window, "list", "").await {
             for row in walk_children(&list, self.tree.bus()).await {
-                if tree::inspect(&row)
-                    .await
-                    .is_ok_and(|inspected| row_is_list_item(&inspected.role, inspected.states))
-                {
+                if self.is_list_item_row(&row).await {
                     rows += 1;
                 }
             }
         }
         Some(rows)
+    }
+
+    async fn is_list_item_row(&self, row: &AccessibleProxy<'static>) -> bool {
+        let Ok(inspected) = tree::inspect(row).await else {
+            return false;
+        };
+        inspected.role == "list item"
+            && self
+                .tree
+                .node_is_visible(&inspected, row)
+                .await
+                .unwrap_or(false)
     }
 }
 
@@ -61,23 +71,9 @@ pub fn history_rows_satisfied(found: Option<usize>, expected: u64) -> bool {
     found.is_some_and(|rows| row_counts_match(rows, expected))
 }
 
-#[must_use]
-pub fn row_is_list_item(role: &str, states: atspi::StateSet) -> bool {
-    role == "list item" && node_is_visible(states)
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{history_rows_satisfied, row_is_list_item};
-    use atspi::{State, StateSet};
-
-    fn states(with: &[State]) -> StateSet {
-        let mut set = StateSet::default();
-        for state in with {
-            set.insert(*state);
-        }
-        set
-    }
+    use super::history_rows_satisfied;
 
     #[test]
     fn history_count_must_match_after_window_reload() {
@@ -86,14 +82,5 @@ mod tests {
         assert!(!history_rows_satisfied(Some(0), 1));
         assert!(!history_rows_satisfied(None, 1));
         assert!(!history_rows_satisfied(Some(2), 1));
-    }
-
-    #[test]
-    fn only_visible_list_items_count_as_rows() {
-        let shown = states(&[State::Showing, State::Visible]);
-        let hidden = states(&[State::Visible]);
-        assert!(row_is_list_item("list item", shown));
-        assert!(!row_is_list_item("list item", hidden));
-        assert!(!row_is_list_item("label", shown));
     }
 }

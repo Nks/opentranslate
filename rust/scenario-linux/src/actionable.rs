@@ -5,7 +5,6 @@ use atspi::proxy::accessible::AccessibleProxy;
 use crate::exec::Session;
 use crate::scenario::StepTarget;
 use crate::tree;
-use crate::tree_walk::node_is_visible;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WindowScan {
@@ -34,8 +33,8 @@ const ACTIVATE_STATES: [State; 1] = [State::Sensitive];
 const TYPE_STATES: [State; 2] = [State::Sensitive, State::Editable];
 
 #[must_use]
-pub fn first_visible_index(states: &[StateSet]) -> Option<usize> {
-    states.iter().position(|set| node_is_visible(*set))
+pub fn first_visible_index(visible_flags: &[bool]) -> Option<usize> {
+    visible_flags.iter().position(|visible| *visible)
 }
 
 #[must_use]
@@ -117,11 +116,13 @@ impl Session {
         for role in roles {
             let matches = self.tree.find_named(root, role, name).await;
             let mut states = Vec::with_capacity(matches.len());
+            let mut visible = Vec::with_capacity(matches.len());
             for node in &matches {
                 let inspected = tree::inspect(node).await?;
+                visible.push(self.tree.node_is_visible(&inspected, node).await?);
                 states.push(inspected.states);
             }
-            let Some(index) = first_visible_index(&states) else {
+            let Some(index) = first_visible_index(&visible) else {
                 continue;
             };
             let missing = missing_states(states[index], required);
@@ -143,7 +144,6 @@ mod tests {
         ACTIVATE_STATES, TYPE_STATES, WindowScan, first_deciding_window, first_visible_index,
         missing_states, row_counts_match, scan_window,
     };
-    use crate::tree_walk::node_is_visible;
     use atspi::{State, StateSet};
 
     #[test]
@@ -194,17 +194,14 @@ mod tests {
 
     #[test]
     fn hidden_matches_are_skipped_before_choice() {
-        let hidden = states_with(&[State::Visible, State::Sensitive]);
-        let shown = states_with(&[State::Showing, State::Visible, State::Sensitive]);
-        assert_eq!(first_visible_index(&[hidden]), None);
-        assert_eq!(first_visible_index(&[hidden, shown]), Some(1));
+        assert_eq!(first_visible_index(&[false]), None);
+        assert_eq!(first_visible_index(&[false, true]), Some(1));
     }
 
     #[test]
     fn disabled_first_visible_match_blocks_later_enabled_match() {
         let blocked = states_with(&[State::Showing, State::Visible]);
-        let ready = states_with(&[State::Showing, State::Visible, State::Sensitive]);
-        let index = first_visible_index(&[blocked, ready]).expect("a visible match exists");
+        let index = first_visible_index(&[true, true]).expect("a visible match exists");
         assert_eq!(index, 0);
         assert_eq!(missing_states(blocked, &ACTIVATE_STATES), ["sensitive"]);
     }
@@ -212,7 +209,7 @@ mod tests {
     #[test]
     fn visible_sensitive_match_is_ready() {
         let ready = states_with(&[State::Showing, State::Visible, State::Sensitive]);
-        let index = first_visible_index(&[ready]).expect("a visible match exists");
+        let index = first_visible_index(&[true]).expect("a visible match exists");
         assert_eq!(index, 0);
         assert_eq!(missing_states(ready, &ACTIVATE_STATES), [] as [&str; 0]);
     }
@@ -241,23 +238,5 @@ mod tests {
         assert!(!row_counts_match(3, 2));
         assert!(!row_counts_match(2, 3));
         assert!(row_counts_match(usize::MAX, u64::MAX));
-    }
-
-    #[test]
-    fn row_counting_requires_showing_and_visible_only() {
-        assert!(node_is_visible(states_with(&[
-            State::Showing,
-            State::Visible,
-            State::Sensitive
-        ])));
-        assert!(node_is_visible(states_with(&[
-            State::Showing,
-            State::Visible
-        ])));
-        assert!(!node_is_visible(states_with(&[
-            State::Visible,
-            State::Sensitive
-        ])));
-        assert!(!node_is_visible(states_with(&[State::Showing])));
     }
 }

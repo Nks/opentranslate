@@ -9,7 +9,7 @@ mod rows_dialogs_smoke {
     use glib::timeout_add_local_once;
     use gtk::prelude::*;
 
-    use crate::atspi_reader::{NamesOutcome, NamesProbe};
+    use crate::atspi_visible::{VisibleNode, VisibleNodesProbe, WalkOutcome};
     use crate::bridge::AsyncBridge;
     use crate::close::{CloseActions, GtkCloseActions};
     use crate::controller::TranslatorApp;
@@ -114,7 +114,7 @@ mod rows_dialogs_smoke {
             Rc::clone(&bridge),
         );
         close_actions.present_choices(Box::new(|_choice, _remember| {}));
-        let probe = Rc::new(RefCell::new(NamesProbe::start(
+        let probe = Rc::new(RefCell::new(VisibleNodesProbe::start(
             SMOKE_APP_NAME.to_owned(),
             copy::SETTINGS_TITLE.to_owned(),
             WALK_BOUND,
@@ -140,7 +140,8 @@ mod rows_dialogs_smoke {
                     return glib::ControlFlow::Continue;
                 };
                 match outcome {
-                    NamesOutcome::Nodes(nodes) => {
+                    WalkOutcome::Nodes(collected) => {
+                        let nodes = walk_names(collected);
                         if missing_nodes(&nodes).is_empty() {
                             finish(&log, &nodes, false);
                             probe.borrow_mut().stop();
@@ -156,16 +157,16 @@ mod rows_dialogs_smoke {
                         }
                         *state.borrow_mut() = (started_at, nodes);
                         probe.borrow_mut().stop();
-                        *probe.borrow_mut() = NamesProbe::start(
+                        *probe.borrow_mut() = VisibleNodesProbe::start(
                             SMOKE_APP_NAME.to_owned(),
                             copy::SETTINGS_TITLE.to_owned(),
                             WALK_BOUND,
                         );
                     }
-                    NamesOutcome::Failed(reason) => {
+                    WalkOutcome::Failed(reason) => {
                         log.check(false, &format!("atspi probe failed: {reason}"));
                         probe.borrow_mut().stop();
-                        *probe.borrow_mut() = NamesProbe::start(
+                        *probe.borrow_mut() = VisibleNodesProbe::start(
                             SMOKE_APP_NAME.to_owned(),
                             copy::SETTINGS_TITLE.to_owned(),
                             WALK_BOUND,
@@ -175,6 +176,13 @@ mod rows_dialogs_smoke {
                 glib::ControlFlow::Continue
             });
         }
+    }
+
+    fn walk_names(nodes: Vec<VisibleNode>) -> Vec<(String, String, String)> {
+        nodes
+            .into_iter()
+            .map(|node| (node.role, node.name, node.text))
+            .collect()
     }
 
     fn missing_nodes(nodes: &[(String, String, String)]) -> Vec<String> {

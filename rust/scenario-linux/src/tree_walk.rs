@@ -1,14 +1,7 @@
-use atspi::State;
-use atspi::StateSet;
 use atspi::proxy::accessible::AccessibleProxy;
 
 use crate::node::{inspect, matchable_text, path_of, text_content, walk_children};
 use crate::tree::{Tree, exact_text_matches, normalize_text};
-
-#[must_use]
-pub fn node_is_visible(states: StateSet) -> bool {
-    states.contains(State::Showing) && states.contains(State::Visible)
-}
 
 #[must_use]
 pub fn accessible_match_text(
@@ -48,7 +41,11 @@ impl Tree {
             self.bus(),
         );
         while let Some(item) = walk.next().await {
-            if !node_is_visible(item.inspected.states) {
+            if !self
+                .node_is_visible(&item.inspected, &item.proxy)
+                .await
+                .unwrap_or(false)
+            {
                 continue;
             }
             if !item.inspected.name.is_empty() {
@@ -70,7 +67,12 @@ impl Tree {
             self.bus(),
         );
         while let Some(item) = walk.next().await {
-            if !node_is_visible(item.inspected.states) || item.inspected.role == "list" {
+            if item.inspected.role == "list"
+                || !self
+                    .node_is_visible(&item.inspected, &item.proxy)
+                    .await
+                    .unwrap_or(false)
+            {
                 continue;
             }
             if !item.inspected.name.is_empty() {
@@ -92,7 +94,12 @@ impl Tree {
             self.bus(),
         );
         while let Some(item) = walk.next().await {
-            if item.inspected.role == "list" || !node_is_visible(item.inspected.states) {
+            if item.inspected.role == "list"
+                || !self
+                    .node_is_visible(&item.inspected, &item.proxy)
+                    .await
+                    .unwrap_or(false)
+            {
                 continue;
             }
             let text = if item.inspected.name.is_empty() {
@@ -127,7 +134,11 @@ impl Tree {
     ) -> bool {
         let mut walk = crate::walk::AtspiWalk::new(root, self.bus());
         while let Some(item) = walk.next().await {
-            if !node_is_visible(item.inspected.states) {
+            if !self
+                .node_is_visible(&item.inspected, &item.proxy)
+                .await
+                .unwrap_or(false)
+            {
                 continue;
             }
             if item.inspected.name.contains(needle) {
@@ -152,7 +163,11 @@ impl Tree {
         let mut found = Vec::new();
         let mut walk = crate::walk::AtspiWalk::new(root, self.bus());
         while let Some(item) = walk.next().await {
-            if !node_is_visible(item.inspected.states) {
+            if !self
+                .node_is_visible(&item.inspected, &item.proxy)
+                .await
+                .unwrap_or(false)
+            {
                 continue;
             }
             if item.inspected.role == role && exact_text_matches(&item.inspected.name, name) {
@@ -174,7 +189,11 @@ impl Tree {
         let mut found = Vec::new();
         let mut walk = crate::walk::AtspiWalk::new(root, self.bus());
         while let Some(item) = walk.next().await {
-            if !node_is_visible(item.inspected.states) {
+            if !self
+                .node_is_visible(&item.inspected, &item.proxy)
+                .await
+                .unwrap_or(false)
+            {
                 continue;
             }
             if roles.contains(&item.inspected.role)
@@ -190,27 +209,7 @@ impl Tree {
 
 #[cfg(test)]
 mod tests {
-    use super::{accessible_match_text, node_is_visible};
-    use atspi::{State, StateSet};
-
-    fn states_with(states: &[State]) -> StateSet {
-        let mut set = StateSet::default();
-        for state in states {
-            set.insert(*state);
-        }
-        set
-    }
-
-    #[test]
-    fn visible_needs_showing_and_visible() {
-        assert!(node_is_visible(states_with(&[
-            State::Showing,
-            State::Visible
-        ])));
-        assert!(!node_is_visible(states_with(&[State::Visible])));
-        assert!(!node_is_visible(states_with(&[State::Showing])));
-        assert!(!node_is_visible(states_with(&[State::Sensitive])));
-    }
+    use super::accessible_match_text;
 
     #[test]
     fn match_text_ignores_unmatched_fields_and_keeps_placeholder() {
