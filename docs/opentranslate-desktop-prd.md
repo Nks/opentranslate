@@ -1,10 +1,10 @@
-# OpenTranslate Desktop — PRD
+# OpenTranslate Desktop - PRD
 
 ## 1. Document Information
 
 ### Document Title
 
-OpenTranslate Desktop — Product Requirements Document
+OpenTranslate Desktop - Product Requirements Document
 
 ### Document Type
 
@@ -12,14 +12,16 @@ PRD
 
 ### Product Type
 
-Cross-platform desktop translator
+Native desktop translator
 
 ### Target Stack
 
-- Electron
-- Nuxt 4
-- Nuxt UI
-- TypeScript
+- Rust core (shared by both apps)
+- UniFFI (typed Swift bindings)
+- Swift 6, SwiftUI + AppKit (macOS 15+)
+- GTK4 + libadwaita 1.1 (Ubuntu 22.04+)
+- SQLite (rusqlite) for history, JSON file for settings, OS keystore for secrets
+- No JavaScript and no Electron anywhere (owner decision R25/S30)
 
 ### License Requirement
 
@@ -27,12 +29,12 @@ Cross-platform desktop translator
 
 ## 2. Product Summary
 
-OpenTranslate Desktop is a cross-platform desktop application that delivers a polished two-pane desktop translation experience while allowing the user to select one of two translation backends:
+OpenTranslate Desktop is a native desktop application that delivers a polished two-pane desktop translation experience while allowing the user to select one of two translation backends:
 
 - Google Cloud Translation
 - LibreTranslate
 
-The product is a desktop client only. It does not bundle a translation server. It provides a consistent user interface for text translation, quick translation from any app, local translation history, and document translation when supported by the active provider.
+The product is a desktop client only. It does not bundle a translation server. It provides a consistent, platform-native user interface for text translation, quick translation from any app, local translation history, and document translation when supported by the active provider.
 
 ## 3. Problem Statement
 
@@ -41,7 +43,7 @@ Users want a polished desktop translation application with fast, friction-free t
 - a proprietary cloud backend for quality and scale
 - an open/self-hosted backend for control and local deployment
 
-There is no fully open-source MIT-licensed desktop client in the defined stack that delivers this exact provider-switching two-pane translator workflow on macOS, Windows, and Linux.
+There is no fully open-source MIT-licensed desktop client in the defined stack that delivers this exact provider-switching two-pane translator workflow on macOS and Linux.
 
 ## 4. Product Objective
 
@@ -49,10 +51,12 @@ Build a production-ready desktop translator that:
 
 1. delivers fast, friction-free text translation on desktop
 2. is fully open-source on the client side under MIT
-3. runs on macOS, Windows, and Linux
+3. runs natively on macOS and Linux
 4. lets the user switch between Google Cloud Translation and LibreTranslate
 5. supports self-hosted LibreTranslate endpoints
-6. keeps credentials and provider communication out of the renderer layer
+6. keeps credentials and provider communication inside the Rust core, out of reach of the UI layer
+
+Windows is no longer a product target: the last Electron release stays the Windows build for Windows users (owner decision R5/S3).
 
 ## 5. Success Criteria
 
@@ -62,7 +66,7 @@ The product is successful when:
 2. users can trigger translation from any application using a global shortcut
 3. users can switch providers without changing the rest of the workflow
 4. users can configure LibreTranslate via custom endpoint and optional API key
-5. the app runs as packaged desktop software on all supported operating systems
+5. the app runs as packaged native software on all supported operating systems
 6. the codebase is maintainable, typed, testable, and MIT-licensed
 
 ## 6. Product Scope
@@ -78,7 +82,7 @@ The product is successful when:
 - supported-language discovery
 - source-language auto-detection
 - document translation with capability gating
-- packaging for macOS, Windows, Linux
+- packaging for macOS and Linux
 - complete setup and build documentation
 
 ### 6.2 Excluded from Release Scope
@@ -102,7 +106,7 @@ The product is successful when:
 
 1. Users who want a polished desktop translator with provider choice rather than lock-in.
 2. Users who want to choose between cloud translation and self-hosted translation.
-3. Users who want a local desktop workflow on macOS, Windows, or Linux.
+3. Users who want a local desktop workflow on macOS or Linux.
 4. Developers and technical users who want to run LibreTranslate locally or on a private endpoint.
 
 ### 7.2 Secondary Users
@@ -135,7 +139,8 @@ Users need to:
 ### Quick Translate
 
 - As a user, I want to select text in any app and translate it with a shortcut.
-- As a user, I want the translation popup to appear without opening the full app.
+- As a user, I want the shortcut to focus the main window with my copied text, until the translation overlay ships (owner decision R11/S13).
+- As a user, I want the translation popup to appear without opening the full app, once the overlay ships.
 - As a user, I want to copy the translated text directly from the popup.
 
 ### Provider Selection
@@ -168,19 +173,21 @@ Users need to:
 5. The product must always display the active provider.
 6. The target language must persist between launches.
 7. The translation workflow must remain consistent across providers.
+8. Returning from Settings, History or Documents must not start a new translation and must not add a history entry (recorded difference from the old app; decision taken while the owner was offline, open to the owner's veto).
 
 ## 10.2 Quick Translate Requirements
 
 1. The product must support a global shortcut translation flow.
 2. The default shortcut must be:
    - macOS: `Command + C + C`
-   - Windows: `Ctrl + C + C`
    - Linux: `Ctrl + C + C`
 3. Clipboard content must only be read after explicit shortcut invocation.
 4. The popup must show translated text, source detection, target language, and copy action.
 5. The popup must support opening the full app.
 6. The double-tap shortcut must observe the user's copy keystrokes without intercepting them, so a single copy action continues to work normally in every application.
-7. On macOS, the quick-translate shortcut requires the user to grant Accessibility permission. On first run the app must explain why the permission is needed and link the user to the correct system settings pane. Without this permission the quick-translate shortcut is unavailable while the rest of the app continues to work for in-window translation. Windows and Linux do not require a separate permission prompt.
+7. Until the overlay ships as its own change (owner decision R11/S13), the shortcut on the native apps performs the shipped main-window flow: it focuses the main window and places the copied clipboard text into the input pane.
+8. On macOS, the quick-translate shortcut requires the user to grant Accessibility permission. The app explains the requirement and points to the correct system settings pane at most once on its own; after the user dismisses it the prompt never reappears by itself, and the state and an Open System Settings action live in Settings (owner decision R20/S25). Without this permission the quick-translate shortcut is unavailable while the rest of the app continues to work for in-window translation.
+9. Linux requires no user-granted permission for the shortcut, but it requires an X11 session with the RECORD extension; on a Wayland session the app shows the shortcut as unavailable with the reason.
 
 ## 10.3 Provider Requirements
 
@@ -292,24 +299,25 @@ Every failure must produce a visible, non-blocking notification to the user. No 
 
 ## 11.4 Data Persistence
 
-The app must store locally:
+The app must store locally, in its per-user data directory (named opentranslate-desktop on both platforms, so data written by earlier releases is found):
 
-- app settings
-- provider settings
-- history entries
+- app settings and provider settings in one versioned JSON settings file
+- history entries in a SQLite database
 - non-sensitive UI state
 
-Sensitive values must be stored using OS credential storage where available.
+Missing or wrong fields in stored data get their default through plain native parsing (owner decision R26/S31). An unreadable settings file makes settings read-only until it can be read again and is never overwritten; a settings file from a newer version is read but never written (owner decision R17/S21).
+
+Sensitive values (API keys) must be stored in the OS credential storage: Keychain on macOS, Secret Service on Linux. Without a system keystore the key is kept only until the app quits, with a visible note in Settings, and never written to disk (owner decision R17/S21).
 
 ## 12. Non-Functional Requirements
 
 ## 12.1 Security
 
-1. Renderer must not have direct provider credential access.
-2. All provider communication must occur in Electron main process.
-3. `contextIsolation` must be enabled.
-4. `nodeIntegration` must be disabled in renderer.
-5. Logs must redact credentials.
+1. The UI layer must not have direct provider credential access.
+2. All provider communication must occur inside the Rust core.
+3. The product must contain no JavaScript and no web content, in the apps and in their packages.
+4. The Rust code forbids `unsafe` at the workspace level.
+5. Logs must redact credentials, and a stored secret is never displayed or logged.
 
 ## 12.2 Performance
 
@@ -343,6 +351,7 @@ Sensitive values must be stored using OS credential storage where available.
 4. Clear provider visibility.
 5. Light mode and dark mode.
 6. System theme by default.
+7. Native platform look: Apple HIG with standard SwiftUI controls on macOS, GNOME HIG with libadwaita 1.1 on Linux; system fonts, colors and icons; tidy and consistent, nothing fancy or custom-drawn (owner decisions R18/S22, S23, R21/S26).
 
 ### Interaction Requirements
 
@@ -357,11 +366,11 @@ Sensitive values must be stored using OS credential storage where available.
 
 The application must use:
 
-- Electron main process
-- preload bridge
-- Nuxt renderer
-- shared TypeScript models
-- typed provider adapter abstraction
+- a shared Rust core crate that owns provider HTTP, settings, history, secrets, documents, quick-translate orchestration, and error normalization
+- UniFFI-generated typed Swift bindings between the core and the macOS app
+- a direct typed crate API between the core and the Linux GTK app
+- native UI layers only: SwiftUI + AppKit on macOS, GTK4 + libadwaita on Linux
+- a typed provider adapter abstraction inside the core
 
 ## 14.2 Provider Adapter Contract
 
@@ -380,10 +389,8 @@ Each provider must implement:
 The product must produce:
 
 - macOS DMG
-- Windows NSIS installer
-- Windows ZIP
 - Linux AppImage
-- Linux deb
+- Linux deb, built on Ubuntu 22.04 (owner decision R16/S17)
 
 ## 15. Repository Requirements
 
@@ -400,11 +407,10 @@ The repository must include:
 
 The repository structure must contain:
 
-- `/app`
-- `/electron`
-- `/shared`
-- `/docs`
-- `/scripts`
+- `rust/` (cargo workspace: core, UniFFI bindings, Linux app, fake provider, scenario runner, packaging scripts)
+- `macos/` (Swift app sources, project manifest `macos/project.yml`, scripts, tests, UI tests)
+- `docs/`
+- `tests/`
 
 ## 16. Analytics Requirement
 
@@ -421,16 +427,16 @@ If telemetry is ever introduced later, it must be:
 
 A release is acceptable only if:
 
-1. the app builds on macOS, Windows, and Linux
+1. the app builds on macOS and Linux
 2. Google Cloud Translation text translation works
 3. LibreTranslate text translation works
 4. auto-detect works on both providers
 5. supported-language discovery works on both providers
-6. quick translate shortcut works on all target platforms
+6. quick translate shortcut works on all target platforms (with the per-platform prerequisites)
 7. settings persist after restart
 8. history persists and can be cleared
 9. document translation is only enabled when actually supported
-10. renderer has no direct provider credential exposure
+10. the UI layer has no direct provider credential exposure
 11. repository is MIT-licensed and complete
 
 ## 18. QA Acceptance Checklist
@@ -449,7 +455,8 @@ A release is acceptable only if:
 ### Quick Translate
 
 - [ ] Global shortcut is registered
-- [ ] Global shortcut opens overlay
+- [ ] Shortcut focuses the main window with the clipboard text (shipped native path)
+- [ ] Global shortcut opens overlay (follows the overlay feature)
 - [ ] Overlay translates selected text
 - [ ] Overlay can copy translated text
 - [ ] Overlay can open full app
@@ -483,10 +490,16 @@ A release is acceptable only if:
 
 ### Security / Privacy
 
-- [ ] Renderer cannot access raw credentials
+- [ ] The UI layer cannot access raw credentials
 - [ ] Logs redact sensitive data
 - [ ] Clipboard read occurs only after explicit shortcut invocation
 - [ ] No telemetry enabled by default
+
+### Platform
+
+- [ ] macOS Accessibility prompt appears at most once on its own; Settings shows the state and the Open System Settings action
+- [ ] Linux shows the shortcut as unavailable with the reason on a Wayland session
+- [ ] Settings and history from earlier releases are read with their data intact
 
 ## 19. Explicit Decisions
 
@@ -496,11 +509,12 @@ A release is acceptable only if:
 4. LibreTranslate server remains external.
 5. The common UX is provider-neutral and follows a two-pane translator layout.
 6. Provider-specific advanced enterprise features are excluded.
-7. All provider communication is handled in Electron main process.
+7. All provider communication is handled inside the Rust core.
 8. Local history is part of the initial release.
 9. Global shortcut translation is part of the initial release.
 10. Document translation is capability-gated, not assumed.
+11. The product contains no Electron and no JavaScript at any point: not in the packages, not in the code, not in what its tests need (owner decision R25/S30).
 
 ## 20. Final PRD Statement
 
-OpenTranslate Desktop is a MIT-licensed Electron desktop translator built with Nuxt 4 and Nuxt UI. It is designed to deliver a polished two-pane desktop translation workflow while allowing the user to choose between Google Cloud Translation and LibreTranslate. The product supports text translation, quick translation from any application, local translation history, and document translation when the active provider supports it. It runs on macOS, Windows, and Linux and is explicitly defined as a desktop client, not a bundled translation server.
+OpenTranslate Desktop is a MIT-licensed native desktop translator: a shared Rust core with a SwiftUI/AppKit macOS app (macOS 15 and later) and a GTK4 + libadwaita Linux app (Ubuntu 22.04 and later). It is designed to deliver a polished two-pane desktop translation workflow while allowing the user to choose between Google Cloud Translation and LibreTranslate. The product supports text translation, quick translation from any application, local translation history, and document translation when the active provider supports it. It runs on macOS and Linux and is explicitly defined as a desktop client, not a bundled translation server.
