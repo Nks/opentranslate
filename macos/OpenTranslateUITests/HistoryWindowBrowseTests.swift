@@ -49,13 +49,13 @@ final class HistoryWindowBrowseTests: OpenTranslateUITestCase {
         )
         let reopenButton = button("Reopen in editor")
         waitForVisible(reopenButton, "Reopen in editor button")
-        XCTAssertEqual(reopenButton.title, "Open")
+        XCTAssertEqual(reopenButton.label, "Open")
         let deleteButton = button("Delete entry")
         waitForVisible(deleteButton, "Delete entry button")
-        XCTAssertEqual(deleteButton.title, "Delete")
+        XCTAssertEqual(deleteButton.label, "Delete")
         let clearButton = button("Clear all history")
         waitForVisible(clearButton, "Clear all history button")
-        XCTAssertEqual(clearButton.title, "Clear All")
+        XCTAssertEqual(clearButton.label, "Clear All")
     }
 
     func testSearchingAMatchingSubstringNarrowsTheListToOneRow() async throws {

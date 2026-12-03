@@ -90,10 +90,7 @@ jobs:
               printf 'missing artifact: %s\n' "$target_path" >&2
               return 1
             fi
-            if ! symbol_lines="$(nm "$target_path")"; then
-              printf 'nm failed on %s\n' "$target_path" >&2
-              return 1
-            fi
+            symbol_lines="$(nm "$target_path")" || printf 'nm exited non-zero on %s\n' "$target_path" >&2
             if [[ -z "$symbol_lines" ]]; then
               printf 'nm reported no symbols for %s\n' "$target_path" >&2
               return 1

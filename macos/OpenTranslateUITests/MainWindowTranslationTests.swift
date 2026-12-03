@@ -12,7 +12,7 @@ final class MainWindowTranslationTests: OpenTranslateUITestCase {
         )
         let settingsButton = button("Open provider settings")
         waitForVisible(settingsButton, "Open provider settings button")
-        XCTAssertEqual(settingsButton.title, "Open Settings")
+        XCTAssertEqual(settingsButton.label, "Open Settings")
         XCTAssertTrue(settingsButton.isEnabled)
         waitForHidden(textView("Source text"), "source text pane")
         waitForHidden(staticText(identifier: "Translated text"), "translated text pane")
