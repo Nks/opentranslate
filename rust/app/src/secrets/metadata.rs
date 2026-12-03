@@ -8,7 +8,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 
 use crate::Clock;
-use crate::data_file::{set_aside, write_private};
+use crate::data_file::{ensure_private_dir, set_aside, write_private};
 use crate::error::CoreError;
 use crate::types::secrets::REDACTED;
 
@@ -69,7 +69,7 @@ impl MetadataFile {
         let text = serde_json::to_string_pretty(entries)
             .map_err(|error| cause_failure(WRITE_FAILURE, &error.to_string()))?;
         if let Some(parent) = self.path.parent() {
-            fs::create_dir_all(parent)
+            ensure_private_dir(parent)
                 .map_err(|error| cause_failure(WRITE_FAILURE, &error.to_string()))?;
         }
         write_private(&self.path, text.as_bytes())

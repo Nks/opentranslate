@@ -4,7 +4,7 @@ use std::sync::{Mutex, MutexGuard};
 use rusqlite::types::ValueRef;
 use rusqlite::{Connection, ToSql, named_params};
 
-use crate::data_file::ensure_private_file;
+use crate::data_file::{ensure_private_dir, ensure_private_file};
 use crate::error::CoreError;
 use crate::types::history::{
     HistoryAddRequest, HistoryEntry, HistoryListRequest, HistorySearchRequest,
@@ -58,6 +58,12 @@ pub(crate) struct HistoryStore {
 
 impl HistoryStore {
     pub(crate) fn open(path: &Path) -> Result<Self, CoreError> {
+        if let Some(folder) = path
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty())
+        {
+            ensure_private_dir(folder).map_err(open_cause)?;
+        }
         ensure_private_file(path).map_err(open_cause)?;
         let conn = Connection::open(path).map_err(open_cause)?;
         conn.pragma_update(None, "journal_mode", "WAL")

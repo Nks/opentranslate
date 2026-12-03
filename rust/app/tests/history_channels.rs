@@ -134,11 +134,61 @@ fn toggling_the_flag_back_reopens_add() {
 }
 
 #[test]
-fn unavailable_init_failure_gates_every_channel() {
-    let dir = tempfile::tempdir().expect("tempdir for the missing subfolder");
+fn a_missing_data_folder_is_created_owner_only_and_history_works_from_the_first_run() {
+    let dir = tempfile::tempdir().expect("tempdir for the new data folder");
+    let fresh = dir.path().join("app-data");
     let settings = Arc::new(FakeSettings::new(true, "forever"));
     let service = HistoryService::new(
-        &dir.path().join("absent-subdir"),
+        &fresh,
+        settings.clone(),
+        Arc::new(FixedClock::new(START_MS)),
+        Arc::new(SeqIds::default()),
+    );
+    assert!(
+        service
+            .history_add(&base_add())
+            .expect("add works on the first run")
+            .is_some(),
+        "a missing data folder must not block history on the first run"
+    );
+    let rows = service
+        .history_list(&HistoryListRequest::default())
+        .expect("list answers");
+    assert_eq!(rows.len(), 1);
+    assert!(fresh.is_dir());
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(
+            std::fs::metadata(&fresh)
+                .expect("folder stat")
+                .permissions()
+                .mode()
+                & 0o777,
+            0o700,
+            "the first run creates the data folder owner-only"
+        );
+        assert_eq!(
+            std::fs::metadata(fresh.join("history.db"))
+                .expect("database stat")
+                .permissions()
+                .mode()
+                & 0o777,
+            0o600,
+            "the first run creates the database owner-only"
+        );
+    }
+    assert!(settings.patches.lock().unwrap().is_empty());
+}
+
+#[test]
+fn a_data_folder_blocked_by_a_file_gates_every_channel() {
+    let dir = tempfile::tempdir().expect("tempdir for the blocked data folder");
+    let blocked = dir.path().join("app-data");
+    fs::write(&blocked, "not a folder").expect("a file in the data folder place");
+    let settings = Arc::new(FakeSettings::new(true, "forever"));
+    let service = HistoryService::new(
+        &blocked,
         settings.clone(),
         Arc::new(FixedClock::new(START_MS)),
         Arc::new(SeqIds::default()),
@@ -158,7 +208,6 @@ fn unavailable_init_failure_gates_every_channel() {
         );
     }
     assert!(settings.patches.lock().unwrap().is_empty());
-    assert!(!dir.path().join("absent-subdir").exists());
 }
 
 #[test]

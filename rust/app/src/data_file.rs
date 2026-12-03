@@ -37,15 +37,35 @@ pub(crate) fn ensure_private_dir(dir: &Path) -> io::Result<()> {
 
 pub(crate) fn ensure_private_file(file: &Path) -> io::Result<()> {
     use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
-    let mut options = fs::OpenOptions::new();
-    options.write(true).create_new(true).mode(0o600);
-    match options.open(file) {
-        Ok(handle) => handle.set_permissions(fs::Permissions::from_mode(0o600)),
-        Err(exists) if exists.kind() == ErrorKind::AlreadyExists => {
-            fs::set_permissions(file, fs::Permissions::from_mode(0o600))
+    match file.symlink_metadata() {
+        Ok(found) => tighten_existing_private_file(file, &found),
+        Err(missing) if missing.kind() == ErrorKind::NotFound => {
+            let mut options = fs::OpenOptions::new();
+            options.write(true).create_new(true).mode(0o600);
+            match options.open(file) {
+                Ok(handle) => handle.set_permissions(fs::Permissions::from_mode(0o600)),
+                Err(raced) if raced.kind() == ErrorKind::AlreadyExists => {
+                    tighten_existing_private_file(file, &file.symlink_metadata()?)
+                }
+                Err(other) => Err(other),
+            }
         }
         Err(other) => Err(other),
     }
+}
+
+fn tighten_existing_private_file(file: &Path, found: &fs::Metadata) -> io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    if !found.file_type().is_file() {
+        return Err(io::Error::new(
+            ErrorKind::InvalidInput,
+            "refusing to use a path that is not a regular file",
+        ));
+    }
+    if found.permissions().mode() & GROUP_OR_OTHER_BITS == 0 {
+        return Ok(());
+    }
+    fs::set_permissions(file, fs::Permissions::from_mode(0o600))
 }
 
 pub(crate) fn write_private(target: &Path, data: &[u8]) -> io::Result<()> {
@@ -139,73 +159,12 @@ fn create_new_private_file(temp: &Path) -> io::Result<fs::File> {
 }
 
 #[cfg(test)]
+#[cfg(test)]
+mod cases;
+
+#[cfg(test)]
 mod tests {
-    use super::{ensure_private_dir, ensure_private_file, set_aside, write_private};
-
-    #[cfg(unix)]
-    fn mode_of(path: &std::path::Path) -> u32 {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::metadata(path).expect("stat").permissions().mode() & 0o777
-    }
-
-    #[cfg(unix)]
-    fn seed_with_mode(path: &std::path::Path, mode: u32) {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).expect("seed mode");
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn ensure_private_dir_creates_a_folder_only_the_owner_can_enter() {
-        let dir = tempfile::tempdir().expect("tmpdir");
-        let fresh = dir.path().join("app-data");
-        ensure_private_dir(&fresh).expect("folder created");
-        assert_eq!(mode_of(&fresh), 0o700);
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn ensure_private_dir_tightens_an_existing_folder_with_other_bits() {
-        let dir = tempfile::tempdir().expect("tmpdir");
-        let folder = dir.path().join("app-data");
-        std::fs::create_dir(&folder).expect("seed folder");
-        seed_with_mode(&folder, 0o755);
-        ensure_private_dir(&folder).expect("folder tightened");
-        assert_eq!(mode_of(&folder), 0o700);
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn ensure_private_dir_leaves_a_folder_that_is_already_owner_only_untouched() {
-        let dir = tempfile::tempdir().expect("tmpdir");
-        let folder = dir.path().join("app-data");
-        std::fs::create_dir(&folder).expect("seed folder");
-        seed_with_mode(&folder, 0o500);
-        ensure_private_dir(&folder).expect("folder already private");
-        assert_eq!(mode_of(&folder), 0o500);
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn ensure_private_file_creates_an_empty_owner_only_file() {
-        let dir = tempfile::tempdir().expect("tmpdir");
-        let file = dir.path().join("history.db");
-        ensure_private_file(&file).expect("file created");
-        assert_eq!(std::fs::read(&file).expect("read"), b"");
-        assert_eq!(mode_of(&file), 0o600);
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn ensure_private_file_tightens_an_existing_file_and_keeps_its_bytes() {
-        let dir = tempfile::tempdir().expect("tmpdir");
-        let file = dir.path().join("history.db");
-        std::fs::write(&file, b"payload").expect("seed");
-        seed_with_mode(&file, 0o644);
-        ensure_private_file(&file).expect("file tightened");
-        assert_eq!(std::fs::read(&file).expect("read"), b"payload");
-        assert_eq!(mode_of(&file), 0o600);
-    }
+    use super::{set_aside, write_private};
 
     fn entries_with(dir: &std::path::Path, needle: &str) -> Vec<String> {
         std::fs::read_dir(dir)
