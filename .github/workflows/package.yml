@@ -79,6 +79,44 @@ jobs:
       - name: Build the dmg
         run: bash macos/Scripts/build-dmg.sh
 
+      - name: Check the Release app and the production core library for test-vault code
+        run: |
+          set -euo pipefail
+          plain_symbol="uniffi_opentranslate_ffi_fn_constructor_coreobject_new"
+          vault_symbol="${plain_symbol}_with_test_vault"
+          check_target() {
+            target_path="$1"
+            if [[ ! -f "$target_path" ]]; then
+              printf 'missing artifact: %s\n' "$target_path" >&2
+              return 1
+            fi
+            if ! symbol_lines="$(nm "$target_path")"; then
+              printf 'nm failed on %s\n' "$target_path" >&2
+              return 1
+            fi
+            if [[ -z "$symbol_lines" ]]; then
+              printf 'nm reported no symbols for %s\n' "$target_path" >&2
+              return 1
+            fi
+            production_constructor_seen=0
+            while IFS= read -r symbol_line; do
+              if [[ "$symbol_line" == *"$vault_symbol" ]]; then
+                printf 'test-vault constructor symbol found in %s\n' "$target_path" >&2
+                return 1
+              fi
+              if [[ "$symbol_line" == *"$plain_symbol" ]]; then
+                production_constructor_seen=1
+              fi
+            done <<< "$symbol_lines"
+            if [[ "$production_constructor_seen" != 1 ]]; then
+              printf 'cannot see UniFFI symbols in %s: production constructor symbol %s absent\n' "$target_path" "$plain_symbol" >&2
+              return 1
+            fi
+            printf 'checked %s: production constructor symbol present, test-vault constructor symbol absent\n' "$target_path"
+          }
+          check_target "macos/build/dd/Build/Products/Release/OpenTranslate.app/Contents/MacOS/OpenTranslate"
+          check_target "macos/build/core/production/libopentranslate_ffi.a"
+
       - name: Check the dmg
         run: |
           dmg_path="$(ls macos/build/dmg/*.dmg)"
