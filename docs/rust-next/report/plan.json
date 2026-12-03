@@ -158,6 +158,7 @@
     "NC4b",
     "NMAC11",
     "NMAC12",
+    "NC17",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -1256,7 +1257,8 @@
       "ticket": "RN-28",
       "title": "Core: network_unavailable and tls_error from provider failures",
       "status": "progress",
-      "branch": "rn/ncore17"
+      "branch": "rn/ncore17",
+      "mr": "https://github.com/Nks/opentranslate/commit/0ebf03d6e483e4c7e182e32dbfd4f20bc82eb173"
     },
     {
       "id": "NR3b",
@@ -1331,7 +1333,14 @@
       "ticket": "RN-28",
       "title": "macOS: CI test-vault step and remaining UI test failures",
       "status": "progress",
-      "branch": "rn/nmac13"
+      "branch": "rn/nmac14"
+    },
+    {
+      "id": "NMAC14",
+      "ticket": "RN-28",
+      "title": "macOS: translate only with a real target language",
+      "status": "progress",
+      "branch": "rn/nmac14"
     },
     {
       "id": "NME2",
