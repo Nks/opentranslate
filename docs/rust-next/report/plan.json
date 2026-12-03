@@ -155,6 +155,9 @@
     "NR4c",
     "NMAC10",
     "NR3b",
+    "NC4b",
+    "NMAC11",
+    "NMAC12",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -1179,7 +1182,8 @@
       "ticket": "RN-28",
       "title": "Core: typed settings updates, whole numbers in the FFI, no unknown carriers",
       "status": "progress",
-      "branch": "rn/ncore4u"
+      "branch": "rn/ncore4u",
+      "mr": "https://github.com/Nks/opentranslate/commit/ac416f51ac677e8f938084ddb12be190e4415379"
     },
     {
       "id": "NC6",
@@ -1311,14 +1315,23 @@
       "ticket": "RN-28",
       "title": "macOS: typed settings surface",
       "status": "progress",
-      "branch": "rn/nmac11"
+      "branch": "rn/nmac11",
+      "mr": "https://github.com/Nks/opentranslate/commit/ac416f51ac677e8f938084ddb12be190e4415379"
     },
     {
       "id": "NMAC12",
       "ticket": "RN-28",
       "title": "macOS: settings steppers bounded to the core ranges",
       "status": "progress",
-      "branch": "rn/nmac12"
+      "branch": "rn/nmac12",
+      "mr": "https://github.com/Nks/opentranslate/commit/ac416f51ac677e8f938084ddb12be190e4415379"
+    },
+    {
+      "id": "NMAC13",
+      "ticket": "RN-28",
+      "title": "macOS: CI test-vault step and remaining UI test failures",
+      "status": "progress",
+      "branch": "rn/nmac13"
     },
     {
       "id": "NME2",
