@@ -21,17 +21,6 @@ struct StatusBarView: View {
                         .layoutPriority(1)
                 }
                 Spacer(minLength: 8)
-                if viewModel.translationError != nil,
-                   viewModel.translationErrorDetail != nil {
-                    Button(detailsOpen ? "Hide details" : "Show details") {
-                        detailsOpen.toggle()
-                    }
-                    .buttonStyle(.borderless)
-                    .accessibilityLabel(detailsOpen ? "Hide error details" : "Show error details")
-                    .accessibilityValue(detailsOpen ? "expanded" : "collapsed")
-                    .accessibilityAddTraits(detailsOpen ? .isSelected : [])
-                    .accessibilityIdentifier("Show error details")
-                }
                 if viewModel.translationError != nil {
                     Button("Retry") {
                         viewModel.retryTranslation()
@@ -47,32 +36,36 @@ struct StatusBarView: View {
             }
             .padding(8)
             .font(.caption)
-            if detailsOpen,
-               let errorDetail = viewModel.translationErrorDetail,
-               viewModel.translationError != nil {
-                Divider()
-                VStack(spacing: 8) {
-                    ScrollView {
-                        Text(errorDetail)
-                            .font(.system(.caption, design: .monospaced))
-                            .foregroundStyle(.red)
-                            .textSelection(.enabled)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .accessibilityLabel("Full error detail")
-                            .accessibilityValue(errorDetail)
-                            .accessibilityIdentifier("Full error detail")
+            if viewModel.translationError != nil,
+               let errorDetail = viewModel.translationErrorDetail {
+                DisclosureGroup(isExpanded: $detailsOpen) {
+                    VStack(spacing: 8) {
+                        ScrollView {
+                            Text(errorDetail)
+                                .font(.system(.caption, design: .monospaced))
+                                .foregroundStyle(.red)
+                                .textSelection(.enabled)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .accessibilityLabel("Full error detail")
+                                .accessibilityValue(errorDetail)
+                        }
+                        .frame(maxHeight: 160)
+                        HStack {
+                            Spacer()
+                            TextCopyButton(
+                                text: errorDetail,
+                                accessibilityLabel: "Copy error detail"
+                            )
+                        }
                     }
-                    .frame(maxHeight: 160)
-                    HStack {
-                        Spacer()
-                        TextCopyButton(
-                            text: errorDetail,
-                            accessibilityLabel: "Copy error detail"
-                        )
-                    }
+                    .padding(8)
+                    .background(.regularMaterial)
+                } label: {
+                    Text(detailsOpen ? "Hide details" : "Show details")
+                        .accessibilityIdentifier("Show error details")
                 }
+                .font(.caption)
                 .padding(8)
-                .background(.regularMaterial)
             }
         }
     }

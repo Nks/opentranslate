@@ -23,7 +23,8 @@ final class DocumentsViewModel {
     let revealer: any DocumentRevealing
 
     @ObservationIgnored private var windowShown = false
-    @ObservationIgnored private var observationGeneration = 0
+    @ObservationIgnored private var providerSwitchInFlight = false
+    @ObservationIgnored private var lastHandledProviderId: String?
 
     init(
         session: ProviderSessionModel,
@@ -89,44 +90,35 @@ final class DocumentsViewModel {
     }
 
     func onAppear() async {
-        armActiveProviderObservation()
+        windowShown = true
+        lastHandledProviderId = session.activeProviderId
         await checkSupport()
     }
 
     func onDisappear() {
         windowShown = false
-        observationGeneration += 1
     }
 
     func switchProvider(_ providerId: String) async {
-        observationGeneration += 1
-        let generation = observationGeneration
+        providerSwitchInFlight = true
+        defer {
+            providerSwitchInFlight = false
+        }
         await session.switchProvider(providerId)
+        lastHandledProviderId = session.activeProviderId
         resetDocumentState()
         await checkSupport()
-        if windowShown, observationGeneration == generation {
-            armActiveProviderObservation()
-        }
     }
 
-    private func armActiveProviderObservation() {
-        windowShown = true
-        observationGeneration += 1
-        let generation = observationGeneration
-        withObservationTracking {
-            _ = session.activeProviderId
-        } onChange: { [weak self] in
-            Task { @MainActor in
-                guard let self,
-                      self.windowShown,
-                      self.observationGeneration == generation else {
-                    return
-                }
-                self.resetDocumentState()
-                self.armActiveProviderObservation()
-                await self.checkSupport()
-            }
+    func activeProviderChanged() async {
+        guard windowShown,
+              !providerSwitchInFlight,
+              session.activeProviderId != lastHandledProviderId else {
+            return
         }
+        lastHandledProviderId = session.activeProviderId
+        resetDocumentState()
+        await checkSupport()
     }
 
     func dismissProviderError() {

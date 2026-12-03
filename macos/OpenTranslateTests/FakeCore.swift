@@ -6,6 +6,7 @@ final class FakeCore: CoreObjectProtocol, @unchecked Sendable {
     let historyOps = FakeHistoryOps()
     let documentOps = FakeDocumentOps()
     let quickTranslate = QuickTranslateFakeRecorder()
+    let providerChecks = FakeProviderCheckRecorder()
 
     var descriptorsValue: [ProviderDescriptorDto] {
         get { withLock { descriptorsStorage } }
@@ -244,10 +245,6 @@ final class FakeCore: CoreObjectProtocol, @unchecked Sendable {
         )
     }
 
-    func detect(text: String) async throws -> LanguageDetectionResult {
-        fatalError("unused by this lane")
-    }
-
     func settingsReset() async throws -> SettingsSnapshot {
         withLock { settingsResetCallsStorage += 1 }
         let delay = settingsResetDelayNanoseconds
@@ -291,9 +288,5 @@ final class FakeCore: CoreObjectProtocol, @unchecked Sendable {
         }
         let present = secretPresenceOverrides[request.providerId] ?? false
         return SecretsTestResponse(present: present, lastUpdated: present ? "1" : nil)
-    }
-
-    func languageList(request: LanguageListRequest) async throws -> [Language] {
-        fatalError("unused by this lane")
     }
 }

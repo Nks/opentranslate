@@ -18,9 +18,7 @@ final class AdvancedSettingsViewModel {
         + "not affected."
     static let resetDialogBodyIdentifier = "advanced.reset.body"
     static let resetCancelLabel = "Cancel"
-    static let resetCancelIdentifier = "Cancel reset"
     static let resetConfirmLabel = "Reset Settings"
-    static let resetConfirmIdentifier = "Confirm reset local data"
     static let resetSuccessTitle = "Settings reset"
     static let resetSuccessDescription =
         "Settings cleared. History and Keychain keys were not affected."
@@ -53,13 +51,13 @@ final class AdvancedSettingsViewModel {
     }
 
     func openResetDialog() {
+        guard !resetting else {
+            return
+        }
         resetDialogOpen = true
     }
 
     func cancelReset() {
-        guard !resetting else {
-            return
-        }
         resetDialogOpen = false
     }
 
@@ -68,6 +66,7 @@ final class AdvancedSettingsViewModel {
             return
         }
         resetting = true
+        resetDialogOpen = false
         defer {
             resetting = false
         }
@@ -76,7 +75,6 @@ final class AdvancedSettingsViewModel {
             bridge.markStale()
             await bridge.loadIfNeeded()
             bridge.syncReadOnlyNote()
-            resetDialogOpen = false
             bridge.recordNotice(
                 title: Self.resetSuccessTitle,
                 description: Self.resetSuccessDescription,

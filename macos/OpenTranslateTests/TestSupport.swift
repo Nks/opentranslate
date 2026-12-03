@@ -198,6 +198,18 @@ func makeSwitchResponse(
     )
 }
 
+func makeProviderCheckResponse(
+    languageCount: UInt32 = 0,
+    capabilities: ProviderCapabilities = makeCapabilities(),
+    error: String? = nil
+) -> ProviderCheckResponse {
+    ProviderCheckResponse(
+        languageCount: languageCount,
+        capabilities: capabilities,
+        error: error
+    )
+}
+
 func makeSelection(
     providerId: String?,
     source: SourceLanguageSelection = .auto,
@@ -270,8 +282,4 @@ func makeCoreError(message: String) -> CoreError {
         appText: message,
         detail: nil
     ))
-}
-
-func waitForPendingWork(nanoseconds: UInt64 = 400_000_000) async {
-    try? await Task.sleep(nanoseconds: nanoseconds)
 }

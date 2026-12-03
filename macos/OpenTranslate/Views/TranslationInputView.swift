@@ -22,16 +22,12 @@ struct TranslationInputView: View {
                 .focused($focused)
                 .accessibilityLabel("Source text")
                 .accessibilityIdentifier("Source text")
-                .background(
-                    TextEditorPlaceholderBridge(placeholder: placeholder)
-                )
                 if viewModel.sourceText.isEmpty {
                     Text(placeholder)
                         .foregroundStyle(.tertiary)
                         .padding(.top, 8)
                         .padding(.leading, 5)
                         .allowsHitTesting(false)
-                        .accessibilityHidden(true)
                 }
             }
             .background(Color(nsColor: .textBackgroundColor))
@@ -41,7 +37,7 @@ struct TranslationInputView: View {
                     .strokeBorder(Color(nsColor: .separatorColor))
             )
             HStack {
-                Text("\(viewModel.sourceText.utf16.count) characters")
+                Text("\(viewModel.sourceText.count) characters")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Spacer()

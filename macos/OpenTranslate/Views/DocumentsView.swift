@@ -39,6 +39,7 @@ struct DocumentsView: View {
         .onExitCommand {
             viewModel.clearError()
         }
+        .onChange(of: viewModel.session.activeProviderId) { _, _ in Task { await viewModel.activeProviderChanged() } }
         .task {
             await viewModel.onAppear()
         }

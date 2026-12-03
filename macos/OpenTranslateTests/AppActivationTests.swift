@@ -94,7 +94,11 @@ final class AppActivationTests: XCTestCase {
             core: core,
             clipboard: PasteboardQuickTranslateClipboard(pasteboard: StubPasteboard(text: "")),
             controller: controller,
-            delivery: QuickTranslateDelivery(focus: StubFocus(), mainModel: main),
+            delivery: QuickTranslateDelivery(
+                focus: StubFocus(),
+                request: MainWindowRequestPresenter(),
+                mainModel: main
+            ),
             activationRelay: relay
         )
         _ = mainSession
@@ -103,7 +107,9 @@ final class AppActivationTests: XCTestCase {
             name: NSApplication.didBecomeActiveNotification,
             object: nil
         )
-        await waitForPendingWork(nanoseconds: 200_000_000)
+        await waitUntil("the activation refresh registered the pending shortcut") {
+            core.quickTranslate.shortcutAttempts.count == 1
+        }
         XCTAssertEqual(core.quickTranslate.shortcutAttempts, [
             ShortcutAttempt(accelerator: "CommandOrControl+C+C", enabled: true),
         ])

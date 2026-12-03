@@ -38,6 +38,20 @@ final class PendingSettingsSavesTests: XCTestCase {
         XCTAssertNil(bridge.readOnlyNote)
     }
 
+    func testCloseBehaviorRefusedByTheBlockIsResentLater() async {
+        let core = FakeCore()
+        core.settingsUpdateError = makeBlockError(unreadable: true)
+        let bridge = makeBridge(core: core)
+        let viewModel = GeneralSettingsViewModel(bridge: bridge)
+        await viewModel.changeCloseBehavior(to: .hide)
+        core.settingsUpdateError = nil
+        await viewModel.changeTheme(to: .dark)
+
+        let finalSlice = decodedApp(of: core.settingsPatches.last)
+        XCTAssertEqual(finalSlice["closeBehavior"] as? String, "hide")
+        XCTAssertEqual(Set(finalSlice.keys), ["closeBehavior", "theme"])
+    }
+
     func testSuccessiveRefusalsAccumulateUntilOneSaveCarriesThemAll() async {
         let core = FakeCore()
         core.settingsUpdateError = makeBlockError(unreadable: true)
@@ -185,26 +199,4 @@ final class PendingSettingsSavesTests: XCTestCase {
         XCTAssertNil(core.settingsPatches.last?.app)
     }
 
-    func testCloseBehaviorPersistUsesTheCoreWireValues() async {
-        let core = FakeCore()
-        let bridge = makeBridge(core: core)
-        await bridge.persistCloseBehavior(.hide)
-        XCTAssertEqual(decodedApp(of: core.settingsPatches.last)["closeBehavior"] as? String, "hide")
-        XCTAssertEqual(bridge.app.closeBehavior, .hide)
-        await bridge.persistCloseBehavior(.quit)
-        XCTAssertEqual(decodedApp(of: core.settingsPatches.last)["closeBehavior"] as? String, "quit")
-    }
-
-    func testRememberedCloseChoiceRefusedByTheBlockIsResentLater() async {
-        let core = FakeCore()
-        core.settingsUpdateError = makeBlockError(unreadable: true)
-        let bridge = makeBridge(core: core)
-        await bridge.persistCloseBehavior(.hide)
-        core.settingsUpdateError = nil
-        await bridge.saveAppKeys([.theme])
-
-        let finalSlice = decodedApp(of: core.settingsPatches.last)
-        XCTAssertEqual(finalSlice["closeBehavior"] as? String, "hide")
-        XCTAssertEqual(Set(finalSlice.keys), ["closeBehavior", "theme"])
-    }
 }

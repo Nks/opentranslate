@@ -11,29 +11,46 @@ final class StubTerminator: AppTerminating {
 
 @MainActor
 final class TrayMenuTests: XCTestCase {
-    private func makeSetup() -> (MenuBarController, FakeCore, StubFocus, StubTerminator) {
+    private func makeSetup() -> (
+        MenuBarController,
+        FakeCore,
+        StubFocus,
+        MainWindowRequestPresenter,
+        StubTerminator
+    ) {
         let core = FakeCore()
         let focus = StubFocus()
+        let request = MainWindowRequestPresenter()
         let terminator = StubTerminator()
         let controller = MenuBarController(
             focus: focus,
             core: core,
-            gate: MainWindowCloseGate(),
+            request: request,
             terminator: terminator
         )
-        return (controller, core, focus, terminator)
+        return (controller, core, focus, request, terminator)
     }
 
     func testOpenEntryReopensAndFocusesTheMainWindow() {
-        let (controller, _, focus, terminator) = makeSetup()
+        let (controller, _, focus, request, terminator) = makeSetup()
         controller.openMainWindow()
+        XCTAssertEqual(request.requestCount, 1)
         XCTAssertEqual(focus.focusCount, 1)
         XCTAssertEqual(terminator.terminateCount, 0)
     }
 
+    func testSecondOpenEntryRaisesAgainAndStillFocusesTheOneWindow() {
+        let (controller, _, focus, request, _) = makeSetup()
+        controller.openMainWindow()
+        controller.openMainWindow()
+        XCTAssertEqual(request.requestCount, 2)
+        XCTAssertEqual(focus.focusCount, 2)
+    }
+
     func testQuickTranslateEntryBringsTheWindowForwardBeforeTheCoreRead() {
-        let (controller, core, focus, _) = makeSetup()
+        let (controller, core, focus, request, _) = makeSetup()
         controller.triggerQuickTranslate()
+        XCTAssertEqual(request.requestCount, 1)
         XCTAssertEqual(core.quickTranslate.quickTranslateNowCalls, 1)
         XCTAssertEqual(focus.focusCount, 1)
     }
@@ -43,14 +60,16 @@ final class TrayMenuTests: XCTestCase {
         let core = FakeCore()
         core.setClipboard(clipboard: TrayClipboardSpy(text: "  copied  ", steps: steps))
         core.setQuickTranslateEvents(events: TrayEventsSpy(steps: steps))
+        let request = MainWindowRequestPresenter()
         let controller = MenuBarController(
             focus: TrayFocusSpy(steps: steps),
             core: core,
-            gate: MainWindowCloseGate(),
+            request: request,
             terminator: StubTerminator()
         )
         controller.triggerQuickTranslate()
         XCTAssertEqual(steps.steps, ["focus", "read", "emit:copied"])
+        XCTAssertEqual(request.requestCount, 1)
     }
 
     func testQuickTranslateEntryWithEmptyClipboardStillBringsTheWindowForward() {
@@ -58,15 +77,17 @@ final class TrayMenuTests: XCTestCase {
         let core = FakeCore()
         core.setClipboard(clipboard: TrayClipboardSpy(text: "   ", steps: steps))
         core.setQuickTranslateEvents(events: TrayEventsSpy(steps: steps))
+        let request = MainWindowRequestPresenter()
         let controller = MenuBarController(
             focus: TrayFocusSpy(steps: steps),
             core: core,
-            gate: MainWindowCloseGate(),
+            request: request,
             terminator: StubTerminator()
         )
         controller.triggerQuickTranslate()
         XCTAssertEqual(steps.steps, ["focus", "read"])
         XCTAssertEqual(core.quickTranslate.quickTranslateNowCalls, 1)
+        XCTAssertEqual(request.requestCount, 1)
     }
 
     func testMenuEntriesMatchTodayOrderAndLabels() {
@@ -81,36 +102,10 @@ final class TrayMenuTests: XCTestCase {
     }
 
     func testQuitEntryTerminatesTheApplication() {
-        let (controller, _, focus, terminator) = makeSetup()
+        let (controller, _, focus, _, terminator) = makeSetup()
         controller.quit()
         XCTAssertEqual(terminator.terminateCount, 1)
         XCTAssertEqual(focus.focusCount, 0)
-    }
-
-    func testQuitEntryMarksQuittingThroughTheGate() {
-        let core = FakeCore()
-        core.quickTranslate.closeDecisionValue = .ask
-        let gate = MainWindowCloseGate()
-        let terminator = StubTerminator()
-        let coordinator = MainWindowCloseCoordinator(
-            core: core,
-            trayVisibility: TrayVisibility(),
-            hider: StubWindowHider(),
-            alerts: StubCloseChoicePresenter(),
-            persister: StubCloseBehaviorPersister(),
-            terminator: terminator
-        )
-        gate.coordinator = coordinator
-        let controller = MenuBarController(
-            focus: StubFocus(),
-            core: core,
-            gate: gate,
-            terminator: terminator
-        )
-        controller.quit()
-        XCTAssertEqual(core.quickTranslate.windowCloseQueries.count, 0)
-        XCTAssertTrue(coordinator.isQuitting)
-        XCTAssertEqual(terminator.terminateCount, 1)
     }
 
     func testTrayVisibilityStartsHidden() {
@@ -125,11 +120,11 @@ final class TrayMenuTests: XCTestCase {
             visibility?.setVisible(visible)
         }
         sink.applyTray(showTray: true)
-        await waitForPendingWork(nanoseconds: 60_000_000)
+        await waitUntil("tray shown") { visibility.visible }
         XCTAssertTrue(visibility.visible)
         XCTAssertEqual(recorder.showTray, true)
         sink.applyTray(showTray: false)
-        await waitForPendingWork(nanoseconds: 60_000_000)
+        await waitUntil("tray hidden") { !visibility.visible }
         XCTAssertFalse(visibility.visible)
         XCTAssertEqual(recorder.showTray, false)
     }
@@ -138,7 +133,7 @@ final class TrayMenuTests: XCTestCase {
         let recorder = SettingsEventRecorder()
         let sink = CoreEventsSink(recorder: recorder)
         sink.applyTray(showTray: true)
-        await waitForPendingWork(nanoseconds: 60_000_000)
+        await waitUntil("tray event recorded without a hook") { recorder.showTray == true }
         XCTAssertEqual(recorder.showTray, true)
     }
 }

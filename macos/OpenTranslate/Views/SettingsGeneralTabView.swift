@@ -7,6 +7,7 @@ struct SettingsGeneralTabView: View {
         Form {
             Section {
                 themeRow
+                closeBehaviorRow
                 debounceRow
                 Toggle(isOn: historyBinding) {
                     Text("Translation history")
@@ -36,6 +37,26 @@ struct SettingsGeneralTabView: View {
             .fixedSize()
             .accessibilityLabel("Theme")
             .accessibilityIdentifier("Theme")
+        }
+    }
+
+    private var closeBehaviorRow: some View {
+        SettingsFieldRow(
+            label: "On window close",
+            description: nil,
+            errorText: nil,
+            identifier: "Close behavior"
+        ) {
+            Picker(selection: closeBehaviorBinding) {
+                Text("Keep Running").tag(CloseBehavior.hide)
+                Text("Quit").tag(CloseBehavior.quit)
+            } label: {
+                EmptyView()
+            }
+            .labelsHidden()
+            .fixedSize()
+            .accessibilityLabel("Close behavior")
+            .accessibilityIdentifier("Close behavior")
         }
     }
 
@@ -139,6 +160,17 @@ struct SettingsGeneralTabView: View {
             set: { newValue in
                 Task {
                     await viewModel.changeRetention(to: newValue)
+                }
+            }
+        )
+    }
+
+    private var closeBehaviorBinding: Binding<CloseBehavior> {
+        Binding(
+            get: { viewModel.closeBehaviorChoice },
+            set: { newValue in
+                Task {
+                    await viewModel.changeCloseBehavior(to: newValue)
                 }
             }
         )

@@ -183,7 +183,9 @@ final class QuickTranslateControllerTests: XCTestCase {
         core.quickTranslate.chordKeyError = setShortcutError("core runtime unavailable")
         controller.start(accelerator: "CommandOrControl+C+C", enabled: true)
         monitor.press(KeyEvent(key: "C", meta: true, ctrl: false, alt: false, shift: false))
-        await waitForPendingWork(nanoseconds: 60_000_000)
+        await waitUntil("the forwarding failure stopped the monitor") {
+            monitor.endCount == 1
+        }
         XCTAssertEqual(core.quickTranslate.chordKeyEvents.count, 1)
         XCTAssertFalse(monitor.isMonitoring)
         XCTAssertEqual(monitor.endCount, 1)
@@ -196,7 +198,6 @@ final class QuickTranslateControllerTests: XCTestCase {
             QuickTranslateCopy.unavailableDetail + "\n\nDetails: core runtime unavailable"
         )
         monitor.press(KeyEvent(key: "C", meta: true, ctrl: false, alt: false, shift: false))
-        await waitForPendingWork(nanoseconds: 60_000_000)
         XCTAssertEqual(alerts.presented.count, 1)
         XCTAssertEqual(core.quickTranslate.chordKeyEvents.count, 1)
     }

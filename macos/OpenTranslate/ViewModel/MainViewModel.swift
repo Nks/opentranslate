@@ -15,6 +15,7 @@ final class MainViewModel {
 
     var scheduleID = 0
     var scheduledTask: Task<Void, Never>?
+    @ObservationIgnored private(set) var pendingHistoryTask: Task<Void, Never>?
 
     init(session: ProviderSessionModel) {
         self.session = session
@@ -26,6 +27,31 @@ final class MainViewModel {
     var inputDisabled: Bool { !session.canTranslate }
     var statusLoading: Bool { translationLoading || session.providerLoading }
 
+    func recordHistoryEntry(translated: String, detected: String?) {
+        let sourceLanguageCode: String
+        if let detected {
+            sourceLanguageCode = detected
+        } else if case .explicit(let code) = session.sourceSelection {
+            sourceLanguageCode = code
+        } else {
+            sourceLanguageCode = "auto"
+        }
+        let request = HistoryAddRequest(
+            sourceText: sourceText,
+            translatedText: translated,
+            sourceLanguageCode: sourceLanguageCode,
+            targetLanguageCode: session.targetLanguage ?? "en",
+            provider: session.activeProviderId ?? "unknown"
+        )
+        pendingHistoryTask = Task {
+            do {
+                _ = try await session.core.historyAdd(request: request)
+            } catch {
+                session.recordFailure(session.formatted(error))
+            }
+        }
+    }
+
     func bootstrap() async {
         await session.bootstrap()
     }
@@ -34,7 +60,7 @@ final class MainViewModel {
         cancelSchedule()
         await session.switchProvider(providerId)
         if session.canTranslate,
-           !LanguagePairRules.trimmedJavaScriptWhitespace(sourceText).isEmpty {
+           !sourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             scheduleTranslate()
         }
     }

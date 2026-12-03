@@ -6,7 +6,7 @@ extension MainViewModel {
         guard session.activeProviderId != nil else {
             return
         }
-        if LanguagePairRules.trimmedJavaScriptWhitespace(sourceText).isEmpty {
+        if sourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             translatedText = ""
             translationError = nil
             translationErrorDetail = nil
@@ -61,31 +61,6 @@ extension MainViewModel {
         session.targetLanguage = candidate
         await session.persistSelection()
         scheduleTranslate()
-    }
-
-    func recordHistoryEntry(translated: String, detected: String?) {
-        let sourceLanguageCode: String
-        if let detected {
-            sourceLanguageCode = detected
-        } else if case .explicit(let code) = session.sourceSelection {
-            sourceLanguageCode = code
-        } else {
-            sourceLanguageCode = "auto"
-        }
-        let request = HistoryAddRequest(
-            sourceText: sourceText,
-            translatedText: translated,
-            sourceLanguageCode: sourceLanguageCode,
-            targetLanguageCode: session.targetLanguage ?? "en",
-            provider: session.activeProviderId ?? "unknown"
-        )
-        Task {
-            do {
-                _ = try await session.core.historyAdd(request: request)
-            } catch {
-                session.recordFailure(session.formatted(error))
-            }
-        }
     }
 
     func loadHistoryEntry(_ entry: HistoryEntry) async {

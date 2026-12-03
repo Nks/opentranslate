@@ -53,6 +53,48 @@ final class GeneralSettingsViewModelTests: XCTestCase {
         )
     }
 
+    func testStoredAskBehaviorDisplaysAsKeepRunning() {
+        let (viewModel, _, bridge) = makeSetup()
+        var stored = bridge.app
+        stored.closeBehavior = .ask
+        bridge.replaceApp(stored)
+        XCTAssertEqual(viewModel.closeBehaviorChoice, .hide)
+    }
+
+    func testStoredHideAndQuitBehaviorsDisplayDirectly() {
+        let (viewModel, _, bridge) = makeSetup()
+        var stored = bridge.app
+        stored.closeBehavior = .hide
+        bridge.replaceApp(stored)
+        XCTAssertEqual(viewModel.closeBehaviorChoice, .hide)
+        stored.closeBehavior = .quit
+        bridge.replaceApp(stored)
+        XCTAssertEqual(viewModel.closeBehaviorChoice, .quit)
+    }
+
+    func testCloseBehaviorQuitSavesOnlyTheWireValue() async {
+        let (viewModel, core, bridge) = makeSetup()
+        await viewModel.changeCloseBehavior(to: .quit)
+        XCTAssertEqual(lastAppSlice(core)?["closeBehavior"] as? String, "quit")
+        XCTAssertEqual(Set((lastAppSlice(core) ?? [:]).keys), ["closeBehavior"])
+        XCTAssertEqual(bridge.app.closeBehavior, .quit)
+        XCTAssertEqual(viewModel.closeBehaviorChoice, .quit)
+    }
+
+    func testCloseBehaviorKeepRunningWritesHide() async {
+        let (viewModel, core, bridge) = makeSetup()
+        await viewModel.changeCloseBehavior(to: .hide)
+        XCTAssertEqual(lastAppSlice(core)?["closeBehavior"] as? String, "hide")
+        XCTAssertEqual(bridge.app.closeBehavior, .hide)
+        XCTAssertEqual(core.settingsPatches.count, 1)
+    }
+
+    func testCloseBehaviorReadsWriteNothing() {
+        let (viewModel, core, _) = makeSetup()
+        XCTAssertEqual(viewModel.closeBehaviorChoice, .hide)
+        XCTAssertTrue(core.settingsPatches.isEmpty)
+    }
+
     func testDebounceNumberSavesAndUpdatesValue() async {
         let (viewModel, core, _) = makeSetup()
         await viewModel.changeDebounce(value: 600)

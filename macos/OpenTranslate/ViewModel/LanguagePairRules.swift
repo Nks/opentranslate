@@ -16,6 +16,13 @@ struct LanguageSelectorItem: Identifiable, Equatable {
     static var autoDetect: LanguageSelectorItem {
         LanguageSelectorItem(id: autoDetectValue, label: autoDetectLabel, value: autoDetectValue)
     }
+
+    static func pickedValue(for value: String?) -> String? {
+        guard let value else {
+            return nil
+        }
+        return value == autoDetectValue ? nil : value
+    }
 }
 
 enum LanguagePairRules {
@@ -106,11 +113,25 @@ enum LanguagePairRules {
         return nil
     }
 
+    static func highlightedCode(rows: [LanguageSelectorItem]) -> String? {
+        rows.first?.value
+    }
+
+    static func returnSelection(
+        highlighted: String?,
+        rows: [LanguageSelectorItem]
+    ) -> String? {
+        guard let highlighted,
+              rows.contains(where: { row in row.value == highlighted }) else {
+            return nil
+        }
+        return highlighted
+    }
+
     static func selectorItems(
         languages: [Language],
         autoDetectOption: Bool,
-        query: String,
-        selectedCode: String?
+        query: String
     ) -> [LanguageSelectorItem] {
         let languageItems = languages.map { language in
             LanguageSelectorItem(id: language.code, label: language.name, value: language.code)
@@ -125,44 +146,9 @@ enum LanguagePairRules {
         if trimmedQuery.isEmpty {
             return allItems
         }
-        let matched = languageItems.filter { item in
+        return allItems.filter { item in
             item.label.lowercased().contains(trimmedQuery)
                 || item.value.lowercased().contains(trimmedQuery)
         }
-        let selectedItem = selectedCode.flatMap { code in
-            languageItems.first { item in item.value == code }
-        }
-        let matchedWithoutSelected: [LanguageSelectorItem]
-        if let selectedItem {
-            matchedWithoutSelected = matched.filter { item in item.value != selectedItem.value }
-        } else {
-            matchedWithoutSelected = matched
-        }
-        var prefix: [LanguageSelectorItem] = []
-        if autoDetectOption {
-            prefix.append(LanguageSelectorItem.autoDetect)
-        }
-        if let selectedItem {
-            prefix.append(selectedItem)
-        }
-        return prefix + matchedWithoutSelected
-    }
-
-    static func trimmedJavaScriptWhitespace(_ text: String) -> String {
-        let characters = Array(text)
-        var start = 0
-        var end = characters.count
-        while start < end, isJavaScriptTrimSpace(characters[start]) {
-            start += 1
-        }
-        while end > start, isJavaScriptTrimSpace(characters[end - 1]) {
-            end -= 1
-        }
-        return String(characters[start..<end])
-    }
-
-    private static func isJavaScriptTrimSpace(_ character: Character) -> Bool {
-        character.isWhitespace
-            || character.unicodeScalars.contains { scalar in scalar == "\u{FEFF}" }
     }
 }

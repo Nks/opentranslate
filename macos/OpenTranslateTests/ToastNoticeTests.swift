@@ -18,7 +18,8 @@ final class ToastNoticeTests: XCTestCase {
         let (viewModel, core) = await makeBootedCore()
         core.historyError = makeCoreError(message: "history store unavailable")
         viewModel.onSourceInput("Hello")
-        await waitForPendingWork()
+        await viewModel.scheduledTask?.value
+        await viewModel.pendingHistoryTask?.value
         XCTAssertEqual(viewModel.translatedText, "translation of Hello")
         XCTAssertEqual(viewModel.toasts.count, 1)
         let toast = viewModel.toasts.first
@@ -47,9 +48,12 @@ final class ToastNoticeTests: XCTestCase {
         let (viewModel, core) = await makeBootedCore()
         core.historyError = makeCoreError(message: "history store unavailable")
         viewModel.onSourceInput("Hello")
-        await waitForPendingWork()
+        await viewModel.scheduledTask?.value
+        await viewModel.pendingHistoryTask?.value
         XCTAssertEqual(viewModel.toasts.count, 1)
-        try? await Task.sleep(nanoseconds: 5_600_000_000)
+        await waitUntil("the toast window elapsed and the notice cleared") {
+            viewModel.toasts.isEmpty
+        }
         XCTAssertEqual(viewModel.toasts.count, 0)
     }
 }

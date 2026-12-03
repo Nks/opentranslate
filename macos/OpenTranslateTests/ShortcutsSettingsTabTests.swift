@@ -86,7 +86,9 @@ final class ShortcutsSettingsTabTests: XCTestCase {
         let (core, bridge, viewModel, monitor) = await makeSetup()
         viewModel.recorder.beginRecording()
         monitor.press(makeKeyEvent(key: "k", meta: true))
-        await waitForPendingWork(nanoseconds: 120_000_000)
+        await waitUntil("the shortcut save reported success") {
+            bridge.saveMessage == "Saved"
+        }
         XCTAssertEqual(core.settingsPatches.count, 1)
         let patch = SettingsSliceJSON.decodedObject(from: core.settingsPatches[0].app ?? "")
         XCTAssertEqual(Set((patch ?? [:]).keys), ["shortcuts"])
@@ -104,7 +106,6 @@ final class ShortcutsSettingsTabTests: XCTestCase {
         let (core, bridge, viewModel, monitor) = await makeSetup()
         viewModel.recorder.beginRecording()
         monitor.press(makeKeyEvent(key: "k", meta: true, inTargetWindow: false))
-        await waitForPendingWork(nanoseconds: 60_000_000)
         XCTAssertEqual(core.settingsPatches.count, 0)
         XCTAssertEqual(bridge.toasts.count, 0)
         XCTAssertTrue(viewModel.recorder.recording)
@@ -114,7 +115,9 @@ final class ShortcutsSettingsTabTests: XCTestCase {
     func testEmptyCommitIsRefusedWithNativeToast() async {
         let (core, bridge, viewModel, _) = await makeSetup(accelerator: "Meta+K+K")
         viewModel.recorder.clearShortcut()
-        await waitForPendingWork(nanoseconds: 120_000_000)
+        await waitUntil("the empty commit was refused with a notice") {
+            bridge.toasts.count == 1
+        }
         XCTAssertEqual(core.settingsPatches.count, 0)
         XCTAssertEqual(bridge.toasts.map { toast in toast.title }, ["Error"])
         XCTAssertEqual(
@@ -142,7 +145,6 @@ final class ShortcutsSettingsTabTests: XCTestCase {
         let (core, bridge, viewModel, monitor) = await makeSetup()
         viewModel.recorder.beginRecording()
         XCTAssertTrue(monitor.press(makeCodedKeyEvent(keyCode: 0x30, characterValue: 0x09)))
-        await waitForPendingWork(nanoseconds: 60_000_000)
         XCTAssertEqual(core.settingsPatches.count, 0)
         XCTAssertEqual(bridge.toasts.count, 0)
         XCTAssertTrue(viewModel.recorder.recording)

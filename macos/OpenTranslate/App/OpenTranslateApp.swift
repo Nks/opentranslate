@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 @main
@@ -6,7 +7,6 @@ struct OpenTranslateApp: App {
     @State private var host: CoreHost?
     @State private var session: ProviderSessionModel?
     @State private var viewModel: MainViewModel?
-    @State private var mainReopener = MainWindowReopener()
     @State private var quickTranslateRuntime: QuickTranslateRuntime?
     @State private var quickTranslateController: QuickTranslateController?
     @State private var settingsBridge: SettingsDataBridge?
@@ -14,22 +14,19 @@ struct OpenTranslateApp: App {
     @State private var documentsViewModel: DocumentsViewModel?
     @State private var trayVisibility = TrayVisibility()
     @State private var activationRelay = AppActivationRelay()
-    @State private var closeGate = MainWindowCloseGate()
+    @State private var mainRequest = MainWindowRequestPresenter()
     @State private var menuController: MenuBarController?
     @State private var startupFailure: String?
 
     var body: some Scene {
-        Window("OpenTranslate Desktop", id: "main") {
+        MainWindowScene(presenter: mainRequest) {
             content
-                .background {
-                    MainWindowReopenRegistration(reopener: mainReopener)
-                    MainWindowCloseRegistration(gate: closeGate)
-                }
-                .task {
-                    await start()
+                .onAppear {
+                    appDelegate.startOnce {
+                        await self.start()
+                    }
                 }
         }
-        .defaultSize(width: 1100, height: 720)
 
         Settings {
             if let settingsBridge {
@@ -79,11 +76,15 @@ struct OpenTranslateApp: App {
         if let viewModel {
             MainView(viewModel: viewModel)
         } else if let startupFailure {
-            ContentUnavailableView(
-                "Error",
-                image: "exclamationmark.triangle",
-                description: Text(startupFailure)
-            )
+            ContentUnavailableView {
+                Label("Error", systemImage: "exclamationmark.triangle")
+            } description: {
+                Text(startupFailure)
+            } actions: {
+                Button("Quit OpenTranslate") {
+                    NSApplication.shared.terminate(nil)
+                }
+            }
         } else {
             ProgressView()
                 .frame(minWidth: 800, minHeight: 560)
@@ -91,9 +92,6 @@ struct OpenTranslateApp: App {
     }
 
     private func start() async {
-        guard viewModel == nil, startupFailure == nil else {
-            return
-        }
         do {
             let madeHost = try CoreHost.makeDefault()
             host = madeHost
@@ -102,6 +100,7 @@ struct OpenTranslateApp: App {
             let madeMain = MainViewModel(session: madeSession)
             let startupSnapshot = try? await madeHost.core.settingsGet()
             trayVisibility.setVisible(startupSnapshot?.app.showTray ?? true)
+            appDelegate.closeBehavior = startupSnapshot?.app.closeBehavior ?? .ask
             let startupShortcuts = startupSnapshot?.app.shortcuts
                 ?? SettingsSliceJSON.defaultAppSettings().shortcuts
             let madeController = QuickTranslateController(
@@ -117,15 +116,14 @@ struct OpenTranslateApp: App {
                 accelerator: startupShortcuts.quickTranslate,
                 enabled: startupShortcuts.quickTranslateEnabled
             )
-            let madeFocus = AppKitMainWindowFocus(reopen: { [mainReopener] in
-                mainReopener.reopen?()
-            })
+            let madeFocus = AppKitMainWindowFocus()
             quickTranslateRuntime = QuickTranslateRuntime(
                 core: madeHost.core,
                 clipboard: PasteboardQuickTranslateClipboard(pasteboard: SystemPasteboard()),
                 controller: madeController,
                 delivery: QuickTranslateDelivery(
                     focus: madeFocus,
+                    request: mainRequest,
                     mainModel: madeMain
                 ),
                 activationRelay: activationRelay
@@ -135,6 +133,10 @@ struct OpenTranslateApp: App {
             }
             madeHost.events.onTrayVisibilityChange = { [weak trayVisibility] visible in
                 trayVisibility?.setVisible(visible)
+            }
+            let madeDelegate = appDelegate
+            madeHost.events.onCloseBehaviorChange = { [weak madeDelegate] text in
+                madeDelegate?.closeBehavior = CloseBehavior(wireText: text)
             }
             documentsViewModel = DocumentsViewModel(
                 session: madeSession,
@@ -155,27 +157,41 @@ struct OpenTranslateApp: App {
                     }
                 }
             )
-            let madeTerminator = AppKitTerminator()
-            closeGate.coordinator = MainWindowCloseCoordinator(
-                core: madeHost.core,
-                trayVisibility: trayVisibility,
-                hider: AppKitMainWindowHide(),
-                alerts: AppKitCloseChoiceAlerts(),
-                persister: madeBridge,
-                terminator: madeTerminator
-            )
             menuController = MenuBarController(
                 focus: madeFocus,
                 core: madeHost.core,
-                gate: closeGate,
-                terminator: madeTerminator
+                request: mainRequest,
+                terminator: AppKitTerminator()
             )
-            appDelegate.closeGate = closeGate
             appDelegate.mainFocus = madeFocus
+            appDelegate.mainRequest = mainRequest
             await madeSession.bootstrap()
             viewModel = madeMain
         } catch {
             startupFailure = formattedError(error).detail
+        }
+    }
+}
+
+private struct MainWindowScene<Content>: Scene where Content: View {
+    let presenter: MainWindowRequestPresenter
+    private let content: Content
+    @Environment(\.openWindow) private var openWindow
+
+    init(presenter: MainWindowRequestPresenter, @ViewBuilder content: () -> Content) {
+        self.presenter = presenter
+        self.content = content()
+    }
+
+    var body: some Scene {
+        Window("OpenTranslate Desktop", id: "main") {
+            content
+        }
+        .defaultSize(width: 960, height: 600)
+        .onChange(of: presenter.requestCount) {
+            MainActor.assumeIsolated {
+                openWindow(id: "main")
+            }
         }
     }
 }

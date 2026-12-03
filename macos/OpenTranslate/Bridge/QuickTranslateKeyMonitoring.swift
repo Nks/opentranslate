@@ -71,19 +71,15 @@ final class AppKitChordKeyMonitor: ChordKeyMonitoring {
 final class AppKitMainWindowFocus: MainWindowFocusing {
     static let mainWindowIdentifier = "main"
 
-    private let reopen: @MainActor () -> Void
     private let orderFront: @MainActor () -> Void
 
     init(
-        reopen: @escaping @MainActor () -> Void = {},
         orderFront: @escaping @MainActor () -> Void = AppKitMainWindowFocus.orderFrontExistingMainWindow
     ) {
-        self.reopen = reopen
         self.orderFront = orderFront
     }
 
     func focusMainWindow() {
-        reopen()
         orderFront()
     }
 

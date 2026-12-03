@@ -44,14 +44,13 @@ final class SharedSessionTests: XCTestCase {
         let statusCallsBefore = core.documentOps.statusCalls
 
         await main.switchProvider("b")
-        await waitForPendingWork()
+        await documents.activeProviderChanged()
         XCTAssertEqual(session.activeProviderId, "b")
         XCTAssertEqual(session.targetLanguages.map { language in language.code }, ["es"])
         XCTAssertEqual(core.switchCalls, ["a", "b"])
         XCTAssertEqual(core.documentOps.statusCalls, statusCallsBefore + 1)
 
         await documents.switchProvider("a")
-        await waitForPendingWork()
         XCTAssertEqual(core.documentOps.statusCalls, statusCallsBefore + 2)
         XCTAssertEqual(session.activeProviderId, "a")
     }
@@ -76,7 +75,9 @@ final class SharedSessionTests: XCTestCase {
         }
         await history.loadEntries()
         history.reopenEntry(history.entries[0])
-        await waitForPendingWork()
+        await waitUntil("reopened entry persisted into the shared selection") {
+            core.settingsPatches.count == patchesBefore + 1
+        }
 
         XCTAssertEqual(main.sourceText, "Hello")
         XCTAssertEqual(main.translatedText, "Hola")

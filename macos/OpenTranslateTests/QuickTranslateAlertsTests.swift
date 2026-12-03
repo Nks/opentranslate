@@ -33,7 +33,9 @@ final class QuickTranslateAlertsTests: XCTestCase {
         )
         alerts.present(makeAlert())
         XCTAssertTrue(collector.presented.isEmpty)
-        await waitForPendingWork(nanoseconds: 60_000_000)
+        await waitUntil("the alert reached the modal presenter") {
+            collector.presented.count == 1
+        }
         XCTAssertEqual(collector.presented.count, 1)
         XCTAssertEqual(collector.presented.first?.title, "Quick Translate unavailable")
     }

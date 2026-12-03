@@ -53,6 +53,30 @@ final class BootstrapAndSwitchTests: XCTestCase {
         XCTAssertFalse(session.canTranslate)
     }
 
+    func testSelectedProviderDisplayNameTracksActiveAndUnsetSession() async {
+        let core = makeCore(
+            descriptors: [makeDescriptor(id: "libretranslate", displayName: "LibreTranslate")],
+            snapshot: makeSnapshot(
+                enabled: ["libretranslate": true],
+                active: makeSelection(providerId: "libretranslate")
+            ),
+            responses: [
+                "libretranslate": makeSwitchResponse(languages: [makeLanguage(code: "en")]),
+            ]
+        )
+        let (viewModel, session) = makeMainFlow(core: core)
+        await viewModel.bootstrap()
+        XCTAssertEqual(session.selectedProviderDisplayName, "LibreTranslate")
+
+        let unsetCore = makeCore(
+            descriptors: [makeDescriptor(id: "google", displayName: "Google Cloud Translation")],
+            snapshot: makeSnapshot(enabled: ["google": false])
+        )
+        let (unsetViewModel, unsetSession) = makeMainFlow(core: unsetCore)
+        await unsetViewModel.bootstrap()
+        XCTAssertNil(unsetSession.selectedProviderDisplayName)
+    }
+
     func testBootRestoresSavedSelectionAndReconcilesAgainstCatalog() async {
         let languages = [makeLanguage(code: "fr"), makeLanguage(code: "de")]
         let core = makeCore(
@@ -219,7 +243,7 @@ final class BootstrapAndSwitchTests: XCTestCase {
 
         viewModel.onSourceInput("Hi")
         await viewModel.switchProvider("a")
-        await waitForPendingWork()
+        await viewModel.scheduledTask?.value
         XCTAssertEqual(core.translateCalls.map { input in input.text }, ["Hi"])
     }
 

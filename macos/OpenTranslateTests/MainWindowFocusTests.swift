@@ -11,21 +11,7 @@ final class StepRecorder {
 
 @MainActor
 final class MainWindowFocusTests: XCTestCase {
-    func testReopenRunsBeforeTheExistingWindowIsOrderedFront() {
-        let order = StepRecorder()
-        let focus = AppKitMainWindowFocus(
-            reopen: {
-                order.record("reopen")
-            },
-            orderFront: {
-                order.record("orderFront")
-            }
-        )
-        focus.focusMainWindow()
-        XCTAssertEqual(order.steps, ["reopen", "orderFront"])
-    }
-
-    func testFocusWithoutARegisteredReopenerStillOrdersTheWindow() {
+    func testFocusOrdersTheMainWindowFront() {
         let order = StepRecorder()
         let focus = AppKitMainWindowFocus(
             orderFront: {

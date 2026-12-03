@@ -153,65 +153,145 @@ final class LanguagePairRulesTests: XCTestCase {
         )
     }
 
+    private var frenchAndGerman: [Language] {
+        [makeLanguage(code: "fr", name: "French"), makeLanguage(code: "de", name: "German")]
+    }
+
     func testSelectorItemsPinAutoDetectFirstForSource() {
         let items = LanguagePairRules.selectorItems(
             languages: [makeLanguage(code: "en", name: "English")],
             autoDetectOption: true,
-            query: "",
-            selectedCode: nil
+            query: ""
         )
         XCTAssertEqual(items.first?.label, "Auto Detect")
         XCTAssertEqual(items.count, 2)
     }
 
-    func testSelectorItemsSearchPrefersAutoAndSelectedThenMatches() {
-        let languages = [
-            makeLanguage(code: "fr", name: "French"),
-            makeLanguage(code: "de", name: "German"),
-        ]
+    func testSelectorItemsSearchShowsMatchesOnlyWithSelectedLanguage() {
         let items = LanguagePairRules.selectorItems(
-            languages: languages,
-            autoDetectOption: true,
-            query: " fr",
-            selectedCode: "de"
+            languages: frenchAndGerman,
+            autoDetectOption: false,
+            query: "ger"
         )
-        XCTAssertEqual(items.map { item in item.value }, ["__auto__", "de", "fr"])
+        XCTAssertEqual(items.map { item in item.value }, ["de"])
+        XCTAssertEqual(LanguagePairRules.highlightedCode(rows: items), "de")
+        XCTAssertEqual(LanguagePairRules.returnSelection(highlighted: "de", rows: items), "de")
     }
 
-    func testSelectorItemsSearchTrimsNewlinesLikeJavaScriptTrim() {
+    func testSelectorItemsSearchShowsMatchesOnlyWithAutoDetect() {
+        let items = LanguagePairRules.selectorItems(
+            languages: frenchAndGerman,
+            autoDetectOption: true,
+            query: "ger"
+        )
+        XCTAssertEqual(items.map { item in item.value }, ["de"])
+        XCTAssertEqual(LanguagePairRules.highlightedCode(rows: items), "de")
+        XCTAssertNil(LanguagePairRules.returnSelection(highlighted: "__auto__", rows: items))
+    }
+
+    func testSelectorItemsClearedQueryShowsEveryRowAgain() {
+        let items = LanguagePairRules.selectorItems(
+            languages: frenchAndGerman,
+            autoDetectOption: true,
+            query: "   "
+        )
+        XCTAssertEqual(items.map { item in item.value }, ["__auto__", "fr", "de"])
+    }
+
+    func testSelectorItemsSearchMatchesAutoDetectLabel() {
+        let items = LanguagePairRules.selectorItems(
+            languages: frenchAndGerman,
+            autoDetectOption: true,
+            query: "auto"
+        )
+        XCTAssertEqual(items.map { item in item.value }, ["__auto__"])
+    }
+
+    func testSelectorItemsSearchTrimsWhitespaceAndNewlinesAroundQuery() {
         let items = LanguagePairRules.selectorItems(
             languages: [makeLanguage(code: "fr", name: "French")],
             autoDetectOption: true,
-            query: "\n French\n",
-            selectedCode: nil
+            query: "\n French\n"
         )
-        XCTAssertEqual(items.map { item in item.value }, ["__auto__", "fr"])
+        XCTAssertEqual(items.map { item in item.value }, ["fr"])
     }
 
     func testSelectorItemsSearchMatchesCodeWithoutAutoForTarget() {
-        let languages = [
-            makeLanguage(code: "fr", name: "French"),
-            makeLanguage(code: "de", name: "German"),
-        ]
         let items = LanguagePairRules.selectorItems(
-            languages: languages,
+            languages: frenchAndGerman,
             autoDetectOption: false,
-            query: "DEU",
-            selectedCode: nil
+            query: "DEU"
         )
         XCTAssertTrue(items.isEmpty)
         let codeMatches = LanguagePairRules.selectorItems(
-            languages: languages,
+            languages: frenchAndGerman,
             autoDetectOption: false,
-            query: "de",
-            selectedCode: nil
+            query: "de"
         )
         XCTAssertEqual(codeMatches.map { item in item.value }, ["de"])
     }
 
-    func testTrimmedJavaScriptWhitespaceCoversSpacesTabsAndNewlines() {
-        XCTAssertEqual(LanguagePairRules.trimmedJavaScriptWhitespace("  \n\t hi \u{00A0} "), "hi")
-        XCTAssertEqual(LanguagePairRules.trimmedJavaScriptWhitespace("   "), "")
-        XCTAssertEqual(LanguagePairRules.trimmedJavaScriptWhitespace("keep me"), "keep me")
+    func testHighlightedCodeTakesFirstShownRow() {
+        let rows = LanguagePairRules.selectorItems(
+            languages: frenchAndGerman,
+            autoDetectOption: false,
+            query: ""
+        )
+        XCTAssertEqual(LanguagePairRules.highlightedCode(rows: rows), "fr")
+    }
+
+    func testHighlightedCodeNilWhenQueryShowsNoRows() {
+        let rows = LanguagePairRules.selectorItems(
+            languages: [makeLanguage(code: "fr", name: "French")],
+            autoDetectOption: false,
+            query: "zz"
+        )
+        XCTAssertTrue(rows.isEmpty)
+        XCTAssertNil(LanguagePairRules.highlightedCode(rows: rows))
+    }
+
+    func testReturnSelectionPicksHighlightedRowThatIsShown() {
+        let rows = LanguagePairRules.selectorItems(
+            languages: frenchAndGerman,
+            autoDetectOption: true,
+            query: ""
+        )
+        XCTAssertEqual(
+            LanguagePairRules.returnSelection(highlighted: "fr", rows: rows),
+            "fr"
+        )
+        XCTAssertEqual(
+            LanguagePairRules.returnSelection(
+                highlighted: LanguageSelectorItem.autoDetectValue,
+                rows: rows
+            ),
+            LanguageSelectorItem.autoDetectValue
+        )
+    }
+
+    func testReturnSelectionNilWhenHighlightedRowIsFilteredOut() {
+        let rows = LanguagePairRules.selectorItems(
+            languages: frenchAndGerman,
+            autoDetectOption: false,
+            query: "fr"
+        )
+        XCTAssertEqual(rows.map { row in row.value }, ["fr"])
+        XCTAssertNil(LanguagePairRules.returnSelection(highlighted: "de", rows: rows))
+        XCTAssertNil(LanguagePairRules.returnSelection(highlighted: "zz", rows: rows))
+        XCTAssertNil(LanguagePairRules.returnSelection(highlighted: nil, rows: rows))
+    }
+
+    func testPickedValueMapsExplicitCode() {
+        XCTAssertEqual(LanguageSelectorItem.pickedValue(for: "fr"), "fr")
+    }
+
+    func testPickedValueMapsAutoDetectToNil() {
+        XCTAssertNil(
+            LanguageSelectorItem.pickedValue(for: LanguageSelectorItem.autoDetectValue)
+        )
+    }
+
+    func testPickedValueOfNothingHighlightedIsNil() {
+        XCTAssertNil(LanguageSelectorItem.pickedValue(for: nil))
     }
 }

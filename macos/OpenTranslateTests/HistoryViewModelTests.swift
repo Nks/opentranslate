@@ -220,7 +220,7 @@ final class HistoryViewModelTests: XCTestCase {
         let (main, _) = makeMainFlow(core: core)
         await main.bootstrap()
         await main.loadHistoryEntry(makeHistoryEntry(sourceText: "Hello", translatedText: "Hola"))
-        await waitForPendingWork()
+        XCTAssertNil(main.scheduledTask)
         XCTAssertEqual(core.translateCalls.count, 0)
     }
 }

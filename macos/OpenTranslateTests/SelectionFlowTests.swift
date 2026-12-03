@@ -35,7 +35,7 @@ final class SelectionFlowTests: XCTestCase {
             target: "es"
         )
         viewModel.onSourceInput("Hello")
-        await waitForPendingWork()
+        await viewModel.scheduledTask?.value
         XCTAssertEqual(viewModel.translatedText, "translation of Hello")
 
         await viewModel.swapLanguages()
@@ -43,7 +43,7 @@ final class SelectionFlowTests: XCTestCase {
         XCTAssertEqual(session.targetLanguage, "en")
         XCTAssertEqual(viewModel.sourceText, "translation of Hello")
         XCTAssertEqual(viewModel.translatedText, "")
-        await waitForPendingWork()
+        await viewModel.scheduledTask?.value
         XCTAssertEqual(core.translateCalls.last?.targetLanguage, "en")
     }
 

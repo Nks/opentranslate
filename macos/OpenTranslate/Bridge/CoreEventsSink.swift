@@ -13,6 +13,7 @@ final class CoreEventsSink: CoreEvents, Sendable {
 
     @MainActor var onShortcutReapply: (@MainActor (String, Bool) -> Void)?
     @MainActor var onTrayVisibilityChange: (@MainActor (Bool) -> Void)?
+    @MainActor var onCloseBehaviorChange: (@MainActor (String) -> Void)?
 
     init(recorder: SettingsEventRecorder) {
         self.recorder = recorder
@@ -36,6 +37,7 @@ final class CoreEventsSink: CoreEvents, Sendable {
     func applyCloseBehavior(behavior: String) {
         Task { @MainActor in
             self.recorder.closeBehavior = behavior
+            self.onCloseBehaviorChange?(behavior)
         }
     }
 }

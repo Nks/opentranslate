@@ -26,7 +26,7 @@ final class HistoryViewModel {
 
     var hasEntries: Bool { !entries.isEmpty }
     var trimmedSearchQuery: String {
-        LanguagePairRules.trimmedJavaScriptWhitespace(searchQuery)
+        searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     func loadEntries() async {

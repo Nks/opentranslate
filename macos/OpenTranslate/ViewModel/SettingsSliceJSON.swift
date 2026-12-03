@@ -27,6 +27,61 @@ enum SettingsFieldValue: Equatable {
     }
 }
 
+enum SettingsJSONValue: Equatable {
+    case string(String)
+    case number(Double)
+    case boolean(Bool)
+    case null
+    case array([SettingsJSONValue])
+    case object([String: SettingsJSONValue])
+
+    init?(jsonText: String) {
+        guard let data = jsonText.data(using: .utf8),
+              let decoded = try? JSONSerialization.jsonObject(
+                  with: data,
+                  options: [.allowFragments]
+              )
+        else {
+            return nil
+        }
+        self.init(jsonObject: decoded)
+    }
+
+    init?(jsonObject value: Any) {
+        switch value {
+        case is NSNull:
+            self = .null
+        case let text as String:
+            self = .string(text)
+        case let number as NSNumber:
+            if CFGetTypeID(number) == CFBooleanGetTypeID() {
+                self = .boolean(number.boolValue)
+            } else {
+                self = .number(number.doubleValue)
+            }
+        case let elements as [Any]:
+            let mapped = elements.compactMap { element in
+                SettingsJSONValue(jsonObject: element)
+            }
+            guard mapped.count == elements.count else {
+                return nil
+            }
+            self = .array(mapped)
+        case let entries as [String: Any]:
+            var mapped: [String: SettingsJSONValue] = [:]
+            for (key, entry) in entries {
+                guard let value = SettingsJSONValue(jsonObject: entry) else {
+                    return nil
+                }
+                mapped[key] = value
+            }
+            self = .object(mapped)
+        default:
+            return nil
+        }
+    }
+}
+
 enum SettingsSliceJSON {
     static func defaultAppSettings() -> AppSettings {
         AppSettings(
@@ -185,27 +240,12 @@ enum SettingsSliceJSON {
         dependency: ProviderFieldDependency
     ) -> Bool {
         guard let storedValue,
-              let equals = try? JSONSerialization.jsonObject(
-                  with: Data(dependency.equals.utf8),
-                  options: [.allowFragments]
-              )
+              let stored = SettingsJSONValue(jsonObject: storedValue),
+              let equals = SettingsJSONValue(jsonText: dependency.equals)
         else {
             return false
         }
-        return canonicalText(storedValue) == canonicalText(equals)
-    }
-
-    private static func canonicalText(_ value: Any) -> String {
-        guard JSONSerialization.isValidJSONObject([value]),
-              let data = try? JSONSerialization.data(
-                  withJSONObject: [value],
-                  options: [.sortedKeys]
-              ),
-              let text = String(data: data, encoding: .utf8)
-        else {
-            return ""
-        }
-        return text
+        return stored == equals
     }
 
     private static func mergeUnknown(into slice: inout [String: Any], from unknown: String) {

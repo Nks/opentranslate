@@ -11,33 +11,35 @@ struct SettingsAdvancedTabView: View {
                 }
             }
             Section {
-                resetButton
+                HStack(spacing: 8) {
+                    resetButton
+                    if viewModel.resetting {
+                        ProgressView()
+                            .controlSize(.small)
+                    }
+                }
             } footer: {
                 Text(AdvancedSettingsViewModel.resetHelperText)
                     .accessibilityIdentifier(AdvancedSettingsViewModel.resetHelperIdentifier)
             }
         }
         .formStyle(.grouped)
-        .sheet(isPresented: resetDialogBinding) {
-            resetDialog
-        }
-    }
-
-    private var resetDialog: some View {
-        VStack(spacing: 16) {
-            Text(AdvancedSettingsViewModel.resetDialogTitle)
-                .font(.headline)
-            Text(AdvancedSettingsViewModel.resetDialogBody)
-                .multilineTextAlignment(.center)
-                .accessibilityIdentifier(AdvancedSettingsViewModel.resetDialogBodyIdentifier)
-            HStack(spacing: 12) {
-                cancelButton
-                confirmButton
+        .alert(
+            Text(AdvancedSettingsViewModel.resetDialogTitle),
+            isPresented: resetDialogBinding
+        ) {
+            Button(AdvancedSettingsViewModel.resetConfirmLabel, role: .destructive) {
+                Task {
+                    await viewModel.confirmReset()
+                }
             }
+            Button(AdvancedSettingsViewModel.resetCancelLabel, role: .cancel) {
+                viewModel.cancelReset()
+            }
+        } message: {
+            Text(AdvancedSettingsViewModel.resetDialogBody)
+                .accessibilityIdentifier(AdvancedSettingsViewModel.resetDialogBodyIdentifier)
         }
-        .padding(24)
-        .frame(width: 420)
-        .interactiveDismissDisabled(viewModel.resetting)
     }
 
     private var timeoutControl: some View {
@@ -70,41 +72,9 @@ struct SettingsAdvancedTabView: View {
         }
         .buttonStyle(.bordered)
         .tint(.red)
+        .disabled(viewModel.resetting)
         .accessibilityLabel(AdvancedSettingsViewModel.resetButtonLabel)
         .accessibilityIdentifier(AdvancedSettingsViewModel.resetButtonIdentifier)
-    }
-
-    private var cancelButton: some View {
-        Button(role: .cancel) {
-            viewModel.cancelReset()
-        } label: {
-            Text(AdvancedSettingsViewModel.resetCancelLabel)
-        }
-        .disabled(viewModel.resetting)
-        .keyboardShortcut(.cancelAction)
-        .accessibilityLabel(AdvancedSettingsViewModel.resetCancelLabel)
-        .accessibilityIdentifier(AdvancedSettingsViewModel.resetCancelIdentifier)
-    }
-
-    private var confirmButton: some View {
-        Button(role: .destructive) {
-            Task {
-                await viewModel.confirmReset()
-            }
-        } label: {
-            if viewModel.resetting {
-                HStack(spacing: 6) {
-                    ProgressView()
-                        .controlSize(.small)
-                    Text(AdvancedSettingsViewModel.resetConfirmLabel)
-                }
-            } else {
-                Text(AdvancedSettingsViewModel.resetConfirmLabel)
-            }
-        }
-        .disabled(viewModel.resetting)
-        .accessibilityLabel(AdvancedSettingsViewModel.resetConfirmLabel)
-        .accessibilityIdentifier(AdvancedSettingsViewModel.resetConfirmIdentifier)
     }
 
     private var timeoutOptionalBinding: Binding<Double?> {

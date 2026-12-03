@@ -14,7 +14,7 @@ struct SettingsSaveItems: Equatable {
 
 @MainActor
 @Observable
-final class SettingsDataBridge: CloseBehaviorPersisting {
+final class SettingsDataBridge {
     private(set) var app = SettingsSliceJSON.defaultAppSettings()
     private(set) var providerSlices: [String: [String: Any]] = [:]
     private(set) var secretPresence: [String: Bool] = [:]
@@ -121,13 +121,6 @@ final class SettingsDataBridge: CloseBehaviorPersisting {
             appKeys: pendingAppKeys,
             providerIds: sentProviderIds
         ))
-    }
-
-    func persistCloseBehavior(_ behavior: CloseBehavior) async {
-        var updated = app
-        updated.closeBehavior = behavior
-        replaceApp(updated)
-        await saveAppKeys([.closeBehavior], postsChange: false)
     }
 
     func reapplyActiveProviderIfNeeded(providerId: String) async {

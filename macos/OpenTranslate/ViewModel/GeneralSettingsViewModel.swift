@@ -19,6 +19,17 @@ final class GeneralSettingsViewModel {
     var historyEnabled: Bool { bridge.app.historyEnabled }
     var retentionMode: HistoryRetentionMode { bridge.app.historyRetentionMode }
 
+    var closeBehaviorChoice: CloseBehavior {
+        bridge.app.closeBehavior == .quit ? .quit : .hide
+    }
+
+    func changeCloseBehavior(to behavior: CloseBehavior) async {
+        var updated = bridge.app
+        updated.closeBehavior = behavior
+        bridge.replaceApp(updated)
+        await bridge.saveAppKeys([.closeBehavior], postsChange: false)
+    }
+
     func changeTheme(to theme: Theme) async {
         var updated = bridge.app
         updated.theme = theme

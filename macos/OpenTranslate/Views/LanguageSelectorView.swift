@@ -9,8 +9,18 @@ struct LanguageSelectorView: View {
 
     @State private var isOpen = false
     @State private var query = ""
+    @State private var highlighted: String?
+    @FocusState private var searchFocused: Bool
 
     private var isEmptyCatalog: Bool { languages.isEmpty }
+
+    private var rows: [LanguageSelectorItem] {
+        LanguagePairRules.selectorItems(
+            languages: languages,
+            autoDetectOption: autoDetectOption,
+            query: query
+        )
+    }
 
     private var displayText: String {
         if isEmptyCatalog {
@@ -46,46 +56,86 @@ struct LanguageSelectorView: View {
         .popover(isPresented: $isOpen, arrowEdge: .bottom) {
             popoverContent
         }
+        .onChange(of: isOpen) { _, open in
+            if !open {
+                query = ""
+                highlighted = nil
+            }
+        }
     }
 
     private var emptyCatalogReason: String {
         "Active provider returned no languages \u{2014} pick another provider in Settings"
     }
 
+    private var initialHighlight: String? {
+        if let selectedCode {
+            return selectedCode
+        }
+        return autoDetectOption ? LanguageSelectorItem.autoDetectValue : nil
+    }
+
+    private func pick(_ value: String?) {
+        guard isOpen, let value else {
+            return
+        }
+        isOpen = false
+        onSelect(LanguageSelectorItem.pickedValue(for: value))
+    }
+
+    private func commitHighlighted() {
+        pick(LanguagePairRules.returnSelection(highlighted: highlighted, rows: rows))
+    }
+
     private var popoverContent: some View {
-        VStack(spacing: 8) {
-            if !isEmptyCatalog {
-                TextField("Search languages...", text: $query)
-                    .textFieldStyle(.plain)
-                    .accessibilityIdentifier("Search languages...")
-            }
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 2) {
-                    ForEach(
-                        LanguagePairRules.selectorItems(
-                            languages: languages,
-                            autoDetectOption: autoDetectOption,
-                            query: query,
-                            selectedCode: selectedCode
-                        )
-                    ) { item in
+        ScrollViewReader { scrollProxy in
+            VStack(spacing: 8) {
+                if !isEmptyCatalog {
+                    TextField("Search languages...", text: $query)
+                        .textFieldStyle(.plain)
+                        .focused($searchFocused)
+                        .accessibilityIdentifier("Search languages...")
+                        .onKeyPress(.return) {
+                            commitHighlighted()
+                            return .handled
+                        }
+                }
+                List(selection: $highlighted) {
+                    ForEach(rows) { item in
                         Button(item.label) {
-                            query = ""
-                            isOpen = false
-                            if item.value == LanguageSelectorItem.autoDetectValue {
-                                onSelect(nil)
-                            } else {
-                                onSelect(item.value)
-                            }
+                            pick(item.value)
                         }
                         .buttonStyle(.plain)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .tag(item.value)
                         .accessibilityIdentifier(item.value)
                     }
                 }
+                .onKeyPress(.return) {
+                    commitHighlighted()
+                    return .handled
+                }
+            }
+            .padding(8)
+            .frame(width: 220, height: 240)
+            .onExitCommand {
+                isOpen = false
+            }
+            .onAppear {
+                highlighted = initialHighlight
+                if !isEmptyCatalog {
+                    searchFocused = true
+                }
+                if let highlighted {
+                    scrollProxy.scrollTo(highlighted, anchor: .center)
+                }
+            }
+            .onChange(of: query) { _, newQuery in
+                if newQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    highlighted = initialHighlight
+                } else {
+                    highlighted = LanguagePairRules.highlightedCode(rows: rows)
+                }
             }
         }
-        .padding(8)
-        .frame(width: 220, height: 240)
     }
 }

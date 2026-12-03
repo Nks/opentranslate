@@ -129,7 +129,6 @@ schemes:
         - OpenTranslateTests
       environmentVariables:
         OPENTRANSLATE_DATA_DIR: $(SRCROOT)/build/test-data
-        OPENTRANSLATE_SHOTS_DIR: $(OPENTRANSLATE_SHOTS_DIR)
   OpenTranslateUITests:
     build:
       targets:
