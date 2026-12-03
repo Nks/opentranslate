@@ -1,6 +1,6 @@
 #![cfg(unix)]
 
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::{MetadataExt, PermissionsExt};
 
 use crate::history::store::HistoryStore;
 use crate::types::history::{HistoryAddRequest, HistoryListRequest};
@@ -51,40 +51,30 @@ fn reopening_tightens_a_widened_database_and_keeps_its_rows() {
     assert_eq!(rows.len(), 1);
 }
 
-fn process_runs_as_root() -> bool {
-    std::process::Command::new("id")
-        .arg("-u")
-        .output()
-        .is_ok_and(|finished| String::from_utf8_lossy(&finished.stdout).trim() == "0")
-}
-
 #[test]
-fn a_widened_database_behind_a_folder_that_refuses_search_reports_the_open_failure_as_an_unprivileged_user()
- {
-    if process_runs_as_root() {
-        eprintln!(
-            "skipped: root ignores the folder search refusal this test needs to deny permissions"
-        );
-        return;
-    }
+fn an_unreadable_database_path_is_reported_as_a_history_error_and_never_ignored() {
     let dir = tempfile::tempdir().expect("tempdir");
     let sealed = dir.path().join("sealed");
     std::fs::create_dir(&sealed).expect("sealed folder");
     let db = sealed.join("history.db");
     std::fs::write(&db, b"database bytes").expect("seed database");
-    std::fs::set_permissions(&db, std::fs::Permissions::from_mode(0o644)).expect("widen the file");
+    assert_ne!(
+        std::fs::metadata(&db).expect("database stat").uid(),
+        0,
+        "this test needs an unprivileged user: root ignores the folder search refusal it builds on"
+    );
     std::fs::set_permissions(&sealed, std::fs::Permissions::from_mode(0o400))
         .expect("close the folder to search");
     let outcome = HistoryStore::open(&db);
     std::fs::set_permissions(&sealed, std::fs::Permissions::from_mode(0o700))
         .expect("open the folder again for cleanup");
     let Err(error) = outcome else {
-        panic!("a widened database behind a search-refused folder cannot be made private");
+        panic!("a database path the user cannot read cannot be opened");
     };
     assert_eq!(error.category_id(), "internal_app_error");
     assert!(
         error.message().contains("Permission denied"),
-        "the open must report the denied permission handling: {}",
+        "the open must report the unreadable database path: {}",
         error.message()
     );
 }
