@@ -16,15 +16,28 @@ enum ScenarioFailure: Error, CustomStringConvertible {
 struct RunTimeBudgets {
     static let step: TimeInterval = 15
     static let launch: TimeInterval = 60
+    static let foreground: TimeInterval = 10
+    static let keyboardFocus: TimeInterval = 2
+    static let promptDismissal: TimeInterval = 5
+    static let terminate: TimeInterval = 10
     static let pollInterval: TimeInterval = 0.25
-    static let settle: TimeInterval = 0.5
+    static let settle: TimeInterval = 0.3
 }
 
 @MainActor
 final class AppDriver {
     let app = XCUIApplication(bundleIdentifier: ScenarioGuard.appBundleID)
     private var dataDirectory: URL?
+    private var promptAppearancesDismissed = 0
     private(set) var mainWindowTitle = "OpenTranslate Desktop"
+
+    static let promptTextPredicate = NSPredicate(
+        format: "value CONTAINS[c] %@ OR label CONTAINS[c] %@",
+        "accessibility permission", "accessibility permission"
+    )
+    static let promptDismissPredicate = NSPredicate(
+        format: "label == %@ OR title == %@", "Later", "Later"
+    )
 
     func useDataDirectory(_ url: URL, recreate: Bool) throws {
         if recreate, FileManager.default.fileExists(atPath: url.path) {
@@ -64,6 +77,7 @@ final class AppDriver {
         guard app.windows.count > 0 else {
             throw ScenarioFailure.appFinding("launch: no window appeared before the launch timeout")
         }
+        try makeReady()
     }
 
     func restart() throws {
@@ -76,111 +90,102 @@ final class AppDriver {
             return
         }
         app.terminate()
-        _ = waitUntil(RunTimeBudgets.launch) {
+        _ = waitUntil(RunTimeBudgets.terminate) {
             self.app.state == .notRunning || self.app.state == .unknown
         }
     }
 
-    func typeText(into target: StepTarget, text: String) throws {
-        let element = resolve(target)
-        _ = waitUntil(RunTimeBudgets.step) { element.exists && element.isHittable }
-        guard element.exists, element.isHittable else {
+    func makeReady() throws {
+        app.activate()
+        let deadline = Date().addingTimeInterval(RunTimeBudgets.foreground)
+        while Date() < deadline {
+            if promptSheet() != nil {
+                try registerPromptAppearance()
+            }
+            if isReady() {
+                return
+            }
+            Thread.sleep(forTimeInterval: RunTimeBudgets.pollInterval)
+        }
+        throw ScenarioFailure.appFinding("launch: app not ready \(readyContext())")
+    }
+
+    func registerPromptAppearance() throws {
+        if promptAppearancesDismissed > 0 {
             throw ScenarioFailure.appFinding(
-                "type: no hittable element \"\(target.name)\" name-length=\(target.name.count)"
+                "launch: accessibility prompt appeared again \(readyContext())"
             )
         }
-        element.tap()
-        app.typeKey(XCUIKeyboardKey(rawValue: "a"), modifierFlags: [.command])
-        app.typeKey(XCUIKeyboardKey.delete, modifierFlags: [])
-        if !text.isEmpty {
-            element.typeText(text)
+        promptAppearancesDismissed += 1
+        guard let sheet = promptSheet(),
+              let laterButton = firstVisible(
+                  sheet.buttons.matching(Self.promptDismissPredicate)
+              )
+        else {
+            throw ScenarioFailure.appFinding(
+                "launch: accessibility prompt sheet has no dismiss button \(readyContext())"
+            )
+        }
+        laterButton.tap()
+        let dismissed = waitUntil(RunTimeBudgets.promptDismissal) {
+            self.app.sheets.count == 0
+        }
+        guard dismissed else {
+            throw ScenarioFailure.appFinding(
+                "launch: accessibility prompt did not dismiss \(readyContext())"
+            )
         }
     }
 
-    func press(_ target: StepTarget) throws {
-        let element = resolve(target)
-        _ = waitUntil(RunTimeBudgets.step) { element.exists && element.isHittable && element.isEnabled }
-        guard element.exists, element.isEnabled else {
-            throw ScenarioFailure.appFinding(
-                "press: element \"\(target.name)\" usable=false exists=\(element.exists) enabled=\(element.isEnabled)"
-            )
-        }
-        element.tap()
-        Thread.sleep(forTimeInterval: RunTimeBudgets.settle)
+    func isReady() -> Bool {
+        let snapshot = hierarchySnapshot()
+        return app.state == .runningForeground
+            && app.sheets.count == 0
+            && snapshotHasFocusedMainWindow(snapshot)
     }
 
-    func selectOption(target: StepTarget, option: String) throws {
-        let element = resolve(target)
-        _ = waitUntil(RunTimeBudgets.step) { element.exists && element.isHittable }
-        guard element.exists, element.isHittable else {
-            throw ScenarioFailure.appFinding("select: control \"\(target.name)\" not hittable")
+    func requireForeground(context: String) throws {
+        if app.state != .runningForeground {
+            app.activate()
         }
-        element.tap()
-        Thread.sleep(forTimeInterval: RunTimeBudgets.settle)
-        let optionElement = optionQuery(option: option)
-        _ = waitUntil(RunTimeBudgets.step) {
-            self.firstVisible(optionElement) != nil
+        let reached = waitUntil(RunTimeBudgets.foreground) {
+            self.app.state == .runningForeground
         }
-        guard let candidate = firstVisible(optionElement) else {
-            throw ScenarioFailure.appFinding(
-                "select: no visible option name-length=\(option.count) for \"\(target.name)\""
-            )
+        guard reached else {
+            throw ScenarioFailure.appFinding("\(context): app not frontmost \(readyContext())")
         }
-        candidate.tap()
-        Thread.sleep(forTimeInterval: RunTimeBudgets.settle)
     }
 
-    func pressKey(key: String, modifiers: [String]) throws {
-        guard let keyboardKey = Self.keyboardKey(named: key) else {
-            throw ScenarioFailure.gap("runner gap: key name length \(key.count) is not mapped")
-        }
-        var flags: XCUIElement.KeyModifierFlags = []
-        for modifier in modifiers {
-            switch modifier {
-            case "CommandOrControl", "Command":
-                flags.insert(.command)
-            case "Shift":
-                flags.insert(.shift)
-            case "Option", "Alt":
-                flags.insert(.option)
-            case "Control":
-                flags.insert(.control)
-            default:
-                throw ScenarioFailure.gap(
-                    "runner gap: modifier \"\(modifier)\" is not mapped on macOS"
-                )
+    func promptSheet() -> XCUIElement? {
+        let sheetCount = min(app.sheets.count, 4)
+        for position in 0..<sheetCount {
+            let sheet = app.sheets.element(boundBy: position)
+            if sheet.staticTexts.matching(Self.promptTextPredicate).count > 0 {
+                return sheet
             }
         }
-        app.typeKey(keyboardKey, modifierFlags: flags)
-        Thread.sleep(forTimeInterval: RunTimeBudgets.settle)
+        return nil
     }
 
-    static func keyboardKey(named key: String) -> XCUIKeyboardKey? {
-        switch key {
-        case "Return", "Enter":
-            return .return
-        case "Tab":
-            return .tab
-        case "Escape", "Esc":
-            return .escape
-        case "Delete", "Backspace":
-            return .delete
-        case "Space":
-            return .space
-        case "ArrowUp":
-            return .upArrow
-        case "ArrowDown":
-            return .downArrow
-        case "ArrowLeft":
-            return .leftArrow
-        case "ArrowRight":
-            return .rightArrow
+    func stateLabel(_ state: XCUIApplication.State) -> String {
+        switch state {
+        case .notRunning:
+            return "notRunning"
+        case .runningBackground:
+            return "runningBackground"
+        case .runningForeground:
+            return "runningForeground"
         default:
-            guard key.count == 1, let scalar = key.unicodeScalars.first else {
-                return nil
-            }
-            return XCUIKeyboardKey(rawValue: String(scalar))
+            return "unknown"
         }
+    }
+
+    func readyContext() -> String {
+        let snapshot = hierarchySnapshot()
+        return "state=\(stateLabel(app.state)) sheets=\(app.sheets.count) "
+            + "focused-lines=\(focusLines(in: snapshot).count) "
+            + "window-key=\(snapshotHasFocusedMainWindow(snapshot)) "
+            + "windows=\(windowListSummary(snapshot))"
     }
 
     func waitUntil(_ timeout: TimeInterval, _ condition: () -> Bool) -> Bool {

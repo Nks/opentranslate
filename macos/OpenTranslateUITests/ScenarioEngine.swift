@@ -19,6 +19,7 @@ struct ScenarioExecutionFailure: Error {
     let step: Int
     let gap: Bool
     let message: String
+    var evidence: String?
 }
 
 @MainActor
@@ -30,6 +31,7 @@ final class ScenarioEngine {
     let core: CoreBridge?
     let scenarioDirectory: URL
     var applied: [AppliedDifference] = []
+    private(set) var sensitiveLiterals: Set<String>
 
     init(
         scenario: Scenario,
@@ -45,6 +47,7 @@ final class ScenarioEngine {
         self.fake = fake
         self.core = core
         self.scenarioDirectory = scenarioDirectory
+        self.sensitiveLiterals = Set(Self.stringLeaves(of: scenario.routes))
     }
 
     func run() async throws -> [AppliedDifference] {
@@ -56,11 +59,17 @@ final class ScenarioEngine {
                 switch failure {
                 case .gap(let reason):
                     throw ScenarioExecutionFailure(
-                        step: step.index, gap: true, message: prefix + reason
+                        step: step.index,
+                        gap: true,
+                        message: prefix + reason,
+                        evidence: driver.captureEvidence(sensitive: sensitiveLiterals)
                     )
                 case .appFinding(let reason):
                     throw ScenarioExecutionFailure(
-                        step: step.index, gap: false, message: prefix + reason
+                        step: step.index,
+                        gap: false,
+                        message: prefix + reason,
+                        evidence: driver.captureEvidence(sensitive: sensitiveLiterals)
                     )
                 }
             }
@@ -73,7 +82,29 @@ final class ScenarioEngine {
     }
 
     func bound(_ text: String) -> String {
-        binding.boundText(text, fakeOrigin: fake?.origin ?? "")
+        let resolved = binding.boundText(text, fakeOrigin: fake?.origin ?? "")
+        if !resolved.contains("://") {
+            sensitiveLiterals.insert(resolved)
+        }
+        return resolved
+    }
+
+    static func stringLeaves(of values: [JSONValue]) -> [String] {
+        var leaves: [String] = []
+        func walk(_ value: JSONValue) {
+            switch value {
+            case .string(let text):
+                leaves.append(text)
+            case .array(let entries):
+                entries.forEach(walk)
+            case .object(let record):
+                record.values.forEach(walk)
+            default:
+                break
+            }
+        }
+        values.forEach(walk)
+        return leaves
     }
 
     func target(of step: ScenarioStep, key: String = "target") throws -> StepTarget {

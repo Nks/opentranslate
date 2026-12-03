@@ -104,6 +104,7 @@ final class OpenTranslateScenarioTests: XCTestCase {
                 differences: differences.map { difference in difference.json }
             )
         } catch let failure as ScenarioExecutionFailure {
+            attachFailureEvidence(failure.evidence, scenario: id, step: failure.step)
             outcome = ScenarioOutcome(
                 status: failure.gap ? .skip : .fail,
                 step: failure.step,
@@ -111,6 +112,11 @@ final class OpenTranslateScenarioTests: XCTestCase {
                 differences: []
             )
         } catch {
+            attachFailureEvidence(
+                driver.captureEvidence(sensitive: engine.sensitiveLiterals),
+                scenario: id,
+                step: nil
+            )
             outcome = ScenarioOutcome(
                 status: .fail,
                 step: nil,
@@ -121,6 +127,16 @@ final class OpenTranslateScenarioTests: XCTestCase {
         driver.terminate()
         try? FileManager.default.removeItem(at: scenarioDirectory)
         ResultsReporter.shared.record(outcome, for: id)
+    }
+
+    private func attachFailureEvidence(_ evidence: String?, scenario: String, step: Int?) {
+        guard let evidence else {
+            return
+        }
+        let attachment = XCTAttachment(string: evidence)
+        attachment.name = "macos-scenario-evidence-\(scenario)-step-\(step ?? -1)"
+        attachment.lifetime = .keepAlways
+        add(attachment)
     }
 
     func testMain05() async throws {
