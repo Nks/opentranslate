@@ -56,7 +56,8 @@ It does six things:
      dconf GSettings module; all GSettings schemas of the build
      system, freshly compiled; the fontconfig configuration files;
      the shared MIME database; the Adwaita icon theme; the sized
-     PNGs of build/icons under usr/share/icons/hicolor; the GNOME
+     PNGs of rust/linux/assets/icons under usr/share/icons/hicolor;
+     the GNOME
      desktop entry at the root and in usr/share/applications; and
      in usr/share/doc the copyright with the project license,
      CHANGELOG.md and a third-party notices file listing the

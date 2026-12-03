@@ -31,7 +31,7 @@ It does five things:
      desktop entry "OpenTranslate Desktop" (Exec, Icon,
      Categories=Utility) named after the GTK application id the app
      registers, com.opentranslate.desktop, every sized PNG in
-     build/icons under usr/share/icons/hicolor, and under
+     rust/linux/assets/icons under usr/share/icons/hicolor, and under
      /usr/share/doc a Debian-format changelog.gz, the project
      license as copyright, CHANGELOG.md and a third-party license
      notices file generated from the locked dependency graph. The

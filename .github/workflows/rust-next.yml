@@ -82,38 +82,6 @@ jobs:
             exit 1
           fi
 
-  scenarios-electron:
-    name: Electron scenario baseline
-    runs-on: ubuntu-24.04
-    timeout-minutes: 40
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Setup workspace
-        uses: ./.github/actions/setup-workspace
-
-      - name: Install Electron runtime deps (Linux)
-        uses: ./.github/actions/linux-electron-deps
-
-      - name: Build the Electron app
-        run: pnpm run build
-
-      - name: Scenario runner (xvfb-wrapped)
-        run: xvfb-run --auto-servernum --server-args="-screen 0 1280x960x24" pnpm exec playwright test --config tests/parity/scenario-runner/playwright.config.ts
-        env:
-          CI: 'true'
-
-      - name: Upload scenario results
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: scenario-results-electron
-          path: tests/parity/results/
-          if-no-files-found: ignore
-          retention-days: 7
-
   macos:
     name: macOS app build and unit tests
     runs-on: macos-15

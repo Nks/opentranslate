@@ -4,7 +4,7 @@ set -u
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 RUST_DIR=$(CDPATH= cd -- "$SCRIPT_DIR/../.." && pwd)
 REPO_ROOT=$(CDPATH= cd -- "$RUST_DIR/.." && pwd)
-ICONS_DIR="$REPO_ROOT/build/icons"
+ICONS_DIR="$RUST_DIR/linux/assets/icons"
 OUT_DIR="$RUST_DIR/packaging/linux/out"
 MPL_LICENSE_FILE="$SCRIPT_DIR/MPL-2.0.txt"
 PACKAGE_NAME="opentranslate-desktop"

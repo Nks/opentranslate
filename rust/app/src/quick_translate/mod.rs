@@ -1,8 +1,5 @@
 //! Pure quick-translate pieces: the accelerator grammar and its checks, the
-//! display format, the registration constraints and the chord detector, ported
-//! from `shared/shortcuts/quick-translate.ts`,
-//! `electron/services/shortcuts/chord-detector.ts` and the constraint checks of
-//! `electron/services/shortcuts/quick-translate-registrar.ts`
+//! display format, the registration constraints and the chord detector
 //! (`rust/CONTRACT.md` section 7, `rust/research/main-process.md` sections 1, 2, 9).
 //! The `Core` orchestration over these lives in `crate::core::quick_translate`.
 

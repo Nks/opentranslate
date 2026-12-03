@@ -4,7 +4,7 @@ use std::sync::OnceLock;
 use gtk::gdk_pixbuf::Pixbuf;
 use ksni::Icon;
 
-const TRAY_PNG: &[u8] = include_bytes!("../../../../build/icons/tray/tray.png");
+const TRAY_PNG: &[u8] = include_bytes!("../../assets/icons/tray/tray.png");
 
 #[must_use]
 pub fn tray_pixmap() -> Vec<Icon> {

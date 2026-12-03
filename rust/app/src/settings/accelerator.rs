@@ -1,5 +1,5 @@
 /// Platform whose modifier rules the accelerator parser resolves against,
-/// carrying the `shared/shortcuts/` platform strings.
+/// named by the `linux` and `darwin` strings it maps to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SettingsPlatform {
     Linux,
