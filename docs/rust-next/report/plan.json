@@ -161,6 +161,7 @@
     "NC17",
     "NMAC13",
     "NMAC14",
+    "NLA",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -1114,11 +1115,12 @@
       "ticket": "RN-28",
       "title": "Linux: accessible names by GTK itself; markup builder, hidden helper labels and the app's AT-SPI client go",
       "status": "progress",
-      "branch": "rn/nlin1g",
+      "branch": "rn/nlin1h",
       "criteria": [
         0,
         1
-      ]
+      ],
+      "mr": "https://github.com/Nks/opentranslate/commit/bb077e5caf7fa975f7b53dc94e8b07e31fa5439c"
     },
     {
       "id": "NLB",
@@ -1246,13 +1248,15 @@
       "id": "NC15",
       "ticket": "RN-28",
       "title": "Core: no inline API key in settings, the snapshot or the Google fallback (security)",
-      "status": "todo"
+      "status": "progress",
+      "branch": "rn/ncore15"
     },
     {
       "id": "NC16",
       "ticket": "RN-28",
       "title": "Core: history.db and the data folder owner-only",
-      "status": "todo"
+      "status": "progress",
+      "branch": "rn/ncore16"
     },
     {
       "id": "NC17",
