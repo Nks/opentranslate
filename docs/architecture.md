@@ -1,1063 +1,523 @@
-# OpenTranslate Desktop — Architecture
+# OpenTranslate Desktop - Architecture
 
-_Living document. Updated in every phase before code lands._
+_Living document. The native stack reference as the code stands at HEAD of
+`rn/nr4c`._
 
-This is the authoritative architecture reference for OpenTranslate Desktop.
-It captures bounded contexts, ubiquitous language, layer ownership,
-architecture invariants, anti-corruption seams, and forbidden shortcuts.
+OpenTranslate Desktop is a two-pane desktop translator with a Rust core and two
+native apps: Swift on macOS, GTK 4 + libadwaita on Linux. Providers: Google
+Cloud Translation and LibreTranslate. No server, no telemetry, no sync.
 
-For product scope and feature requirements, see:
-
-- `docs/opentranslate-desktop-spec.md`
-- `docs/opentranslate-desktop-prd.md`
-- `AGENTS.md`
-
-For current implementation status, see `docs/state.md`.
+Owner statements: `docs/rust-next/MEMORY.md` (standing rules R5, R10, R12, R13,
+R21, R24, R25). Live status: `docs/rust-next/STATE.md`. Decisions:
+`rust/DECISIONS.md`. The core public-API contract lives in `rust/CONTRACT.md`.
+Parts of `rust/CONTRACT.md`, `rust/DECISIONS.md`, `rust/MAP.md` and every file
+in `rust/research/` were written while the old app and the parity harness still
+existed; where they cite the old stack or the deleted comparison machinery, the
+code at HEAD governs.
 
 ---
 
-## 1. High-level Shape
-
-OpenTranslate Desktop is a three-layer Electron application with a strict
-security boundary between the renderer and the OS.
+## 1. High-level shape
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                       Electron main process                       │
-│  • app lifecycle, windows, global shortcuts, clipboard            │
-│  • provider HTTP calls (Google, LibreTranslate)                   │
-│  • secure storage (OS keychain via keytar)                        │
-│  • file system (document translation, history DB)                 │
-│  • translation orchestration (debounce, cancel, latest-wins)      │
-│                                                                   │
-│         ▲                                                         │
-│   narrow│ typed IPC only (invoke/handle + on/emit)                │
-│         ▼                                                         │
-│ ┌─────────────────────────────────────────────────────────────┐  │
-│ │                    Preload bridge                             │ │
-│ │  • contextBridge.exposeInMainWorld                            │ │
-│ │  • contextIsolation: true, nodeIntegration: false, sandbox    │ │
-│ │  • forwards only approved channels to the renderer            │ │
-│ └─────────────────────────────────────────────────────────────┘  │
-│         ▲                                                         │
-│         │ window.api (typed)                                      │
-│         ▼                                                         │
-│ ┌─────────────────────────────────────────────────────────────┐  │
-│ │                Nuxt 4 renderer (Nuxt UI)                      │ │
-│ │  • Translate / Documents / History / Settings / About pages  │ │
-│ │  • Pinia state; no direct network; no direct credentials     │ │
-│ └─────────────────────────────────────────────────────────────┘  │
-└─────────────────────────────────────────────────────────────────┘
-              ▲                                              ▲
-              │                                              │
-              └── shared kernel: types, provider contract, ──┘
-                  Zod schemas, error mapper, capability gate
+┌───────────────────────────────┐      ┌───────────────────────────────┐
+│  macOS app (macos/)           │      │  Linux app (rust/linux)       │
+│  SwiftUI scenes + AppKit      │      │  gtk4-rs + libadwaita         │
+│  ViewModels hold view state   │      │  model/ state + render/ +     │
+│  Bridge/ wraps the FFI object │      │  controller orchestration     │
+└──────────────┬────────────────┘      └──────────────┬────────────────┘
+               │ UniFFI static lib                    │ direct Rust calls
+               │ (opentranslate-ffi, rust/ffi)        │ (same Core type)
+               ▼                                      ▼
+┌─────────────────────────────────────────────────────────────────────┐
+│  opentranslate-core (rust/app)                                      │
+│  settings · secrets · history · providers (google, libretranslate) │
+│  translation · language catalog · documents · quick translate       │
+│  http kernel · error categories · data-file writer                  │
+└───────┬──────────────────┬──────────────────┬──────────────────────┘
+        │ HTTPS (rustls)   │ OS keystore      │ data directory files
+        ▼                  ▼                  ▼
+  Google / LibreTranslate  keyring crate      settings.json
+  (translation.googleapis  (macOS Keychain,   secrets.json (metadata)
+   .com fixed; LibreTrans-  freedesktop       history.db (+ WAL)
+   late user endpoint)      Secret Service)
 ```
 
 ### Layer ownership
 
 | Layer | Folder | Owns | Does NOT own |
 |---|---|---|---|
-| Electron main | `electron/main/`, `electron/services/`, `electron/providers/` | app lifecycle, windows, HTTP to providers, filesystem, keychain, IPC handlers, translation orchestration, history storage, document pipeline | UI, view state, DOM |
-| Preload | `electron/preload/` | `contextBridge` IPC surface, channel whitelist, typed `window.api` | business logic, HTTP, secrets in memory |
-| Renderer | `app/` (Nuxt) | all screens, user interaction, Pinia stores, capability-gated UI states | network calls, credentials, file system |
-| Shared kernel | `shared/` | domain types, provider contract, Zod schemas, error categories, capability gate, pure helpers | Electron APIs, Nuxt APIs, node-only APIs |
+| Core | `rust/app` (crate `opentranslate-core`) | all business logic: provider HTTP, credentials use, settings and secrets persistence, sqlite history, documents pipeline, quick-translate orchestration, error categories and formatter, capability reporting | any UI, any process chrome, any logging |
+| FFI | `rust/ffi` (crate `opentranslate-ffi`) | the UniFFI `CoreObject`, its records, the core-owned tokio runtime, the foreign callback traits | business rules, UI state |
+| Linux app | `rust/linux` (crate `opentranslate-linux`) | GTK 4 / libadwaita UI, in-process key observer (X11 RECORD), StatusNotifier tray, file dialogs, clipboard access on the main thread | provider HTTP, credential storage, business rules |
+| macOS app | `macos/` (Swift) | SwiftUI/AppKit UI, NSEvent chord monitors, menu-bar item, panels, Accessibility permission UX | provider HTTP, credential storage, business rules |
 
-The `shared/` layer must remain importable from both main and renderer without
-pulling in any process-specific dependency.
+Dependencies point inward only: `opentranslate-ffi` depends on
+`opentranslate-core`; the Linux app depends on `opentranslate-core` directly
+(no FFI in-process); the Swift app depends on the static library produced by
+`opentranslate-ffi` and on generated Swift bindings produced by
+`macos/Scripts/build-core.sh` into a build folder. The core knows nothing about
+any UI: it reaches the apps only through the `CoreEvents`,
+`QuickTranslateEvents` and `Clipboard` traits.
 
----
+Forbidden shortcuts (same product invariants the old app enforced through its
+process split):
 
-## 2. Bounded Contexts (DDD-lite)
-
-Seven bounded contexts. Each has a clear owning layer and a named purpose.
-There are no aggregates, no domain event bus, no CQRS — pure functions,
-value objects, Zod schemas, and repositories.
-
-| # | Context | Purpose | Owner |
-|---|---|---|---|
-| 1 | **translation** | Orchestrate a single text-translation request: debounce input, cancel stale requests, normalize output, write history on success | main services + renderer view state; types in `shared/` |
-| 2 | **provider-integration** | Adapter implementations for Google + LibreTranslate: HTTP, credentials use, native-shape → shared-type normalization, error mapping | `electron/providers/` only |
-| 3 | **language-catalog** | Fetch, cache, normalize, and invalidate per-provider supported-language lists; re-validate the current source/target selection on provider switch | `electron/services/` + `shared/` types |
-| 4 | **history** | Local persistence, search, reopen, clear, disable of `HistoryEntry` rows | `electron/services/` + `shared/` schema |
-| 5 | **document-translation** | Capability-gated file-in/file-out pipeline through the active adapter; output filename convention; provider-returned bytes preserved | `electron/services/` + `electron/providers/` |
-| 6 | **settings-and-credentials** | Load/save `AppSettings` and `ProviderSettingsMap`; secret storage via OS keychain; provider configuration validation | `electron/services/` + preload IPC surface; schemas in `shared/` |
-| 7 | **quick-translate** | Global shortcut registration, chord detection, clipboard read, overlay window lifecycle; consumes the translation context | `electron/main/` + a dedicated renderer window |
-
-`app-shell-and-ipc` is explicitly **not** a bounded context — it is
-infrastructure (Electron plumbing, preload bridge).
+- no HTTP request to a translation provider outside `rust/app`;
+- no secret value ever crosses the FFI or a core trait toward a UI;
+- no JavaScript, no WebView, no web assets in the shipped apps or their tests
+  (owner rules R24, R25);
+- no fake capabilities: document translation renders disabled with the real
+  reason when the provider probe does not report support.
 
 ---
 
-## 3. Ubiquitous Language (Glossary)
+## 2. Cargo workspace and build discipline
 
-| Term | Definition | Lives in |
-|---|---|---|
-| **Language** | Normalized language record: `code`, `name`, `providerCode`, `supportsSource`, `supportsTarget` | `shared/types/language.ts` |
-| **ProviderId** | `'google' \| 'libretranslate'` — the only allowed discriminator | `shared/types/provider-id.ts` |
-| **SourceLanguageSelection** | Tagged union: `{mode:'auto'}` or `{mode:'explicit', code}` — models "Auto Detect" as data | `shared/types/translation.ts` |
-| **TranslationInput / TranslationOutput** | Normalized request/response shapes flowing between renderer, services, and adapters | `shared/types/translation.ts` |
-| **ProviderCapabilities** | Boolean feature flags reported by each adapter: `textTranslation`, `languageDetection`, `supportedLanguagesDiscovery`, `documentTranslation` | `shared/types/capabilities.ts` |
-| **ProviderReadiness** | Discriminated union: `{state:'unconfigured'}` / `{state:'configured'}` / `{state:'ready', capabilities}` — models the spec's three-way capability gate | `shared/types/provider-readiness.ts` |
-| **CapabilityGate** | Pure predicate `isFeatureAvailable(feature, readiness, appEnabled)` used uniformly by the UI and the main-process guards | `shared/capability-gate.ts` |
-| **HistoryEntry** | Locally-persisted record of a successful translation (only true entity in the system) | `shared/types/history.ts` + schema |
-| **AppSettings** | Non-sensitive user preferences: theme, debounce, default target, history policy, shortcuts, active provider | `shared/types/settings.ts` + schema |
-| **ProviderSettings** | Per-provider configuration (Google: project/credentials/edition/location; Libre: endpoint/API key/TLS) | `shared/types/provider-settings.ts` + schema |
-| **Credentials** | Sensitive provider material held exclusively in main via OS keychain; never part of any IPC surface reachable from preload | `electron/services/secrets/` only |
-| **TranslationProvider** | Shared adapter contract every provider implements | `shared/providers/contract.ts` |
-| **HealthStatus** | Adapter reachability/validity signal | `shared/types/health.ts` |
-| **ErrorCategory / AppError** | Closed set of normalized failure kinds the UI is allowed to receive | `shared/errors/*` |
-| **QuickTranslateSession** | Ephemeral state per overlay invocation: trigger event, clipboard snapshot, detected language, translated text, target language, overlay window handle | `electron/services/` (not persisted, never in `shared/`) |
+`rust/Cargo.toml` is the workspace root. Members: `app` (core), `ffi`
+(UniFFI library and `uniffi-bindgen` binary), `linux` (GTK app),
+`fake-provider` (test translation server) and `scenario-linux` (Linux
+end-to-end scenario runner). `macos/` is not a cargo member; its build calls
+into the workspace.
 
----
-
-## 4. Architecture Invariants
-
-These invariants MUST hold across all phases. Violating any of them requires
-an ADR amending this document before the violating code is merged.
-
-1. **Three-way capability gate.** A feature is available only when all three
-   hold: configuration is valid AND the provider reports support AND the app
-   capability flag is enabled. Enforced by `shared/capability-gate.ts`.
-2. **No network in renderer.** The renderer contains no `fetch`, no HTTP
-   client, no direct provider call. All provider traffic runs in Electron
-   main. Enforced by `eslint-plugin-boundaries` layer rules.
-3. **No credentials in renderer.** Preload exposes no API that returns raw
-   credential material. Credentials live only inside a main-process secret
-   vault and are redacted in logs.
-4. **`contextIsolation: true` and `nodeIntegration: false`** for every
-   `BrowserWindow`. Sandbox on. Runtime-asserted at window creation and
-   verified in E2E smoke test.
-5. **Capability gating is real.** Document translation is enabled only when
-   the active provider actually reports support at runtime; never inferred
-   from configuration alone.
-6. **One mapper seam per provider.** Each provider adapter owns exactly one
-   `mapper.ts` that converts native response shapes into shared types and
-   native errors into `AppError`. Nothing provider-shaped escapes the adapter
-   module.
-7. **Latest-wins translation.** Only the most recent in-flight translation
-   request may update UI state. Prior requests are cancelled via
-   `AbortController`.
-8. **Local-only history.** No cloud sync. No telemetry. No content logging by
-   default.
+- Rust floor: `rust-version = "1.100"` in `rust/Cargo.toml`; the toolchain is
+  pinned in `rust/rust-toolchain.toml` (1.100.1 with `rustfmt` and `clippy`).
+- Workspace lints in `rust/Cargo.toml`: `unsafe_code = "forbid"`, clippy `all`
+  plus `pedantic`. No crate in the workspace uses `unsafe`.
+- Formatting and clippy run in CI: `cargo fmt --all -- --check`,
+  `cargo clippy --workspace --all-targets -- -D warnings` (see
+  `.github/workflows/ci.yml`).
+- Release artifacts are built per package (`cargo build --release -p ...`) so a
+  test-only feature can never be unified into a shipped binary (the macOS UITest
+  variant is built as its own package configuration by
+  `macos/Scripts/build-core.sh`).
 
 ---
 
-## 5. Anti-Corruption Layers
+## 3. The core crate (`rust/app/src`)
 
-Three ACL seams, all directional (native → shared). Nothing flows in reverse.
+`rust/app/src/lib.rs` is the public surface: the `Core` facade plus the types
+each UI needs (`CoreDeps`, `SecretsVault`, `SecretStore`, `HistoryService`,
+`SettingsStore`, `CoreError`, `ErrorCategory`, the shortcut functions, the
+`Clipboard` / `CoreEvents` / `QuickTranslateEvents` traits, the `types`
+records).
 
-1. **Google native → shared** (`electron/providers/google/mapper.ts`)
-   Converts Google Cloud Translation v2 and v3 response shapes into
-   `Language`, `LanguageDetectionResult`, `TranslationOutput`. Maps Google
-   errors (`PERMISSION_DENIED`, `RESOURCE_EXHAUSTED`, `INVALID_ARGUMENT`,
-   `UNAVAILABLE`, `UNAUTHENTICATED`) into `ErrorCategory`. Nothing
-   Google-shaped leaves this module.
-
-2. **LibreTranslate native → shared** (`electron/providers/libretranslate/mapper.ts`)
-   Converts `/languages`, `/detect`, `/translate`, `/translate_file`
-   responses into shared shapes. Maps HTTP status + body `error` strings into
-   `ErrorCategory`. The self-signed TLS toggle is handled at the HTTP client
-   layer, not in the mapper.
-
-3. **Error → domain** (`shared/errors/mapper.ts::toErrorCategory`)
-   Existing. Each provider adapter must delegate or extend this function;
-   it never invents its own error categories.
-
----
-
-## 6. Repository Layout
-
-```
-/electron
-  /main                 app lifecycle, windows, IPC handlers wiring
-  /preload              typed contextBridge IPC surface
-  /providers
-    /google             Google adapter + google/mapper.ts
-    /libretranslate     LibreTranslate adapter + libretranslate/mapper.ts
-  /services             settings, secrets, history, documents, shortcuts, translation, language-catalog
-  /ipc                  channel registry + typed invoke/handle helpers
-/app                    Nuxt 4 renderer (pages, components, composables, stores)
-/shared                 types, provider contract, Zod schemas, errors, capability-gate
-/tests                  unit, integration, e2e
-/docs                   spec, PRD, architecture (this file), state, providers, self-hosting, packaging, security
-/scripts                dev + build helpers
-```
-
----
-
-## 7. IPC Channel Registry
-
-All main ↔ renderer communication passes through `electron/ipc/channels.ts`.
-The registry names every channel, types its request + response, and is the
-single source of truth for the preload bridge.
-
-Phase-2 baseline:
-
-- `app:get-version` — returns the app version string; used by the smoke test
-- `app:get-platform` — returns `'darwin' | 'win32' | 'linux'`
-
-Phase-3 additions (settings + secrets):
-
-- `settings:get` — request: `void`, response: `{ app: AppSettings, providers: ProviderSettingsMap }`
-- `settings:update` — request: partial settings patch validated against the Zod schemas, response: the freshly-persisted full settings object
-- `secrets:set` — request: `{ providerId: ProviderId, secret: string }`, response: `{ stored: boolean }`; the secret bytes flow IN only, never OUT
-- `secrets:test` — request: `{ providerId: ProviderId }`, response: `{ present: boolean, lastUpdated: string | null }`; presence check only, never returns the value
-
-There is **no `secrets:get` channel**. The renderer has no legitimate reason
-to read a stored secret back, so the channel does not exist. Any future
-requirement must be satisfied by a main-process operation that *uses* the
-secret, not by exposing the secret.
-
-Later phases extend this registry:
-
-| Phase | Channels added |
+| Module | Responsibility |
 |---|---|
-| 4 | `provider:list`, `provider:health`, `provider:capabilities`, `provider:languages` |
-| 5 | `translation:translate`, `translation:cancel`, `translation:detect` |
-| 7 | `history:add`, `history:list`, `history:search`, `history:delete`, `history:clear`, `history:toggle` |
-| 8 | `quick-translate:open`, `quick-translate:close`, `quick-translate:translate` (overlay window) |
-| 9 | `document:pick`, `document:drop`, `document:translate`, `document:status`, `document:reveal` |
+| `types/` | plain serde records for settings, providers, languages, translation, history, documents, secrets; camelCase on the JSON surface |
+| `settings/` | `settings.json` load/patch/reset, field validation, endpoint URL shape checks (`url.rs`), picked-credentials validation (`pick_file.rs`), the write-block note (`write_block.rs`) |
+| `secrets/` | the vault: keyring backend (`keyring_store.rs`), in-memory and ephemeral backends, `secrets.json` metadata file (`metadata.rs`), presence-only public surface (`service.rs`, `vault.rs`) |
+| `history/` | sqlite history through rusqlite (`store.rs`), retention, the enabled gate (`channels.rs`) |
+| `http/` | the shared provider HTTP kernel: reqwest client policy (`provider.rs`), bounded JSON/error bodies (`body.rs`), origin-locked bounded downloads (`download.rs`), error-code mapping (`transport.rs`) |
+| `providers/` | shared contract (`contract.rs`), descriptors (`descriptor.rs`), the built-in registry (`registry.rs`), `normalize_language.rs`, one adapter module per provider (`google/`, `libretranslate/`) each owning its client, mapper and settings slice |
+| `documents/` | source screening (`screening.rs`), output naming (`output_name.rs`), atomic output write (`output_write.rs`) |
+| `quick_translate/` | accelerator parse/validate/format (`accelerator.rs`, `chord.rs`, `display.rs`) and the registrar's constraint check (`registrar.rs`) |
+| `error/` | the closed `ErrorCategory` set, `CoreError` (one `message` per variant, plain typed errors), the friendly-text formatter (`format.rs`), provider detail truncation (`http.rs`) |
+| `deps.rs` | the injected seams: `Clock`, `IdSource`, `Sleeper`, `DataDir`, and the callback traits |
+| `data_file.rs` | the one atomic private writer: `write_private` (create-new temp at 0600, fsync, rename) and `set_aside` (collision-free quarantine name) |
+| `core/` | the `Core` object: state plus one domain file per concern (`settings.rs`, `secrets.rs`, `history.rs`, `providers.rs`, `catalog.rs`, `translation.rs`, `documents.rs`, `document_service.rs`, `document_payload.rs`, `quick_translate.rs`, `window_close.rs`, `events.rs`, `blocking.rs`, `deps.rs`) |
+
+`Core` (in `rust/app/src/core/mod.rs`) holds all shared state behind `std`
+mutexes: the settings store, the history service, the vault, the active
+provider adapter, the language cache, the current selection, the translate
+sequence and controller, the document selection and last output, the chord
+state, the clipboard and event sinks. A poisoned lock is reported as an
+internal error or recovered explicitly; nothing panics across the boundary
+(`rust/app/src/core/mod.rs`, `rust/app/src/secrets/vault.rs`).
+
+Everything time- or id-dependent comes from injected dependencies
+(`CoreDeps`): history `createdAt`, secret `lastUpdated`, quarantine stamps,
+retention cutoffs, the chord window and the document output `.partial` name.
+Both apps supply wall-clock and `/dev/urandom`-backed implementations
+(`rust/ffi/src/deps.rs`, `rust/linux/src/deps.rs`).
+
+### Inherited data directory
+
+The native apps read and write the data directory the old app used, so user
+data carries over with no migration (ADR-005 in `rust/DECISIONS.md`;
+`rust/CONTRACT.md` section 8):
+
+- macOS: `~/Library/Application Support/opentranslate-desktop`
+  (`macos/OpenTranslate/Bridge/DataDirectoryPolicy.swift`);
+- Linux: `$XDG_CONFIG_HOME/opentranslate-desktop`, falling back to
+  `~/.config/opentranslate-desktop` (`resolve_data_dir` in
+  `rust/linux/src/deps.rs`).
+
+`settings.json` and `history.db` keep their old names and shapes, parsed with
+plain native rules: a missing or wrong field gets its default. Secrets are the
+one break: an inherited encrypted blob from the old encrypted storage is never
+decrypted; it loads as absent and the user enters the key once into the OS
+keystore.
 
 ---
 
-## 8. Forbidden Shortcuts
+## 4. Core domain behavior
 
-Explicitly rejected — do not introduce without an ADR:
+### 4.1 Settings (`rust/app/src/settings/`)
 
-- direct provider calls from Vue/Nuxt components
-- provider secrets stored in plain renderer state
-- `contextIsolation: false` or `nodeIntegration: true`
-- duplication of provider logic inside UI components
-- hardcoded language lists in UI code
-- hardcoded document-translation support without a capability check
-- server code inside this repository
-- OCR, speech, browser-extension, or cloud-sync features
-- a third provider beyond Google Cloud Translation and LibreTranslate
-- writing to `docs/architecture.md` AFTER code that contradicts it — always
-  update the doc first
-- a `secrets:get` IPC channel, or any preload method that returns raw
-  credential material, or any log line containing a credential value
+- Load: absent file means defaults; a file that cannot be parsed is quarantined
+  via `set_aside` to `settings.json.corrupted-<stamp>` and defaults apply; a
+  file that cannot be read at all leaves the store in the read-only mode of
+  owner decision S21: values are served from defaults, every save is refused
+  with the `SettingsWriteBlock` note (`write_block.rs`), and the file is never
+  overwritten. A `schemaVersion` newer than this build is read but never
+  written back, with its own block reason.
+- Save: patches are validated field by field (`fields.rs`, `patch.rs`) before
+  merging: whole-number millisecond checks, enum values, accelerators checked
+  against the running platform, endpoints parsed by `url.rs` (http/https only,
+  no userinfo, no query, no fragment). Provider slices are validated against
+  the registered provider's own checks.
+- Write: one serialized write chain (`data_file.rs`): temp file created
+  owner-only (0600), fsynced, then renamed over the target.
+- `pick_file.rs` reads a picked credentials file with a hard 1 000 000 byte cap
+  and reports validation as small fixed labels; the bytes are never persisted.
 
----
+### 4.2 Secrets (`rust/app/src/secrets/`)
 
-## 8.1 Settings & Credentials (Phase 3)
+`SecretsVault` wraps a `Vault` over one backend: the keyring crate (`v1` API,
+service name `opentranslate-desktop`, `keyring_store.rs`), an in-memory
+backend, or the ephemeral backend chosen once at construction when the OS
+store reports unavailable (`rust/ffi/src/deps.rs` and `build_core` in
+`rust/linux/src/deps.rs`). The public trait exposes `set`, `test` (presence and
+`lastUpdated` only), `delete` and `is_available`; the plaintext read
+`read_secret` is crate-private and exists only for the provider adapters. An
+empty secret saved through `secrets_set` removes the stored entry (owner
+decision S21). `secrets.json` holds metadata (`lastUpdated`) only, written with
+the same 0600 atomic writer; corrupt metadata is quarantined and rebuilt, which
+is safe precisely because no key bytes live in it. `Debug` for every type that
+can hold a secret prints the placeholder `<redacted>`
+(`rust/app/src/types/secrets.rs`,
+`rust/ffi/src/records.rs`), and keyring errors that would print secret-bearing
+blobs are reduced to a fixed base sentence (`keyring_failure` in
+`keyring_store.rs`).
 
-The `settings-and-credentials` bounded context is owned exclusively by
-`electron/services/settings/` and `electron/services/secrets/`. The renderer
-has no file-system or keychain access.
+### 4.3 History (`rust/app/src/history/`)
 
-### 8.1.1 Settings store (`electron/services/settings/store.ts`)
+rusqlite (bundled SQLite) opens `history.db` once per run, WAL journal, schema
+created if absent, statements parameter-bound (`store.rs`). Retention (forever,
+last 30 days, last 100 entries) runs after every insert; the enabled flag comes
+from settings on each add. Search escapes the LIKE wildcards (`search_pattern`,
+an ADR-016 fix over the old app). If the database could not open at
+construction, every call answers the same internal error naming the cause.
 
-- **Location:** JSON document at `app.getPath('userData') + '/settings.json'`.
-  `userData` resolves per-OS:
-  - macOS: `~/Library/Application Support/OpenTranslate Desktop/`
-  - Windows: `%APPDATA%/OpenTranslate Desktop/`
-  - Linux: `~/.config/OpenTranslate Desktop/`
-- **Shape:** `{ schemaVersion: number, app: AppSettings, providers: ProviderSettingsMap }`.
-- **Validation:** `settingsFileSchema` (Zod) runs on every load. Invalid or
-  corrupted files are renamed aside as `settings.json.corrupted-<ts>` and the
-  store falls back to the defaults from `shared/schemas/*`.
-- **Atomic write:** `tmp → fsync → rename`. Writing directly to
-  `settings.json` is forbidden because a crash mid-write would truncate the
-  only copy.
-- **Migration:** on load, a pure `migrate(previous, targetVersion)` function
-  walks migration steps. Phase 3 ships `schemaVersion = 1` and a no-op
-  migration ladder ready for future upgrades.
-- **No secrets:** `settings.json` must never contain a field whose name or
-  contents is a provider API key, credentials JSON path contents, or any
-  token. `ProviderSettings.credentialsJsonPath` is a *path*; the file it
-  points to is read ad-hoc by the Google adapter in a Phase 4 step, not
-  cached into settings.
+### 4.4 Providers (`rust/app/src/providers/`)
 
-### 8.1.2 Secrets vault (`electron/services/secrets/vault.ts`)
+Each provider is a descriptor (id, display name, settings fields that drive the
+forms, one secret field) plus an adapter over the shared contract
+(`contract.rs`, `registry.rs`). Adapters are built lazily on a switch or a
+check from the provider's validated settings slice and a secret reader bound to
+that provider id.
 
-- **Primary backend:** Electron `safeStorage` API.
-  `safeStorage.isEncryptionAvailable()` → `encryptString` / `decryptString`.
-  Encrypted blobs are persisted to `userData/secrets.json` as
-  `{ [providerId]: { cipher: <base64>, lastUpdated: <iso-8601> } }`.
-  OS-level encryption (macOS Keychain, Linux secret service / libsecret,
-  Windows DPAPI) means the on-disk blob is unusable if the OS keychain seal
-  cannot be unlocked on this machine under this user.
-- **Fallback:** if `safeStorage.isEncryptionAvailable()` is `false` (typical
-  on headless Linux without a keyring daemon), the vault refuses to persist.
-  It runs in ephemeral in-memory mode for the current session, emits a
-  **redacted** warning via the main-process logger, and `secrets:test`
-  returns `{ present: false, … }` once the process exits.
-- **Logging:** the vault logs only the `providerId`, a boolean
-  `bytes-present`, and the `lastUpdated` ISO string. It never logs the
-  cipher, the plaintext, the byte length of the secret, or any derivative
-  hash. This is the redaction invariant.
-- **Never-in-renderer invariant (test-enforced):** an integration test
-  (`tests/integration/secrets-boundary.test.ts`) drives the registered IPC
-  handlers against a vault loaded with a sensitive fixture value and
-  asserts that no handler response contains the fixture byte sequence, in
-  any encoding, in any shape.
+- Google: fixed base
+  `https://translation.googleapis.com/language/translate/v2` and token URL
+  `https://oauth2.googleapis.com/token`
+  (`rust/app/src/providers/google/mod.rs`,
+  `rust/app/src/providers/google/auth/mod.rs` `PRODUCTION_TOKEN_URL`).
+  Service-account mode signs an RS256 JWT-bearer assertion
+  (`rust/app/src/providers/google/auth/`, jsonwebtoken crate) and caches the token until
+  near expiry; API-key mode sends the key as the `?key=` query parameter on the
+  same fixed host. Google reports document translation as unsupported.
+- LibreTranslate: the user endpoint is a real setting (validated as above);
+  the optional API key rides in the form body, last field (`http_client.rs`);
+  `GET /frontend/settings` at runtime drives the document capability and the
+  format list, so nothing is assumed.
+- Language catalogs normalize through each provider's `mapper.rs` and
+  `normalize_language.rs` into the shared `Language` record; selection
+  revalidation on switch lives in `rust/app/src/core/catalog.rs`.
+- Capability truth: `provider:switch`-equivalent probes the adapter;
+  `provider_check` runs the same probe without installing anything or touching
+  the in-flight translation (`rust/app/src/core/providers.rs`).
 
-### 8.1.3 Plug-and-play provider contract
+### 4.5 Translation (`rust/app/src/core/translation.rs`)
 
-Providers are fully self-describing and register themselves via a contract:
+Latest-wins by a monotonic sequence plus an aborted flag: `translate` marks the
+previous controller stale, runs the adapter call, and returns `None` when it
+was superseded or cancelled. `translate_cancel` is synchronous bookkeeping
+only; the provider request still completes server-side. This mirrors the
+shipped behavior and is a recorded difference from the spec's expectation of a
+true network abort. Detect is deliberately unsequenced. Debounce lives in the
+UIs. Writing the history row and pushing the target-language MRU after a
+successful translate are UI-side actions (`rust/linux/src/actions.rs`,
+`macos/OpenTranslate/ViewModel/MainViewModel+Translation.swift`), as they are
+in the shipped apps.
 
-- **`shared/providers/descriptor.ts`** defines `ProviderDescriptor` — a
-  type-erased record with `id`, `displayName`, `description`,
-  `settingsSchema` (Zod), `defaultSettings`, `settingsFields` (UI field
-  metadata), `secretFields` (credential field metadata), and `createAdapter`.
-- Providers are declared with the typed DSL `defineProvider<TSettings>({...})`
-  which validates raw settings via the provider's Zod schema at adapter
-  instantiation time, then hands the strongly-typed object to the adapter
-  factory. The resulting descriptor is type-erased so the registry can hold
-  heterogeneous provider settings shapes.
-- **`electron/providers/registry.ts`** is the process-local runtime registry:
-  `registerProvider`, `getProvider`, `listProviders`, `hasProvider`.
-- **`electron/providers/index.ts`** is the barrel that imports every shipped
-  provider descriptor and calls `bootstrapProviderRegistry()` at startup.
+### 4.6 Documents (`rust/app/src/core/documents.rs`, `rust/app/src/documents/`)
 
-**To add a new provider, the developer only touches two places:**
+The selection is an allowlist: `document_select` (after the app's own native
+file dialog) screens the path, and `document_translate` accepts only that last
+selected path, bound to the adapter instance that validated it; a provider
+switch invalidates the selection and the file must be picked again. Screening
+(`screening.rs`): reject network-shaped paths (`//` prefix) and relative paths
+before any filesystem call, `canonicalize`, open `O_NOFOLLOW | O_NONBLOCK`,
+compare the opened handle's dev+inode against an `lstat` of the real path
+(rejecting a symlink swap), require a non-empty regular file of at most
+50 MiB with an extension in the provider's live format list, and read through
+that same handle under the cap. Output (`output_name.rs`, `output_write.rs`):
+`<name>.<target>.translated<ext>` next to the real path, written to a
+`create_new` `.partial` file named from the injected `IdSource`, fsynced, then
+renamed (a symlink at the target is replaced, never followed); a failed write
+removes the partial and reports an errno name with no path in the message. The
+payload guard (`rust/app/src/core/document_payload.rs`) bounds the path length in UTF-16
+units, forbids NUL and pins the language-code shape before any use in an
+output name. Downloads of the provider's `translatedFileUrl` are origin-locked,
+unauthenticated and capped (section 4.7). `document_reveal_target` answers only
+the last output path the core itself wrote; the app performs the Finder or file
+manager reveal.
 
-1. Create `electron/providers/<id>/descriptor.ts` exporting a
-   `defineProvider<TSettings>({...})` descriptor with its own Zod schema,
-   defaults, field metadata, and adapter factory.
-2. Add the descriptor to `shippedProviders` in `electron/providers/index.ts`.
+### 4.7 HTTP kernel (`rust/app/src/http/`)
 
-Translation orchestration, settings storage, IPC handlers, preload bridge
-surface, and the Settings UI all consume providers exclusively through the
-registry. None of them contain a hardcoded list of provider ids.
+One reqwest client per adapter config: rustls, `redirect::Policy::none()` (any
+3xx is an error, so a form body with an API key is never re-POSTed to another
+host), `no_proxy()` (proxy variables are ignored), per-request timeouts, and
+`danger_accept_invalid_certs` only when the user turned on the self-signed TLS
+option in LibreTranslate settings. Bodies are capped after decompression: JSON
+success bodies 1 MiB, error bodies 64 KiB (dropped whole, larger), downloads
+capped by `Content-Length` and by a streaming counter (documents: 100 MiB),
+uploads 50 MiB. Transport errors are mapped through the shared tables
+(`transport.rs`) and always formatted via `without_url()` so a URL carrying a
+key cannot enter an error string; provider body text inside errors is truncated
+to 200 characters (`truncate_provider_detail`).
 
-- The settings store reads the registered providers and validates each
-  provider's slice against that provider's own schema on load and save.
-- The Settings UI (Phase 10) will auto-render each provider's form from its
-  `settingsFields` and `secretFields` metadata via the new `providers:list`
-  IPC channel, which returns `ProviderDescriptorDto` (the serializable
-  subset of the descriptor — no schemas, no factories, no defaults).
-- Secret storage is keyed by provider id strings. The secrets vault does not
-  know any provider by name.
+### 4.8 Quick translate (`rust/app/src/core/quick_translate.rs`, `rust/app/src/quick_translate/`)
 
-### 8.1.4 Responsibility split
+The core owns the grammar, the 500 ms double-press window on the injected
+clock, and the gesture semantics; the apps own the OS key path.
+`set_shortcut` validates and installs the accelerator; `chord_key_down` answers
+whether the chord fired and the FFI then spawns the 100 ms-delayed clipboard
+read on the blocking pool; the read goes through the foreign `Clipboard` trait
+only after a chord, or immediately through `quick_translate_now` for the tray
+entry. The text is trimmed, dropped if empty, and delivered to
+`on_quick_translate_text`; the apps bring the main window forward with it (the
+shipped main-window path; the spec overlay remains later work per owner R11).
 
-| Concern | Owner | Notes |
-|---|---|---|
-| `AppSettings` + `ProviderSettings` persistence | `settings/store.ts` | Zod-validated JSON, atomic write, migration |
-| Secret material persistence | `secrets/vault.ts` | `safeStorage`-encrypted JSON; fallback = ephemeral |
-| IPC handlers | `electron/main/index.ts` | registers 4 handlers from the channel registry |
-| Preload surface | `electron/preload/index.ts` | exposes typed `settings.*` + `secrets.set`/`secrets.test` (no `secrets.get`) |
-| Renderer store | `app/stores/settings.ts` (Phase 10) | mirrors sanitized settings for UI only |
+### 4.9 Window close (`rust/app/src/core/window_close.rs`)
 
-### 8.1.5 Error handling
-
-- Filesystem errors during load → map to `ErrorCategory.InternalAppError`,
-  fall back to defaults, surface to the UI as a one-time "settings reset"
-  notice.
-- `safeStorage` unavailable → log a redacted WARN at startup; Settings UI
-  shows a "credentials not persistable on this system" badge (Phase 10).
-- Zod validation failure on load → the corrupted file is renamed aside,
-  defaults are used, a `ConfigCorrupted` notice is surfaced.
-
----
-
-## 8.2 Provider Integration (Phase 4)
-
-The `provider-integration` bounded context lives entirely under
-`electron/providers/<id>/`. Each provider folder is a fully self-contained
-module that satisfies the `ProviderDescriptor` contract (§8.1.3).
-
-### 8.2.1 Per-provider file layout
-
-```
-electron/providers/<id>/
-  descriptor.ts      defineProvider<TSettings>({...}) — declarative
-  adapter.ts         implements TranslationProvider for this provider
-  http-client.ts     provider-specific endpoint methods + auth + dispatcher
-  mapper.ts          native → shared type + error conversion (ACL seam)
-```
-
-Only `descriptor.ts` is exported from the barrel. Every other file is an
-internal implementation detail of that provider.
-
-**Shared transport kernel.** Transport mechanics (fetch, abort,
-timeout, dispatcher, response parsing, error wrapping) live in
-`electron/services/http/provider-http.ts`. Each provider's
-`http-client.ts` composes that kernel with its own `errorMapper`,
-optional `authHeader` contributor, and endpoint methods. The provider
-still owns its high-level API surface (`listLanguages`, `detect`,
-`translate`, per-provider probes). This avoids ~150 lines of
-duplication between adapters and keeps the response-parsing /
-network-error contract in a single tested place.
-
-The `electron-services` layer may be imported by `electron-providers`
-(enforced by `eslint-plugin-boundaries`). Services still cannot import
-from providers.
-
-### 8.2.2 HTTP client pattern
-
-Each provider owns its HTTP client. Shared rules:
-
-- All HTTP traffic runs in the main process. Renderer has no `fetch` access
-  to any provider host (enforced by `eslint-plugin-boundaries`).
-- Every request passes through an `AbortSignal` piped from the translation
-  orchestration layer so stale requests can be cancelled (Phase 5).
-- Every request has a configurable timeout, taken from provider settings
-  (`requestTimeoutMs`). The adapter wraps the `AbortSignal` with a timeout
-  via `AbortSignal.any([externalSignal, AbortSignal.timeout(timeoutMs)])`.
-- Google authenticates via `google-auth-library` using a service account
-  JSON file read from `credentialsJsonPath`. The raw credential bytes are
-  read only inside `http-client.ts` and never held in settings JSON.
-- LibreTranslate uses plain `fetch`. Self-signed TLS is handled by a custom
-  `undici.Agent` built with `connect: { rejectUnauthorized: false }` only
-  when `allowSelfSignedTls` is true; otherwise the system default agent.
-- Every non-2xx response is converted to `AppError` by the mapper before
-  leaving the adapter.
-
-### 8.2.3 Anti-corruption mappers (ACL seams)
-
-Three mapping seams — still one per provider plus the shared error mapper:
-
-1. **Google native → shared** (`electron/providers/google/mapper.ts`)
-   Converts:
-   - `translations[].translatedText` → `TranslationOutput.translatedText`
-   - `translations[].detectedSourceLanguage` → `TranslationOutput.detectedSourceLanguage`
-   - `detections[][].language` + `.confidence` → `LanguageDetectionResult`
-   - `languages.list` → `Language[]`
-   - gRPC / REST errors (`PERMISSION_DENIED`, `UNAUTHENTICATED`,
-     `RESOURCE_EXHAUSTED`, `INVALID_ARGUMENT`, `UNAVAILABLE`) →
-     `ErrorCategory` via `mapGoogleError(err)` which throws `AppError`.
-
-2. **LibreTranslate native → shared** (`electron/providers/libretranslate/mapper.ts`)
-   Converts:
-   - `/languages` JSON `[{code, name, targets}]` → `Language[]` (where
-     `targets` drives `supportsSource` / `supportsTarget`)
-   - `/detect` response `[{language, confidence}]` → `LanguageDetectionResult`
-   - `/translate` response `{translatedText}` → `TranslationOutput`
-   - `/frontend/settings` `supportedFilesFormat` → normalized `.ext` list
-     (`mapLibreFileFormats`)
-   - `/translate_file` response `{translatedFileUrl}` → download URL
-     (`mapLibreFileTranslation`, capability-gated; see §8.7.3)
-   - HTTP status + body `error` string → `ErrorCategory` via
-     `mapLibreTranslateError(err)` which throws `AppError`.
-
-3. **Error → domain** (`shared/errors/mapper.ts` + `shared/errors/http-mapper.ts`)
-   `toErrorCategory` stays the generic fallback. A new
-   `mapHttpStatusToCategory(status)` helper lives in
-   `shared/errors/http-mapper.ts` and is called by every provider mapper.
-   Provider-specific 400 disambiguation (unsupported language vs. invalid
-   response) happens inside the provider mapper, not in the shared helper.
-
-### 8.2.4 Language normalization
-
-Both providers return different shapes for "list of supported languages".
-A shared helper `shared/providers/normalize-language.ts::normalizeLanguage`
-converts a provider-native shape into the canonical `Language` type:
-
-```
-normalizeLanguage({
-  providerCode,
-  name,
-  supportsSource,
-  supportsTarget,
-}) → Language
-```
-
-Each provider mapper builds its native list and pipes items through
-`normalizeLanguage`. The mapper decides `code` (the BCP-47-like identifier
-the app uses) — Google and LibreTranslate both happen to use BCP-47, so
-`code === providerCode` in both cases. A third provider with a different
-code scheme would apply its own translation inside its mapper.
-
-### 8.2.5 Capability probing
-
-`TranslationProvider.getCapabilities()` and `supportsDocumentTranslation()`
-are implemented per provider and MUST reflect runtime reality, not
-configuration alone:
-
-- **Google:** text + detect + list-languages always available when credentials
-  validate. Document translation (`documentTranslation: true`) only when the
-  configured edition is `advanced` AND `location` is set AND the Advanced
-  endpoint responds 200 to a dry probe.
-- **LibreTranslate:** text + detect + list-languages are available iff
-  `/languages` returns 200. Document translation (`documentTranslation:
-  true`) only when `/frontend/settings` lists at least one
-  `supportedFilesFormat` — many public and self-hosted deployments disable it.
-
-The Settings UI renders gated features only when
-`isFeatureAvailable(feature, readiness, appEnabled)` returns true, where
-`readiness.capabilities` was produced by `getCapabilities()` at the most
-recent health check.
-
-### 8.2.6 Secrets integration
-
-- Google credentials: service-account JSON file path stored in settings
-  under `credentialsJsonPath`. The Google HTTP client reads the file from
-  disk inside `http-client.ts` only when a request is about to run, never
-  at startup. Bytes never leave the main process.
-- LibreTranslate optional API key: stored in the secrets vault under
-  `providerId === 'libretranslate'`. The adapter calls
-  `vault.getMainOnly('libretranslate')` right before each request; the
-  plaintext is attached as `api_key` form field on the outbound request
-  and then discarded.
-
-Neither credential material is ever logged. The main-process logger
-redacts known credential field names (`api_key`, `apiKey`,
-`credentialsJsonPath` contents) before writing.
-
-
-
-- Filesystem errors during load → map to `ErrorCategory.InternalAppError`,
-  fall back to defaults, surface to the UI as a one-time "settings reset"
-  notice.
-- `safeStorage` unavailable → log a redacted WARN at startup; Settings UI
-  shows a "credentials not persistable on this system" badge (Phase 10).
-- Zod validation failure on load → the corrupted file is renamed aside,
-  defaults are used, a `ConfigCorrupted` notice is surfaced.
+`window_close_decision(is_quitting, tray_active)` answers Allow, Hide or Ask
+from the close behavior last applied through settings. The Linux app consults
+it and treats "tray active" as "a StatusNotifier host registered the item", so
+a window is never hidden behind a tray that does not exist. The macOS app keeps
+the app alive after the last window closes unless close behavior is quit
+(`macos/OpenTranslate/Bridge/OpenTranslateAppDelegate.swift`).
 
 ---
 
-## 8.3 Translation Orchestration (Phase 5)
+## 5. The FFI crate (`rust/ffi`)
 
-Two bounded contexts are implemented in Phase 5: **translation** and
-**language-catalog**. Both live under `electron/services/`.
+`rust/ffi/src/object.rs` exports the `CoreObject`. Construction takes the data
+directory string and a `CoreEvents` callback implementation; the production
+constructor picks keyring or ephemeral vault internally and builds the
+`Core` with system clock and `/dev/urandom` ids (`rust/ffi/src/deps.rs`). A
+`new_with_test_vault` constructor exists only under the non-shipped
+`test-vault` cargo feature and is used by the macOS UI-test build.
 
-### 8.3.1 Language catalog (`electron/services/language-catalog/`)
+Synchronous exports: `providers_list`, `translate_cancel`,
+`document_reveal_target`, `settings_write_block`, `window_close_decision`, and
+the quick-translate controls `set_clipboard`, `set_quick_translate_events`,
+`set_shortcut`, `chord_key_down`, `quick_translate_now`
+(`rust/ffi/src/quick_translate.rs`). Free functions: `app_get_version`,
+`app_get_platform`, `format_error`, `error_category_label` and the shortcut
+parse/validate/format trio (`rust/ffi/src/lib.rs`).
 
-Owns the per-provider supported-language cache and revalidation logic.
+Async exports (`#[uniffi::export(async_runtime = "tokio")]` in
+`rust/ffi/src/object.rs`): the settings trio, `pick_credentials_file`,
+`secrets_set` / `secrets_test`, all six history calls, `provider_switch`,
+`provider_check`, `language_list`, `translate`, `detect`, `document_status`,
+`document_select`, `document_drop`, `document_translate`. Threading is the
+core's private business, never the caller's: one multi-thread tokio runtime
+lives in a process-wide `OnceLock` (`rust/ffi/src/runtime.rs`);
+`run_blocking` puts file, vault and sqlite work on `spawn_blocking`;
+`spawn_core` runs provider futures on the runtime; `spawn_detached` carries the
+delayed clipboard read. UniFFI carries no cancellation, so cancelling a Swift
+task does nothing on the Rust side: cancellation is the explicit
+`translate_cancel` call, and dropping a future mid-call leaves no half-written
+row or half-picked document behind because every write is atomic.
 
-- **`refreshLanguages(adapter)`** — calls `adapter.getSupportedLanguages()`,
-  stores the result in an in-memory `Map<string, Language[]>` keyed by
-  provider id, and returns the fresh list.
-- **`getLanguages(providerId)`** — returns the cached list. Returns an empty
-  array if never refreshed; never throws.
-- **`revalidateSelection(current, catalog)`** — pure function. Given a
-  `{ source, target }` selection and a catalog of languages for the active
-  provider, returns a corrected selection: if the current source or target
-  is not in the catalog, it is reset to `null` (auto-detect for source,
-  first-available for target). Called on every provider switch (§10.6 of
-  the spec).
+Input crossing the boundary is validated here or one call deeper in the core:
+records are typed (no untyped payloads), `FfiSettingsPatch` carries JSON
+strings that are parsed at the boundary (`rust/ffi/src/convert/mod.rs`, a
+malformed string answers `Invalid settings patch JSON at <label>: <text>`),
+history paging numbers must be whole `u32` values
+(`rust/ffi/src/convert/history.rs`), and the
+`FfiSecretsSetRequest` Debug impl prints `<redacted>` instead of the secret
+(`rust/ffi/src/records.rs`).
 
-### 8.3.2 Translation orchestrator (`electron/services/translation/`)
-
-Owns the single-request lifecycle: debounce, cancel, latest-wins.
-
-**Flow:**
-
-1. Renderer sends `translation:translate` IPC with `{ text, source, target }`.
-2. Orchestrator receives the request. If a prior request is in-flight, it is
-   cancelled via `AbortController.abort()`.
-3. The orchestrator increments a monotonic sequence number. Only the response
-   whose sequence number equals the current sequence may update the return
-   value; stale responses are discarded silently.
-4. The active provider adapter's `translateText()` is called with the
-   composed `AbortSignal` (external + timeout per `requestTimeoutMs`).
-5. On success the orchestrator returns the `TranslationOutput` to the
-   renderer. On cancellation it returns `null`. On error it maps to
-   `AppError` and returns the normalized error to the renderer.
-
-**Debounce** is NOT handled by the orchestrator. The renderer owns debounce
-timing (configurable `debounceMs` in `AppSettings`, default 350 ms) so the
-user sees immediate feedback in the input pane while network calls are
-throttled on the caller side. The orchestrator receives already-debounced
-requests and executes them immediately.
-
-**Provider switching:**
-
-When the renderer sends `provider:switch`, the orchestrator:
-
-1. Cancels any in-flight translation.
-2. Asks the language catalog to refresh the new provider's language list.
-3. Revalidates the current language selection against the new catalog.
-4. Returns the revalidated selection + capabilities of the new provider.
-
-### 8.3.3 Phase 5 IPC channels
-
-- `translation:translate` — request: `TranslationInput`, response:
-  `TranslationOutput | null` (null = cancelled)
-- `translation:cancel` — request: `void`, response: `void`; aborts the
-  current in-flight request if any
-- `translation:detect` — request: `{ text: string }`, response:
-  `LanguageDetectionResult`
-- `provider:switch` — request: `{ providerId: string }`, response:
-  `{ languages: Language[], capabilities: ProviderCapabilities,
-  selection: { source: SourceLanguageSelection, target: string | null } }`
-- `language:list` — request: `{ providerId: string }`, response:
-  `Language[]` (cached; triggers refresh if empty)
+Events run the other way as foreign traits: `CoreEvents`
+(`apply_shortcuts`, `apply_tray`, `apply_close_behavior`),
+`QuickTranslateEvents` (`on_quick_translate_text`) and `Clipboard`
+(`read_text`), declared in `rust/app/src/deps.rs` with the UniFFI callback
+spelling. The core fires `CoreEvents` while it holds the settings write-order
+lock (`rust/app/src/core/settings.rs`), so a callback implementation must
+never call `settings_update` or `settings_reset` back into the core on the
+same thread: that would deadlock. It may touch the unrelated chord and tray
+state (`set_shortcut` lives behind its own lock). The macOS sink forwards
+every event to the main actor asynchronously
+(`macos/OpenTranslate/Bridge/CoreEventsSink.swift`); the Linux sink re-applies
+the shortcut inline, starts the tray item on its runtime handle, and posts
+user notices through a channel. The ordering of these re-apply events after a
+settings write or reset is pinned by the integration tests in
+`rust/app/tests/core_event_order.rs`.
 
 ---
 
-## 8.4 Main Translation Window (Phase 6)
+## 6. The Linux app (`rust/linux`)
 
-The renderer is a Nuxt 4 SPA (SSR off) running inside Electron. It
-communicates with the main process exclusively via `window.api` (typed
-preload bridge). It has no `fetch`, no HTTP client, no direct provider
-access (enforced by `eslint-plugin-boundaries`).
+A single GTK 4 + libadwaita process that links `opentranslate-core` directly
+(no IPC, no serialization): `rust/linux/src/main.rs` starts `app.rs::run`.
 
-### 8.4.1 Component hierarchy
-
-```
-app/
-  pages/
-    index.vue            Translate page (default route)
-  components/
-    TranslationInput.vue   source textarea, char counter, clear button
-    TranslationOutput.vue  output textarea, copy button, provider badge
-    LanguageSelector.vue   dropdown sourced from language catalog
-    ProviderSelector.vue   dropdown sourced from provider registry
-    StatusBar.vue          loading indicator, error summary, retry
-  composables/
-    useTranslation.ts      debounced translate trigger, wires store → API
-  stores/
-    translation.ts         source text, output, source/target selection, loading, error
-    providers.ts           active provider, provider list, capabilities
-    settings.ts            mirrors AppSettings for UI (read via settings:get)
-```
-
-### 8.4.2 Pinia store boundaries
-
-| Store | Owns | Reads from IPC | Writes to IPC |
-|---|---|---|---|
-| `translation` | input text, translated output, loading flag, last error | `translation:translate` response | `translation:translate`, `translation:cancel` |
-| `providers` | active provider id, descriptor list, capabilities, language list, selection | `providers:list`, `provider:switch`, `language:list` | `provider:switch` |
-| `settings` | app settings mirror (theme, debounce, history toggle, shortcuts) | `settings:get` | `settings:update` |
-
-Stores do NOT call `window.api` directly in their actions. Instead, a
-composable (`useTranslation`) coordinates store writes with IPC calls
-so the call site is a single place and easy to mock in tests.
-
-### 8.4.3 Debounce
-
-Debounce lives in the renderer composable `useTranslation`. Default is
-`350ms` from `AppSettings.debounceMs`. When the user types, the
-composable debounces the IPC call; the orchestrator in main receives
-already-debounced requests and executes immediately. This keeps the
-input pane responsive while throttling network calls.
-
-### 8.4.4 Two-pane layout invariants
-
-Per spec §13:
-
-- Two-column layout at desktop width
-- Source and target language controls above text panes
-- Minimal interface chrome
-- Strong focus on input and output text areas
-- Fast copy interaction (one-click copy to clipboard)
-- Light and dark mode via Nuxt UI color mode (system default)
-
-### 8.4.5 Accessibility (a11y)
-
-Per spec §18:
-
-- Full keyboard navigation (`Tab` / `Shift+Tab` through all controls)
-- `aria-label` on all interactive elements
-- Visible focus ring via Nuxt UI focus utilities
-- Screen-reader labels on language selectors, provider selector, copy/clear buttons
-- User-scalable font size (rem-based, no fixed px on body text)
-
-### 8.4.6 Tray + close behavior (B-017)
-
-The main window cooperates with a platform-specific system-tray icon and
-a settings-driven close policy.
-
-**Tray service** (`electron/main/tray.ts`):
-
-- Three menu items: *Open OpenTranslate*, *Quick Translate*, *Quit*. Click
-  callbacks are injected (`onOpen`, `onQuickTranslate`, `onQuit`) so the
-  service knows nothing about app wiring.
-- Platform-conditional icon resolution under `build/icons/tray/`:
-  - macOS — `trayTemplate@2x.png`, marked as a template image so the OS
-    re-tints it for light/dark menu-bar appearance.
-  - Windows — `tray.ico` (multi-resolution).
-  - Linux — `tray.png` (full color, 22×22).
-- `setVisible(true)` creates the `Tray`; `setVisible(false)` destroys it.
-  Toggling the `showTray` setting flips the icon at runtime without
-  restarting the app. `destroy()` is called on `before-quit`.
-- **Linux indicator caveat:** tray support depends on a working
-  StatusNotifier host (KDE Plasma, recent GNOME with extension, XFCE,
-  Cinnamon, …). Vanilla GNOME ships without legacy AppIndicator support;
-  the icon simply will not appear there. The app continues to function
-  via the main window — close behavior gracefully falls back when the
-  tray is not present (see below).
-
-**Close behavior** (`electron/main/main-window-close.ts`):
-
-Two new settings drive the close intercept:
-
-- `AppSettings.showTray: boolean` (default `true`) — whether to register
-  the tray icon at startup.
-- `AppSettings.closeBehavior: 'ask' | 'hide' | 'quit'` (default `'ask'`).
-
-When the user closes the main window, `handleMainWindowClose()` decides:
-
-1. `isQuitting === true` (user picked *Quit* from the tray or modal)
-   → allow the default close.
-2. No tray active (`showTray === false` or tray creation failed)
-   → allow the default close. There is no point preventing close when
-   there is no surface to hide to.
-3. `closeBehavior === 'quit'` → allow the default close.
-4. `closeBehavior === 'hide'` → `event.preventDefault()` + `win.hide()`.
-5. `closeBehavior === 'ask'` → `event.preventDefault()` + send IPC
-   `window:close-request` to the renderer. The renderer shows the
-   `ConfirmCloseDialog` modal (hide / quit + *Remember this choice*
-   checkbox). On the renderer's `window:close-response`, main either
-   hides the window or sets `isQuitting = true` and calls `app.quit()`.
-   When *Remember* is checked, the renderer also persists the choice
-   via `settings:update` before responding.
-
-The two IPC entries live alongside the existing invoke/handle channels in
-`electron/ipc/channels.ts`, under the separate `eventChannels` registry
-(fire-and-forget `send`/`on` semantics):
-
-- `window:close-request` — main → renderer (no payload).
-- `window:close-response` — renderer → main,
-  payload `{ choice: 'hide' | 'quit', remember: boolean }`.
-
-This keeps the renderer pure UI: it does not know about `app.quit()` or
-window visibility — it only translates the user's choice into a single
-IPC response.
+- `deps.rs` resolves the data directory and builds the `Core` (keyring or
+  ephemeral vault, system clock, urandom ids, Linux platform).
+- `bridge.rs` owns the app's tokio runtime and hands results back onto the
+  glib main context through a oneshot channel (`AsyncBridge::submit`); UI code
+  never blocks the GTK main thread on core calls.
+- The `Session` in `app.rs` wires the windows (main translator window plus
+  Settings, History and Documents as separate windows), the close coordinator,
+  the tray service and the quick-translate runtime.
+- The UI model lives in `model/` (state, controls, language rows, target MRU)
+  with `render/` painting and `controller.rs` orchestrating; input debounce is
+  a glib timeout on the controller.
+- `actions.rs` carries the UI-side side effects the core deliberately leaves
+  out: history add, `targetHistory` push, persisting the language selection.
+- Quick translate (`quick_translate/`): the chord key source is the X11 RECORD
+  extension through x11rb (`observer.rs`); `availability.rs` decides up front
+  whether the session can support it (X11 with RECORD / X11 without / no X11
+  session) and the shortcut row shows the reason when it cannot (Wayland
+  included). Clipboard reads happen on the GTK main thread only when the core
+  asks after a chord or tray entry, with a 2 s timeout
+  (`rust/linux/src/quick_translate/clipboard.rs`). One notice per failure state, no alert
+  spam (owner rule R20).
+- The tray (`tray/`) is a StatusNotifierItem through the ksni crate over D-Bus;
+  menu entries Open, Quick Translate, Quit; the close decision treats "active"
+  as "a host registered the item".
+- Accessibility names and identifiers are stable because the scenario runner
+  drives them (see `a11y/` and the smoke tests under `cfg(test)` throughout
+  `rust/linux/src`).
+- Floor: Ubuntu 22.04, so only GTK 4.6 / libadwaita 1.1 API is used; the
+  `gtk` dependency pins the `v4_6` feature and `libadwaita` the `v1_1` feature,
+  and `.github/workflows/ci.yml` fails any higher feature in the graph.
 
 ---
 
-## 8.6 Quick Translate Overlay (Phase 8)
+## 7. The macOS app (`macos/`)
 
-The `quick-translate` bounded context owns the global shortcut, clipboard
-read, overlay window lifecycle, and compact translation display.
+Swift 6, macOS 15 floor, project generated by xcodegen from
+`macos/project.yml` (the `.xcodeproj` is not committed;
+`macos/Scripts/bootstrap.sh` regenerates everything).
 
-### 8.6.1 Shortcut chord detection
-
-The spec requires `Cmd+C+C` (macOS) / `Ctrl+C+C` (Win/Linux) — a rapid
-double-press of `C` while the modifier is held. Electron's `globalShortcut`
-API registers single key combos, not chords. The implementation uses a
-**chord detector** that:
-
-1. Registers `CommandOrControl+C` as a global shortcut.
-2. On first trigger, starts a 500ms window.
-3. If triggered again within the window, fires the `quick-translate`
-   action. Otherwise the trigger expires silently and the next press
-   restarts the sequence.
-4. The first press MUST NOT suppress the OS copy behavior — the system
-   clipboard copy completes normally. The detector acts on the *second*
-   press only.
-
-Configurable via `AppSettings.shortcuts.quickTranslate` (string like
-`CommandOrControl+C+C`). Can be disabled via
-`AppSettings.shortcuts.quickTranslateEnabled`.
-
-### 8.6.2 Clipboard read policy
-
-The clipboard is read **only** after the chord fires — never on a single
-copy, never on app startup, never on a timer. The read happens in the
-main process via `clipboard.readText()`. The text is passed directly to
-the orchestrator; it is not stored or logged.
-
-### 8.6.3 Overlay window
-
-A dedicated frameless `BrowserWindow`:
-
-- `frame: false`, `alwaysOnTop: true`, `skipTaskbar: true`
-- Small fixed size (e.g. 480×320)
-- Positioned near screen center (or near cursor on multi-monitor)
-- `show: false` on creation; shown after translation completes
-- Closes on `Esc` keypress (captured by the overlay page)
-- Shares the same preload bridge as the main window
-
-The overlay loads `app/pages/overlay.vue` via the Nuxt router (dev:
-localhost URL with `/overlay` path; prod: static build).
-
-### 8.6.4 Phase 8 IPC channels
-
-- `quick-translate:result` — main → renderer push: sends the translation
-  result + detected language + target language to the overlay window
-- `quick-translate:open-full` — renderer → main: user clicked "Open in
-  full app"; main copies text to main window store and focuses it
-- `quick-translate:close` — renderer → main: user pressed Esc or clicked
-  close; main hides the overlay
-
-### 8.6.5 Overlay page UI
-
-Compact card showing:
-
-- Detected source language label
-- Target language label (last-used, persisted)
-- Translated text (read-only)
-- Copy button (via `useClipboard`)
-- "Open in full app" button
-- Retry action (re-translates the clipboard text)
-- Esc to close (keyboard listener)
+- Scenes in `macos/OpenTranslate/App/OpenTranslateApp.swift`: the main
+  translator `Window`, separate `history` and `documents` windows, the
+  standard `Settings` scene, and a `MenuBarExtra` tray item (SF Symbol
+  `character.bubble`).
+- State lives in `ViewModel/`: `@Observable @MainActor` models
+  (`MainViewModel`, `ProviderSessionModel` and its categories, per-tab settings
+  models, `HistoryViewModel`, `DocumentsViewModel`, `ShortcutRecorderModel`).
+  Views in `Views/` only render and forward intents. The ViewModels talk to a
+  `CoreObjectProtocol` wrapper around the FFI object, so unit tests run
+  hostless against fakes (`macos/OpenTranslateTests/`).
+- `Bridge/` isolates AppKit facts: `CoreHost` resolves the data directory and
+  constructs the core (UI-test builds require the `OPENTRANSLATE_DATA_DIR`
+  override and get the in-memory vault); `CoreEventsSink` hops every callback
+  onto the main actor; `QuickTranslateKeyMonitoring` installs
+  `NSEvent.addGlobalMonitorForEvents` plus a local monitor, filters auto-repeat
+  and maps key codes through `ChordKeyTable`;
+  `QuickTranslateSystemServices` wraps `AXIsProcessTrusted`, the once-per-app
+  Accessibility prompt state (`accessibilityPromptShown` in user defaults,
+  owner rule R20) and the `NSPasteboard` clipboard reader handed to the core.
+- The Accessibility permission is the macOS cost of the global chord; it is
+  requested at most once and afterwards changed only from Settings
+  (`macos/OpenTranslate/ViewModel/QuickTranslateController.swift`).
+- The core is compiled for the Apple target by `macos/Scripts/build-core.sh`
+  (release static library plus generated Swift bindings), linked into the app;
+  `macos/Scripts/build-dmg.sh` stages the app, signs it ad hoc, adds the
+  third-party notices file and produces the dmg. `LSFileQuarantineEnabled` is
+  set in `macos/OpenTranslate/Info.plist`, so files the app creates (including
+  translated documents) carry the system quarantine flag.
 
 ---
 
-## 8.7 Document Translation (Phase 9)
+## 8. Proof: tests and scenarios
 
-The `document-translation` bounded context owns the capability-gated
-file-in/file-out pipeline. All file I/O runs in the main process
-(`electron/services/documents/`); adapters only see a file name and bytes.
-
-### 8.7.1 Capability gating
-
-Document translation is enabled **only** when
-`isFeatureAvailable('documentTranslation', readiness, true)` returns `true`.
-The Documents page always renders but translation actions are disabled with
-a clear message when the active provider does not support documents.
-
-- **Google:** reports unsupported (`supportsDocumentTranslation()` is
-  `false`); the v3 Advanced document endpoint is deferred and the adapter
-  has no `translateDocument`.
-- **LibreTranslate:** `GET /frontend/settings` at runtime. Supported only
-  when `filesTranslation` is not `false` and `supportedFilesFormat` lists
-  at least one extension. Formats are normalized to lowercase `.ext`
-  (`shared/documents/formats.ts`) and differ per deployment, so no format
-  (PDF included) is ever assumed.
-
-The shared contract carries two optional methods, implemented together:
-`getSupportedDocumentFormats(): Promise<string[]>` and
-`translateDocument({ fileName, content, sourceLanguage, targetLanguage })`
-→ `{ content, provider }` (`content` is `DocumentBytes`, a non-shared
-`Uint8Array`).
-
-### 8.7.2 File handling
-
-1. The user selects one file, either way:
-   - `document:pick` opens `dialog.showOpenDialog` filtered by the
-     provider's formats (plus *All Files*);
-   - a drop anywhere on the Documents page hands the `File` to preload
-     `documents.selectDroppedFile(file)`, which resolves its path with
-     `webUtils.getPathForFile` and sends `document:drop`. The renderer
-     never sends a raw path; a `File` without a disk path (dragged text,
-     browser item) resolves to `''` and is refused.
-   Main runs the step 3 checks (`service.inspect`) on either selection and
-   only then records it as the single allowlisted path, bound to the
-   provider adapter captured before the check (a switch during the check
-   refuses the selection); it returns the `fileName` and
-   `extension` it resolved, which the renderer displays and gates on. A
-   rejected file leaves the previous selection in place. A provider switch
-   creates a new adapter, so the selection no longer matches and the file
-   must be selected again (the page clears it too).
-2. `document:translate` validates the payload with
-   `documentTranslateRequestSchema` (strict object; language codes match
-   `^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8}){0,3}$`, so they are safe inside the
-   output filename) and refuses any `filePath` other than the last selected
-   one. LibreTranslate accepts `source=auto` for files, so Auto Detect stays
-   available on the Documents page.
-3. The service first fetches the provider formats, then `source-file.ts`
-   (at selection and again at translate) rejects network (UNC / `//host`)
-   paths before any fs call, requires an absolute path, resolves it with
-   `realpath` and opens it **once** (`O_RDONLY | O_NOFOLLOW | O_NONBLOCK`
-   where defined; plain read-only on Windows). The handle's `stat()`
-   dev + inode must equal an `lstat()` of the real path, which must not be a
-   symlink (this also covers Windows, where `O_NOFOLLOW` does not exist).
-   `isFile` and the size limit (`MAX_DOCUMENT_UPLOAD_BYTES`, 50 MiB) come
-   from that same handle, so a FIFO, device or symlink swapped in after the
-   check is never read. The extension must be in the provider formats;
-   otherwise `unsupported_document_type` lists the supported formats. Only
-   the raw path string is screened for UNC / `//host`: mapped drives and
-   symlinks the user picks are accepted, because the path comes only from
-   the user's pick or drop.
-4. The service reads at most 50 MiB + 1 byte from that same handle and
-   calls `adapter.translateDocument`.
-5. The returned bytes are saved unmodified as
-   `<name>.<target-lang>.translated<ext>` next to the real path
-   (e.g. `report.es.translated.pdf`): written to a `wx`-created
-   `*.partial` file, then `rename`d over the target, so a symlink at the
-   output path is replaced, never written through, and a failed write
-   leaves no partial file. The output carries Mark-of-the-Web: on Windows a
-   `:Zone.Identifier` stream (`ZoneId=3`) is written on the partial file
-   before the rename (skipped with a log line on volumes without streams);
-   on macOS `LSFileQuarantineEnabled` in the app's `Info.plist` makes the
-   system add `com.apple.quarantine` to every file the app creates
-   (translated documents, and also its own `userData` files, where the flag
-   is harmless).
-6. Every failure reaches the renderer as an `AppError` category; anything
-   unexpected becomes `internal_app_error`.
-7. `document:reveal` takes no payload: main calls `shell.showItemInFolder`
-   on the last `outputPath` it wrote itself.
-
-### 8.7.3 LibreTranslate transport
-
-- `POST /translate_file` — multipart `file`, `source` (`auto` or code),
-  `target`, plus `api_key` when the vault holds one.
-- Every kernel request uses `redirect: 'manual'`; a 3xx becomes
-  `endpoint_unreachable` ("redirects are not followed"), so no request body
-  with `api_key` is ever re-sent to another host.
-- The response's `translatedFileUrl` is fetched through the HTTP kernel's
-  `download()` only when its origin equals the configured endpoint's
-  origin (scheme, host and port). Otherwise → `invalid_provider_response`
-  without any request. The download sends no `api_key` and no auth header,
-  and its body is capped at `MAX_DOCUMENT_DOWNLOAD_BYTES` (100 MiB) by
-  `Content-Length` and by a streaming byte counter. The URL must be
-  `http(s)` with the endpoint's own protocol (`blob:` and similar are
-  refused).
-- Every other response body is bounded too (`response-body.ts`): JSON
-  success bodies at 1 MiB, error bodies at 64 KiB (larger ones are dropped
-  before parsing), and provider error text is truncated to 200 characters
-  in error messages.
-- Upload and download use the same kernel `fetch`, so `allowSelfSignedTls`
-  applies through the one shared `undici.Agent`. Both use
-  `max(requestTimeoutMs, DOCUMENT_REQUEST_TIMEOUT_MS)` (5 min).
-- HTTP errors go through `throwLibreHttpError`; `400 … file format not
-  supported` and `403 Files translation are disabled …` map to
-  `unsupported_document_type`.
-- `document:status` asks the adapter for its formats directly, so an
-  unreachable endpoint, TLS or auth failure reaches the page as that
-  category instead of "not supported". The `/frontend/settings` probe is
-  used only for `getCapabilities()`.
-
-### 8.7.4 IPC channels
-
-- `document:pick` — request: `void`, response:
-  `{ filePath, fileName, extension } | null` (native open dialog in main)
-- `document:drop` — request: `{ filePath }` sent only by the preload
-  `selectDroppedFile(file)` bridge, response: `{ filePath, fileName, extension }`
-- `document:translate` — request: `{ filePath, sourceLanguage, targetLanguage }`,
-  response: `{ outputPath: string, provider: string }`
-- `document:status` — request: `void`, response:
-  `{ supported: boolean, formats?: string[], message?: string }`
-  (`formats` lists the provider's normalized extensions)
-- `document:reveal` — request: `void`, response: `void` (reveals the last
-  translated file main produced)
-
-### 8.7.5 Documents page
-
-`app/pages/documents.vue` orchestrates; `useDocumentTranslation` coordinates
-IPC and state; components render: `DocumentsHeader` (reuses
-`ProviderSelector` and `LanguageSelector` with the shared providers-store
-catalog), `DocumentCapability` (status + format badges), `DocumentDropZone`
-(highlight + *Choose file*), `DocumentTranslateAction` (button, progress,
-blocked reason), `DocumentResult` (*Show in folder*, *Copy path*) and
-`DocumentErrorPanel` (category, message, details). The whole page is the
-drop target (`useDropZone`, default prevented), so a stray drop never
-navigates the window. A provider switch re-runs `document:status`; the
-shared `switchProvider` reconciles invalid language picks.
+- Core: `cargo test` over the unit suites inside `rust/app/src` and the
+  integration files in `rust/app/tests/` (settings write modes and damage
+  handling, secrets vault behavior including debug redaction, history fields
+  against real sqlite files, provider error catalogs against an in-process fake
+  server, event ordering, quick-translate grammar).
+- FFI: `rust/ffi/tests/` round-trips every exported record family, proves the
+  caller supplies no runtime, and proves debug output cannot print a secret
+  (`secrets_debug_redaction.rs`).
+- GTK app: unit tests plus `cfg(test)` smokes that boot real windows and read
+  them back over AT-SPI (names, states, close behavior). Display-dependent
+  smokes run only inside their own harness: key injection demands the
+  `OPENTRANSLATE_SMOKE_DISPLAY` marker to equal the session's `DISPLAY`, and
+  the bus marker `OPENTRANSLATE_SMOKE_BUS_ADDRESS` names the private session
+  bus the harness provides. Nothing in the suite touches a real keychain,
+  Secret Service, clipboard or user data directory; all state lives in temp
+  lanes.
+- Linux end-to-end: `rust/scenario-linux` runs the shared scenario list in
+  `tests/parity/scenarios/` against the real app: per scenario it starts its
+  own Xvfb and private dbus session (`lane.rs`, `supervise.rs`), gives the app
+  a private XDG lane, points it at the Rust fake provider
+  (`rust/fake-provider`: binds `127.0.0.1:0`, announces its origin, scripted
+  routes through `POST /__routes`, request log through `GET /__log`, `POST
+  /__reset` to clear), drives visible widgets purely over AT-SPI (`tree.rs` via
+  the atspi crate) and writes per-scenario results into
+  `tests/parity/results/`. Scenarios that need OS permissions are tagged
+  env-dependent and skipped in CI.
+- macOS end-to-end: XCUITest suite `macos/OpenTranslateUITests/`, run only on
+  the GitHub macOS runner (owner rule R22). The workflow starts the Rust fake
+  provider and hands its origin to the test bundle via
+  `TEST_RUNNER_OPENTRANSLATE_FAKE_ORIGIN`; `OPENTRANSLATE_DATA_DIR` plus the
+  UI-test in-memory vault keep the runner's own data untouched.
 
 ---
 
-## 9. Testing Strategy
+## 9. Packaging
 
-| Tier | Runner | Scope |
-|---|---|---|
-| Unit | Vitest | adapters, normalizers, validators, error mapper, services, capability gate, IPC channel registry |
-| Integration | Vitest + mocked HTTP (`msw-node` / `nock`) | provider flows, settings storage, document orchestration, IPC handler layer |
-| E2E | Playwright Electron | launch, translate flow, quick-translate overlay, history, settings, document capability gating, security assertions |
-
-TDD discipline per phase: tests red → implementation → green → refactor.
-
----
-
-## 10. Update Protocol
-
-This document is updated at the beginning of each phase, before any code for
-that phase lands. The phase-specific updates are:
-
-- Phase 2 — this initial doc (baseline shape, layers, BCs, glossary,
-  invariants, ACL seams, repo layout, IPC registry stub, forbidden shortcuts,
-  testing strategy)
-- Phase 3 — expand settings-and-credentials section with secret storage
-  mechanics; add `settings:*` / `secrets:*` channels to the IPC registry
-- Phase 4 — populate provider-integration section per provider; document
-  Google + Libre mapper seams, provider-specific error classes; add
-  `provider:*` channels
-- Phase 5 — document translation orchestration (debounce, cancel, latest-wins)
-  and language-catalog service split; add `translation:*` channels
-- Phase 6 — renderer-side notes: Pinia store boundaries, two-pane layout
-  invariants, a11y rules
-- Phase 7 — history retention + search rules; `history:*` channels; SQLite
-  schema notes
-- Phase 8 — global-shortcut chord detection, overlay window rules;
-  `quick-translate:*` channels
-- Phase 9 — document capability gating and filename convention; `document:*`
-  channels
-- Phase 10 — settings UI structure and validation flow
-- Phase 11 — packaging notes (signing, entitlements, artifacts)
-- Phase 12 — docs hardening: provider guides, self-hosting, packaging,
-  security model, README rewrite
-
-If the code deviates from the doc, the doc is wrong or the code is wrong.
-Decide, update the doc first, then reconcile the code in the same PR.
+- Linux (`rust/packaging/linux/`): `build-deb.sh` builds
+  `opentranslate-linux` in release, stages the binary, desktop entry and icons
+  with fixed modes, computes `Depends` from the binary's real shared libraries
+  (`dpkg-shlibdeps`, nothing bundled), and writes md5sums plus a third-party
+  notices file generated from the locked dependency graph; reproducible through
+  `SOURCE_DATE_EPOCH`. `build-appimage.sh` (with
+  `linux-package-common.sh` and `appimage-libraries.sh`) bundles the libraries
+  outside the AppImage excludelist and ships the MPL-2.0 license text beside
+  the notices. Both run on Ubuntu 22.04, the floor.
+- macOS (`macos/Scripts/build-dmg.sh`): xcodegen project, arm64 release build,
+  staged app plus an `/Applications` symlink in a dmg, ad-hoc codesign (no
+  hardened runtime, no notarization), notices
+  generated from `rust/Cargo.lock`.
+- Releases (`.github/workflows/release.yml`): a `v*` tag must equal the
+  workspace version; CI and package must pass; the publish job refuses to
+  touch a published release, writes `SHA256SUMS.txt` over exactly the three
+  installers and attests build provenance for every artifact.
 
 ---
 
-## 11. Packaging (Phase 11)
+## 10. CI
 
-### 11.1 Build pipeline
+`.github/workflows/ci.yml` runs four jobs: the full Rust workspace on
+ubuntu-22.04 (fmt, clippy `-D warnings`, tests, release build, and the GTK 4.6
+/ libadwaita 1.1 feature-floor checks), the Linux scenario groups on
+ubuntu-24.04 under Xvfb with AT-SPI, the macOS build plus hostless unit tests
+on macos-15, and the macOS UI-test job with the fake provider. Every action is
+pinned to a full commit SHA and every job carries a timeout;
+`.github/scripts/check-workflows.sh` enforces that policy plus a `run:` block
+rule (no `${{ }}` expressions in shell blocks) on each CI run.
+`.github/workflows/security-scan.yml` (Trivy plus gitleaks) and
+`.github/workflows/package.yml` are described in `docs/security.md`.
 
-The full packaging pipeline runs three stages sequentially:
+---
 
-1. **`pnpm build:electron`** — esbuild bundles `electron/main/index.ts` →
-   `dist-electron/main.cjs` and `electron/preload/index.ts` →
-   `dist-electron/preload.cjs`. CJS format required for Electron.
-2. **`pnpm build:renderer`** — `nuxt build` generates static SPA output in
-   `.output/public/` (SSR is off).
-3. **`electron-builder`** — reads `electron-builder.yml`, packs `dist-electron/`
-   + `.output/public/` + production `node_modules` into an asar archive,
-   re-runs `npmRebuild: true` to recompile `better-sqlite3` against the
-   target Electron ABI, and produces platform-specific installers.
+## 11. What left with the old stack
 
-### 11.2 Platform targets
-
-| Platform | Target | Arch | Artifact |
-|---|---|---|---|
-| macOS | DMG | x64, arm64 | `OpenTranslate Desktop-<ver>-<arch>.dmg` |
-| Windows | NSIS installer | x64 | `OpenTranslate Desktop Setup <ver>.exe` |
-| Windows | ZIP (portable) | x64 | `OpenTranslate Desktop-<ver>-win.zip` |
-| Linux | AppImage | x64 | `OpenTranslate Desktop-<ver>.AppImage` |
-| Linux | deb | x64 | `opentranslate-desktop_<ver>_amd64.deb` |
-
-### 11.3 Native modules
-
-Two native modules ship at runtime:
-
-- **`uiohook-napi`** (global key observer behind quick-translate). N-API
-  prebuilt binaries shipped per platform/arch via `node-gyp-build` — no
-  source rebuild required.
-- **`better-sqlite3`** (translation history). Since v13 it ships N-API
-  prebuilds (`prebuilds/<platform>-<arch>.node`) for every release target
-  and loads them before any `build/Release` compile, so nothing is rebuilt:
-  no `postinstall`, no per-arch `electron-rebuild`, and pnpm skips its no-op
-  `node-gyp` step (`ignoredBuiltDependencies`). The unit test suite never
-  loads the native module — the history handler test injects a fake
-  `HistoryStore` at the TypeScript interface boundary.
-
-`electron-builder.yml` packs only the target platform-arch prebuild of each
-module (`${platform}-${arch}` file-pattern macros) and drops build outputs
-and sources, so a host-arch compile can never shadow the target binary.
-The `.node` binaries are excluded from asar via
-`asarUnpack: ['**/*.{node,dll}']` so dynamic loaders can find them
-inside packaged builds. See `docs/packaging.md` for the verification flow.
-
-### 11.4 Code signing
-
-Code signing is **documented only** — no signing certificates or secrets are
-stored in the repository. The `electron-builder.yml` references macOS
-entitlements at `build/entitlements.mac.plist` (JIT, unsigned memory, network
-client). Actual signing requires:
-
-- **macOS:** Apple Developer ID certificate + `CSC_LINK` / `CSC_KEY_PASSWORD`
-  env vars. Notarization via `@electron/notarize` (not included until a cert
-  is available).
-- **Windows:** Authenticode certificate. Set via `CSC_LINK` / `CSC_KEY_PASSWORD`
-  or `WIN_CSC_LINK` / `WIN_CSC_KEY_PASSWORD`.
-- **Linux:** No code signing required for AppImage/deb.
-
-### 11.5 Build resources
-
-```
-build/
-  entitlements.mac.plist    macOS hardened runtime entitlements
-  icon.png                  1024x1024 app icon (electron-builder generates all sizes)
-```
-
-electron-builder reads `build/` as `directories.buildResources`. It auto-generates
-`.icns` (macOS) and `.ico` (Windows) from `icon.png`.
-
-### 11.6 CI release workflow
-
-`.github/workflows/release.yml` runs on `v*` tags pushed to `main`:
-
-1. Checkout + setup pnpm/Node
-2. Install dependencies
-3. Full build (electron + renderer)
-4. Package per platform (matrix: macOS, Windows, Linux)
-5. Upload artifacts to GitHub Release
-
-The existing `ci.yml` handles lint/typecheck/test on every push/PR. The release
-workflow runs packaging only.
-
-### 11.7 Scripts
-
-- `pnpm package` — full local packaging: build + electron-builder for current OS
-- `pnpm package:dir` — unpacked directory output for inspection (no installer)
-- `scripts/package.mjs` — orchestrates the build + electron-builder invocation
+The Electron main process, the preload bridge, the sandboxed web renderer, the
+typed IPC channel registry, its CSP, its Chromium crypto vault, the sqlite
+native module of the old app and the global key observer of the old app are
+gone; their windows in this architecture are filled by the core, the FFI and
+the two native apps above. Windows as a target is dropped (the last old release
+stays its only build). The old JavaScript comparison machinery (contract
+replay, oracle harness, recorded cases) was deleted with the proof switching
+to native tests only (owner rule R26); the scenario list in
+`tests/parity/scenarios/` survives as the shared cross-platform scenario
+source driven purely by the native runners. The quick-translate overlay from
+the spec is still future work (owner rule R11): today both native apps
+reproduce the shipped main-window path.
