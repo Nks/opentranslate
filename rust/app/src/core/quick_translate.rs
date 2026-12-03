@@ -7,7 +7,6 @@ use crate::core::Core;
 use crate::core::blocking::run_on_blocking;
 use crate::deps::Clipboard;
 use crate::deps::QuickTranslateEvents;
-use crate::ported::js::js_trim;
 use crate::quick_translate::CLIPBOARD_READ_DELAY_MS;
 use crate::quick_translate::chord::ChordDetector;
 use crate::quick_translate::chord::KeyEvent;
@@ -78,7 +77,7 @@ impl Core {
     }
 
     fn deliver_quick_translate_text(&self, text: &str) {
-        let trimmed = js_trim(text);
+        let trimmed = text.trim();
         if trimmed.is_empty() {
             return;
         }

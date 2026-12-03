@@ -7,10 +7,6 @@ const DISPLAY_LABELS: [(&str, &str, &str); 4] = [
     ("shift", "⇧", "Shift"),
 ];
 
-/// Port of `formatShortcutForDisplay` (`shared/shortcuts/quick-translate.ts:208`)
-/// taking an accelerator string, the `rust/CONTRACT.md` section 7 signature:
-/// an accelerator that fails to parse renders raw, the fallback
-/// `quick-translate-controller.ts` `formatPrevious` uses for stored values.
 #[must_use]
 pub fn format_shortcut_for_display(accelerator: &str, platform: &str) -> String {
     match super::accelerator::parse_quick_translate_shortcut(accelerator, platform) {

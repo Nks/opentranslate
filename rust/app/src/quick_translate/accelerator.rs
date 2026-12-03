@@ -1,5 +1,3 @@
-use crate::ported::js::js_trim;
-use crate::ported::utf16;
 use crate::types::quick_translate::ParsedShortcut;
 
 const MODIFIER_ALIASES: [(&str, &str); 11] = [
@@ -20,22 +18,16 @@ const COMMAND_OR_CONTROL: [&str; 2] = ["commandorcontrol", "cmdorctrl"];
 
 const CANONICAL_ORDER: [&str; 4] = ["meta", "ctrl", "alt", "shift"];
 
-/// Port of `parseQuickTranslateShortcut` (`shared/shortcuts/quick-translate.ts:109`).
-///
-/// # Errors
-///
-/// Returns the verbatim TypeScript rejection message when `accelerator` is not
-/// a grammatical quick-translate accelerator on `platform`.
 pub fn parse_quick_translate_shortcut(
     accelerator: &str,
     platform: &str,
 ) -> Result<ParsedShortcut, String> {
-    if js_trim(accelerator).is_empty() {
+    if accelerator.trim().is_empty() {
         return Err("Shortcut accelerator must be a non-empty string".to_owned());
     }
     let tokens: Vec<&str> = accelerator
         .split('+')
-        .map(js_trim)
+        .map(str::trim)
         .filter(|token| !token.is_empty())
         .collect();
     if tokens.len() < 2 {
@@ -91,7 +83,6 @@ pub fn parse_quick_translate_shortcut(
     })
 }
 
-/// Port of `validateQuickTranslateShortcut` (`shared/shortcuts/quick-translate.ts:176`).
 #[must_use]
 pub fn validate_quick_translate_shortcut(accelerator: &str, platform: &str) -> Vec<String> {
     match parse_quick_translate_shortcut(accelerator, platform) {
@@ -111,18 +102,20 @@ fn push_unique_modifier(modifiers: &mut Vec<&'static str>, modifier: &'static st
 }
 
 fn normalize_key_name(raw: &str) -> Result<String, String> {
-    let trimmed = js_trim(raw);
-    let units = utf16::units(trimmed);
-    if units.is_empty() {
+    let trimmed = raw.trim();
+    let Some(first) = trimmed.chars().next() else {
         return Err("Shortcut key segment is empty".to_owned());
-    }
-    if units.len() == 1 {
-        return Ok(upper_single_unit(units[0]));
-    }
+    };
     if let Some(digits) = f_key_digits(trimmed) {
         return Ok(format!("F{digits}"));
     }
-    Ok(title_case_units(&units))
+    let head: String = first.to_uppercase().collect();
+    let tail: String = trimmed
+        .chars()
+        .skip(1)
+        .flat_map(char::to_lowercase)
+        .collect();
+    Ok(format!("{head}{tail}"))
 }
 
 fn f_key_digits(name: &str) -> Option<&str> {
@@ -134,107 +127,36 @@ fn f_key_digits(name: &str) -> Option<&str> {
     Some(digits)
 }
 
-fn upper_single_unit(unit: u16) -> String {
-    char::from_u32(u32::from(unit)).map_or_else(
-        || String::from_utf16_lossy(&[unit]),
-        |character| character.to_uppercase().collect(),
-    )
-}
-
-fn title_case_units(units: &[u16]) -> String {
-    let head_len = paired_head_len(units);
-    let (head, rest) = units.split_at(head_len);
-    let mut titled: Vec<u16> = Vec::new();
-    if head_len == 1 {
-        match char::from_u32(u32::from(units[0])) {
-            Some(character) => titled.extend(character.to_uppercase().flat_map(encode_uppercase)),
-            None => titled.push(units[0]),
-        }
-    } else {
-        titled.extend_from_slice(head);
-    }
-    titled.extend(lower_code_units(rest));
-    String::from_utf16_lossy(&titled)
-}
-
-fn paired_head_len(units: &[u16]) -> usize {
-    if units.len() > 1 && is_high_surrogate(units[0]) && is_low_surrogate(units[1]) {
-        2
-    } else {
-        1
-    }
-}
-
-fn is_high_surrogate(unit: u16) -> bool {
-    matches!(unit, 0xD800..=0xDBFF)
-}
-
-fn is_low_surrogate(unit: u16) -> bool {
-    matches!(unit, 0xDC00..=0xDFFF)
-}
-
-fn encode_uppercase(character: char) -> Vec<u16> {
-    utf16::units(&character.to_uppercase().collect::<String>())
-}
-
-fn lower_code_units(units: &[u16]) -> Vec<u16> {
-    let mut lowered: Vec<u16> = Vec::new();
-    let mut index: usize = 0;
-    while index < units.len() {
-        let end = well_formed_run_end(units, index);
-        if end == index {
-            lowered.push(units[index]);
-            index += 1;
-            continue;
-        }
-        let text = String::from_utf16_lossy(&units[index..end]);
-        lowered.extend(utf16::units(&text.to_lowercase()));
-        index = end;
-    }
-    lowered
-}
-
-fn well_formed_run_end(units: &[u16], start: usize) -> usize {
-    let mut cursor = start;
-    while cursor < units.len() {
-        let unit = units[cursor];
-        if is_low_surrogate(unit) {
-            return cursor;
-        }
-        if is_high_surrogate(unit) {
-            if cursor + 1 < units.len() && is_low_surrogate(units[cursor + 1]) {
-                cursor += 2;
-            } else {
-                return cursor;
-            }
-        } else {
-            cursor += 1;
-        }
-    }
-    cursor
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{lower_code_units, normalize_key_name};
-    use crate::ported::utf16;
+    use super::normalize_key_name;
 
     #[test]
-    fn title_path_applies_final_sigma_like_typescript() {
-        assert_eq!(normalize_key_name("ΑΒΣ").ok(), Some("Αβς".to_owned()));
-        assert_eq!(normalize_key_name("ΣΣ").ok(), Some("Σσ".to_owned()));
-        assert_eq!(normalize_key_name("ΑΣΒ").ok(), Some("Ασβ".to_owned()));
+    fn uppercases_the_first_character_and_lowercases_the_rest() {
+        assert_eq!(normalize_key_name("c").ok(), Some("C".to_owned()));
+        assert_eq!(normalize_key_name("space").ok(), Some("Space".to_owned()));
+        assert_eq!(normalize_key_name(" ΑΒΣ ").ok(), Some("Αβσ".to_owned()));
         assert_eq!(normalize_key_name("ß").ok(), Some("SS".to_owned()));
     }
 
     #[test]
-    fn keeps_lone_surrogates_between_lowercase_runs() {
-        let mut units = utf16::units("ΒΣ");
-        units.push(0xD800);
-        units.extend(utf16::units("ΔΣ"));
-        let mut expected = utf16::units("βς");
-        expected.push(0xD800);
-        expected.extend(utf16::units("δς"));
-        assert_eq!(lower_code_units(&units), expected);
+    fn keeps_function_key_names() {
+        assert_eq!(normalize_key_name("f5").ok(), Some("F5".to_owned()));
+        assert_eq!(normalize_key_name("F12").ok(), Some("F12".to_owned()));
+        assert_eq!(normalize_key_name("F123").ok(), Some("F123".to_owned()));
+        assert_eq!(normalize_key_name("f").ok(), Some("F".to_owned()));
+    }
+
+    #[test]
+    fn uppercases_astral_first_characters() {
+        assert_eq!(normalize_key_name("𐐨").ok(), Some("𐐀".to_owned()));
+    }
+
+    #[test]
+    fn rejects_empty_key_segments() {
+        assert_eq!(
+            normalize_key_name("   "),
+            Err("Shortcut key segment is empty".to_owned())
+        );
     }
 }

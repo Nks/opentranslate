@@ -1,5 +1,0 @@
-{"fn":"formatQuickTranslateShortcut","args":[{"modifier":"ctrl","modifiers":["ctrl"],"key":"C","chord":"double"}]}
-{"fn":"formatQuickTranslateShortcut","args":[{"modifier":"ctrl","modifiers":["ctrl","alt","shift"],"key":"K","chord":"single"}]}
-{"fn":"resolveUiohookKeycode","args":["C",{"C":46,"T":20,"F5":63}]}
-{"fn":"resolveUiohookKeycode","args":["F5",{"C":46,"T":20,"F5":63}]}
-{"fn":"resolveUiohookKeycode","args":["Zzz",{"C":46}]}

@@ -129,7 +129,7 @@ fn unsupported_language_needles_match_like_the_regex_mapper_166() {
 fn provider_detail_truncates_at_200_chars_mapper_490() {
     let long = "x".repeat(201);
     let error = google_http_error(429, Some(&json!({"error": {"message": long}})));
-    let expected = truncate_provider_detail(&long).unwrap_or_default();
+    let expected = truncate_provider_detail(&long);
     assert_eq!(error.parts().message, format!("google: {expected}"));
     assert_eq!(expected.chars().count(), 201);
     assert!(expected.ends_with('\u{2026}'));

@@ -6,8 +6,6 @@ mod document_layer;
 pub mod error;
 pub mod history;
 mod http;
-#[doc(hidden)]
-pub mod ported;
 mod providers;
 mod quick_translate;
 pub mod secrets;

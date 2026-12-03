@@ -1,13 +1,12 @@
+use serde::Deserialize;
 use serde_json::Value;
 
+use crate::document_layer::normalize_document_formats;
 use crate::error::{
-    CoreError, ErrorCategory, ErrorParts, map_http_status_to_category, truncate_provider_detail,
+    CoreError, ErrorCategory, map_http_status_to_category, truncate_provider_detail,
 };
 use crate::http::{MESSAGE_SEPARATOR, ProviderErrorMapper, app_message_error};
-use crate::ported::docformats::normalize_document_formats;
-use crate::providers::normalize_language::{
-    NormalizeLanguageInput, normalize_language, require_non_empty_provider_code,
-};
+use crate::providers::normalize_language::{NormalizeLanguageInput, normalize_language};
 use crate::types::js_number::JsNumber;
 use crate::types::languages::Language;
 use crate::types::translation::{
@@ -45,40 +44,24 @@ pub(crate) fn map_libre_languages(native: &Value) -> Result<Vec<Language>, CoreE
     entries.iter().map(map_language_entry).collect()
 }
 
+#[derive(Deserialize)]
+struct LibreLanguageEntry {
+    code: String,
+    name: String,
+    targets: Option<Value>,
+}
+
 fn map_language_entry(entry: &Value) -> Result<Language, CoreError> {
-    let provider_code =
-        require_non_empty_provider_code(entry_text(entry, "code", "input.providerCode")?)?;
+    let Some(parsed) = serde_json::from_value::<LibreLanguageEntry>(entry.clone()).ok() else {
+        return Err(invalid_response("/languages entry missing code or name"));
+    };
     normalize_language(NormalizeLanguageInput {
-        provider_code,
-        name: entry_text(entry, "name", "input.name")?.to_owned(),
+        provider_code: parsed.code,
+        name: parsed.name,
         code: None,
         supports_source: true,
-        supports_target: entry_targets_target(entry),
+        supports_target: targets_allow_target(parsed.targets.as_ref()),
     })
-}
-
-fn entry_text<'entry>(
-    entry: &'entry Value,
-    field: &str,
-    expression: &str,
-) -> Result<&'entry str, CoreError> {
-    match entry {
-        Value::Object(fields) => match fields.get(field) {
-            Some(Value::String(text)) => Ok(text),
-            Some(Value::Null) => Err(cannot_read("null", "trim")),
-            Some(_) => Err(not_a_function(expression)),
-            None => Err(cannot_read("undefined", "trim")),
-        },
-        Value::Null => Err(cannot_read("null", field)),
-        _ => Err(cannot_read("undefined", "trim")),
-    }
-}
-
-fn entry_targets_target(entry: &Value) -> bool {
-    match entry {
-        Value::Object(fields) => targets_allow_target(fields.get("targets")),
-        _ => true,
-    }
 }
 
 fn targets_allow_target(targets: Option<&Value>) -> bool {
@@ -145,7 +128,9 @@ pub(crate) fn map_libre_file_formats(native: &Value) -> Result<Vec<String>, Core
     let Some(formats) = native.get("supportedFilesFormat").and_then(Value::as_array) else {
         return Ok(Vec::new());
     };
-    Ok(normalize_document_formats(&Value::Array(formats.clone())).unwrap_or_default())
+    Ok(normalize_document_formats(
+        formats.iter().filter_map(Value::as_str),
+    ))
 }
 
 pub(crate) fn map_libre_file_translation(native: &Value) -> Result<String, CoreError> {
@@ -163,7 +148,7 @@ pub(crate) fn libre_http_error(status: u16, body: Option<&Value>) -> CoreError {
     } else {
         map_http_status_to_category(status)
     };
-    let truncated = truncate_provider_detail(&detail).unwrap_or_default();
+    let truncated = truncate_provider_detail(&detail);
     app_message_error(
         category,
         &format!("libretranslate: http {status} {MESSAGE_SEPARATOR} {truncated}"),
@@ -206,18 +191,4 @@ fn invalid_response(reason: &str) -> CoreError {
         ErrorCategory::InvalidProviderResponse,
         &format!("libretranslate: {reason}"),
     )
-}
-
-fn cannot_read(kind: &str, property: &str) -> CoreError {
-    type_error(&format!(
-        "Cannot read properties of {kind} (reading '{property}')"
-    ))
-}
-
-fn not_a_function(expression: &str) -> CoreError {
-    type_error(&format!("{expression}.trim is not a function"))
-}
-
-fn type_error(message: &str) -> CoreError {
-    CoreError::Unknown(ErrorParts::with_detail("TypeError", message, "", message))
 }

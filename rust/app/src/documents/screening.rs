@@ -1,11 +1,11 @@
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read};
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
+use std::path::Path;
 
 use crate::error::{CoreError, ErrorParts};
-use crate::ported::docformats::normalize_document_extension;
 
-use super::{node_basename, node_extname};
+use super::normalize_document_extension;
 
 pub(crate) const MAX_DOCUMENT_UPLOAD_BYTES: u64 = 50 * 1024 * 1024;
 const READ_CHUNK_BYTES: usize = 64 * 1024;
@@ -167,12 +167,7 @@ fn assert_local_absolute_path(file_path: &str) -> Result<(), CoreError> {
 }
 
 fn is_network_path(file_path: &str) -> bool {
-    let bytes = file_path.as_bytes();
-    bytes.len() >= 2 && is_path_slash(bytes[0]) && is_path_slash(bytes[1])
-}
-
-fn is_path_slash(byte: u8) -> bool {
-    byte == b'/' || byte == b'\\'
+    file_path.starts_with("//")
 }
 
 fn open_real_path(file_path: &str) -> io::Result<(String, File)> {
@@ -207,10 +202,13 @@ fn assert_usable_source(stats: &fs::Metadata) -> Result<(), CoreError> {
 }
 
 fn describe(real_path: String) -> SourceDocument {
-    let file_name = node_basename(&real_path).to_owned();
-    let extension = normalize_document_extension(node_extname(&real_path))
-        .ok()
-        .flatten()
+    let path = Path::new(&real_path);
+    let file_name = path
+        .file_name()
+        .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
+    let extension = path
+        .extension()
+        .and_then(|raw| normalize_document_extension(&raw.to_string_lossy()))
         .unwrap_or_default();
     SourceDocument {
         path: real_path,

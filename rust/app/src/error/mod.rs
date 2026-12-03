@@ -1,6 +1,3 @@
-//! Core-owned ports of the shared error helpers (`shared/errors/format.ts`,
-//! `shared/errors/mapper.ts`, `shared/errors/http-mapper.ts`), per `CONTRACT.md` 6.3.
-
 mod category;
 mod format;
 mod http;

@@ -74,39 +74,33 @@ fn non_array_languages_reject_verbatim_mapper_55() {
 }
 
 #[test]
-fn garbage_language_entries_surface_the_v8_type_error() {
-    let missing_code = map_libre_languages(&json!([{ "name": "English" }])).unwrap_err();
-    assert_eq!(missing_code.category_id(), "unknown");
-    assert_eq!(missing_code.error_name(), "TypeError");
-    assert_eq!(
-        missing_code.parts().message,
-        "Cannot read properties of undefined (reading 'trim')"
-    );
-    assert_eq!(missing_code.parts().app_text, "");
-    let null_code = map_libre_languages(&json!([{ "code": null, "name": "E" }])).unwrap_err();
-    assert_eq!(
-        null_code.parts().message,
-        "Cannot read properties of null (reading 'trim')"
-    );
-    let number_code = map_libre_languages(&json!([{ "code": 7, "name": "E" }])).unwrap_err();
-    assert_eq!(
-        number_code.parts().message,
-        "input.providerCode.trim is not a function"
-    );
-    let number_name = map_libre_languages(&json!([{ "code": "en", "name": 7 }])).unwrap_err();
-    assert_eq!(
-        number_name.parts().message,
-        "input.name.trim is not a function"
-    );
-    let null_entry = map_libre_languages(&json!([null])).unwrap_err();
-    assert_eq!(
-        null_entry.parts().message,
-        "Cannot read properties of null (reading 'code')"
-    );
+fn garbage_language_entries_are_invalid_responses() {
+    for entry in [
+        json!({ "name": "English" }),
+        json!({ "code": null, "name": "E" }),
+        json!({ "code": 7, "name": "E" }),
+        json!({ "code": "en", "name": 7 }),
+        json!({ "code": "  " }),
+        json!({ "code": "  ", "name": null }),
+        json!({ "code": "  ", "name": 7 }),
+        json!(null),
+    ] {
+        let error = map_libre_languages(&json!([entry])).unwrap_err();
+        assert_eq!(
+            error.category(),
+            ErrorCategory::InvalidProviderResponse,
+            "entry {entry}"
+        );
+        assert_eq!(
+            error.parts().message,
+            invalid_message("/languages entry missing code or name"),
+            "entry {entry}"
+        );
+    }
 }
 
 #[test]
-fn blank_language_fields_reject_with_the_plain_error_ipc_626() {
+fn blank_language_fields_reject_with_the_plain_error() {
     let error = map_libre_languages(&json!([{ "code": "  ", "name": "English" }])).unwrap_err();
     assert_eq!(error.error_name(), "Error");
     assert_eq!(
@@ -118,22 +112,6 @@ fn blank_language_fields_reject_with_the_plain_error_ipc_626() {
         name.parts().message,
         "normalizeLanguage: name must be non-empty"
     );
-}
-
-#[test]
-fn blank_provider_code_rejects_before_the_name_is_read() {
-    for entry in [
-        json!({ "code": "  " }),
-        json!({ "code": "  ", "name": null }),
-        json!({ "code": "  ", "name": 7 }),
-    ] {
-        let error = map_libre_languages(&json!([entry])).unwrap_err();
-        assert_eq!(error.error_name(), "Error", "entry {entry}");
-        assert_eq!(
-            error.parts().message,
-            "normalizeLanguage: providerCode must be non-empty"
-        );
-    }
 }
 
 #[test]

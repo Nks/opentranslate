@@ -1,10 +1,10 @@
+use serde::Deserialize;
 use serde_json::Value;
 
 use crate::error::{
-    CoreError, ErrorCategory, ErrorParts, map_http_status_to_category, truncate_provider_detail,
+    CoreError, ErrorCategory, map_http_status_to_category, truncate_provider_detail,
 };
 use crate::http::{ProviderErrorMapper, app_message_error};
-use crate::ported::js::is_js_whitespace;
 use crate::providers::normalize_language::{NormalizeLanguageInput, normalize_language};
 use crate::types::js_number::JsNumber;
 use crate::types::languages::Language;
@@ -33,23 +33,24 @@ pub(crate) fn map_google_languages(native: &Value) -> Result<Vec<Language>, Core
     entries.iter().map(map_language_entry).collect()
 }
 
+#[derive(Deserialize)]
+struct GoogleLanguageEntry {
+    language: String,
+    name: Option<String>,
+}
+
 fn map_language_entry(entry: &Value) -> Result<Language, CoreError> {
-    let provider_code = entry_text(entry, "language", "input.providerCode")?;
+    let Some(parsed) = serde_json::from_value::<GoogleLanguageEntry>(entry.clone()).ok() else {
+        return Err(invalid_response("/v2/languages entry missing language"));
+    };
+    let provider_code = parsed.language;
     normalize_language(NormalizeLanguageInput {
-        provider_code: provider_code.to_owned(),
-        name: entry_name(entry, provider_code)?,
+        name: parsed.name.unwrap_or_else(|| provider_code.clone()),
         code: None,
         supports_source: true,
         supports_target: true,
+        provider_code,
     })
-}
-
-fn entry_name(entry: &Value, provider_code: &str) -> Result<String, CoreError> {
-    match entry.get("name") {
-        None | Some(Value::Null) => Ok(provider_code.to_owned()),
-        Some(Value::String(name)) => Ok(name.clone()),
-        Some(_) => Err(not_a_function("input.name")),
-    }
 }
 
 pub(crate) fn map_google_translation(native: &Value) -> Result<TranslationOutput, CoreError> {
@@ -107,7 +108,7 @@ pub(crate) fn google_http_error(status: u16, body: Option<&Value>) -> CoreError 
     let category = google_specific_category(status, body)
         .unwrap_or_else(|| map_http_status_to_category(status));
     let detail = extract_google_error_message(body).unwrap_or_else(|| format!("http {status}"));
-    let truncated = truncate_provider_detail(&detail).unwrap_or_default();
+    let truncated = truncate_provider_detail(&detail);
     app_message_error(category, &format!("google: {truncated}"))
 }
 
@@ -137,16 +138,11 @@ fn mentions_unsupported_language(message: &str) -> bool {
 }
 
 fn contains_not_supported(text: &str) -> bool {
-    let mut from = 0;
-    while let Some(offset) = text[from..].find("not") {
-        let after_not = &text[from + offset + "not".len()..];
-        let gap = after_not.len() - after_not.trim_start_matches(is_js_whitespace).len();
-        if gap > 0 && after_not[gap..].starts_with("supported") {
-            return true;
-        }
-        from += offset + "not".len();
-    }
-    false
+    text.match_indices("not").any(|(offset, needle)| {
+        let after = &text[offset + needle.len()..];
+        let rest = after.trim_start_matches(char::is_whitespace);
+        rest.len() < after.len() && rest.starts_with("supported")
+    })
 }
 
 fn extract_google_error_message(body: Option<&Value>) -> Option<String> {
@@ -165,40 +161,9 @@ fn field_text<'value>(value: &'value Value, field: &str) -> Option<&'value str> 
     }
 }
 
-fn entry_text<'entry>(
-    entry: &'entry Value,
-    field: &str,
-    expression: &str,
-) -> Result<&'entry str, CoreError> {
-    match entry {
-        Value::Object(fields) => match fields.get(field) {
-            Some(Value::String(text)) => Ok(text),
-            Some(Value::Null) => Err(cannot_read("null", "trim")),
-            Some(_) => Err(not_a_function(expression)),
-            None => Err(cannot_read("undefined", "trim")),
-        },
-        Value::Null => Err(cannot_read("null", field)),
-        _ => Err(cannot_read("undefined", "trim")),
-    }
-}
-
 fn invalid_response(reason: &str) -> CoreError {
     app_message_error(
         ErrorCategory::InvalidProviderResponse,
         &format!("google: {reason}"),
     )
-}
-
-fn cannot_read(kind: &str, property: &str) -> CoreError {
-    type_error(&format!(
-        "Cannot read properties of {kind} (reading '{property}')"
-    ))
-}
-
-fn not_a_function(expression: &str) -> CoreError {
-    type_error(&format!("{expression}.trim is not a function"))
-}
-
-fn type_error(message: &str) -> CoreError {
-    CoreError::Unknown(ErrorParts::with_detail("TypeError", message, "", message))
 }

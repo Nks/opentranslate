@@ -163,36 +163,13 @@ fn empty_accelerators_validate_to_the_type_message() {
 }
 
 #[test]
-fn key_normalization_follows_js_utf16_indexing() {
+fn key_normalization_uppercases_the_first_character_and_keeps_function_keys() {
     assert_eq!(parse("Ctrl+😀", "linux").key, "😀");
     assert_eq!(parse("Ctrl+😀+😀", "linux").chord, "double");
     assert_eq!(parse("Ctrl+ß", "linux").key, "SS");
     assert_eq!(parse("ctrl+space", "linux").key, "Space");
     assert_eq!(parse("ctrl+f12+f12", "linux").key, "F12");
     assert_eq!(parse("Ctrl+F123", "linux").key, "F123");
-}
-
-#[test]
-fn final_sigma_keys_match_the_typescript_normalization() {
-    assert_eq!(parse("Ctrl+ΑΒΣ", "linux").key, "Αβς");
-    assert_eq!(
-        validate_quick_translate_shortcut("Ctrl+ΑΒΣ+Αβς", "linux"),
-        Vec::<String>::new()
-    );
-    assert_eq!(
-        validate_quick_translate_shortcut("Ctrl+ΑβΣ+ΑΒΣ", "linux"),
-        Vec::<String>::new()
-    );
-    assert_eq!(parse("Ctrl+ΑΣΒ", "linux").key, "Ασβ");
-}
-
-#[test]
-fn astral_case_mapped_keys_stay_as_the_typescript_leaves_them() {
-    assert_eq!(parse("Ctrl+𐐨", "linux").key, "𐐨");
-    assert_eq!(
-        validate_quick_translate_shortcut("Ctrl+𐐨+𐐀", "linux"),
-        vec!["Chord shortcut must repeat the same key twice (e.g. C+C)".to_owned()]
-    );
 }
 
 #[test]

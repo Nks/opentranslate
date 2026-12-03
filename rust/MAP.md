@@ -29,13 +29,11 @@ States: `open`, `claimed by <session> <date>`, `done (<commit>)`.
 |---|---|---|
 | RN-06 | Node oracle harness + fake providers | open |
 | RN-07 | Contract case corpus per channel, recorded twice | open |
-| RN-08 | rust-anything bridges + recordings for pure units: errors (done, 349736f), shortcuts (done, 5212a4d), documents formats (running). Not bridgeable (JS-shaped or types outside the unit): shared/providers, shared/translation, shared/schemas, most electron/services: proven by the contract replay instead. shared/capability-gate.ts has no production caller (CONTRACT correction 7): not ported. Bridgeable but depending on other units: electron/services/http (3), electron/providers/libretranslate (2), electron/services/documents (2), electron/main (5) | in progress |
 
 ## Wave 2 - Rust core (`rust/app`)
 
 | Task | Unit | State |
 |---|---|---|
-| RN-10 | shared types, error categories, schemas | T1 types in review; errors-rs (layer 1) in review; JS-only exports of shared/errors (formatErrorMessage, formatErrorCategory, isKnownCategory, AppError, toErrorCategory, mapHttpStatusToCategory) to port by hand in rust/app error module |
 | RN-11 | settings store | open |
 | RN-12 | secrets vault | open |
 | RN-13 | history store | done (rust/app/src/history). For the replay: ties at one pinned millisecond order by the query plan, and the bundled SQLite differs (better-sqlite3 13.0.3 ships 3.53.4, libsqlite3-sys 0.40 ships 3.54.1): add a tie case to the corpus and compare; a null history:add payload with history off answers null, list/search/delete answer a TypeError in today's app, while the core answers a null payload as an empty request (CONTRACT section 9 conventions, ADR-016; known differences in rust/app-cases/known-differences.json); statements prepare per call (Electron prepares at open), visible only with a tampered database |
@@ -44,7 +42,6 @@ States: `open`, `claimed by <session> <date>`, `done (<commit>)`.
 | RN-16 | provider registry, switching, capability gate, language catalog; language pair rules (shared/translation/language-pair.ts: not bridgeable, its types sit in shared/types/, so hand-ported into rust/app with its unit tests ported and the UI scenarios as proof) | open |
 | RN-17 | translation service: translate, cancel, detect | open |
 | RN-18 | documents workflow: the limits.ts constants (MEBIBYTE, MAX_DOCUMENT_UPLOAD_BYTES, MAX_DOCUMENT_DOWNLOAD_BYTES, DOCUMENT_REQUEST_TIMEOUT_MS) and MAX_DOCUMENT_FORMATS become core constants with the same values; the request's string checks live in the service (filePath 1-4096 chars without NUL; language code regex, max 35, on code and targetLanguage) and answer `document:translate: invalid request payload` like the zod schema (shared/schemas/document-request.ts, handlers.ts:157-162); serde rejects duplicate JSON keys where JSON.parse keeps the last (unreachable from the UIs) | open |
-| RN-19 | quick-translate controller + shortcut parsing: parseQuickTranslateShortcut, validateQuickTranslateShortcut, formatShortcutForDisplay stay in TypeScript under rust-anything (NodeJS type, instanceof): hand-port into rust/app; formatQuickTranslateShortcut and resolveUiohookKeycode ported in rust/shortcuts-rs | open |
 | RN-20 | `rust/harness` binary, contract replay 100% | open |
 
 ## Wave 3 - macOS app (`macos/`)
@@ -77,8 +74,6 @@ States: `open`, `claimed by <session> <date>`, `done (<commit>)`.
 | RN-34 | final PR `feature/rust-next` -> develop | open |
 
 ## Open questions
-
-- At the lift: `rust/shortcuts-rs/src/port.rs:141` test alias `type_error as te` breaks the no-short-names rule; rename when the port moves into rust/app.
 
 - Port rule (from the types reviews): a request field that today's Electron handler does not validate is never stricter in Rust: type it `Option<serde_json::Value>` and convert in the service exactly as JavaScript would. Any JSON the core writes (store files, harness lines) goes through one JavaScript-style serializer, so `1.0` prints `1` and `1e21` prints `1e+21`.
 

@@ -62,7 +62,7 @@ fn oversized_details_truncate_to_200_units_mapper_158() {
     let long = "x".repeat(10_000);
     let body = json!({ "error": long });
     let error = libre_http_error(500, Some(&body));
-    let truncated = truncate_provider_detail(&long).unwrap_or_default();
+    let truncated = truncate_provider_detail(&long);
     assert!(truncated.ends_with('\u{2026}'));
     assert_eq!(
         error.parts().message,

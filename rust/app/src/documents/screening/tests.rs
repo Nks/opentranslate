@@ -52,19 +52,19 @@ fn inspect_resolves_regular_file_to_real_path_name_and_extension() {
 }
 
 #[test]
-fn inspect_rejects_both_network_path_spellings() {
-    for network in [
-        "\\\\attacker\\share\\notes.txt",
-        "//attacker/share/notes.txt",
-    ] {
-        let error = inspect_source_document(network, &formats()).expect_err("network path");
-        assert_eq!(
-            error.category(),
-            ErrorCategory::UnsupportedDocumentType,
-            "{network}"
-        );
-        assert!(message(&error).contains("network"), "{network}");
-    }
+fn inspect_rejects_network_paths() {
+    let error = inspect_source_document("//attacker/share/notes.txt", &formats())
+        .expect_err("network path");
+    assert_eq!(error.category(), ErrorCategory::UnsupportedDocumentType);
+    assert!(message(&error).contains("network"));
+}
+
+#[test]
+fn inspect_rejects_backslash_paths_as_relative() {
+    let error = inspect_source_document("\\\\attacker\\share\\notes.txt", &formats())
+        .expect_err("relative path");
+    assert_eq!(error.category(), ErrorCategory::InternalAppError);
+    assert!(message(&error).contains("absolute"));
 }
 
 #[test]
@@ -161,7 +161,7 @@ fn inspect_follows_a_symlink_and_validates_the_real_target() {
 }
 
 #[test]
-fn inspect_reads_the_extension_with_node_path_semantics() {
+fn inspect_reads_the_extension_like_std_path() {
     let dir = TempDir::new().expect("temp dir");
     let archive = path_in(&dir, "a.tar.gz");
     fs::write(&archive, "content").expect("write archive");
@@ -170,7 +170,7 @@ fn inspect_reads_the_extension_with_node_path_semantics() {
     assert_eq!(document.extension, ".gz");
     assert_eq!(document.file_name, "a.tar.gz");
 
-    for name in [".bashrc", "file.", "noext"] {
+    for name in [".bashrc", "file.", "noext", "report. pdf"] {
         let file_path = path_in(&dir, name);
         fs::write(&file_path, "content").expect("write");
         let error = inspect_source_document(&file_path, &[".gz".to_owned()])

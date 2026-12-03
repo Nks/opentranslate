@@ -2,120 +2,139 @@ pub(crate) mod output_name;
 pub(crate) mod output_write;
 pub(crate) mod screening;
 
-#[must_use]
-pub(crate) fn node_basename(path: &str) -> &str {
-    last_segment(trim_trailing_slashes(path))
-}
+const MAX_DOCUMENT_FORMATS: usize = 64;
 
 #[must_use]
-pub(crate) fn node_extname(path: &str) -> &str {
-    let name = node_basename(path);
-    if name == ".." {
-        return "";
-    }
-    match name.rfind('.') {
-        Some(index) if index > 0 => &name[index..],
-        _ => "",
-    }
+pub(crate) fn normalize_document_extension(value: &str) -> Option<String> {
+    let lowered = value.to_lowercase();
+    let body = lowered.strip_prefix('.').unwrap_or(&lowered);
+    is_document_extension(body).then(|| format!(".{body}"))
 }
 
 #[must_use]
-pub(crate) fn node_dirname(path: &str) -> &str {
-    let trimmed = trim_trailing_slashes_keep_root(path);
-    match trimmed.rfind('/') {
-        None => ".",
-        Some(0) => "/",
-        Some(index) if trimmed.starts_with("//") && index == 1 => "//",
-        Some(index) => &trimmed[..index],
+pub(crate) fn normalize_document_formats<'a>(
+    candidates: impl Iterator<Item = &'a str>,
+) -> Vec<String> {
+    let mut formats: Vec<String> = Vec::new();
+    for candidate in candidates {
+        if formats.len() == MAX_DOCUMENT_FORMATS {
+            break;
+        }
+        if let Some(extension) = normalize_document_extension(candidate)
+            && !formats.contains(&extension)
+        {
+            formats.push(extension);
+        }
     }
+    formats
 }
 
-fn trim_trailing_slashes(path: &str) -> &str {
-    trim_slashes(path, 0)
-}
-
-fn trim_trailing_slashes_keep_root(path: &str) -> &str {
-    trim_slashes(path, 1)
-}
-
-fn trim_slashes(path: &str, floor: usize) -> &str {
-    let bytes = path.as_bytes();
-    let mut end = bytes.len();
-    while end > floor && bytes[end - 1] == b'/' {
-        end -= 1;
-    }
-    &path[..end]
-}
-
-fn last_segment(trimmed: &str) -> &str {
-    match trimmed.rfind('/') {
-        Some(index) => &trimmed[index + 1..],
-        None => trimmed,
-    }
+fn is_document_extension(body: &str) -> bool {
+    (1..=16).contains(&body.len())
+        && body
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{node_basename, node_dirname, node_extname};
+mod formats_tests {
+    use super::{MAX_DOCUMENT_FORMATS, normalize_document_extension, normalize_document_formats};
+
+    fn collect(candidates: &[&str]) -> Vec<String> {
+        normalize_document_formats(candidates.iter().copied())
+    }
+
+    fn character(code_point: u32) -> String {
+        char::from_u32(code_point).unwrap_or_default().to_string()
+    }
 
     #[test]
-    fn extname_follows_node_posix_on_the_pinned_forms() {
-        for (path, expected) in [
-            (".bashrc", ""),
-            ("file.", "."),
-            ("a.tar.gz", ".gz"),
-            ("noext", ""),
-            ("Report.PDF", ".PDF"),
-            ("/docs/report.pdf", ".pdf"),
-            ("/docs/.bashrc", ""),
-            ("", ""),
-            (".", ""),
-            ("..", ""),
-            ("...", "."),
-            ("/", ""),
-            ("/docs/file.", "."),
-            ("/docs/..", ""),
-            ("/a.b/c.txt", ".txt"),
-            ("..7", ".7"),
+    fn extension_lowercases_and_adds_the_leading_dot() {
+        for (value, expected) in [
+            (".PDF", ".pdf"),
+            ("docx", ".docx"),
+            ("K", ".k"),
+            (".abcdefghijklmnop", ".abcdefghijklmnop"),
+            (".123", ".123"),
+            ("123", ".123"),
         ] {
-            assert_eq!(node_extname(path), expected, "extname({path:?})");
+            assert_eq!(
+                normalize_document_extension(value).as_deref(),
+                Some(expected),
+                "{value:?}"
+            );
+        }
+        assert_eq!(
+            normalize_document_extension(&character(0x212A)).as_deref(),
+            Some(".k")
+        );
+    }
+
+    #[test]
+    fn extension_is_checked_as_it_stands_without_trimming() {
+        for value in ["  .txt ", "\t\r\n.pdf\n", " pdf", ". txt", "pdf "] {
+            assert_eq!(normalize_document_extension(value), None, "{value:?}");
+        }
+        assert_eq!(
+            normalize_document_extension(&format!("{}{}", character(0x00A0), ".pdf")),
+            None
+        );
+    }
+
+    #[test]
+    fn extension_refuses_bodies_that_are_not_ascii_letters_or_digits() {
+        for value in [
+            "",
+            ".",
+            "..",
+            ".tar.gz",
+            "a/b",
+            ".p d f",
+            "file.",
+            "report.pdf",
+            ".abcdefghijklmnopq",
+            ".\0",
+        ] {
+            assert_eq!(normalize_document_extension(value), None, "{value:?}");
+        }
+        for value in [
+            format!("{}{}", character(0xFEFF), ".pdf"),
+            format!("{}{}", character(0x200B), ".pdf"),
+            character(0x0130),
+            character(0xFB01),
+            format!("{}{}", character(0x6587), character(0x6863)),
+            format!(".{}", character(0x1F600)),
+        ] {
+            assert_eq!(normalize_document_extension(&value), None, "{value:?}");
         }
     }
 
     #[test]
-    fn basename_follows_node_posix() {
-        for (path, expected) in [
-            ("", ""),
-            ("/", ""),
-            ("/a", "a"),
-            ("/a/", "a"),
-            ("/a/b", "b"),
-            ("/a/b/", "b"),
-            ("/.hidden", ".hidden"),
-            ("a.tar.gz", "a.tar.gz"),
-            ("/docs/Report.PDF", "Report.PDF"),
-        ] {
-            assert_eq!(node_basename(path), expected, "basename({path:?})");
-        }
+    fn formats_dedupe_after_normalization() {
+        assert_eq!(collect(&[".txt", "TXT", ".docx"]), [".txt", ".docx"]);
+        assert_eq!(collect(&["K", "k"]), [".k"]);
+        assert_eq!(
+            collect(
+                [format!("{}a", character(0x1F600)), "a".to_owned()]
+                    .iter()
+                    .map(String::as_str)
+                    .collect::<Vec<&str>>()
+                    .as_slice()
+            ),
+            [".a"]
+        );
+        assert_eq!(collect(&[" .txt ", ".TXT "]), Vec::<String>::new());
+        assert_eq!(collect(&[]), Vec::<String>::new());
     }
 
     #[test]
-    fn dirname_follows_node_posix() {
-        for (path, expected) in [
-            ("", "."),
-            (".", "."),
-            ("a", "."),
-            ("a/b", "a"),
-            ("a/b/", "a"),
-            ("/", "/"),
-            ("/a", "/"),
-            ("/a/b", "/a"),
-            ("/a/b/", "/a"),
-            ("//a", "//"),
-            ("//a/b", "//a"),
-            ("/.hidden", "/"),
-        ] {
-            assert_eq!(node_dirname(path), expected, "dirname({path:?})");
-        }
+    fn formats_stop_at_the_cap_with_the_first_entries_kept() {
+        let many: Vec<String> = (0..=MAX_DOCUMENT_FORMATS)
+            .map(|index| format!(".f{index}"))
+            .collect();
+        let references: Vec<&str> = many.iter().map(String::as_str).collect();
+        let capped = collect(&references);
+        assert_eq!(capped.len(), MAX_DOCUMENT_FORMATS);
+        assert_eq!(capped.first().map(String::as_str), Some(".f0"));
     }
 }

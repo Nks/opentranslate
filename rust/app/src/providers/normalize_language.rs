@@ -1,5 +1,4 @@
 use crate::error::{CoreError, ErrorParts};
-use crate::ported::js::js_trim;
 use crate::types::languages::Language;
 
 const PROVIDER_CODE_EMPTY: &str = "normalizeLanguage: providerCode must be non-empty";
@@ -17,11 +16,15 @@ pub(crate) fn normalize_language(input: NormalizeLanguageInput) -> Result<Langua
     let name = input.name;
     let code = input.code;
     let trimmed_provider_code = require_non_empty_provider_code(&input.provider_code)?;
-    let trimmed_name = js_trim(&name).to_owned();
+    let trimmed_name = name.trim().to_owned();
     if trimmed_name.is_empty() {
         return Err(plain_error(NAME_EMPTY));
     }
-    let resolved_code = js_trim(code.as_deref().unwrap_or(&trimmed_provider_code)).to_owned();
+    let resolved_code = code
+        .as_deref()
+        .unwrap_or(&trimmed_provider_code)
+        .trim()
+        .to_owned();
     Ok(Language {
         code: resolved_code,
         name: trimmed_name,
@@ -32,7 +35,7 @@ pub(crate) fn normalize_language(input: NormalizeLanguageInput) -> Result<Langua
 }
 
 pub(crate) fn require_non_empty_provider_code(provider_code: &str) -> Result<String, CoreError> {
-    let trimmed = js_trim(provider_code).to_owned();
+    let trimmed = provider_code.trim().to_owned();
     if trimmed.is_empty() {
         return Err(plain_error(PROVIDER_CODE_EMPTY));
     }
@@ -59,7 +62,7 @@ mod tests {
     }
 
     #[test]
-    fn code_defaults_to_the_trimmed_provider_code_normalize_language_36() {
+    fn code_defaults_to_the_trimmed_provider_code() {
         let language = normalize_language(input("  zh-TW  ", "  Chinese  ")).unwrap();
         assert_eq!(language.code, "zh-TW");
         assert_eq!(language.provider_code, "zh-TW");
@@ -69,7 +72,7 @@ mod tests {
     }
 
     #[test]
-    fn explicit_code_is_trimmed_separately_normalize_language_37() {
+    fn explicit_code_is_trimmed_separately() {
         let mut base = input("es", "Spanish");
         base.code = Some("  spa  ".to_owned());
         let language = normalize_language(base).unwrap();
@@ -78,15 +81,22 @@ mod tests {
     }
 
     #[test]
-    fn non_breaking_space_is_trimmed_like_javascript() {
-        let language =
-            normalize_language(input("\u{00A0}de\u{00A0}", "\u{FEFF}German\u{2028}")).unwrap();
+    fn unicode_spaces_are_trimmed_and_the_byte_order_mark_is_content() {
+        let nbsp = char::from_u32(0x00A0).unwrap_or_default();
+        let line_separator = char::from_u32(0x2028).unwrap_or_default();
+        let paragraph_separator = char::from_u32(0x2029).unwrap_or_default();
+        let byte_order_mark = char::from_u32(0xFEFF).unwrap_or_default();
+        let provider_code = format!("{nbsp}de{nbsp}");
+        let name = format!("{line_separator}German{paragraph_separator}");
+        let language = normalize_language(input(&provider_code, &name)).unwrap();
         assert_eq!(language.code, "de");
         assert_eq!(language.name, "German");
+        let kept = normalize_language(input("en", &format!("{byte_order_mark}German"))).unwrap();
+        assert_eq!(kept.name, format!("{byte_order_mark}German"));
     }
 
     #[test]
-    fn empty_provider_code_throws_the_plain_error_ipc_translation_626() {
+    fn empty_provider_code_throws_the_plain_error() {
         let error = normalize_language(input("   ", "English")).unwrap_err();
         assert_eq!(error.category_id(), "unknown");
         assert_eq!(error.category(), ErrorCategory::InternalAppError);
@@ -100,8 +110,8 @@ mod tests {
     }
 
     #[test]
-    fn empty_name_throws_the_plain_error_normalize_language_32() {
-        let error = normalize_language(input("en", "  \u{0009}")).unwrap_err();
+    fn empty_name_throws_the_plain_error() {
+        let error = normalize_language(input("en", "  \t")).unwrap_err();
         assert_eq!(error.error_name(), "Error");
         assert_eq!(
             error.parts().message,
@@ -110,7 +120,7 @@ mod tests {
     }
 
     #[test]
-    fn newline_and_carriage_return_are_trimmed_like_javascript() {
+    fn newline_and_carriage_return_are_trimmed() {
         let language = normalize_language(input("\n zh \r", "\r Chinese \n")).unwrap();
         assert_eq!(language.code, "zh");
         assert_eq!(language.provider_code, "zh");

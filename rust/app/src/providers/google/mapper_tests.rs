@@ -52,33 +52,17 @@ fn missing_languages_list_is_the_verbatim_error_mapper_62() {
 }
 
 #[test]
-fn language_entries_reproduce_the_javascript_typeerrors_mapper_72() {
-    let missing = map_google_languages(&json!({"data": {"languages": [{}]}})).unwrap_err();
-    assert_eq!(missing.category_id(), "unknown");
-    assert_eq!(missing.error_name(), "TypeError");
-    assert_eq!(
-        missing.parts().message,
-        "Cannot read properties of undefined (reading 'trim')"
-    );
-    let numeric =
-        map_google_languages(&json!({"data": {"languages": [{"language": 5}]}})).unwrap_err();
-    assert_eq!(
-        numeric.parts().message,
-        "input.providerCode.trim is not a function"
-    );
-    let bad_name = map_google_languages(&json!({
-        "data": { "languages": [{ "language": "de", "name": 7 }] }
-    }))
-    .unwrap_err();
-    assert_eq!(
-        bad_name.parts().message,
-        "input.name.trim is not a function"
-    );
-    let null_entry = map_google_languages(&json!({"data": {"languages": [null]}})).unwrap_err();
-    assert_eq!(
-        null_entry.parts().message,
-        "Cannot read properties of null (reading 'language')"
-    );
+fn language_entries_with_a_wrong_shape_are_invalid_responses() {
+    for entry in [
+        json!({}),
+        json!({"language": 5}),
+        json!({"language": null}),
+        json!({"language": "de", "name": 7}),
+        json!(null),
+    ] {
+        let error = map_google_languages(&json!({ "data": { "languages": [entry] } })).unwrap_err();
+        expect_invalid(&error, "google: /v2/languages entry missing language");
+    }
 }
 
 #[test]

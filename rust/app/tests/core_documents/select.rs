@@ -92,10 +92,7 @@ async fn drop_screenings_answer_the_group_d_texts() {
         "document: unsupported file type \".pdf\" \u{2014} Supported formats: .txt"
     );
 
-    for network in [
-        "\\\\attacker\\share\\notes.txt",
-        "//attacker/share/notes.txt",
-    ] {
+    for network in ["//attacker/share/notes.txt"] {
         let network_error = drop_file(&harness, network)
             .await
             .expect_err("network path");
@@ -104,6 +101,14 @@ async fn drop_screenings_answer_the_group_d_texts() {
             "document: network paths are not supported \u{2014} Copy the file to a local folder."
         );
     }
+
+    let backslash_error = drop_file(&harness, "\\\\attacker\\share\\notes.txt")
+        .await
+        .expect_err("relative path");
+    assert_eq!(
+        message(&backslash_error),
+        "document: file path must be absolute"
+    );
 }
 
 #[tokio::test]

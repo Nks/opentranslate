@@ -1,7 +1,6 @@
 [workspace]
 resolver = "3"
 members = ["app", "fake-provider", "ffi", "linux", "scenario-linux"]
-exclude = ["errors-rs", "shortcuts-rs", "docformats-rs"]
 
 [workspace.package]
 version = "0.1.1"

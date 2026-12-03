@@ -1,23 +1,15 @@
-use super::{node_basename, node_dirname, node_extname};
+use std::ffi::OsStr;
+use std::path::Path;
 
 #[must_use]
 pub(crate) fn build_output_filename(file_path: &str, target_language: &str) -> String {
-    let directory = node_dirname(file_path);
-    let extension = node_extname(file_path);
-    let stem = strip_extension(node_basename(file_path), extension);
-    let name = format!("{stem}.{target_language}.translated{extension}");
-    if directory.ends_with('/') {
-        format!("{directory}{name}")
-    } else {
-        format!("{directory}/{name}")
-    }
-}
-
-fn strip_extension<'a>(name: &'a str, extension: &str) -> &'a str {
-    if extension.is_empty() || name == extension {
-        return name;
-    }
-    name.strip_suffix(extension).unwrap_or(name)
+    let path = Path::new(file_path);
+    let stem = path.file_stem().unwrap_or_default().to_string_lossy();
+    let translated = match path.extension().map(OsStr::to_string_lossy) {
+        Some(extension) => format!("{stem}.{target_language}.translated.{extension}"),
+        None => format!("{stem}.{target_language}.translated"),
+    };
+    path.with_file_name(translated).display().to_string()
 }
 
 #[cfg(test)]
@@ -25,7 +17,7 @@ mod tests {
     use super::build_output_filename;
 
     #[test]
-    fn output_name_mirrors_service_build_output_filename() {
+    fn output_name_places_the_language_and_translated_markers() {
         for (path, target, expected) in [
             ("/docs/report.pdf", "es", "/docs/report.es.translated.pdf"),
             ("/docs/Report.PDF", "ru", "/docs/Report.ru.translated.PDF"),
