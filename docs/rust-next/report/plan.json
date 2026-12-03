@@ -1016,6 +1016,28 @@
       ]
     },
     {
+      "id": "NC4",
+      "ticket": "RN-28",
+      "title": "Core: settings as typed serde structs with defaults; the zod copy goes",
+      "status": "progress",
+      "branch": "rn/ncore4",
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "NC11",
+      "ticket": "RN-28",
+      "title": "Core: Google service-account tokens read with typed Rust",
+      "status": "progress",
+      "branch": "rn/ncore11",
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
       "id": "NLA",
       "ticket": "RN-28",
       "title": "Linux: accessible names by GTK itself; markup builder, hidden helper labels and the app's AT-SPI client go",
