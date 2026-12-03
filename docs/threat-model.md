@@ -47,7 +47,7 @@ The boundaries that remain:
 | # | Boundary | Direction | Mechanism | Trust delta |
 |---|----------|-----------|-----------|-------------|
 | TB-1 | User ↔ UI | input | keyboard, drag-drop, toolbar, recorder, native dialogs | human → UI code (same process) |
-| TB-2 | UI ↔ core | calls | macOS: UniFFI records/enums over the C ABI (`rust/ffi`); Linux: direct typed Rust calls; every value validated at the boundary or inside the core | UI code → core code, shape-checked, secrets never flow out |
+| TB-2 | UI ↔ core | calls | macOS: UniFFI records/enums over the C ABI (`rust/ffi`); Linux: direct typed Rust calls; every value validated at the boundary or inside the core | UI code → core code, shape-checked, keystore secrets never flow out; while gap G-9 stays open an inline `apiKey` does flow out in the `settings_get` snapshot (`rust/app/src/settings/store.rs` serializes provider slices whole) |
 | TB-3 | Core ↔ OS keystore | syscalls/API | keyring crate v1 (`rust/app/src/secrets/keyring_store.rs`) → Keychain / Secret Service | core → OS user secrets |
 | TB-4 | Core ↔ data directory | I/O | `write_private` 0600 atomic writes, quarantine renames (`rust/app/src/data_file.rs`), rusqlite for `history.db` | core → OS user filesystem |
 | TB-5 | Core ↔ user-chosen paths | I/O | screening before open (`rust/app/src/documents/screening.rs`), bounded credentials read (`rust/app/src/settings/pick_file.rs`), symlink-replacing atomic output write | core → arbitrary path in the user's home |
@@ -56,7 +56,9 @@ The boundaries that remain:
 | TB-8 | Provider operator ↔ core | data | response bodies from Google (semi-trusted) or any LibreTranslate deployment the user configured (untrusted) | provider → core parsing |
 
 Invariant: everything a UI wants from a provider crosses TB-2 then TB-6; a UI
-holds no HTTP client and no credential handle of its own.
+holds no HTTP client and no keystore credential handle of its own; while gap
+G-9 stays open the UI does hold the inline `apiKey` value that `settings_get`
+returns, plain text carried in from `settings.json`, not a keystore handle.
 
 ---
 
