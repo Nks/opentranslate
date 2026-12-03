@@ -1,7 +1,7 @@
 # Threat Model - OpenTranslate Desktop (native stack)
 
-_Stride classification per Microsoft SDL, redrawn for the Rust core with the
-Swift and GTK apps at HEAD of `rn/nr4c`._
+_Stride classification per Microsoft SDL, redrawn for the native stack: the
+Rust core with the Swift and GTK apps._
 
 Scope: the two native desktop apps only. No server, no telemetry, no sync, no
 web content. Active adversaries considered: (a) malicious or broken provider
@@ -23,11 +23,11 @@ a sandboxed page no longer exists to defend (section 2 preamble).
 | ID | Asset | Confidentiality | Integrity | Availability |
 |----|-------|-----------------|-----------|--------------|
 | A-1 | Google service-account JSON file (path in settings, file on disk; core reads it bounded and validates shape, contents never persisted) | High | High | Medium |
-| A-2 | Provider API keys (keystore entries under service `opentranslate-desktop`; `secrets.json` holds `lastUpdated` only) | High | High | Low |
+| A-2 | Provider API keys: keystore entries under service `opentranslate-desktop`, plus any inline settings `apiKey`, which sits as plain text in `settings.json` and crosses to the UI in the settings snapshot (gap G-9); `secrets.json` holds `lastUpdated` only | High | High | Low |
 | A-3 | Provider settings: LibreTranslate endpoint URL, `allowSelfSignedTls` flag, edition/project fields | Medium | High | Low |
 | A-4 | Translation content: editor text, in-flight bodies, quick-translate clipboard text (transient, in-process) | Medium (user-defined) | Low | Low |
 | A-5 | Translation history (`history.db` plus WAL sidecars) | Medium | Medium | Low |
-| A-6 | Settings JSON (`settings.json`) | Low | High | Medium |
+| A-6 | Settings JSON (`settings.json`); while gap G-9 stays open an inline `apiKey` can live in it as plain text, so its confidentiality is High, not Low | High | High | Medium |
 | A-7 | The app binaries: executable plus the embedded core static library | High | High | Medium |
 | A-8 | User's filesystem outside the data directory (picked document, written `*.translated.*`, picked credentials file) | High | High | Low |
 | A-9 | The global key-observation channel (macOS Accessibility monitor; Linux X11 RECORD client) | Medium | Medium | Low |
@@ -104,7 +104,7 @@ Stable IDs: `T-S-NN` Spoofing, `T-T-NN` Tampering, `T-R-NN` Repudiation,
 
 | ID | Threat | Mitigations | Residual |
 |----|--------|-------------|----------|
-| T-I-01 | UI (or anything on the FFI) reading a stored secret back | No get-secret operation exists anywhere: the plaintext read is crate-private (`read_secret`), the FFI exposes `secrets_set`/`secrets_test` (presence plus `lastUpdated`) only | Architectural invariant; regression tests must stay green (`rust/ffi/tests/secrets_debug_redaction.rs`) |
+| T-I-01 | UI (or anything on the FFI) reading a stored secret back | No keystore get-secret operation exists: the plaintext read is crate-private (`read_secret`) and the FFI exposes `secrets_set`/`secrets_test` (presence plus `lastUpdated`) only | The inline settings `apiKey` bypasses the keystore: plain text in `settings.json`, returned to the UI in the `settings_get` snapshot (`rust/app/src/settings/store.rs`), and used by Google when the keystore holds no key (`rust/app/src/providers/google/client.rs`) (gap G-9); the keystore path stays an architectural invariant with regression tests (`rust/ffi/tests/secrets_debug_redaction.rs`) |
 | T-I-02 | Logs leaking secrets or content | The core and FFI crates contain no logger at all; the GTK shell's stderr lines carry fixed prefixes and category ids; nothing writes translation content anywhere but history | A future logger would need a redaction policy from day one; today the protection is "no writer exists" |
 | T-I-03 | Secrets held without OS encryption while the user believes they are stored | Ephemeral mode is announced: `secrets_set` answers `ephemeral: true` and both Settings screens show the key-lasts-until-quit note under the field (S21) | The note appears after the first save attempt in this run, not as a startup badge |
 | T-I-04 | Service-account JSON bytes surfacing via an error | Pick validation answers fixed labels (`too-large`, `not-a-file`, `permission-denied`, `unreadable`, JSON-shape messages); auth failures wrap causes as `google: ...` sentences without the file contents | A library error whose own text embedded file contents would propagate its message - mitigated by the app owning every read path |
@@ -123,7 +123,7 @@ Stable IDs: `T-S-NN` Spoofing, `T-T-NN` Tampering, `T-R-NN` Repudiation,
 | T-D-03 | Settings file bloated by unknown per-provider fields | Provider slices validated against the registry; unknown providers refused; `targetHistory` merge dedupes and caps at 5 | Save keeps unknown app-level fields verbatim (round-trip rule); they are inert and bounded by parse |
 | T-D-04 | History fills the disk | Retention modes (forever / 30 days / 100 entries) pruned on every insert; clear and disable offered | "Forever" is user-chosen worst case; no disk watermark warning |
 | T-D-05 | Repeated chords piling up clipboard reads | One spawned read per fired chord with the fixed 100 ms delay; reads are bounded by the 2 s timeout on Linux; empty clipboard emits nothing | Overlapping chords overlap reads (same posture as the old app) |
-| T-D-06 | Long document translation blocking the user | Document calls run on the core's blocking pool, never the UI thread; result is single-shot | No cancel path for documents today (gap G-4) |
+| T-D-06 | Long document translation blocking the user | Document calls run on the core's tokio runtime (`spawn_core` in `rust/ffi/src/runtime.rs`), never on the UI thread; only their file I/O steps move to the blocking pool (`run_on_blocking` in `rust/app/src/core/blocking.rs`); result is single-shot | No cancel path for documents today (gap G-4) |
 | T-D-07 | History table pumped by scripted `add` calls | Add is a no-op while history is disabled; every add prunes; inserts are cheap parameterized rows | When enabled, insert rate is bounded only by sqlite throughput - the same-user driver case again |
 | T-D-08 | Keystore unavailable storm | Availability is probed once at construction (keyring `store_status`), then the vault is statically ephemeral; presence checks on macOS perform a fetch (the backend has no attribute-only lookup) and a locked collection surfaces as an internal error text without bytes | A locked Keychain surfaces per-attempt errors in the UI rather than one clear state |
 
@@ -154,6 +154,7 @@ Proposed IDs only - this task edits no tracking file.
 | G-6 | `history.db` is created by SQLite with default file creation permissions; consider creating it explicitly owner-only (0600) like the two JSON files | T-T-02 | S |
 | G-7 | CI could assert the shipped FFI binary lacks the `test-vault` feature (currently guaranteed only by per-package build discipline) | T-E-06 | S |
 | G-8 | Ephemeral-vault note appears only after a save attempt; a startup-visible state for "no keystore" would report it honestly earlier | T-I-03 | S |
+| G-9 | High: a settings patch may carry an inline `apiKey` for Google or LibreTranslate (`rust/app/src/settings/slices.rs`); the key is stored as plain text in `settings.json` and sent to the UI in the `settings_get` snapshot (`rust/app/src/settings/store.rs`), and Google falls back to it when the keystore holds no key (`rust/app/src/providers/google/client.rs`) | T-I-01 | M |
 
 ---
 
@@ -161,7 +162,7 @@ Proposed IDs only - this task edits no tracking file.
 
 | Rule (source) | Statement | Code anchor | Threats covered | Known residual |
 |---------------|-----------|-------------|-----------------|----------------|
-| ADR-010 (`rust/DECISIONS.md`) + `rust/CONTRACT.md` section 1 | No secret crosses to a UI on any boundary | `rust/app/src/secrets/store.rs` trait, `rust/ffi/src/object.rs` | T-I-01 | - |
+| ADR-010 (`rust/DECISIONS.md`) + `rust/CONTRACT.md` section 1 | No keystore secret crosses to a UI on any boundary | `rust/app/src/secrets/store.rs` trait, `rust/ffi/src/object.rs` | T-I-01 | G-9 (inline settings `apiKey`) |
 | ADR-010 | Logs redact secrets and content by default | structurally: no logger exists; redaction impls | T-I-02 | policy needed if a logger ever lands |
 | ADR-010 | Clipboard only after explicit gesture | `rust/app/src/core/quick_translate.rs` and the apps' clipboard bridges | T-S-05, T-I-* | - |
 | ADR-010 | Values crossing validated; paths screened in the core | FFI conversions, `document_payload.rs`, `screening.rs` | T-T-03..05, T-E-04 | G-3 |
@@ -185,7 +186,7 @@ Proposed IDs only - this task edits no tracking file.
 | Elevation of privilege (E) | 6 |
 | **Total** | **42** |
 
-Residual gaps: 8 proposed items (G-1 ... G-8).
+Residual gaps: 9 proposed items (G-1 ... G-9).
 
 ---
 
@@ -197,6 +198,6 @@ clipboard, key observation), or a packaging/signing change. Each bounded
 context in `docs/architecture.md` needs an entry per STRIDE class even when
 the answer is "no new threats".
 
-Last updated: native stack at HEAD of `rn/nr4c`; the Electron-era version of
+Last updated: the native stack as it stands today; the Electron-era version of
 this document lived through phases 1-9 of the old app and was replaced whole,
 not amended.

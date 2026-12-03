@@ -1,7 +1,7 @@
 # OpenTranslate Desktop - Architecture
 
-_Living document. The native stack reference as the code stands at HEAD of
-`rn/nr4c`._
+_Living document. The reference for the native stack as its code stands
+today._
 
 OpenTranslate Desktop is a two-pane desktop translator with a Rust core and two
 native apps: Swift on macOS, GTK 4 + libadwaita on Linux. Providers: Google
@@ -64,7 +64,10 @@ Forbidden shortcuts (same product invariants the old app enforced through its
 process split):
 
 - no HTTP request to a translation provider outside `rust/app`;
-- no secret value ever crosses the FFI or a core trait toward a UI;
+- no keystore secret value crosses the FFI or a core trait toward a UI; the
+  inline `apiKey` a settings patch can carry is the exception today: plain
+  text in `settings.json` and returned in the settings snapshot (gap G-9 in
+  `docs/threat-model.md`);
 - no JavaScript, no WebView, no web assets in the shipped apps or their tests
   (owner rules R24, R25);
 - no fake capabilities: document translation renders disabled with the real
@@ -273,20 +276,27 @@ host), `no_proxy()` (proxy variables are ignored), per-request timeouts, and
 option in LibreTranslate settings. Bodies are capped after decompression: JSON
 success bodies 1 MiB, error bodies 64 KiB (dropped whole, larger), downloads
 capped by `Content-Length` and by a streaming counter (documents: 100 MiB),
-uploads 50 MiB. Transport errors are mapped through the shared tables
-(`transport.rs`) and always formatted via `without_url()` so a URL carrying a
-key cannot enter an error string; provider body text inside errors is truncated
-to 200 characters (`truncate_provider_detail`).
+uploads 50 MiB. Network send failures all map to `endpoint_unreachable`,
+certificate problems included (`send_error_category` in `transport.rs`,
+applied in `provider.rs`; interrupted body reads map the same way in
+`body.rs`): the `tls_error` and `network_unavailable` tables in `transport.rs`
+are not used by any provider path, a known difference against the spec's
+error categories. Transport errors are always formatted via `without_url()`
+so a URL carrying a key cannot enter an error string; provider body text
+inside errors is truncated to 200 characters (`truncate_provider_detail`).
 
 ### 4.8 Quick translate (`rust/app/src/core/quick_translate.rs`, `rust/app/src/quick_translate/`)
 
 The core owns the grammar, the 500 ms double-press window on the injected
 clock, and the gesture semantics; the apps own the OS key path.
 `set_shortcut` validates and installs the accelerator; `chord_key_down` answers
-whether the chord fired and the FFI then spawns the 100 ms-delayed clipboard
-read on the blocking pool; the read goes through the foreign `Clipboard` trait
-only after a chord, or immediately through `quick_translate_now` for the tray
-entry. The text is trimmed, dropped if empty, and delivered to
+whether the chord fired and the FFI then spawns a detached task on the core's
+async runtime (`spawn_detached` in `rust/ffi/src/quick_translate.rs`); that
+task waits the fixed 100 ms and performs the clipboard read itself on the
+blocking pool (`chord_clipboard_read` in `rust/app/src/core/quick_translate.rs`);
+the read goes through the foreign `Clipboard` trait only after a chord, or
+immediately through `quick_translate_now` for the tray entry. The text is
+trimmed, dropped if empty, and delivered to
 `on_quick_translate_text`; the apps bring the main window forward with it (the
 shipped main-window path; the spec overlay remains later work per owner R11).
 
