@@ -170,54 +170,26 @@ fn value_markup(style: ErrorValueStyle) -> &'static str {
 
 fn captioned_row(caption_text: &str, style: ErrorValueStyle) -> (gtk::ListBox, Label) {
     let document = format!(
-        "<interface><object class=\"GtkListBox\" id=\"list\"><property name=\"selection-mode\">none</property><style><class name=\"boxed-list\"/></style><child><object class=\"GtkListBoxRow\" id=\"row\"><accessibility><relation name=\"labelled-by\">caption</relation></accessibility><child><object class=\"GtkBox\"><property name=\"orientation\">vertical</property><property name=\"spacing\">2</property><property name=\"margin-start\">12</property><property name=\"margin-end\">12</property><property name=\"margin-top\">6</property><property name=\"margin-bottom\">6</property><child><object class=\"GtkLabel\" id=\"caption\"><property name=\"label\">{caption}</property><property name=\"xalign\">0</property><property name=\"halign\">start</property><style><class name=\"dim-label\"/></style></object></child><child><object class=\"GtkLabel\" id=\"value\"><property name=\"xalign\">0</property><property name=\"halign\">start</property><property name=\"wrap\">true</property>{value}<accessibility><relation name=\"labelled-by\">caption</relation></accessibility></object></child></object></child></object></child></object></interface>",
+        "<interface><object class=\"GtkListBox\" id=\"list\"><property name=\"selection-mode\">none</property><style><class name=\"boxed-list\"/></style><child><object class=\"GtkListBoxRow\" id=\"row\"><property name=\"activatable\">false</property><accessibility><relation name=\"labelled-by\">caption</relation></accessibility><child><object class=\"GtkBox\"><property name=\"orientation\">vertical</property><property name=\"spacing\">2</property><property name=\"margin-start\">12</property><property name=\"margin-end\">12</property><property name=\"margin-top\">6</property><property name=\"margin-bottom\">6</property><child><object class=\"GtkLabel\" id=\"caption\"><property name=\"label\">{caption}</property><property name=\"xalign\">0</property><property name=\"halign\">start</property><style><class name=\"dim-label\"/></style></object></child><child><object class=\"GtkLabel\" id=\"value\"><property name=\"xalign\">0</property><property name=\"halign\">start</property><property name=\"wrap\">true</property>{value}<accessibility><relation name=\"labelled-by\">caption</relation></accessibility></object></child></object></child></object></child></object></interface>",
         caption = glib::markup_escape_text(caption_text),
         value = value_markup(style),
     );
     let builder = gtk::Builder::new();
-    let built: Option<(gtk::ListBox, Label)> =
-        builder.add_from_string(&document).ok().and_then(|()| {
-            let list = builder.object::<gtk::ListBox>("list")?;
-            let value = builder.object::<Label>("value")?;
-            Some((list, value))
-        });
-    if let Some(list_value) = built {
-        return list_value;
-    }
-    glib::g_warning!(
-        "opentranslate",
-        "captioned row markup failed for {caption_text}"
-    );
-    captioned_row_fallback(caption_text, style)
-}
-
-fn captioned_row_fallback(caption_text: &str, style: ErrorValueStyle) -> (gtk::ListBox, Label) {
-    let list = gtk::ListBox::builder()
-        .selection_mode(gtk::SelectionMode::None)
-        .build();
-    list.add_css_class("boxed-list");
-    let row = gtk::ListBoxRow::new();
-    let body = Box::new(Orientation::Vertical, 2);
-    body.set_margin_start(12);
-    body.set_margin_end(12);
-    body.set_margin_top(6);
-    body.set_margin_bottom(6);
-    let caption = Label::new(Some(caption_text));
-    caption.add_css_class("dim-label");
-    caption.set_xalign(0.0);
-    caption.set_halign(Align::Start);
-    let value = Label::new(None);
-    value.set_xalign(0.0);
-    value.set_halign(Align::Start);
-    value.set_wrap(true);
-    if matches!(style, ErrorValueStyle::SelectableMonospace) {
-        value.set_selectable(true);
-        value.add_css_class("monospace");
-    }
-    body.append(&caption);
-    body.append(&value);
-    row.set_child(Some(&body));
-    list.append(&row);
+    let failure = builder
+        .add_from_string(&document)
+        .err()
+        .map(|error| error.to_string());
+    let built = builder
+        .object::<gtk::ListBox>("list")
+        .and_then(|list| builder.object::<Label>("value").map(|value| (list, value)));
+    let Some((list, value)) = built else {
+        let reason = failure.unwrap_or_else(|| "markup built no object for its id".to_owned());
+        glib::g_critical!(
+            "opentranslate",
+            "documents error row markup failed for {caption_text}: {reason}"
+        );
+        return (gtk::ListBox::new(), gtk::Label::new(None));
+    };
     (list, value)
 }
 
