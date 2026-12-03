@@ -149,6 +149,7 @@
     "NC8",
     "NR2",
     "NR3",
+    "NC7",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -1195,7 +1196,8 @@
       "criteria": [
         0,
         1
-      ]
+      ],
+      "mr": "https://github.com/Nks/opentranslate/commit/4a9ff69b9cfe6e312b0fd426dad369b0663fa576"
     },
     {
       "id": "NC8",
