@@ -153,7 +153,7 @@ final class TrayFocusSpy: MainWindowFocusing {
 
 final class TrayClipboardSpy: Clipboard, @unchecked Sendable {
     private let text: String
-    nonisolated(unsafe) private let steps: StepRecorder
+    private let steps: StepRecorder
 
     init(text: String, steps: StepRecorder) {
         self.text = text
@@ -169,7 +169,7 @@ final class TrayClipboardSpy: Clipboard, @unchecked Sendable {
 }
 
 final class TrayEventsSpy: QuickTranslateEvents, @unchecked Sendable {
-    nonisolated(unsafe) private let steps: StepRecorder
+    private let steps: StepRecorder
 
     init(steps: StepRecorder) {
         self.steps = steps

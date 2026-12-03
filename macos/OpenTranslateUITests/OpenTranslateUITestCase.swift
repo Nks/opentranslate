@@ -35,7 +35,6 @@ class OpenTranslateUITestCase: XCTestCase {
     private var fakeOrigin: String?
 
     override func setUp() async throws {
-        try await super.setUp()
         try Self.refuseUnlessGitHubActionsRunner()
         continueAfterFailure = false
         fakeOrigin = Self.configuredFakeOrigin()
@@ -57,7 +56,6 @@ class OpenTranslateUITestCase: XCTestCase {
             }
             self.dataDirectory = nil
         }
-        try await super.tearDown()
     }
 
     func launchApp() throws {

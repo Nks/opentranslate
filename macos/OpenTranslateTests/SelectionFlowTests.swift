@@ -131,7 +131,7 @@ final class SelectionFlowTests: XCTestCase {
     }
 
     func testPersistSelectionSendsActiveProviderPatch() async {
-        let (viewModel, _, core) = await makeBootedCore(
+        let (_, _, core) = await makeBootedCore(
             languages: [makeLanguage(code: "en")]
         )
         let patch = core.settingsPatches.first?.app ?? ""
@@ -170,7 +170,7 @@ final class SelectionFlowTests: XCTestCase {
     }
 
     func testEmptyCatalogDisablesSelectorsWithReasonState() async {
-        let (viewModel, session, _) = await makeBootedCore(languages: [])
+        let (_, session, _) = await makeBootedCore(languages: [])
         XCTAssertEqual(session.sourceLanguages.count, 0)
         XCTAssertEqual(session.targetLanguages.count, 0)
         XCTAssertTrue(session.canTranslate)

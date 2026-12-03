@@ -90,7 +90,7 @@ final class AppActivationTests: XCTestCase {
         model.registerActivationRefresh()
         XCTAssertTrue(model.shortcuts.accessibilityPermissionMissing)
         let (main, mainSession) = makeMainFlow(core: core)
-        let runtime = QuickTranslateRuntime(
+        _ = QuickTranslateRuntime(
             core: core,
             clipboard: PasteboardQuickTranslateClipboard(pasteboard: StubPasteboard(text: "")),
             controller: controller,
