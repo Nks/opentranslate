@@ -21,9 +21,11 @@ final class MainViewModel {
         self.session = session
     }
 
-    var toasts: [AppToast] { session.toasts }
     var surfacedFailures: [FormattedError] { session.surfacedFailures }
     var providerError: String? { session.providerError }
+    var providerErrorDetail: String? { session.providerErrorDetail }
+    var appError: String? { session.appError }
+    var appErrorDetail: String? { session.appErrorDetail }
     var inputDisabled: Bool { !session.canTranslate }
     var statusLoading: Bool { translationLoading || session.providerLoading }
 
@@ -112,8 +114,8 @@ final class MainViewModel {
         session.dismissProviderError()
     }
 
-    func dismissToast(_ id: Int) {
-        session.dismissToast(id)
+    func dismissAppError() {
+        session.dismissAppError()
     }
 
     func retryTranslation() {

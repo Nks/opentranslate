@@ -9,25 +9,41 @@ struct DocumentsView: View {
             if viewModel.session.hasConfiguredProvider {
                 workspace
             } else {
-                EmptyProviderStateView()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                VStack(spacing: 12) {
+                    EmptyProviderStateView()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    if let failure = viewModel.checkFailureText {
+                        Text(failure)
+                            .font(.callout)
+                            .foregroundStyle(.red)
+                            .textSelection(.enabled)
+                            .padding(.bottom, 12)
+                            .accessibilityLabel("Documents support error")
+                            .accessibilityValue(failure)
+                            .accessibilityIdentifier("Documents support error")
+                    }
+                }
             }
             ProviderErrorBannerView(
                 text: viewModel.providerError,
+                detail: viewModel.providerErrorDetail,
+                dismissName: "Dismiss provider error",
+                detailName: "Provider error",
                 onDismiss: {
                     viewModel.dismissProviderError()
                 }
             )
-        }
-        .frame(minWidth: 640, minHeight: 520)
-        .overlay(alignment: .topTrailing) {
-            ToastOverlayView(
-                toasts: viewModel.toasts,
-                onDismiss: { id in
-                    viewModel.dismissToast(id)
+            ProviderErrorBannerView(
+                text: viewModel.appError,
+                detail: viewModel.appErrorDetail,
+                dismissName: "Dismiss error",
+                detailName: "App error",
+                onDismiss: {
+                    viewModel.dismissAppError()
                 }
             )
         }
+        .frame(minWidth: 640, minHeight: 520)
         .dropDestination(for: URL.self) { urls, _ in
             Task {
                 await viewModel.drop(items: urls.map { url in

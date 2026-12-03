@@ -23,8 +23,20 @@ struct MainView: View {
             }
             ProviderErrorBannerView(
                 text: viewModel.providerError,
+                detail: viewModel.providerErrorDetail,
+                dismissName: "Dismiss provider error",
+                detailName: "Provider error",
                 onDismiss: {
                     viewModel.dismissProviderError()
+                }
+            )
+            ProviderErrorBannerView(
+                text: viewModel.appError,
+                detail: viewModel.appErrorDetail,
+                dismissName: "Dismiss error",
+                detailName: "App error",
+                onDismiss: {
+                    viewModel.dismissAppError()
                 }
             )
             StatusBarView(viewModel: viewModel)
@@ -57,19 +69,6 @@ struct MainView: View {
                 .help("Open settings")
                 .accessibilityLabel("Settings")
                 .accessibilityIdentifier("Settings")
-            }
-        }
-        .overlay(alignment: .topTrailing) {
-            ToastOverlayView(
-                toasts: viewModel.toasts,
-                onDismiss: { id in
-                    viewModel.dismissToast(id)
-                }
-            )
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .opentranslateSettingsChanged)) { _ in
-            Task {
-                await viewModel.bootstrap()
             }
         }
     }

@@ -26,22 +26,32 @@ final class DocumentsViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.statusMessage, "Document translation available")
     }
 
-    func testUnknownStatusFailureShowsUnableAndToast() async {
+    func testUnknownStatusFailureShowsUnableThenItsOwnText() async {
         let core = FakeCore()
-        core.documentOps.statusError = CoreError.Unknown(ErrorParts(
+        let boom = CoreError.Unknown(ErrorParts(
             name: "Error",
             message: "document: boom",
             appText: "document: boom",
             detail: nil
         ))
+        core.documentOps.statusError = boom
+        let session = ProviderSessionModel(core: core)
         let viewModel = DocumentsViewModel(
-            session: ProviderSessionModel(core: core),
+            session: session,
             picker: StubDocumentPanel(path: nil),
             revealer: StubRevealer()
         )
         await viewModel.checkSupport()
-        XCTAssertEqual(viewModel.statusMessage, "Unable to check document support")
-        XCTAssertEqual(viewModel.toasts.count, 1)
+        let failure = formattedError(boom)
+        XCTAssertEqual(
+            viewModel.statusMessage,
+            "Unable to check document support. \(failure.short)"
+        )
+        XCTAssertEqual(viewModel.checkFailureText, viewModel.statusMessage)
+        XCTAssertEqual(viewModel.statusError, failure)
+        XCTAssertEqual(viewModel.statusError?.category, "unknown")
+        XCTAssertNil(viewModel.error)
+        XCTAssertNil(session.providerError)
         XCTAssertFalse(viewModel.supported)
     }
 
@@ -60,144 +70,74 @@ final class DocumentsViewModelTests: XCTestCase {
             viewModel.statusMessage,
             "Provider rate-limited the request. Wait a moment and retry. Too Many Requests"
         )
-        XCTAssertEqual(viewModel.toasts.count, 1)
+        XCTAssertEqual(
+            viewModel.statusError?.short,
+            "Provider rate-limited the request. Wait a moment and retry. Too Many Requests"
+        )
     }
 
-    func testProviderSwitchResetsSelectionResultAndRechecks() async {
+    func testSupportFailureKeepsOneLineAndLaterSuccessClearsIt() async {
+        let core = FakeCore()
+        core.documentOps.statusError = makeCoreError(message: "document: down")
+        let session = ProviderSessionModel(core: core)
+        let viewModel = DocumentsViewModel(
+            session: session,
+            picker: StubDocumentPanel(path: nil),
+            revealer: StubRevealer()
+        )
+        await viewModel.checkSupport()
+        let firstFailure = viewModel.statusError
+        XCTAssertNotNil(firstFailure)
+        await viewModel.checkSupport()
+        XCTAssertEqual(viewModel.statusError, firstFailure)
+        core.documentOps.statusError = nil
+        await viewModel.checkSupport()
+        XCTAssertNil(viewModel.statusError)
+    }
+
+    func testCheckFailureWithoutProviderNeverReachesTheErrorPanelState() async {
+        let (viewModel, core, _, _) = await makeDocumentSetup(providers: [])
+        core.documentOps.statusError = makeCoreError(message: "document: no provider")
+        await viewModel.checkSupport()
+        XCTAssertFalse(viewModel.session.hasConfiguredProvider)
+        XCTAssertNotNil(viewModel.statusError)
+        XCTAssertNil(viewModel.error)
+        XCTAssertEqual(viewModel.checkFailureText, viewModel.statusMessage)
+    }
+
+    func testFailedSupportCheckPreservesATranslationError() async {
         let (viewModel, core, _, _) = await makeDocumentSetup(
-            providers: ["a", "b"],
             status: makeDocumentStatus(formats: [".pdf"]),
             panelPath: "/tmp/report.pdf"
         )
         await viewModel.pickDocument()
-        XCTAssertEqual(viewModel.fileName, "report.pdf")
-        let statusCallsBefore = core.documentOps.statusCalls
-
-        await viewModel.switchProvider("b")
-        XCTAssertNil(viewModel.filePath)
-        XCTAssertNil(viewModel.outputPath)
-        XCTAssertNil(viewModel.error)
-        XCTAssertEqual(core.documentOps.statusCalls, statusCallsBefore + 1)
-        XCTAssertEqual(viewModel.statusMessage, "Document translation available")
-    }
-
-    func testOwnFailedProviderSwitchStillClearsSelectionAndRechecks() async {
-        let (viewModel, core, _, _) = await makeDocumentSetup(
-            providers: ["a", "b"],
-            status: makeDocumentStatus(formats: [".pdf"]),
-            panelPath: "/tmp/report.pdf"
-        )
-        await viewModel.pickDocument()
-        XCTAssertEqual(viewModel.fileName, "report.pdf")
-        core.switchErrors["b"] = makeCoreError(message: "provider b unreachable")
-        let statusCallsBefore = core.documentOps.statusCalls
-
-        await viewModel.switchProvider("b")
-        XCTAssertNotNil(viewModel.providerError)
-        XCTAssertNil(viewModel.filePath)
-        XCTAssertNil(viewModel.outputPath)
-        XCTAssertNil(viewModel.error)
-        XCTAssertEqual(core.documentOps.statusCalls, statusCallsBefore + 1)
-    }
-
-    func testTwoConsecutiveForwardedProviderChangesEachRecheckOnce() async {
-        let (viewModel, core, _, _) = await makeDocumentSetup(providers: ["a", "b", "c"])
-        let statusCallsBefore = core.documentOps.statusCalls
-
-        await viewModel.session.switchProvider("b")
-        await viewModel.activeProviderChanged()
-        XCTAssertEqual(core.documentOps.statusCalls, statusCallsBefore + 1)
-
-        await viewModel.session.switchProvider("c")
-        await viewModel.activeProviderChanged()
-        XCTAssertEqual(core.documentOps.statusCalls, statusCallsBefore + 2)
-    }
-
-    func testDisappearThenAppearRechecksOnceOnNextChange() async {
-        let (viewModel, core, _, _) = await makeDocumentSetup(providers: ["a", "b"])
-        let statusCallsBefore = core.documentOps.statusCalls
-
-        viewModel.onDisappear()
-        await viewModel.onAppear()
-        await viewModel.session.switchProvider("b")
-        await viewModel.activeProviderChanged()
-        XCTAssertEqual(core.documentOps.statusCalls, statusCallsBefore + 2)
-    }
-
-    func testDisappearDuringOwnSwitchIgnoresLaterForwardedChange() async {
-        let (viewModel, core, _, _) = await makeDocumentSetup(providers: ["a", "b"])
-        core.switchDelayNanoseconds = 300_000_000
-        let ownSwitch = Task {
-            await viewModel.switchProvider("b")
+        core.documentOps.translateResponder = { _ in
+            .failure(makeCoreError(message: "document: provider refused the file"))
         }
-        await waitUntil("the in-flight switch reached the core") { core.switchCalls.count == 2 }
-        viewModel.onDisappear()
-        await ownSwitch.value
-
-        let statusCallsBefore = core.documentOps.statusCalls
-        await viewModel.session.switchProvider("a")
-        await viewModel.activeProviderChanged()
-        XCTAssertEqual(core.documentOps.statusCalls, statusCallsBefore)
+        await viewModel.translateDocument()
+        let translationFailure = viewModel.error
+        XCTAssertNotNil(translationFailure)
+        core.documentOps.statusError = makeCoreError(message: "document: down again")
+        await viewModel.checkSupport()
+        XCTAssertNotNil(viewModel.statusError)
+        XCTAssertEqual(viewModel.error, translationFailure)
     }
 
-    func testWindowDisappearIgnoresForwardedProviderChanges() async {
-        let (viewModel, core, _, _) = await makeDocumentSetup(providers: ["a", "b"])
-        let statusCallsBefore = core.documentOps.statusCalls
-        viewModel.onDisappear()
-
-        await viewModel.session.switchProvider("b")
-        await viewModel.activeProviderChanged()
-        XCTAssertEqual(core.documentOps.statusCalls, statusCallsBefore)
-        XCTAssertNotNil(viewModel.status)
-
-        await viewModel.onAppear()
-        await viewModel.session.switchProvider("a")
-        await viewModel.activeProviderChanged()
-        XCTAssertEqual(core.documentOps.statusCalls, statusCallsBefore + 2)
-    }
-
-    func testProviderChangeWhileWindowIsOpenResetsSelectionAndRechecksSupport() async {
+    func testSuccessfulSupportCheckKeepsATranslationFailure() async {
         let (viewModel, core, _, _) = await makeDocumentSetup(
-            providers: ["a", "b"],
             status: makeDocumentStatus(formats: [".pdf"]),
             panelPath: "/tmp/report.pdf"
         )
         await viewModel.pickDocument()
-        XCTAssertEqual(viewModel.fileName, "report.pdf")
-        let statusCallsBefore = core.documentOps.statusCalls
-
-        await viewModel.session.switchProvider("b")
-        await viewModel.activeProviderChanged()
-
-        XCTAssertNil(viewModel.filePath)
-        XCTAssertNil(viewModel.outputPath)
-        XCTAssertNil(viewModel.error)
-        XCTAssertEqual(core.documentOps.statusCalls, statusCallsBefore + 1)
-    }
-
-    func testForwardedChangeAfterOwnSwitchDoesNotRecheckTwice() async {
-        let (viewModel, core, _, _) = await makeDocumentSetup(providers: ["a", "b"])
-        let statusCallsBefore = core.documentOps.statusCalls
-
-        await viewModel.switchProvider("b")
-        await viewModel.activeProviderChanged()
-        XCTAssertEqual(core.documentOps.statusCalls, statusCallsBefore + 1)
-    }
-
-    func testProviderChangeWhileWindowIsClosedDoesNotResetSelection() async {
-        let (viewModel, core, _, _) = await makeDocumentSetup(
-            providers: ["a", "b"],
-            status: makeDocumentStatus(formats: [".pdf"]),
-            panelPath: "/tmp/report.pdf"
-        )
-        await viewModel.pickDocument()
-        viewModel.onDisappear()
-
-        await viewModel.session.switchProvider("b")
-        await viewModel.activeProviderChanged()
-
-        XCTAssertEqual(viewModel.fileName, "report.pdf")
-        XCTAssertEqual(core.documentOps.statusCalls, 2)
+        core.documentOps.translateResponder = { _ in
+            .failure(makeCoreError(message: "document: provider refused the file"))
+        }
+        await viewModel.translateDocument()
+        let translationFailure = viewModel.error
+        XCTAssertNotNil(translationFailure)
+        await viewModel.checkSupport()
+        XCTAssertEqual(viewModel.error, translationFailure)
+        XCTAssertNil(viewModel.statusError)
     }
 
     func testPickAsksPanelWithStatusFormatsAndRegistersSelection() async {

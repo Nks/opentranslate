@@ -1,3 +1,4 @@
+import Accessibility
 import Foundation
 import Observation
 
@@ -36,9 +37,11 @@ final class DocumentsViewModel {
         self.revealer = revealer
     }
 
-    var toasts: [AppToast] { session.toasts }
     var surfacedFailures: [FormattedError] { session.surfacedFailures }
     var providerError: String? { session.providerError }
+    var providerErrorDetail: String? { session.providerErrorDetail }
+    var appError: String? { session.appError }
+    var appErrorDetail: String? { session.appErrorDetail }
     var supported: Bool { status?.supported == true }
     var formats: [String] { status?.formats ?? [] }
     var filePath: String? { selection?.filePath }
@@ -51,13 +54,23 @@ final class DocumentsViewModel {
         if checking {
             return "Checking provider capability..."
         }
-        if let statusError, statusError.category != "unknown" {
+        if let statusError {
+            if statusError.category == "unknown" {
+                return "Unable to check document support. \(statusError.short)"
+            }
             return statusError.short
         }
         if let status {
             return status.message
         }
         return "Unable to check document support"
+    }
+
+    var checkFailureText: String? {
+        guard statusError != nil else {
+            return nil
+        }
+        return statusMessage
     }
 
     var blockedReason: String? {
@@ -125,23 +138,27 @@ final class DocumentsViewModel {
         session.dismissProviderError()
     }
 
-    func dismissToast(_ id: Int) {
-        session.dismissToast(id)
+    func dismissAppError() {
+        session.dismissAppError()
     }
 
     func checkSupport() async {
         checking = true
-        statusError = nil
         defer {
             checking = false
         }
         do {
             status = try await session.core.documentStatus()
+            statusError = nil
         } catch {
             status = nil
             let failure = session.formatted(error)
+            let repeatsShownFailure = statusError?.short == failure.short
             statusError = failure
-            session.recordFailure(failure)
+            session.noteFailure(failure)
+            if !repeatsShownFailure {
+                AccessibilityNotification.Announcement(failure.short).post()
+            }
         }
     }
 

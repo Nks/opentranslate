@@ -51,7 +51,10 @@ final class ProvidersSettingsViewModelTests: XCTestCase {
         )
         await bridge.loadIfNeeded()
         let viewModel = ProvidersSettingsViewModel(bridge: bridge)
+        core.snapshotValue.providers =
+            "{\"google\":{\"enabled\":true,\"authMode\":\"api-key\"}}"
         await viewModel.changeEnum(providerId: "google", field: authMode, value: "api-key")
+        await bridge.session.pendingSettingsSwitch?.value
         XCTAssertEqual(core.switchCalls, ["google"])
         let patch = core.settingsPatches.first { candidate in
             candidate.providers != nil
@@ -89,7 +92,7 @@ final class ProvidersSettingsViewModelTests: XCTestCase {
         XCTAssertEqual(core.settingsPatches.count, 1)
     }
 
-    func testReSwitchFailureBecomesToast() async {
+    func testReSwitchFailureShowsProviderBanner() async {
         let descriptor = makeDescriptor(
             id: "libre",
             settingsFields: [makeField(key: "endpoint", label: "Endpoint URL")]
@@ -101,16 +104,18 @@ final class ProvidersSettingsViewModelTests: XCTestCase {
         )
         await bridge.loadIfNeeded()
         let viewModel = ProvidersSettingsViewModel(bridge: bridge)
-        core.switchErrors["libre"] = makeCoreError(message: "endpoint must use http or https")
+        let failure = makeCoreError(message: "endpoint must use http or https")
+        core.switchErrors["libre"] = failure
+        core.snapshotValue.providers = "{\"libre\":{\"endpoint\":\"ftp://nope\"}}"
         await viewModel.changeText(
             providerId: "libre",
             field: descriptor.settingsFields[0],
             text: "ftp://nope"
         )
-        XCTAssertEqual(bridge.toasts.count, 1)
-        XCTAssertTrue(
-            bridge.toasts.first?.description.contains("endpoint must use http or https") ?? false
-        )
+        await bridge.session.pendingSettingsSwitch?.value
+        XCTAssertEqual(bridge.session.providerError, formattedError(failure).short)
+        XCTAssertEqual(bridge.session.providerErrorDetail, formattedError(failure).detail)
+        XCTAssertNil(bridge.alertNotice)
     }
 
     func testNumberValueAndChangeUseDoubles() async {
@@ -188,9 +193,7 @@ final class ProvidersSettingsViewModelTests: XCTestCase {
             text: "https://other"
         )
         XCTAssertTrue(bridge.isReadOnly)
-        core.switchResponses["libre"] = makeSwitchResponse(
-            languages: [makeLanguage(code: "en"), makeLanguage(code: "es")]
-        )
+        core.providerChecks.responses["libre"] = makeProviderCheckResponse(languageCount: 2)
         await viewModel.testConnection(providerId: "libre")
         XCTAssertEqual(viewModel.testResult("libre"), "OK \u{2014} 2 languages loaded")
         await viewModel.changeSecret(
@@ -201,92 +204,71 @@ final class ProvidersSettingsViewModelTests: XCTestCase {
         XCTAssertEqual(core.secretsSetCalls.count, 1)
     }
 
-    func testActiveProviderFieldEditPostsChange() async {
+    func testActiveProviderFieldEditReloadsSession() async {
         let descriptor = makeDescriptor(
             id: "libre",
             settingsFields: [makeField(key: "endpoint", label: "Endpoint URL")]
         )
-        let (_, bridge) = makeProvidersSetup(
+        let (core, bridge) = makeProvidersSetup(
             descriptors: [descriptor],
             providersJSON: "{\"libre\":{\"endpoint\":\"https://libretranslate.com\"}}",
             activeId: "libre"
         )
-        let counter = NotificationCenterCounter()
-        let token = NotificationCenter.default.addObserver(
-            forName: .opentranslateSettingsChanged,
-            object: nil,
-            queue: nil
-        ) { _ in
-            counter.bump()
-        }
         await bridge.loadIfNeeded()
         let viewModel = ProvidersSettingsViewModel(bridge: bridge)
+        core.snapshotValue.app.debounceMs = 900
         await viewModel.changeText(
             providerId: "libre",
             field: descriptor.settingsFields[0],
             text: "http://localhost:5000"
         )
-        XCTAssertEqual(counter.count, 1)
-        NotificationCenter.default.removeObserver(token)
+        XCTAssertEqual(bridge.session.debounceNanoseconds, 900_000_000)
     }
 
-    func testInactiveProviderFieldEditDoesNotPost() async {
+    func testInactiveProviderFieldEditAdoptsSnapshotButNeverSwitches() async {
         let descriptor = makeDescriptor(
             id: "libre",
             settingsFields: [makeField(key: "endpoint", label: "Endpoint URL")]
         )
-        let (_, bridge) = makeProvidersSetup(
+        let (core, bridge) = makeProvidersSetup(
             descriptors: [descriptor],
             providersJSON: "{\"libre\":{\"endpoint\":\"https://libretranslate.com\"}}",
             activeId: "other"
         )
-        let counter = NotificationCenterCounter()
-        let token = NotificationCenter.default.addObserver(
-            forName: .opentranslateSettingsChanged,
-            object: nil,
-            queue: nil
-        ) { _ in
-            counter.bump()
-        }
         await bridge.loadIfNeeded()
         let viewModel = ProvidersSettingsViewModel(bridge: bridge)
+        core.snapshotValue.app.debounceMs = 900
         await viewModel.changeText(
             providerId: "libre",
             field: descriptor.settingsFields[0],
             text: "http://localhost:5000"
         )
-        XCTAssertEqual(counter.count, 0)
-        NotificationCenter.default.removeObserver(token)
+        await bridge.session.pendingSettingsSwitch?.value
+        XCTAssertEqual(bridge.session.debounceNanoseconds, 900_000_000)
+        XCTAssertEqual(core.switchCalls, [])
     }
 
-    func testEnabledTogglePostsEvenOnInactiveProvider() async {
+    func testEnabledToggleReloadsProviderListEvenOnInactiveProvider() async {
         let descriptor = makeDescriptor(
             id: "libre",
             settingsFields: [
                 makeField(key: "enabled", label: "Enable LibreTranslate", type: .boolean)
             ]
         )
-        let (_, bridge) = makeProvidersSetup(
+        let (core, bridge) = makeProvidersSetup(
             descriptors: [descriptor],
             providersJSON: "{\"libre\":{\"enabled\":false}}",
             activeId: "other"
         )
-        let counter = NotificationCenterCounter()
-        let token = NotificationCenter.default.addObserver(
-            forName: .opentranslateSettingsChanged,
-            object: nil,
-            queue: nil
-        ) { _ in
-            counter.bump()
-        }
         await bridge.loadIfNeeded()
         let viewModel = ProvidersSettingsViewModel(bridge: bridge)
+        XCTAssertFalse(bridge.session.enabledProviderIds.contains("libre"))
+        core.snapshotValue.providers = "{\"libre\":{\"enabled\":true}}"
         await viewModel.changeBoolean(
             providerId: "libre",
             field: descriptor.settingsFields[0],
             value: true
         )
-        XCTAssertEqual(counter.count, 1)
-        NotificationCenter.default.removeObserver(token)
+        XCTAssertTrue(bridge.session.enabledProviderIds.contains("libre"))
     }
 }

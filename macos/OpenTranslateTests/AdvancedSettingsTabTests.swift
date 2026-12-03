@@ -59,13 +59,49 @@ final class AdvancedSettingsTabTests: XCTestCase {
         XCTAssertFalse(viewModel.resetting)
         XCTAssertEqual(core.historyOps.clearCalls, 0)
         XCTAssertGreaterThan(core.settingsGetCalls, 1)
-        let notice = bridge.toasts.first
-        XCTAssertEqual(notice?.title, "Settings reset")
         XCTAssertEqual(
-            notice?.description,
-            "Settings cleared. History and Keychain keys were not affected."
+            bridge.statusNotice,
+            "Settings reset. Settings cleared. History and Keychain keys were not affected."
         )
-        XCTAssertEqual(notice?.isError, false)
+        XCTAssertNil(bridge.alertNotice)
+    }
+
+    func testRepeatedStatusNoticeKeepsItsFullLifetime() async {
+        let core = FakeCore()
+        let session = ProviderSessionModel(core: core)
+        let sleeper = GatedCopySleep()
+        let bridge = SettingsDataBridge(
+            core: core,
+            picker: StubPicker(path: nil),
+            session: session,
+            statusNoticeSleep: { duration in
+                try await sleeper.sleep(duration)
+            }
+        )
+        let viewModel = AdvancedSettingsViewModel(bridge: bridge)
+        await viewModel.reload()
+        viewModel.openResetDialog()
+        await viewModel.confirmReset()
+        XCTAssertNotNil(bridge.statusNotice)
+        await waitUntil("the first clear task parked at the sleep") {
+            sleeper.pendingSleeps == 1
+        }
+        guard let firstClearTask = bridge.statusNoticeClearTask else {
+            XCTFail("the first notice must expose a clear task")
+            return
+        }
+        viewModel.openResetDialog()
+        await viewModel.confirmReset()
+        XCTAssertTrue(firstClearTask.isCancelled)
+        XCTAssertNotNil(bridge.statusNotice)
+        await waitUntil("the restarted notice parked its own sleep") {
+            sleeper.cancelReleases == 1 && sleeper.pendingSleeps == 1
+        }
+        XCTAssertNotNil(bridge.statusNotice)
+        sleeper.releaseAll()
+        await waitUntil("the released sleep cleared the notice") {
+            bridge.statusNotice == nil
+        }
     }
 
     func testFailedResetClosesDialogAndReportsMessage() async {
@@ -75,13 +111,14 @@ final class AdvancedSettingsTabTests: XCTestCase {
         await viewModel.confirmReset()
         XCTAssertFalse(viewModel.resetDialogOpen)
         XCTAssertFalse(viewModel.resetting)
-        let notice = bridge.toasts.first
-        XCTAssertEqual(notice?.title, "Reset failed")
         XCTAssertEqual(
-            notice?.description,
-            "settings.json is on a read-only volume"
+            bridge.alertNotice,
+            SettingsNotice(
+                title: "Reset failed",
+                message: "settings.json is on a read-only volume"
+            )
         )
-        XCTAssertEqual(notice?.isError, true)
+        XCTAssertNil(bridge.statusNotice)
     }
 
     func testFailedResetCanBeReopenedAndRetried() async {
@@ -98,10 +135,15 @@ final class AdvancedSettingsTabTests: XCTestCase {
         XCTAssertFalse(viewModel.resetDialogOpen)
         viewModel.cancelReset()
         XCTAssertFalse(viewModel.resetDialogOpen)
-        let failures = bridge.toasts.filter { notice in notice.title == "Reset failed" }
-        XCTAssertEqual(failures.count, 2)
-        XCTAssertEqual(failures.first?.description, "settings reset rejected by the core")
-        XCTAssertEqual(failures.first?.isError, true)
+        XCTAssertEqual(
+            bridge.alertNotice,
+            SettingsNotice(
+                title: "Reset failed",
+                message: "settings reset rejected by the core"
+            )
+        )
+        bridge.dismissAlert()
+        XCTAssertNil(bridge.alertNotice)
     }
 
     func testResetInFlightClosesDialogAndBlocksReopening() async {
@@ -202,6 +244,6 @@ final class AdvancedSettingsTabTests: XCTestCase {
         XCTAssertTrue(model.shortcuts.quickTranslateEnabled)
         XCTAssertEqual(model.advanced.timeoutValue, 30_000)
         XCTAssertFalse(model.advanced.resetDialogOpen)
-        XCTAssertEqual(bridge.toasts.first?.title, "Settings reset")
+        XCTAssertTrue(bridge.statusNotice?.hasPrefix("Settings reset") ?? false)
     }
 }

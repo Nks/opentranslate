@@ -41,17 +41,22 @@ final class SettingsBridgeTests: XCTestCase {
         core.secretsTestError = makeCoreError(message: "secrets file unreadable")
         let bridge = makeBridge(core: core)
         await bridge.loadIfNeeded()
-        XCTAssertEqual(bridge.toasts.count, 0)
+        XCTAssertNil(bridge.alertNotice)
         XCTAssertEqual(bridge.secretPresence["libre"], nil)
     }
 
-    func testSettingsLoadFailureSurfacesToast() async {
+    func testSettingsLoadFailureSurfacesAlert() async {
         let core = FakeCore()
         core.settingsGetError = makeCoreError(message: "settings read failed")
         let bridge = makeBridge(core: core)
         await bridge.loadIfNeeded()
-        XCTAssertEqual(bridge.toasts.count, 1)
-        XCTAssertEqual(bridge.toasts.first?.title, "Error")
+        XCTAssertEqual(bridge.alertNotice?.title, "Error")
+        XCTAssertTrue(
+            bridge.alertNotice?.message.contains("settings read failed") ?? false
+        )
+        XCTAssertEqual(bridge.session.surfacedFailures.count, 1)
+        XCTAssertNil(bridge.session.providerError)
+        XCTAssertNil(bridge.session.appError)
     }
 
     func testMarkStaleReloadsOnNextAppear() async {
@@ -73,7 +78,7 @@ final class SettingsBridgeTests: XCTestCase {
         XCTAssertNil(bridge.saveMessage)
     }
 
-    func testValidationErrorIsShownVerbatimWithNoToast() async {
+    func testValidationErrorIsShownVerbatimWithNoAlert() async {
         let core = FakeCore()
         core.settingsUpdateError = CoreError.Unknown(ErrorParts(
             name: "AppError",
@@ -89,7 +94,8 @@ final class SettingsBridgeTests: XCTestCase {
             "Error: Invalid settings update at app.debounceMs: "
                 + "Expected type `integer`. Received type `float`."
         )
-        XCTAssertEqual(bridge.toasts.count, 0)
+        XCTAssertNil(bridge.alertNotice)
+        XCTAssertNil(bridge.statusNotice)
         XCTAssertFalse(bridge.isReadOnly)
     }
 
@@ -130,34 +136,127 @@ final class SettingsBridgeTests: XCTestCase {
         XCTAssertEqual(core.settingsPatches.count, 2)
     }
 
-    func testSavePostsSettingsChangedNotification() async {
-        let bridge = makeBridge()
-        let counter = NotificationCenterCounter()
-        let token = NotificationCenter.default.addObserver(
-            forName: .opentranslateSettingsChanged,
-            object: nil,
-            queue: nil
-        ) { _ in
-            counter.bump()
-        }
-        await bridge.saveAppKeys([.theme], postsChange: true)
-        XCTAssertEqual(counter.count, 1)
-        NotificationCenter.default.removeObserver(token)
+    func testAppKeysSaveAdoptsSavedValuesWithoutSwitching() async {
+        let core = FakeCore()
+        core.descriptorsValue = [makeDescriptor(id: "libre")]
+        core.snapshotValue = makeSnapshot(
+            enabled: ["libre": true],
+            active: makeSelection(providerId: "libre"),
+            debounceMs: 700
+        )
+        core.switchResponses = [
+            "libre": makeSwitchResponse(languages: [makeLanguage(code: "en")]),
+        ]
+        let bridge = makeBridge(core: core)
+        await bridge.saveAppKeys([.debounceMs])
+        XCTAssertEqual(bridge.session.debounceNanoseconds, 700_000_000)
+        XCTAssertEqual(bridge.session.enabledProviderIds, ["libre"])
+        XCTAssertEqual(core.switchCalls, [])
+        XCTAssertEqual(core.settingsGetCalls, 0)
     }
 
-    func testSaveWithoutPostsChangeDoesNotPost() async {
-        let bridge = makeBridge()
-        let counter = NotificationCenterCounter()
-        let token = NotificationCenter.default.addObserver(
-            forName: .opentranslateSettingsChanged,
-            object: nil,
-            queue: nil
-        ) { _ in
-            counter.bump()
-        }
+    func testThemeSaveCarriesARefusedProviderSliceIntoTheSession() async {
+        let core = FakeCore()
+        core.descriptorsValue = [makeDescriptor(id: "a"), makeDescriptor(id: "b")]
+        core.snapshotValue = makeSnapshot(
+            enabled: ["a": true, "b": false],
+            active: makeSelection(providerId: "a")
+        )
+        core.switchResponses = [
+            "a": makeSwitchResponse(languages: [makeLanguage(code: "en")]),
+            "b": makeSwitchResponse(languages: [makeLanguage(code: "es")]),
+        ]
+        let bridge = makeBridge(core: core)
+        await bridge.session.bootstrap()
+        bridge.storeProviderSlice(providerId: "b", slice: ["enabled": true])
+        core.settingsUpdateError = makeBlockError(unreadable: true)
+        await bridge.saveProviderSlice(providerId: "b")
+        XCTAssertFalse(bridge.session.enabledProviderIds.contains("b"))
+        core.settingsUpdateError = nil
+        core.snapshotValue = makeSnapshot(
+            enabled: ["a": true, "b": true],
+            active: makeSelection(providerId: "a")
+        )
         await bridge.saveAppKeys([.theme])
-        XCTAssertEqual(counter.count, 0)
-        NotificationCenter.default.removeObserver(token)
+        XCTAssertTrue(bridge.session.enabledProviderIds.contains("b"))
+        XCTAssertEqual(bridge.session.activeProviderId, "a")
+        XCTAssertEqual(core.switchCalls, ["a"])
+    }
+
+    func testQueuedSuccessKeepsTheWriteBlockNoteWhileRefusedKeysWait() async {
+        let core = FakeCore()
+        let (themeArrivedStream, themeArrived) = AsyncStream<Void>.makeStream()
+        core.settingsUpdateResponder = { patch in
+            if (patch.app ?? "").contains("\"theme\"") {
+                themeArrived.yield(())
+                try? await Task.sleep(nanoseconds: 150_000_000)
+                throw makeBlockError(unreadable: true)
+            }
+            return makeSnapshot()
+        }
+        let bridge = makeBridge(core: core)
+        async let savedTheme: Void = bridge.saveAppKeys([.theme])
+        for await _ in themeArrivedStream {
+            break
+        }
+        await bridge.saveAppKeys([.debounceMs])
+        XCTAssertTrue(bridge.isReadOnly)
+        XCTAssertEqual(bridge.saveMessage, "Saved")
+        await savedTheme
+        core.settingsUpdateResponder = nil
+        await bridge.saveAppKeys([.historyEnabled])
+        XCTAssertFalse(bridge.isReadOnly)
+    }
+
+    func testSecretSaveNeverReReadsSettingsAndSwitchesToFirstEnabled() async {
+        let core = FakeCore()
+        core.descriptorsValue = [
+            makeDescriptor(id: "libre", secretFields: [makeSecretField()]),
+        ]
+        core.snapshotValue = makeSnapshot(enabled: ["libre": true])
+        core.switchResponses = [
+            "libre": makeSwitchResponse(languages: [makeLanguage(code: "en")]),
+        ]
+        let bridge = makeBridge(core: core)
+        await bridge.loadIfNeeded()
+        XCTAssertNil(bridge.session.activeProviderId)
+        bridge.session.secretSwitchQuietNanoseconds = 1_000_000
+        await bridge.setSecret(providerId: "libre", value: "k")
+        XCTAssertEqual(core.settingsGetCalls, 1)
+        await bridge.session.pendingSettingsSwitch?.value
+        XCTAssertEqual(core.switchCalls, ["libre"])
+        XCTAssertEqual(bridge.session.activeProviderId, "libre")
+    }
+
+    func testResetAdoptsThePostResetSnapshotAndClearsProviderState() async {
+        let core = FakeCore()
+        core.descriptorsValue = [makeDescriptor(id: "libre")]
+        core.snapshotValue = makeSnapshot(
+            enabled: ["libre": true],
+            active: makeSelection(providerId: "libre")
+        )
+        core.switchResponses = [
+            "libre": makeSwitchResponse(languages: [makeLanguage(code: "en")]),
+        ]
+        let bridge = makeBridge(core: core)
+        await bridge.session.bootstrap()
+        XCTAssertEqual(bridge.session.activeProviderId, "libre")
+        core.snapshotValue = makeSnapshot()
+        let result = await bridge.resetSavedSettings()
+        XCTAssertEqual(result, .applied)
+        XCTAssertNil(bridge.session.activeProviderId)
+        XCTAssertEqual(bridge.session.enabledProviderIds, [])
+        XCTAssertEqual(bridge.session.languages, [])
+        XCTAssertEqual(core.switchCalls, ["libre"])
+    }
+
+    func testRefusedResetReportsTheCoreMessage() async {
+        let core = FakeCore()
+        let failure = makeCoreError(message: "settings reset rejected by the core")
+        core.settingsResetError = failure
+        let bridge = makeBridge(core: core)
+        let result = await bridge.resetSavedSettings()
+        XCTAssertEqual(result, .refused(errorParts(of: failure).message))
     }
 
     func testKeyedPatchCarriesOnlyAskedKeys() {
@@ -183,24 +282,5 @@ struct StubPicker: CredentialsFilePicking {
     @MainActor
     func pickJSONPath() -> String? {
         path
-    }
-}
-
-final class NotificationCenterCounter: @unchecked Sendable {
-    private let lock = NSLock()
-    private var storage = 0
-
-    func bump() {
-        lock.lock()
-        storage += 1
-        lock.unlock()
-    }
-
-    var count: Int {
-        lock.lock()
-        defer {
-            lock.unlock()
-        }
-        return storage
     }
 }

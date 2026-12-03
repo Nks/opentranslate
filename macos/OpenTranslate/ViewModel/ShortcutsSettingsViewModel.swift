@@ -5,6 +5,7 @@ import Observation
 @Observable
 final class ShortcutsSettingsViewModel {
     static let shortcutLabel = "Quick translate shortcut"
+    static let errorTitle = "Error"
     static let helpText =
         "Click the field, then press the key combination you want. "
         + "The shortcut is always the same key pressed twice."
@@ -73,20 +74,20 @@ final class ShortcutsSettingsViewModel {
         updated.shortcuts.quickTranslate = accelerator
         bridge.replaceApp(updated)
         recorder.accelerator = accelerator
-        await bridge.saveAppKeys([.shortcuts], postsChange: false)
+        await bridge.saveAppKeys([.shortcuts])
     }
 
     func changeEnabled(_ enabled: Bool) async {
         var updated = bridge.app
         updated.shortcuts.quickTranslateEnabled = enabled
         bridge.replaceApp(updated)
-        await bridge.saveAppKeys([.shortcuts], postsChange: false)
+        await bridge.saveAppKeys([.shortcuts])
         refreshAccessibilityPermission()
     }
 
     func reportFailure(_ message: String) {
         bridge.recordNotice(
-            title: ToastFeed.errorTitle,
+            title: Self.errorTitle,
             description: message,
             isError: true
         )

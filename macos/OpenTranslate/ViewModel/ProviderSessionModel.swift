@@ -1,3 +1,4 @@
+import Accessibility
 import Foundation
 import Observation
 
@@ -10,6 +11,9 @@ final class ProviderSessionModel {
     private(set) var languages: [Language] = []
     private(set) var capabilities: ProviderCapabilities?
     private(set) var providerError: String?
+    private(set) var providerErrorDetail: String?
+    private(set) var appError: String?
+    private(set) var appErrorDetail: String?
     private(set) var providerLoading = false
 
     private(set) var sourceSelection: SourceLanguageSelection = .auto
@@ -17,17 +21,20 @@ final class ProviderSessionModel {
     var targetHistory: [String] = []
 
     private(set) var bootstrapped = false
+    private(set) var surfacedFailures: [FormattedError] = []
 
     let core: CoreObjectProtocol
-    let toastFeed = ToastFeed()
     var debounceNanoseconds: UInt64 = 350_000_000
+    var secretSwitchQuietNanoseconds: UInt64 = 600_000_000
+    private var providerSwitchGeneration = 0
+    @ObservationIgnored private(set) var inFlightSwitchProviderId: String?
+    @ObservationIgnored private(set) var pendingSettingsSwitch: Task<Void, Never>?
+    @ObservationIgnored private(set) var pendingSecretSwitches: [String: Task<Void, Never>] = [:]
 
     init(core: CoreObjectProtocol) {
         self.core = core
     }
 
-    var toasts: [AppToast] { toastFeed.toasts }
-    var surfacedFailures: [FormattedError] { toastFeed.surfacedFailures }
     var activeDescriptors: [ProviderDescriptorDto] {
         descriptors.filter { descriptor in enabledProviderIds.contains(descriptor.id) }
     }
@@ -69,10 +76,18 @@ final class ProviderSessionModel {
         targetLanguage = snapshot.app.activeProvider.targetLanguage
     }
 
-    func applyEnabledProviderIds(from snapshot: SettingsSnapshot) {
+    func applySavedValuesFromSnapshot(_ snapshot: SettingsSnapshot) {
         enabledProviderIds = SettingsAppPatch.enabledProviderIds(
             fromProvidersJSON: snapshot.providers
         )
+        debounceNanoseconds = UInt64(
+            max(0, snapshot.app.debounceMs) * 1_000_000
+        )
+    }
+
+    func clearLoadedProviderState() {
+        languages = []
+        capabilities = nil
     }
 
     func bootstrap() async {
@@ -95,9 +110,17 @@ final class ProviderSessionModel {
         }
     }
 
-    func switchProvider(_ providerId: String, surfaceFailureAsToast: Bool = false) async {
+    func switchProvider(_ providerId: String) async {
+        providerSwitchGeneration += 1
+        let generation = providerSwitchGeneration
+        inFlightSwitchProviderId = providerId
+        defer {
+            if generation == providerSwitchGeneration {
+                inFlightSwitchProviderId = nil
+            }
+        }
         providerLoading = true
-        providerError = nil
+        clearProviderNotice()
 
         let previousTarget = targetLanguage
         let previousSource = sourceSelection
@@ -106,6 +129,9 @@ final class ProviderSessionModel {
             let response = try await core.providerSwitch(
                 request: ProviderSwitchRequest(providerId: providerId)
             )
+            guard generation == providerSwitchGeneration else {
+                return
+            }
             activeProviderId = providerId
             languages = response.languages
             capabilities = response.capabilities
@@ -122,19 +148,23 @@ final class ProviderSessionModel {
             targetLanguage = reconciledTarget
                 ?? LanguagePairRules.firstSupportedTarget(response.languages)
             if let responseError = response.error {
-                providerError = responseError
+                showNotice(responseError, detail: nil, fromProvider: true)
             }
             await persistSelection()
+            guard generation == providerSwitchGeneration else {
+                return
+            }
+            providerLoading = false
         } catch {
+            guard generation == providerSwitchGeneration else {
+                return
+            }
             capabilities = nil
             languages = []
             let failure = formatted(error)
-            providerError = failure.short
-            if surfaceFailureAsToast {
-                recordFailure(failure)
-            }
+            showNotice(failure.short, detail: failure.detail, fromProvider: true)
+            providerLoading = false
         }
-        providerLoading = false
     }
 
     func changeSource(_ code: String?) async {
@@ -163,57 +193,104 @@ final class ProviderSessionModel {
     }
 
     func dismissProviderError() {
+        clearProviderNotice()
+    }
+
+    func dismissAppError() {
+        clearAppNotice()
+    }
+
+    private func clearProviderNotice() {
         providerError = nil
+        providerErrorDetail = nil
+    }
+
+    private func clearAppNotice() {
+        appError = nil
+        appErrorDetail = nil
+    }
+
+    private func showNotice(_ text: String, detail: String?, fromProvider: Bool) {
+        let newlyShown = fromProvider ? providerError != text : appError != text
+        if fromProvider {
+            providerError = text
+            providerErrorDetail = detail
+        } else {
+            appError = text
+            appErrorDetail = detail
+        }
+        if newlyShown {
+            AccessibilityNotification.Announcement(text).post()
+        }
     }
 
     func recordFailure(_ failure: FormattedError) {
-        toastFeed.recordFailure(failure)
+        noteFailure(failure)
+        showNotice(failure.short, detail: failure.detail, fromProvider: false)
     }
 
-    func recordNotice(title: String, description: String, isError: Bool) {
-        toastFeed.recordNotice(title: title, description: description, isError: isError)
-    }
-
-    func dismissToast(_ id: Int) {
-        toastFeed.dismissToast(id)
+    func noteFailure(_ failure: FormattedError) {
+        surfacedFailures.append(failure)
     }
 
     func formatted(_ error: Error) -> FormattedError {
         formattedError(error)
     }
 
-    func persistSelection() async {
-        let patch = SettingsAppPatch.activeProviderJSON(
-            providerId: activeProviderId,
-            source: sourceSelection,
-            target: targetLanguage
-        )
-        do {
-            _ = try await core.settingsUpdate(
-                patch: SettingsPatch(app: patch, providers: nil)
-            )
-        } catch {
-            recordFailure(formatted(error))
+    func supersedeScheduledProviderSwitches() {
+        pendingSettingsSwitch?.cancel()
+        pendingSettingsSwitch = nil
+        for switchTask in pendingSecretSwitches.values {
+            switchTask.cancel()
+        }
+        pendingSecretSwitches = [:]
+        providerSwitchGeneration += 1
+        inFlightSwitchProviderId = nil
+        providerLoading = false
+        clearProviderNotice()
+    }
+
+    func scheduleProviderSwitch(_ providerId: String, onlyIfCounted: Bool) {
+        pendingSettingsSwitch = Task { [weak self] in
+            guard let self, !Task.isCancelled else {
+                return
+            }
+            if onlyIfCounted {
+                await self.reswitchProviderIfCounted(providerId)
+            } else {
+                await self.switchProvider(providerId)
+            }
         }
     }
 
-    func pushTargetHistory(_ code: String?) async {
-        guard let next = LanguagePairRules.pushedTargetHistory(
-            history: targetHistory,
-            picked: code
-        ) else {
-            return
+    func scheduleSecretSwitch(providerId: String) {
+        pendingSecretSwitches[providerId]?.cancel()
+        let quietNanoseconds = secretSwitchQuietNanoseconds
+        let switchTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: quietNanoseconds)
+            guard let self, !Task.isCancelled else {
+                return
+            }
+            self.pendingSecretSwitches[providerId] = nil
+            await self.reswitchProviderIfCounted(providerId)
         }
-        targetHistory = next
-        do {
-            _ = try await core.settingsUpdate(
-                patch: SettingsPatch(
-                    app: SettingsAppPatch.targetHistoryJSON(next),
-                    providers: nil
-                )
-            )
-        } catch {
-            recordFailure(formatted(error))
+        pendingSecretSwitches[providerId] = switchTask
+        pendingSettingsSwitch = switchTask
+    }
+
+    func reswitchProviderIfCounted(_ providerId: String) async {
+        if let countedProviderId = inFlightSwitchProviderId ?? activeProviderId {
+            guard countedProviderId == providerId else {
+                return
+            }
+        } else {
+            let isProviderEnabled = activeDescriptors.contains { descriptor in
+                descriptor.id == providerId
+            }
+            guard isProviderEnabled else {
+                return
+            }
         }
+        await switchProvider(providerId)
     }
 }

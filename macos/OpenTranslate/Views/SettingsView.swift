@@ -95,14 +95,20 @@ struct SettingsWindowView: View {
             }
         }
         .frame(minWidth: 680, minHeight: 520)
-        .overlay(alignment: .topTrailing) {
-            ToastOverlayView(
-                toasts: bridge.toasts,
-                onDismiss: { id in
-                    bridge.dismissToast(id)
+        .alert(
+            Text(bridge.alertNotice?.title ?? SettingsDataBridge.errorTitle),
+            isPresented: alertBinding,
+            actions: {
+                Button("OK") {
+                    bridge.dismissAlert()
                 }
-            )
-        }
+            },
+            message: {
+                if let notice = bridge.alertNotice {
+                    Text(notice.message)
+                }
+            }
+        )
         .onAppear {
             bridge.syncReadOnlyNote()
             model.registerActivationRefresh()
@@ -112,6 +118,7 @@ struct SettingsWindowView: View {
         }
         .onDisappear {
             model.unregisterActivationRefresh()
+            bridge.dismissAlert()
             bridge.markStale()
             model.providers.clearTypedSecrets()
             model.shortcuts.recorder.cancelRecording()
@@ -120,10 +127,16 @@ struct SettingsWindowView: View {
 
     private var header: some View {
         HStack(spacing: 12) {
-            Text("Settings")
-                .font(.title2.weight(.semibold))
-                .accessibilityIdentifier("Settings")
             Spacer()
+            if let notice = bridge.statusNotice {
+                Text(notice)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+                    .accessibilityLabel("Settings status")
+                    .accessibilityValue(notice)
+                    .accessibilityIdentifier("Settings status notice")
+            }
             if let message = bridge.saveMessage {
                 Text(message)
                     .font(.caption)
@@ -133,5 +146,18 @@ struct SettingsWindowView: View {
             }
         }
         .padding(12)
+    }
+
+    private var alertBinding: Binding<Bool> {
+        Binding(
+            get: {
+                bridge.alertNotice != nil
+            },
+            set: { presented in
+                if !presented {
+                    bridge.dismissAlert()
+                }
+            }
+        )
     }
 }

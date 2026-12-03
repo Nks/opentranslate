@@ -27,34 +27,34 @@ final class GeneralSettingsViewModel {
         var updated = bridge.app
         updated.closeBehavior = behavior
         bridge.replaceApp(updated)
-        await bridge.saveAppKeys([.closeBehavior], postsChange: false)
+        await bridge.saveAppKeys([.closeBehavior])
     }
 
     func changeTheme(to theme: Theme) async {
         var updated = bridge.app
         updated.theme = theme
         bridge.replaceApp(updated)
-        await bridge.saveAppKeys([.theme], postsChange: false)
+        await bridge.saveAppKeys([.theme])
     }
 
     func changeDebounce(value: Double?) async {
         var updated = bridge.app
         updated.debounceMs = value ?? 0
         bridge.replaceApp(updated)
-        await bridge.saveAppKeys([.debounceMs], postsChange: true)
+        await bridge.saveAppKeys([.debounceMs])
     }
 
     func changeHistoryEnabled(_ enabled: Bool) async {
         var updated = bridge.app
         updated.historyEnabled = enabled
         bridge.replaceApp(updated)
-        await bridge.saveAppKeys([.historyEnabled], postsChange: false)
+        await bridge.saveAppKeys([.historyEnabled])
     }
 
     func changeRetention(to mode: HistoryRetentionMode) async {
         var updated = bridge.app
         updated.historyRetentionMode = mode
         bridge.replaceApp(updated)
-        await bridge.saveAppKeys([.historyRetentionMode], postsChange: false)
+        await bridge.saveAppKeys([.historyRetentionMode])
     }
 }

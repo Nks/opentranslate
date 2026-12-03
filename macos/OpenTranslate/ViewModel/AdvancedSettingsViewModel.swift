@@ -47,7 +47,7 @@ final class AdvancedSettingsViewModel {
         var updated = bridge.app
         updated.advanced.requestTimeoutMs = value ?? 0
         bridge.replaceApp(updated)
-        await bridge.saveAppKeys([.advanced], postsChange: false)
+        await bridge.saveAppKeys([.advanced])
     }
 
     func openResetDialog() {
@@ -70,8 +70,8 @@ final class AdvancedSettingsViewModel {
         defer {
             resetting = false
         }
-        do {
-            _ = try await bridge.core.settingsReset()
+        switch await bridge.resetSavedSettings() {
+        case .applied:
             bridge.markStale()
             await bridge.loadIfNeeded()
             bridge.syncReadOnlyNote()
@@ -83,10 +83,10 @@ final class AdvancedSettingsViewModel {
             if let onResetComplete {
                 await onResetComplete()
             }
-        } catch {
+        case .refused(let message):
             bridge.recordNotice(
                 title: Self.resetFailureTitle,
-                description: errorParts(of: error).message,
+                description: message,
                 isError: true
             )
         }

@@ -1,6 +1,11 @@
 import Foundation
 import Observation
 
+struct ProviderTestOutcome: Equatable {
+    let text: String
+    let succeeded: Bool
+}
+
 @MainActor
 @Observable
 final class ProvidersSettingsViewModel {
@@ -9,7 +14,7 @@ final class ProvidersSettingsViewModel {
 
     let bridge: SettingsDataBridge
     private(set) var testingProviderId: String?
-    private(set) var testResults: [String: String] = [:]
+    private(set) var testOutcomes: [String: ProviderTestOutcome] = [:]
     private(set) var fileFieldErrors: [String: String] = [:]
     private(set) var pickingForField: String?
     private(set) var secretValues: [String: String] = [:]
@@ -128,30 +133,43 @@ final class ProvidersSettingsViewModel {
 
     func testConnection(providerId: String) async {
         testingProviderId = providerId
-        testResults[providerId] = ""
+        testOutcomes[providerId] = nil
         defer {
             testingProviderId = nil
         }
         do {
-            let result = try await bridge.core.providerSwitch(
-                request: ProviderSwitchRequest(providerId: providerId)
-            )
-            testResults[providerId] = result.error ??
-                "OK \u{2014} \(result.languages.count) languages loaded"
+            let result = try await bridge.core.providerCheck(providerId: providerId)
+            if let responseError = result.error {
+                testOutcomes[providerId] = ProviderTestOutcome(
+                    text: responseError,
+                    succeeded: false
+                )
+            } else {
+                testOutcomes[providerId] = ProviderTestOutcome(
+                    text: "OK \u{2014} \(result.languageCount) languages loaded",
+                    succeeded: true
+                )
+            }
         } catch {
-            testResults[providerId] = errorParts(of: error).message
+            testOutcomes[providerId] = ProviderTestOutcome(
+                text: errorParts(of: error).message,
+                succeeded: false
+            )
         }
     }
 
     func testResult(_ providerId: String) -> String? {
-        guard let text = testResults[providerId], !text.isEmpty else {
+        guard let outcome = testOutcomes[providerId], !outcome.text.isEmpty else {
             return nil
         }
-        return text
+        return outcome.text
     }
 
-    func isTestResultGreen(_ text: String) -> Bool {
-        text.hasPrefix("OK")
+    func isTestResultGreen(providerId: String) -> Bool {
+        guard let outcome = testOutcomes[providerId] else {
+            return false
+        }
+        return outcome.succeeded
     }
 
     func isTesting(providerId: String) -> Bool {
@@ -200,9 +218,7 @@ final class ProvidersSettingsViewModel {
         var updated = slice(providerId)
         updated[key] = value.jsonObject
         bridge.storeProviderSlice(providerId: providerId, slice: updated)
-        let postsChange = providerId == bridge.activeProviderId || key == "enabled"
-        await bridge.saveProviderSlice(providerId: providerId, postsChange: postsChange)
-        await bridge.reapplyActiveProviderIfNeeded(providerId: providerId)
+        await bridge.saveProviderSlice(providerId: providerId)
     }
 
     private func formKey(_ providerId: String, _ fieldKey: String) -> String {

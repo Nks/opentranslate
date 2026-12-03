@@ -127,22 +127,15 @@ final class GeneralSettingsViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.theme, .dark)
     }
 
-    func testDebounceChangePostsAndThemeChangeDoesNot() async {
-        let (viewModel, _, _) = makeSetup()
-        let counter = NotificationCenterCounter()
-        let token = NotificationCenter.default.addObserver(
-            forName: .opentranslateSettingsChanged,
-            object: nil,
-            queue: nil
-        ) { _ in
-            counter.bump()
-        }
+    func testEverySettingSaveAdoptsTheSavedSnapshotWithoutReloading() async {
+        let (viewModel, core, bridge) = makeSetup()
+        core.snapshotValue.app.debounceMs = 600
         await viewModel.changeTheme(to: .dark)
+        XCTAssertEqual(bridge.session.debounceNanoseconds, 600_000_000)
         await viewModel.changeHistoryEnabled(false)
         await viewModel.changeRetention(to: .last30Days)
-        XCTAssertEqual(counter.count, 0)
         await viewModel.changeDebounce(value: 600)
-        XCTAssertEqual(counter.count, 1)
-        NotificationCenter.default.removeObserver(token)
+        XCTAssertEqual(bridge.session.debounceNanoseconds, 600_000_000)
+        XCTAssertEqual(core.settingsGetCalls, 0)
     }
 }

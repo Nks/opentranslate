@@ -107,35 +107,34 @@ final class ShortcutsSettingsTabTests: XCTestCase {
         viewModel.recorder.beginRecording()
         monitor.press(makeKeyEvent(key: "k", meta: true, inTargetWindow: false))
         XCTAssertEqual(core.settingsPatches.count, 0)
-        XCTAssertEqual(bridge.toasts.count, 0)
+        XCTAssertNil(bridge.alertNotice)
         XCTAssertTrue(viewModel.recorder.recording)
         XCTAssertEqual(bridge.app.shortcuts.quickTranslate, "CommandOrControl+C+C")
     }
 
-    func testEmptyCommitIsRefusedWithNativeToast() async {
+    func testEmptyCommitIsRefusedWithAlert() async {
         let (core, bridge, viewModel, _) = await makeSetup(accelerator: "Meta+K+K")
         viewModel.recorder.clearShortcut()
-        await waitUntil("the empty commit was refused with a notice") {
-            bridge.toasts.count == 1
+        await waitUntil("the empty commit was refused with an alert") {
+            bridge.alertNotice != nil
         }
         XCTAssertEqual(core.settingsPatches.count, 0)
-        XCTAssertEqual(bridge.toasts.map { toast in toast.title }, ["Error"])
+        XCTAssertEqual(bridge.alertNotice?.title, "Error")
         XCTAssertEqual(
-            bridge.toasts.first?.description,
+            bridge.alertNotice?.message,
             "Shortcut can't be empty. Record a new shortcut or keep the current one."
         )
         XCTAssertEqual(viewModel.recorder.accelerator, "Meta+K+K")
         XCTAssertEqual(bridge.app.shortcuts.quickTranslate, "Meta+K+K")
     }
 
-    func testRecorderRejectionBecomesErrorToast() async {
+    func testRecorderRejectionBecomesErrorAlert() async {
         let (_, bridge, viewModel, monitor) = await makeSetup()
         viewModel.recorder.beginRecording()
         monitor.press(makeKeyEvent(key: "k"))
-        XCTAssertEqual(bridge.toasts.count, 1)
-        XCTAssertEqual(bridge.toasts.first?.title, "Error")
+        XCTAssertEqual(bridge.alertNotice?.title, "Error")
         XCTAssertEqual(
-            bridge.toasts.first?.description,
+            bridge.alertNotice?.message,
             ShortcutRecorderModel.missingModifierMessage
         )
         XCTAssertTrue(viewModel.recorder.recording)
@@ -146,7 +145,7 @@ final class ShortcutsSettingsTabTests: XCTestCase {
         viewModel.recorder.beginRecording()
         XCTAssertTrue(monitor.press(makeCodedKeyEvent(keyCode: 0x30, characterValue: 0x09)))
         XCTAssertEqual(core.settingsPatches.count, 0)
-        XCTAssertEqual(bridge.toasts.count, 0)
+        XCTAssertNil(bridge.alertNotice)
         XCTAssertTrue(viewModel.recorder.recording)
     }
 
@@ -160,19 +159,12 @@ final class ShortcutsSettingsTabTests: XCTestCase {
         XCTAssertFalse(viewModel.quickTranslateEnabled)
     }
 
-    func testShortcutSaveDoesNotAskTheMainWindowToReload() async {
-        let (_, _, viewModel, _) = await makeSetup()
-        let counter = NotificationCenterCounter()
-        let token = NotificationCenter.default.addObserver(
-            forName: .opentranslateSettingsChanged,
-            object: nil,
-            queue: nil
-        ) { _ in
-            counter.bump()
-        }
+    func testShortcutSaveAdoptsTheSavedSnapshotWithoutSwitching() async {
+        let (core, bridge, viewModel, _) = await makeSetup()
+        core.snapshotValue.app.debounceMs = 700
         await viewModel.apply(accelerator: "Ctrl+Shift+C+C")
-        XCTAssertEqual(counter.count, 0)
-        NotificationCenter.default.removeObserver(token)
+        XCTAssertEqual(bridge.session.debounceNanoseconds, 700_000_000)
+        XCTAssertEqual(core.switchCalls, [])
     }
 
     func testRejectedSaveKeepsTheRecordedComboDisplayed() async {

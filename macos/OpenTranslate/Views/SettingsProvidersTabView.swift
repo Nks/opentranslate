@@ -153,7 +153,9 @@ struct SettingsProvidersTabView: View {
                 Text(result)
                     .font(.callout)
                     .foregroundStyle(
-                        viewModel.isTestResultGreen(result) ? Color.green : Color.red
+                        viewModel.isTestResultGreen(providerId: descriptor.id)
+                            ? Color.green
+                            : Color.red
                     )
                     .textSelection(.enabled)
                     .accessibilityIdentifier("\(descriptor.id) test result")
