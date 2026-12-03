@@ -135,7 +135,11 @@ struct SettingsGeneralTabView: View {
 
     private var debounceStepperBinding: Binding<UInt32> {
         Binding(
-            get: { viewModel.debounceValue ?? 0 },
+            get: {
+                GeneralSettingsViewModel.debounceRange.stepperValue(
+                    for: viewModel.debounceValue
+                )
+            },
             set: { newValue in
                 Task {
                     await viewModel.changeDebounce(value: newValue)

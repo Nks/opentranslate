@@ -55,8 +55,8 @@ struct ProviderFieldControlView: View {
                 step: 1
             )
             .labelsHidden()
-                .accessibilityLabel(field.label)
-                .accessibilityIdentifier("\(controlIdentifier) stepper")
+            .accessibilityLabel(field.label)
+            .accessibilityIdentifier("\(controlIdentifier) stepper")
         }
     }
 
@@ -139,7 +139,11 @@ struct ProviderFieldControlView: View {
 
     private var numberStepperBinding: Binding<UInt32> {
         Binding(
-            get: { viewModel.numberValue(providerId: providerId, field: field) ?? 0 },
+            get: {
+                ProvidersSettingsViewModel.numberFieldRange.stepperValue(
+                    for: viewModel.numberValue(providerId: providerId, field: field)
+                )
+            },
             set: { newValue in
                 Task {
                     await viewModel.changeNumber(

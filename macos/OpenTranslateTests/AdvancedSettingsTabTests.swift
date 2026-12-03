@@ -38,11 +38,12 @@ final class AdvancedSettingsTabTests: XCTestCase {
         XCTAssertEqual(bridge.saveMessage, "Saved")
     }
 
-    func testTimeoutStepperRangeMatchesTheCoreBounds() {
-        XCTAssertEqual(AdvancedSettingsViewModel.timeoutRange.lowerBound, 1)
-        XCTAssertEqual(AdvancedSettingsViewModel.timeoutRange.upperBound, UInt32.max)
-        XCTAssertFalse(AdvancedSettingsViewModel.timeoutRange.contains(0))
-        XCTAssertTrue(AdvancedSettingsViewModel.timeoutRange.contains(1))
+    func testTimeoutStepperValueMapsIntoTheCoreRange() {
+        let range = AdvancedSettingsViewModel.timeoutRange
+        XCTAssertEqual(range.stepperValue(for: nil), 1)
+        XCTAssertEqual(range.stepperValue(for: 0), 1)
+        XCTAssertEqual(range.stepperValue(for: 2500), 2500)
+        XCTAssertEqual(range.stepperValue(for: UInt32.max), UInt32.max)
     }
 
     func testResetDialogOpensAndCancels() async {

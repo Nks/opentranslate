@@ -91,7 +91,11 @@ struct SettingsAdvancedTabView: View {
 
     private var timeoutStepperBinding: Binding<UInt32> {
         Binding(
-            get: { viewModel.timeoutValue ?? 0 },
+            get: {
+                AdvancedSettingsViewModel.timeoutRange.stepperValue(
+                    for: viewModel.timeoutValue
+                )
+            },
             set: { newValue in
                 Task {
                     await viewModel.changeTimeout(value: newValue)
