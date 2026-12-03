@@ -1,7 +1,5 @@
-use serde_json::{Map, Value};
-
 use opentranslate_core::types::providers::ProviderDescriptorDto;
-use opentranslate_core::types::settings::ActiveProviderSelection;
+use opentranslate_core::types::settings::{ActiveProviderSelection, ProvidersFile};
 use opentranslate_core::types::translation::SourceLanguageSelection;
 
 #[derive(Clone, Debug)]
@@ -14,15 +12,14 @@ pub struct HydratedSelection {
 #[must_use]
 pub fn enabled_provider_ids(
     descriptors: &[ProviderDescriptorDto],
-    providers: &Map<String, Value>,
+    providers: &ProvidersFile,
 ) -> Vec<String> {
     descriptors
         .iter()
-        .filter(|descriptor| {
-            providers
-                .get(&descriptor.id)
-                .and_then(Value::as_object)
-                .is_some_and(|slice| slice.get("enabled") == Some(&Value::Bool(true)))
+        .filter(|descriptor| match descriptor.id.as_str() {
+            "google" => providers.google.enabled,
+            "libretranslate" => providers.libretranslate.enabled,
+            _ => false,
         })
         .map(|descriptor| descriptor.id.clone())
         .collect()
@@ -62,9 +59,10 @@ pub fn bootstrap_choice(
 mod tests {
     use super::{bootstrap_choice, enabled_provider_ids, hydrate_selection};
     use opentranslate_core::types::providers::ProviderDescriptorDto;
-    use opentranslate_core::types::settings::ActiveProviderSelection;
+    use opentranslate_core::types::settings::{
+        ActiveProviderSelection, GoogleSettings, LibreSettings, ProvidersFile,
+    };
     use opentranslate_core::types::translation::SourceLanguageSelection;
-    use serde_json::{Map, Value, json};
 
     fn descriptor(id: &str) -> ProviderDescriptorDto {
         ProviderDescriptorDto {
@@ -85,24 +83,19 @@ mod tests {
             provider_id: provider.map(str::to_owned),
             source_selection: source,
             target_language: target.map(str::to_owned),
-            unknown: Map::new(),
         }
     }
 
-    fn providers(values: &[(&str, Value)]) -> Map<String, Value> {
-        values
-            .iter()
-            .map(|(id, value)| ((*id).to_owned(), value.clone()))
-            .collect()
-    }
-
     #[test]
-    fn enabled_only_when_slice_enabled_is_true_providers_ts_44_45() {
+    fn enabled_only_when_the_slice_is_enabled_providers_ts_44_45() {
         let descriptors = vec![descriptor("google"), descriptor("libretranslate")];
-        let settings = providers(&[
-            ("google", json!({ "enabled": true })),
-            ("libretranslate", json!({ "enabled": "true" })),
-        ]);
+        let settings = ProvidersFile {
+            google: GoogleSettings {
+                enabled: true,
+                ..GoogleSettings::default()
+            },
+            libretranslate: LibreSettings::default(),
+        };
         assert_eq!(
             enabled_provider_ids(&descriptors, &settings),
             ["google".to_owned()]

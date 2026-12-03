@@ -12,9 +12,9 @@ use opentranslate_core::types::providers::{
 };
 use opentranslate_core::types::secrets::{SecretsSetResponse, SecretsTestResponse};
 use opentranslate_core::types::settings::{
-    AppSettings, PickFileResponse, PickFileValidation, SettingsSnapshot,
+    AppSettings, PickFileResponse, PickFileValidation, ProvidersFile, SettingsSnapshot,
 };
-use serde_json::{Map, json};
+use serde_json::json;
 
 #[must_use]
 pub fn app_error(message: &str) -> CoreError {
@@ -66,7 +66,7 @@ pub fn snapshot_with_active(active: Option<&str>) -> SettingsSnapshot {
     app.active_provider.provider_id = active.map(str::to_owned);
     SettingsSnapshot {
         app,
-        providers: Map::new(),
+        providers: ProvidersFile::default(),
     }
 }
 
@@ -119,11 +119,6 @@ pub fn write_block_error() -> CoreError {
         "Settings can't be saved: the settings file could not be read. /data/settings.json: PermissionDenied"
             .to_owned(),
     )
-}
-
-#[must_use]
-pub fn string(value: &str) -> serde_json::Value {
-    serde_json::Value::String(value.to_owned())
 }
 
 #[derive(Default)]

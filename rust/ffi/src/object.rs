@@ -17,8 +17,9 @@ use opentranslate_core::types::documents::{
 use opentranslate_core::types::languages::Language;
 use opentranslate_core::types::providers::{ProviderCheckResponse, ProviderSwitchResponse};
 use opentranslate_core::types::secrets::{SecretsSetResponse, SecretsTestResponse};
-use opentranslate_core::types::settings::CredentialProfile;
-use opentranslate_core::types::settings::PickFileResponse;
+use opentranslate_core::types::settings::{
+    CredentialProfile, PickFileResponse, SettingsPatch, SettingsSnapshot,
+};
 use opentranslate_core::types::translation::TranslationInput;
 
 use crate::deps::build_core;
@@ -28,8 +29,8 @@ use crate::records::{
     FfiDocumentTranslateRequest, FfiHistoryAddRequest, FfiHistoryDeleteRequest, FfiHistoryEntry,
     FfiHistoryListRequest, FfiHistorySearchRequest, FfiHistoryToggleRequest,
     FfiLanguageDetectionResult, FfiLanguageListRequest, FfiProviderDescriptorDto,
-    FfiProviderSwitchRequest, FfiSecretsSetRequest, FfiSecretsTestRequest, FfiSettingsPatch,
-    FfiSettingsSnapshot, FfiSettingsWriteBlock, FfiTranslationInput, FfiTranslationOutput,
+    FfiProviderSwitchRequest, FfiSecretsSetRequest, FfiSecretsTestRequest, FfiSettingsWriteBlock,
+    FfiTranslationInput, FfiTranslationOutput,
 };
 use crate::runtime::{run_blocking, spawn_core};
 
@@ -91,23 +92,22 @@ impl CoreObject {
 
 #[uniffi::export(async_runtime = "tokio")]
 impl CoreObject {
-    pub async fn settings_get(&self) -> Result<FfiSettingsSnapshot, CoreError> {
+    pub async fn settings_get(&self) -> Result<SettingsSnapshot, CoreError> {
         let core = Arc::clone(&self.core);
-        run_blocking(move || core.settings_get().map(Into::into)).await
+        run_blocking(move || core.settings_get()).await
     }
 
     pub async fn settings_update(
         &self,
-        patch: FfiSettingsPatch,
-    ) -> Result<FfiSettingsSnapshot, CoreError> {
+        patch: SettingsPatch,
+    ) -> Result<SettingsSnapshot, CoreError> {
         let core = Arc::clone(&self.core);
-        let patch = patch.into_core_patch()?;
-        run_blocking(move || core.settings_update(&patch).map(Into::into)).await
+        run_blocking(move || core.settings_update(&patch)).await
     }
 
-    pub async fn settings_reset(&self) -> Result<FfiSettingsSnapshot, CoreError> {
+    pub async fn settings_reset(&self) -> Result<SettingsSnapshot, CoreError> {
         let core = Arc::clone(&self.core);
-        run_blocking(move || core.settings_reset().map(Into::into)).await
+        run_blocking(move || core.settings_reset()).await
     }
 
     pub async fn pick_credentials_file(
@@ -152,7 +152,7 @@ impl CoreObject {
         request: FfiHistoryListRequest,
     ) -> Result<Vec<FfiHistoryEntry>, CoreError> {
         let core = Arc::clone(&self.core);
-        let request = request.into_core_request()?;
+        let request = request.into();
         run_blocking(move || {
             Ok(core
                 .history_list(&request)?
@@ -168,7 +168,7 @@ impl CoreObject {
         request: FfiHistorySearchRequest,
     ) -> Result<Vec<FfiHistoryEntry>, CoreError> {
         let core = Arc::clone(&self.core);
-        let request = request.into_core_request()?;
+        let request = request.into();
         run_blocking(move || {
             Ok(core
                 .history_search(&request)?

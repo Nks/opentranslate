@@ -1,11 +1,14 @@
 use std::sync::Arc;
 
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use crate::http::server::fake_server;
 use crate::http::server_script::ScriptedResponse;
 use crate::providers::descriptor::{AdapterDeps, SecretReader};
 use crate::providers::test_support::{FixedClock, NoopSleeper};
+use crate::types::settings::{
+    GoogleAuthMode as FileAuthMode, GoogleEdition, GoogleSettings, LibreSettings, ProvidersFile,
+};
 
 use super::provider_descriptor;
 use super::test_support::service_account_file;
@@ -35,9 +38,12 @@ fn anonymous_secret() -> SecretReader {
     Arc::new(|_field: &str| Ok(None))
 }
 
-fn injected_deps(settings: Value) -> AdapterDeps {
+fn injected_deps(settings: GoogleSettings) -> AdapterDeps {
     AdapterDeps {
-        settings,
+        settings: ProvidersFile {
+            google: settings,
+            libretranslate: LibreSettings::default(),
+        },
         get_secret: anonymous_secret(),
         clock: Arc::new(FixedClock),
         sleeper: Arc::new(NoopSleeper),
@@ -46,30 +52,30 @@ fn injected_deps(settings: Value) -> AdapterDeps {
     }
 }
 
-fn api_key_settings() -> Value {
-    json!({
-        "enabled": true,
-        "authMode": "api-key",
-        "projectId": "demo",
-        "credentialsJsonPath": "",
-        "apiKey": null,
-        "edition": "basic",
-        "location": null,
-        "requestTimeoutMs": 15000,
-    })
+fn api_key_settings() -> GoogleSettings {
+    GoogleSettings {
+        enabled: true,
+        auth_mode: FileAuthMode::ApiKey,
+        project_id: "demo".to_owned(),
+        credentials_json_path: String::new(),
+        api_key: None,
+        edition: GoogleEdition::Basic,
+        location: None,
+        request_timeout_ms: 15_000,
+    }
 }
 
-fn service_account_settings(credentials_path: &str) -> Value {
-    json!({
-        "enabled": true,
-        "authMode": "service-account",
-        "projectId": "demo",
-        "credentialsJsonPath": credentials_path,
-        "apiKey": null,
-        "edition": "basic",
-        "location": null,
-        "requestTimeoutMs": 15000,
-    })
+fn service_account_settings(credentials_path: &str) -> GoogleSettings {
+    GoogleSettings {
+        enabled: true,
+        auth_mode: FileAuthMode::ServiceAccount,
+        project_id: "demo".to_owned(),
+        credentials_json_path: credentials_path.to_owned(),
+        api_key: None,
+        edition: GoogleEdition::Basic,
+        location: None,
+        request_timeout_ms: 15_000,
+    }
 }
 
 #[test]
@@ -94,11 +100,10 @@ fn create_adapter_builds_the_service_account_mode() {
 }
 
 #[test]
-fn create_adapter_refuses_an_unvalidated_slice() {
-    match (provider_descriptor().create_adapter)(injected_deps(json!({}))) {
-        Ok(_) => panic!("adapter built from an empty slice"),
-        Err(error) => assert_eq!(error.category_id(), "internal_app_error"),
-    }
+fn create_adapter_builds_from_a_default_slice_without_reaching_the_network() {
+    let adapter = (provider_descriptor().create_adapter)(injected_deps(GoogleSettings::default()))
+        .expect("typed slice always builds");
+    assert_eq!(adapter.id(), "google");
 }
 
 #[tokio::test]

@@ -4,15 +4,37 @@ use std::fs;
 
 use core_support::{
     HOUR_MS, START_ISO, START_MS, TempDir, add_default, core_harness, default_file_value,
-    listed_ids, lookup_secret, patch, pick, quarantine_stamp, remove, request, search_count,
+    listed_ids, lookup_secret, pick, quarantine_stamp, remove, request, search_count,
     snapshot_json, store_secret, toggle,
 };
 use opentranslate_core::core::Core;
 use opentranslate_core::deps::{DataDir, PathDataDir};
 use opentranslate_core::history::iso_utc;
 use opentranslate_core::settings::SettingsWriteReason;
-use opentranslate_core::types::settings::CredentialProfile;
+use opentranslate_core::types::settings::{
+    AppSettingsPatch, CloseBehavior, CredentialProfile, SettingsPatch, ShortcutsPatch,
+};
 use serde_json::{Value, json};
+
+fn debounce_patch(ms: u32) -> SettingsPatch {
+    SettingsPatch {
+        app: Some(AppSettingsPatch {
+            debounce_ms: Some(ms),
+            ..AppSettingsPatch::default()
+        }),
+        ..SettingsPatch::default()
+    }
+}
+
+fn history_enabled_patch(enabled: bool) -> SettingsPatch {
+    SettingsPatch {
+        app: Some(AppSettingsPatch {
+            history_enabled: Some(enabled),
+            ..AppSettingsPatch::default()
+        }),
+        ..SettingsPatch::default()
+    }
+}
 
 #[test]
 fn settings_channels_round_trip_through_core() {
@@ -20,10 +42,7 @@ fn settings_channels_round_trip_through_core() {
     assert!(harness.core.settings_write_block().is_none());
     let defaults = harness.core.settings_get().unwrap();
     assert_eq!(snapshot_json(&defaults)["app"]["debounceMs"], json!(350));
-    let updated = harness
-        .core
-        .settings_update(&patch(json!({ "debounceMs": 600 })))
-        .unwrap();
+    let updated = harness.core.settings_update(&debounce_patch(600)).unwrap();
     assert_eq!(snapshot_json(&updated)["app"]["debounceMs"], json!(600));
     let written: Value = serde_json::from_str(&harness.dir.settings_text()).unwrap();
     assert_eq!(written["app"]["debounceMs"], json!(600));
@@ -44,7 +63,7 @@ fn settings_write_block_reports_a_newer_version_file() {
     assert_eq!(block.reason, SettingsWriteReason::NewerVersion);
     let error = harness
         .core
-        .settings_update(&patch(json!({ "debounceMs": 600 })))
+        .settings_update(&debounce_patch(600))
         .expect_err("newer blocks writes");
     assert_eq!(error.category_id(), "internal_app_error");
     assert!(harness.core.settings_reset().is_err());
@@ -177,7 +196,7 @@ fn history_honors_settings_changes_made_through_core() {
     assert!(add_default(&harness.core).is_some());
     harness
         .core
-        .settings_update(&patch(json!({ "historyEnabled": false })))
+        .settings_update(&history_enabled_patch(false))
         .unwrap();
     assert!(add_default(&harness.core).is_none());
     assert_eq!(listed_ids(&harness.core).len(), 1);
@@ -191,22 +210,26 @@ fn reapply_events_follow_contract_note_one() {
     let harness = core_harness();
     let invalid = harness
         .core
-        .settings_update(&patch(json!({ "debounceMs": "x" })))
+        .settings_update(&debounce_patch(5_001))
         .expect_err("invalid value rejected");
     assert_eq!(invalid.category_id(), "internal_app_error");
     assert_eq!(harness.events.events().len(), 0);
 
     harness
         .core
-        .settings_update(&patch(json!({
-            "shortcuts": {
-                "quickTranslate": "CommandOrControl+C+C",
-                "openMain": "CommandOrControl+Shift+T",
-                "quickTranslateEnabled": false
-            },
-            "showTray": false,
-            "closeBehavior": "quit"
-        })))
+        .settings_update(&SettingsPatch {
+            app: Some(AppSettingsPatch {
+                show_tray: Some(false),
+                close_behavior: Some(CloseBehavior::Quit),
+                shortcuts: Some(ShortcutsPatch {
+                    quick_translate: Some("CommandOrControl+C+C".to_owned()),
+                    open_main: Some("CommandOrControl+Shift+T".to_owned()),
+                    quick_translate_enabled: Some(false),
+                }),
+                ..AppSettingsPatch::default()
+            }),
+            ..SettingsPatch::default()
+        })
         .unwrap();
     assert_eq!(
         harness.events.events(),
@@ -238,10 +261,7 @@ fn reapply_events_follow_contract_note_one() {
     file["schemaVersion"] = json!(2);
     blocked.dir.write_settings(&file);
     blocked.core.settings_get().unwrap();
-    let blocked_update = blocked
-        .core
-        .settings_update(&patch(json!({ "debounceMs": 600 })))
-        .is_err();
+    let blocked_update = blocked.core.settings_update(&debounce_patch(600)).is_err();
     assert!(blocked_update);
     assert!(blocked.core.settings_reset().is_err());
     assert_eq!(blocked.events.events().len(), 0);

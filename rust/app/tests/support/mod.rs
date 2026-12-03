@@ -10,7 +10,6 @@ use opentranslate_core::history::iso_utc;
 use opentranslate_core::types::history::{HistoryAddRequest, HistoryEntry, HistoryListRequest};
 use opentranslate_core::types::settings::{SettingsPatch, SettingsSnapshot};
 use opentranslate_core::{Clock, HistoryService, IdSource, SettingsStore};
-use serde_json::Value;
 
 pub const START_MS: i64 = 1_700_000_000_000;
 pub const START_ISO: &str = "2023-11-14T22:13:20.000Z";
@@ -64,7 +63,7 @@ impl IdSource for ConstIds {
 
 pub struct FakeSettings {
     pub snapshot: Mutex<SettingsSnapshot>,
-    pub patches: Mutex<Vec<Value>>,
+    pub patches: Mutex<Vec<SettingsPatch>>,
     pub loads: AtomicUsize,
 }
 
@@ -85,21 +84,13 @@ impl SettingsStore for FakeSettings {
     }
 
     fn save(&self, patch: &SettingsPatch) -> Result<(), CoreError> {
-        self.patches
-            .lock()
-            .unwrap()
-            .push(patch.app.clone().unwrap_or(Value::Null));
-        let enabled = patch
-            .app
-            .as_ref()
-            .and_then(Value::as_object)
-            .and_then(|app| app.get("historyEnabled"));
-        match enabled {
-            Some(Value::Bool(flag)) => {
-                self.snapshot.lock().unwrap().app.history_enabled = *flag;
+        self.patches.lock().unwrap().push(patch.clone());
+        match patch.app.as_ref().and_then(|app| app.history_enabled) {
+            Some(flag) => {
+                self.snapshot.lock().unwrap().app.history_enabled = flag;
                 Ok(())
             }
-            _ => Err(CoreError::InternalAppError {
+            None => Err(CoreError::InternalAppError {
                 message: "Invalid settings update at app.historyEnabled: must be true or false"
                     .to_owned(),
             }),

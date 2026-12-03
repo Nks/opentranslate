@@ -1,8 +1,7 @@
 mod core_support;
 
 use core_support::fake_provider::Reply;
-use core_support::{both_providers, provider_harness, switch_libre_ok};
-use serde_json::json;
+use core_support::{both_providers, libre_closed_patch, provider_harness, switch_libre_ok};
 
 #[tokio::test]
 async fn language_list_serves_the_cache_without_http() {
@@ -75,9 +74,7 @@ async fn language_list_answers_empty_for_cached_absent_and_other_providers() {
 async fn a_failed_switch_activates_the_adapter_and_keeps_the_language_cache() {
     let harness = provider_harness(vec![], both_providers).await;
     switch_libre_ok(&harness).await;
-    let closed = core_support::settings_providers_patch(json!({
-        "libretranslate": core_support::libre_slice("http://127.0.0.1:9"),
-    }));
+    let closed = libre_closed_patch("http://127.0.0.1:9");
     harness.core.settings_update(&closed).unwrap();
     let response = harness
         .core

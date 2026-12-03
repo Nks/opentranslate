@@ -44,10 +44,9 @@ fn real_old_file_missing_sections_loads_with_defaults() {
         ["fr", "de"].map(str::to_owned).to_vec()
     );
     assert_eq!(snapshot.app.debounce_ms, 350);
-    let providers = snapshot_json(&snapshot)["providers"].clone();
     assert_eq!(
-        providers["libretranslate"]["endpoint"],
-        json!("https://libretranslate.com")
+        snapshot.providers.libretranslate.endpoint,
+        "https://libretranslate.com"
     );
     assert!(!fixture.quarantined());
 }
@@ -100,10 +99,7 @@ fn out_of_range_milliseconds_load_their_defaults() {
     let snapshot = fixture.get();
     assert_eq!(snapshot.app.debounce_ms, 350);
     assert_eq!(snapshot.app.advanced.request_timeout_ms, 15_000);
-    assert_eq!(
-        snapshot.providers["libretranslate"]["requestTimeoutMs"],
-        json!(15_000)
-    );
+    assert_eq!(snapshot.providers.libretranslate.request_timeout_ms, 15_000);
 }
 
 #[test]

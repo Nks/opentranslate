@@ -3,7 +3,7 @@ use std::rc::Rc;
 
 use gtk::prelude::*;
 use libadwaita::prelude::*;
-use serde_json::Value;
+use opentranslate_core::types::providers::ProviderValue;
 
 use super::controller::SettingsWindow;
 use super::flow::{SettingsSession, rounded_milliseconds};
@@ -113,7 +113,7 @@ fn wire_field(window: &Rc<SettingsWindow>, provider_id: &str, field: &FieldEntry
                     session.change_provider_field(
                         &provider_id,
                         &field_key,
-                        &Value::String(value.clone()),
+                        &ProviderValue::from(value.clone()),
                     );
                 }
             });
@@ -147,7 +147,7 @@ fn wire_field(window: &Rc<SettingsWindow>, provider_id: &str, field: &FieldEntry
                 session.change_provider_field(
                     &provider_id,
                     &field_key,
-                    &Value::String(entry_widget.text().to_string()),
+                    &ProviderValue::text(entry_widget.text().as_ref()),
                 );
             });
         }
@@ -221,7 +221,7 @@ fn provider_switch_state_set(
     if syncing.get() {
         return glib::Propagation::Proceed;
     }
-    session.change_provider_field(provider_id, field_key, &Value::Bool(desired));
+    session.change_provider_field(provider_id, field_key, &ProviderValue::from(desired));
     glib::Propagation::Proceed
 }
 
@@ -238,7 +238,7 @@ fn provider_spin_changed(
     session.change_provider_field(
         provider_id,
         field_key,
-        &Value::from(rounded_milliseconds(value)),
+        &ProviderValue::from(rounded_milliseconds(value)),
     );
 }
 

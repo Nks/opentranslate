@@ -1,5 +1,5 @@
 use super::test_support::{
-    assert_error, build_adapter, libre_settings, request_bodies, request_paths, translation_input,
+    assert_error, build_adapter, libre_slice, request_bodies, request_paths, translation_input,
 };
 use crate::error::ErrorCategory;
 use crate::http::server::fake_server;
@@ -12,7 +12,7 @@ async fn languages_is_an_unkeyed_get_with_json_accept_ipc_544() {
         r#"[{"code":" en ","name":"  English","targets":["de"]},{"code":"de","name":"German"}]"#,
     )])
     .await;
-    let (adapter, reads) = build_adapter(libre_settings(&server.base_url), Some("unused"));
+    let (adapter, reads) = build_adapter(libre_slice(&server.base_url), Some("unused"));
     let languages = adapter.get_supported_languages().await.unwrap();
     assert_eq!(languages[0].code, "en");
     assert_eq!(languages[0].name, "English");
@@ -27,7 +27,7 @@ async fn languages_is_an_unkeyed_get_with_json_accept_ipc_544() {
 #[tokio::test]
 async fn endpoint_keeps_only_a_trailing_slash_stripped_ipc_529() {
     let server = fake_server(vec![ScriptedResponse::status(200).json("[]")]).await;
-    let (adapter, _reads) = build_adapter(libre_settings(&format!("{}/", server.base_url)), None);
+    let (adapter, _reads) = build_adapter(libre_slice(&format!("{}/", server.base_url)), None);
     adapter.get_supported_languages().await.unwrap();
     assert_eq!(request_paths(&server), ["/languages".to_owned()]);
 }
@@ -38,7 +38,7 @@ async fn detect_sends_urlencoded_q_and_maps_first_row_ipc_545() {
         ScriptedResponse::status(200).json(r#"[{"language":"en","confidence":0.9}]"#),
     ])
     .await;
-    let (adapter, reads) = build_adapter(libre_settings(&server.base_url), None);
+    let (adapter, reads) = build_adapter(libre_slice(&server.base_url), None);
     let detection = adapter.detect_language("hello world").await.unwrap();
     assert_eq!(detection.detected_language, "en");
     assert_eq!(detection.confidence, Some(0.9));
@@ -59,7 +59,7 @@ async fn detect_encodes_plus_and_appends_the_key_last_ipc_545() {
         ScriptedResponse::status(200).json(r#"[{"language":"en"}]"#),
     ])
     .await;
-    let (adapter, _reads) = build_adapter(libre_settings(&server.base_url), Some("secret+key"));
+    let (adapter, _reads) = build_adapter(libre_slice(&server.base_url), Some("secret+key"));
     adapter.detect_language("a+b").await.unwrap();
     assert_eq!(
         request_bodies(&server),
@@ -73,7 +73,7 @@ async fn empty_vault_value_is_never_sent_as_api_key_ipc_540() {
         ScriptedResponse::status(200).json(r#"[{"language":"en"}]"#),
     ])
     .await;
-    let (adapter, _reads) = build_adapter(libre_settings(&server.base_url), Some(""));
+    let (adapter, _reads) = build_adapter(libre_slice(&server.base_url), Some(""));
     adapter.detect_language("x").await.unwrap();
     assert_eq!(request_bodies(&server), ["q=x".to_owned()]);
 }
@@ -86,7 +86,7 @@ async fn translate_form_order_is_q_source_target_format_ipc_548() {
         ScriptedResponse::status(200).json(r#"{"translatedText":"hola"}"#),
     ])
     .await;
-    let (adapter, reads) = build_adapter(libre_settings(&server.base_url), None);
+    let (adapter, reads) = build_adapter(libre_slice(&server.base_url), None);
     adapter
         .translate_text(translation_input(
             "hello",
@@ -134,7 +134,7 @@ async fn translate_reads_the_vault_before_every_post_ipc_835() {
         ScriptedResponse::status(200).json(r#"{"translatedText":"hola"}"#),
     ])
     .await;
-    let (adapter, reads) = build_adapter(libre_settings(&server.base_url), Some("k"));
+    let (adapter, reads) = build_adapter(libre_slice(&server.base_url), Some("k"));
     for _ in 0..2 {
         adapter
             .translate_text(translation_input(
@@ -160,7 +160,7 @@ async fn translate_output_carries_provider_and_detected_source_ipc_583() {
             r#"{"translatedText":"hola","detectedLanguage":{"language":"en"}}"#,
         )])
         .await;
-    let (adapter, _reads) = build_adapter(libre_settings(&server.base_url), None);
+    let (adapter, _reads) = build_adapter(libre_slice(&server.base_url), None);
     let output = adapter
         .translate_text(translation_input(
             "hello",
@@ -178,7 +178,7 @@ async fn translate_output_carries_provider_and_detected_source_ipc_583() {
 #[tokio::test]
 async fn unparseable_success_body_is_invalid_provider_response() {
     let server = fake_server(vec![ScriptedResponse::status(200).text("<html>")]).await;
-    let (adapter, _reads) = build_adapter(libre_settings(&server.base_url), None);
+    let (adapter, _reads) = build_adapter(libre_slice(&server.base_url), None);
     let error = adapter.get_supported_languages().await.unwrap_err();
     assert_error(
         &error,

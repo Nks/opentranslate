@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::io::{BufRead, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::Path;
@@ -8,8 +9,11 @@ use std::thread::JoinHandle;
 use std::time::Duration;
 
 use opentranslate_core::Core;
-use opentranslate_core::types::settings::SettingsPatch;
-use serde_json::json;
+use opentranslate_core::types::providers::ProviderValue;
+use opentranslate_core::types::settings::{
+    ActiveProviderPatch, AppSettingsPatch, ClearableText, ProviderSettingsPatch, SettingsPatch,
+};
+use opentranslate_core::types::translation::SourceLanguageSelection;
 
 use crate::bridge::AsyncBridge;
 use crate::controller::TranslatorApp;
@@ -109,16 +113,24 @@ pub(crate) fn build_session(
 }
 
 pub(crate) fn seed_libretranslate(log: &Rc<SmokeLog>, core: &Core, origin: &str) {
-    let active = json!({
-        "providerId": "libretranslate",
-        "sourceSelection": { "mode": "auto" },
-        "targetLanguage": "ru",
-    });
     let patch = SettingsPatch {
-        app: Some(json!({ "activeProvider": active })),
-        providers: Some(json!({
-            "libretranslate": { "enabled": true, "endpoint": origin }
-        })),
+        app: Some(AppSettingsPatch {
+            active_provider: Some(ActiveProviderPatch {
+                provider_id: ClearableText::set("libretranslate"),
+                source_selection: Some(SourceLanguageSelection::Auto),
+                target_language: ClearableText::set("ru"),
+            }),
+            ..AppSettingsPatch::default()
+        }),
+        providers: HashMap::from([(
+            "libretranslate".to_owned(),
+            ProviderSettingsPatch {
+                values: HashMap::from([
+                    ("enabled".to_owned(), ProviderValue::from(true)),
+                    ("endpoint".to_owned(), ProviderValue::text(origin)),
+                ]),
+            },
+        )]),
     };
     if core.settings_update(&patch).is_err() {
         log.check(false, "smoke could not seed the libretranslate provider");

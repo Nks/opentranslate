@@ -67,7 +67,6 @@ fn app_from_value(value: Option<&Value>, platform: SettingsPlatform) -> AppSetti
         advanced: advanced_from_value(app.get("advanced")),
         active_provider: active_provider_from_value(app.get("activeProvider")),
         target_history: target_history_codes(app.get("targetHistory")),
-        unknown: Map::new(),
     }
 }
 
@@ -99,7 +98,6 @@ fn shortcuts_from_value(value: Option<&Value>, platform: SettingsPlatform) -> Sh
             "quickTranslateEnabled",
             default.quick_translate_enabled,
         ),
-        unknown: Map::new(),
     }
 }
 
@@ -128,7 +126,6 @@ fn advanced_from_value(value: Option<&Value>) -> AdvancedSettings {
     };
     AdvancedSettings {
         request_timeout_ms: timeout_field(map, AdvancedSettings::default().request_timeout_ms),
-        unknown: Map::new(),
     }
 }
 
@@ -141,7 +138,6 @@ fn active_provider_from_value(value: Option<&Value>) -> ActiveProviderSelection 
         provider_id: optional_text(map, "providerId", default.provider_id),
         source_selection: source_selection_field(map, default.source_selection),
         target_language: optional_text(map, "targetLanguage", default.target_language),
-        unknown: Map::new(),
     }
 }
 

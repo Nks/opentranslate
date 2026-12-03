@@ -1,4 +1,3 @@
-use opentranslate_core::error::{CoreError, ErrorCategory};
 use opentranslate_core::types::history::{
     HistoryAddRequest, HistoryDeleteRequest, HistoryEntry, HistoryListRequest,
     HistorySearchRequest, HistoryToggleRequest,
@@ -8,24 +7,6 @@ use crate::records::{
     FfiHistoryAddRequest, FfiHistoryDeleteRequest, FfiHistoryEntry, FfiHistoryListRequest,
     FfiHistorySearchRequest, FfiHistoryToggleRequest,
 };
-
-#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-fn whole_u32(field: &str, value: Option<f64>) -> Result<Option<u32>, CoreError> {
-    let Some(number) = value else {
-        return Ok(None);
-    };
-    if number.fract() != 0.0 || number < 0.0 || number > f64::from(u32::MAX) {
-        return Err(CoreError::new(
-            ErrorCategory::InternalAppError,
-            format!(
-                "Invalid history request: {field} must be a whole number from 0 to {}: {}",
-                u32::MAX,
-                number,
-            ),
-        ));
-    }
-    Ok(Some(number as u32))
-}
 
 impl From<HistoryEntry> for FfiHistoryEntry {
     fn from(entry: HistoryEntry) -> Self {
@@ -53,21 +34,21 @@ impl From<FfiHistoryAddRequest> for HistoryAddRequest {
     }
 }
 
-impl FfiHistoryListRequest {
-    pub(crate) fn into_core_request(self) -> Result<HistoryListRequest, CoreError> {
-        Ok(HistoryListRequest {
-            limit: whole_u32("limit", self.limit)?,
-            offset: whole_u32("offset", self.offset)?,
-        })
+impl From<FfiHistoryListRequest> for HistoryListRequest {
+    fn from(request: FfiHistoryListRequest) -> Self {
+        Self {
+            limit: request.limit,
+            offset: request.offset,
+        }
     }
 }
 
-impl FfiHistorySearchRequest {
-    pub(crate) fn into_core_request(self) -> Result<HistorySearchRequest, CoreError> {
-        Ok(HistorySearchRequest {
-            query: self.query,
-            limit: whole_u32("limit", self.limit)?,
-        })
+impl From<FfiHistorySearchRequest> for HistorySearchRequest {
+    fn from(request: FfiHistorySearchRequest) -> Self {
+        Self {
+            query: request.query,
+            limit: request.limit,
+        }
     }
 }
 

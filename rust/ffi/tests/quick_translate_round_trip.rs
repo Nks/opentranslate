@@ -7,14 +7,18 @@ use std::thread::sleep;
 use std::time::Duration;
 use std::time::Instant;
 
-use ffi_support::{EventRecorder, ScriptedClipboard, TranslateTextSink, open_core};
+use ffi_support::{
+    EventRecorder, ScriptedClipboard, TranslateTextSink, close_behavior_patch, debounce_patch,
+    open_core,
+};
 use opentranslate_core::Clipboard;
 use opentranslate_core::CloseDecision;
 use opentranslate_core::KeyEvent;
 use opentranslate_core::QuickTranslateEvents;
 use opentranslate_core::error::CoreError;
+use opentranslate_core::types::settings::CloseBehavior;
 use opentranslate_ffi::CoreObject;
-use opentranslate_ffi::records::{FfiSettingsPatch, FfiSettingsWriteReason};
+use opentranslate_ffi::records::FfiSettingsWriteReason;
 
 fn ctrl_tap(key: &str) -> KeyEvent {
     KeyEvent {
@@ -108,17 +112,11 @@ fn window_close_decision_round_trips_the_current_close_behavior() {
         CloseDecision::Allow
     );
     runtime
-        .block_on(core.settings_update(FfiSettingsPatch {
-            app: Some(r#"{"closeBehavior":"hide"}"#.to_owned()),
-            providers: None,
-        }))
+        .block_on(core.settings_update(close_behavior_patch(CloseBehavior::Hide)))
         .expect("hide saved");
     assert_eq!(core.window_close_decision(false, true), CloseDecision::Hide);
     runtime
-        .block_on(core.settings_update(FfiSettingsPatch {
-            app: Some(r#"{"closeBehavior":"quit"}"#.to_owned()),
-            providers: None,
-        }))
+        .block_on(core.settings_update(close_behavior_patch(CloseBehavior::Quit)))
         .expect("quit saved");
     assert_eq!(
         core.window_close_decision(false, true),
@@ -133,10 +131,7 @@ fn settings_write_block_round_trips_the_read_only_state() {
     assert!(core.settings_write_block().is_none());
     let runtime = tokio::runtime::Runtime::new().expect("runtime for the async surface");
     runtime
-        .block_on(core.settings_update(FfiSettingsPatch {
-            app: Some(r#"{"debounceMs":600}"#.to_owned()),
-            providers: None,
-        }))
+        .block_on(core.settings_update(debounce_patch(600)))
         .expect("written");
     assert!(core.settings_write_block().is_none());
     drop(core);
@@ -151,7 +146,7 @@ fn settings_write_block_round_trips_the_read_only_state() {
     let snapshot = runtime
         .block_on(reopened.settings_get())
         .expect("a newer-version file still reads");
-    assert_eq!(snapshot.app.debounce_ms, 600.0);
+    assert_eq!(snapshot.app.debounce_ms, 600);
     let block = reopened
         .settings_write_block()
         .expect("the newer read puts the store read-only");
@@ -160,10 +155,7 @@ fn settings_write_block_round_trips_the_read_only_state() {
     assert_eq!(block.detail, "schemaVersion 2");
 
     let error = runtime
-        .block_on(reopened.settings_update(FfiSettingsPatch {
-            app: Some(r#"{"debounceMs":700}"#.to_owned()),
-            providers: None,
-        }))
+        .block_on(reopened.settings_update(debounce_patch(700)))
         .expect_err("writes stay refused");
     let CoreError::SettingsReadOnly { message } = &error else {
         panic!("settings_read_only expected, got {error:?}");
@@ -182,10 +174,7 @@ fn unreadable_write_block_exports_the_refused_write_texts() {
     let (temp, core) = open_core("write-block-unreadable", Arc::clone(&recorder));
     let runtime = tokio::runtime::Runtime::new().expect("runtime for the async surface");
     runtime
-        .block_on(core.settings_update(FfiSettingsPatch {
-            app: Some(r#"{"debounceMs":600}"#.to_owned()),
-            providers: None,
-        }))
+        .block_on(core.settings_update(debounce_patch(600)))
         .expect("written");
     drop(core);
 
@@ -205,10 +194,7 @@ fn unreadable_write_block_exports_the_refused_write_texts() {
     assert_eq!(block.path, file.to_string_lossy());
 
     let error = runtime
-        .block_on(reopened.settings_update(FfiSettingsPatch {
-            app: Some(r#"{"debounceMs":700}"#.to_owned()),
-            providers: None,
-        }))
+        .block_on(reopened.settings_update(debounce_patch(700)))
         .expect_err("writes stay refused");
     let CoreError::SettingsReadOnly { message } = &error else {
         panic!("settings_read_only expected, got {error:?}");

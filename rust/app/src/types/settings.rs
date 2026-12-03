@@ -3,9 +3,15 @@
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value};
 
 use crate::types::translation::SourceLanguageSelection;
+
+mod patch;
+
+pub use patch::{
+    ActiveProviderPatch, AdvancedPatch, AppSettingsPatch, ClearableText, ProviderSettingsPatch,
+    SettingsPatch, ShortcutsPatch,
+};
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase", default)]
@@ -15,6 +21,7 @@ pub struct SettingsFile {
     pub providers: ProvidersFile,
 }
 
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase", default)]
 pub struct AppSettings {
@@ -30,38 +37,34 @@ pub struct AppSettings {
     pub advanced: AdvancedSettings,
     pub active_provider: ActiveProviderSelection,
     pub target_history: Vec<String>,
-    #[serde(skip)]
-    pub unknown: Map<String, Value>,
 }
 
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ShortcutsSettings {
     pub quick_translate: String,
     pub open_main: String,
     pub quick_translate_enabled: bool,
-    #[serde(skip)]
-    pub unknown: Map<String, Value>,
 }
 
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase", default)]
 pub struct AdvancedSettings {
     pub request_timeout_ms: u32,
-    #[serde(skip)]
-    pub unknown: Map<String, Value>,
 }
 
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ActiveProviderSelection {
     pub provider_id: Option<String>,
     pub source_selection: SourceLanguageSelection,
     pub target_language: Option<String>,
-    #[serde(skip)]
-    pub unknown: Map<String, Value>,
 }
 
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ProvidersFile {
@@ -69,6 +72,7 @@ pub struct ProvidersFile {
     pub libretranslate: LibreSettings,
 }
 
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase", default)]
 pub struct GoogleSettings {
@@ -82,6 +86,7 @@ pub struct GoogleSettings {
     pub request_timeout_ms: u32,
 }
 
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase", default)]
 pub struct LibreSettings {
@@ -121,28 +126,12 @@ impl fmt::Debug for LibreSettings {
     }
 }
 
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
 #[serde(rename_all = "camelCase", default)]
 pub struct SettingsSnapshot {
     pub app: AppSettings,
-    pub providers: Map<String, Value>,
-}
-
-#[derive(Serialize, Deserialize, Clone, Debug, Default)]
-#[serde(rename_all = "camelCase")]
-pub struct SettingsPatch {
-    #[serde(
-        default,
-        deserialize_with = "crate::types::deserialize_present_value",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub app: Option<Value>,
-    #[serde(
-        default,
-        deserialize_with = "crate::types::deserialize_present_value",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub providers: Option<Value>,
+    pub providers: ProvidersFile,
 }
 
 #[cfg_attr(feature = "ffi", derive(uniffi::Enum))]
@@ -185,6 +174,7 @@ pub enum CredentialProfile {
     GoogleServiceAccount,
 }
 
+#[cfg_attr(feature = "ffi", derive(uniffi::Enum))]
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GoogleAuthMode {
     #[serde(rename = "service-account")]
@@ -193,12 +183,51 @@ pub enum GoogleAuthMode {
     ApiKey,
 }
 
+impl GoogleAuthMode {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::ServiceAccount => "service-account",
+            Self::ApiKey => "api-key",
+        }
+    }
+
+    #[must_use]
+    pub fn from_text(text: &str) -> Option<Self> {
+        match text {
+            "service-account" => Some(Self::ServiceAccount),
+            "api-key" => Some(Self::ApiKey),
+            _ => None,
+        }
+    }
+}
+
+#[cfg_attr(feature = "ffi", derive(uniffi::Enum))]
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GoogleEdition {
     #[serde(rename = "basic")]
     Basic,
     #[serde(rename = "advanced")]
     Advanced,
+}
+
+impl GoogleEdition {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Basic => "basic",
+            Self::Advanced => "advanced",
+        }
+    }
+
+    #[must_use]
+    pub fn from_text(text: &str) -> Option<Self> {
+        match text {
+            "basic" => Some(Self::Basic),
+            "advanced" => Some(Self::Advanced),
+            _ => None,
+        }
+    }
 }
 
 #[cfg_attr(feature = "ffi", derive(uniffi::Record))]

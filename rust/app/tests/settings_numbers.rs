@@ -20,8 +20,8 @@ fn response_and_file_numbers_stay_plain_integers() {
     assert!(text.contains("\"requestTimeoutMs\": 20000,"));
     assert_eq!(fixture.get().app.debounce_ms, 600);
     assert_eq!(
-        fixture.get().providers["libretranslate"]["requestTimeoutMs"],
-        json!(20_000)
+        fixture.get().providers.libretranslate.request_timeout_ms,
+        20_000
     );
 }
 
@@ -34,8 +34,5 @@ fn integer_valued_file_numbers_keep_their_value_and_type() {
     let snapshot = fixture.get();
     assert_eq!(snapshot.app.debounce_ms, 350);
     assert_eq!(snapshot.app.advanced.request_timeout_ms, 15_000);
-    assert_eq!(
-        snapshot.providers["google"]["requestTimeoutMs"],
-        json!(15_000)
-    );
+    assert_eq!(snapshot.providers.google.request_timeout_ms, 15_000);
 }

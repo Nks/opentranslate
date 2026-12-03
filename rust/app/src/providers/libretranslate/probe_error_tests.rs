@@ -1,5 +1,5 @@
 use super::test_support::{
-    assert_error, build_adapter, libre_settings, request_paths, translation_input,
+    assert_error, build_adapter, libre_slice, request_paths, translation_input,
 };
 use crate::error::ErrorCategory;
 use crate::http::MESSAGE_SEPARATOR;
@@ -14,7 +14,7 @@ async fn http_errors_keep_the_secret_out_of_every_text_ipc() {
     ])
     .await;
     let (adapter, _reads) =
-        build_adapter(libre_settings(&server.base_url), Some("SENSITIVE-6f1c2a7e"));
+        build_adapter(libre_slice(&server.base_url), Some("SENSITIVE-6f1c2a7e"));
     let error = adapter
         .translate_text(translation_input(
             "x",
@@ -39,7 +39,7 @@ async fn document_rejection_on_translate_beats_the_status_map_ipc() {
             .json(r#"{"error":"Invalid request: file format not supported"}"#),
     ])
     .await;
-    let (adapter, _reads) = build_adapter(libre_settings(&server.base_url), None);
+    let (adapter, _reads) = build_adapter(libre_slice(&server.base_url), None);
     let error = adapter
         .translate_text(translation_input(
             "x",
@@ -55,7 +55,7 @@ async fn document_rejection_on_translate_beats_the_status_map_ipc() {
 #[tokio::test]
 async fn languages_404_maps_to_endpoint_unreachable_ipc() {
     let server = fake_server(vec![ScriptedResponse::status(404).text("not found")]).await;
-    let (adapter, _reads) = build_adapter(libre_settings(&server.base_url), None);
+    let (adapter, _reads) = build_adapter(libre_slice(&server.base_url), None);
     let error = adapter.get_supported_languages().await.unwrap_err();
     assert_error(
         &error,
@@ -67,7 +67,7 @@ async fn languages_404_maps_to_endpoint_unreachable_ipc() {
 #[tokio::test]
 async fn health_wraps_the_languages_call_ipc() {
     let healthy = fake_server(vec![ScriptedResponse::status(200).json("[]")]).await;
-    let (adapter, _reads) = build_adapter(libre_settings(&healthy.base_url), None);
+    let (adapter, _reads) = build_adapter(libre_slice(&healthy.base_url), None);
     let status = adapter.get_health().await;
     assert!(status.ok);
     assert_eq!(status.details, None);
@@ -76,7 +76,7 @@ async fn health_wraps_the_languages_call_ipc() {
         ScriptedResponse::status(500).json(r#"{"error":"boom"}"#),
     ])
     .await;
-    let (adapter, _reads) = build_adapter(libre_settings(&broken.base_url), None);
+    let (adapter, _reads) = build_adapter(libre_slice(&broken.base_url), None);
     let status = adapter.get_health().await;
     assert!(!status.ok);
     assert_eq!(
@@ -92,7 +92,7 @@ async fn formats_404_is_empty_not_an_error_ipc() {
         ScriptedResponse::status(404).text("Not Found"),
     ])
     .await;
-    let (adapter, _reads) = build_adapter(libre_settings(&server.base_url), None);
+    let (adapter, _reads) = build_adapter(libre_slice(&server.base_url), None);
     assert_eq!(
         adapter.get_supported_document_formats().await.unwrap(),
         Vec::<String>::new()
@@ -110,7 +110,7 @@ async fn formats_probe_normalizes_and_swallows_failures_ipc() {
         ScriptedResponse::status(503).text("down"),
     ])
     .await;
-    let (adapter, _reads) = build_adapter(libre_settings(&server.base_url), None);
+    let (adapter, _reads) = build_adapter(libre_slice(&server.base_url), None);
     assert_eq!(
         adapter.get_supported_document_formats().await.unwrap(),
         [".txt", ".pdf"]
@@ -129,7 +129,7 @@ async fn capabilities_and_switch_shape_reprobe_every_call_ipc() {
         ScriptedResponse::status(200).json(r#"{"supportedFilesFormat":["txt"]}"#),
     ])
     .await;
-    let (adapter, reads) = build_adapter(libre_settings(&server.base_url), None);
+    let (adapter, reads) = build_adapter(libre_slice(&server.base_url), None);
     adapter.get_supported_languages().await.unwrap();
     let capabilities = adapter.get_capabilities().await.unwrap();
     assert!(capabilities.text_translation);

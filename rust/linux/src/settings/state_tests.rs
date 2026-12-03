@@ -1,6 +1,6 @@
-use super::SettingsState;
-use opentranslate_core::types::settings::{AppSettings, SettingsSnapshot, Theme};
-use serde_json::{Map, json};
+use super::{ProviderSlice, SettingsState};
+use opentranslate_core::types::providers::ProviderValue;
+use opentranslate_core::types::settings::{AppSettings, ProvidersFile, SettingsSnapshot, Theme};
 
 #[test]
 fn defaults_match_the_shipped_settings_schema() {
@@ -15,12 +15,15 @@ fn defaults_match_the_shipped_settings_schema() {
 }
 
 #[test]
-fn missing_or_null_slices_read_as_empty_objects_like_the_renderer() {
+fn stored_slices_round_trip_and_absent_slices_read_as_empty() {
     let mut state = SettingsState::initial();
-    state
-        .provider_slices
-        .insert("ghost".to_owned(), json!(null));
-    assert!(state.slice("ghost").is_empty());
+    let mut slice = ProviderSlice::new();
+    slice.insert("enabled".to_owned(), ProviderValue::from(true));
+    state.store_slice("google", slice);
+    assert_eq!(
+        state.slice("google")["enabled"],
+        ProviderValue::Boolean { value: true }
+    );
     assert!(state.slice("absent").is_empty());
 }
 
@@ -43,7 +46,7 @@ fn snapshot_load_refreshes_app_slices_and_clears_typed_text() {
     state.set_typed_secret("google", "apiKey", "abc");
     let snapshot = SettingsSnapshot {
         app: AppSettings::default(),
-        providers: Map::new(),
+        providers: ProvidersFile::default(),
     };
     state.apply_snapshot(snapshot);
     assert!(state.loaded);

@@ -16,6 +16,10 @@ use std::sync::mpsc;
 use opentranslate_core::Clipboard;
 use opentranslate_core::CoreEvents;
 use opentranslate_core::QuickTranslateEvents;
+use opentranslate_core::types::providers::ProviderValue;
+use opentranslate_core::types::settings::{
+    AppSettingsPatch, CloseBehavior, ProviderSettingsPatch, SettingsPatch,
+};
 use opentranslate_core::types::translation::SourceLanguageSelection;
 use opentranslate_ffi::CoreObject;
 use opentranslate_ffi::records::FfiTranslationInput;
@@ -154,5 +158,40 @@ pub fn translation_input() -> FfiTranslationInput {
         target_language: "es".to_owned(),
         format: None,
         timeout_ms: None,
+    }
+}
+
+pub fn debounce_patch(ms: u32) -> SettingsPatch {
+    SettingsPatch {
+        app: Some(AppSettingsPatch {
+            debounce_ms: Some(ms),
+            ..AppSettingsPatch::default()
+        }),
+        ..SettingsPatch::default()
+    }
+}
+
+pub fn close_behavior_patch(behavior: CloseBehavior) -> SettingsPatch {
+    SettingsPatch {
+        app: Some(AppSettingsPatch {
+            close_behavior: Some(behavior),
+            ..AppSettingsPatch::default()
+        }),
+        ..SettingsPatch::default()
+    }
+}
+
+pub fn libre_endpoint_patch(endpoint: &str) -> SettingsPatch {
+    SettingsPatch {
+        providers: std::collections::HashMap::from([(
+            "libretranslate".to_owned(),
+            ProviderSettingsPatch {
+                values: std::collections::HashMap::from([(
+                    "endpoint".to_owned(),
+                    ProviderValue::text(endpoint),
+                )]),
+            },
+        )]),
+        ..SettingsPatch::default()
     }
 }

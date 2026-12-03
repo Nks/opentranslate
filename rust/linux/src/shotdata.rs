@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -5,10 +6,13 @@ use opentranslate_core::Core;
 use opentranslate_core::types::documents::{DocumentPickResponse, DocumentStatus};
 use opentranslate_core::types::history::HistoryAddRequest;
 use opentranslate_core::types::languages::Language;
-use opentranslate_core::types::providers::{ProviderCapabilities, ProviderDescriptorDto};
-use opentranslate_core::types::settings::SettingsPatch;
+use opentranslate_core::types::providers::{
+    ProviderCapabilities, ProviderDescriptorDto, ProviderValue,
+};
+use opentranslate_core::types::settings::{
+    GoogleAuthMode, GoogleEdition, ProviderSettingsPatch, SettingsPatch,
+};
 use opentranslate_core::types::translation::SourceLanguageSelection;
-use serde_json::json;
 
 use crate::controller::TranslatorApp;
 use crate::documents::DocumentsWindow;
@@ -123,22 +127,44 @@ pub fn seed_history(core: &Core) -> bool {
 
 pub fn seed_settings(core: &Core) -> bool {
     let patch = SettingsPatch {
-        app: None,
-        providers: Some(json!({
-            "libretranslate": {
-                "enabled": true,
-                "endpoint": "https://translate.example.org",
-                "requestTimeoutMs": 15000,
-                "allowSelfSignedTls": false
-            },
-            "google": {
-                "enabled": true,
-                "authMode": "service-account",
-                "projectId": "demo-project",
-                "edition": "advanced",
-                "location": "eu"
-            }
-        })),
+        providers: HashMap::from([
+            (
+                "libretranslate".to_owned(),
+                ProviderSettingsPatch {
+                    values: HashMap::from([
+                        ("enabled".to_owned(), ProviderValue::from(true)),
+                        (
+                            "endpoint".to_owned(),
+                            ProviderValue::text("https://translate.example.org"),
+                        ),
+                        (
+                            "requestTimeoutMs".to_owned(),
+                            ProviderValue::from(15_000_u32),
+                        ),
+                        ("allowSelfSignedTls".to_owned(), ProviderValue::from(false)),
+                    ]),
+                },
+            ),
+            (
+                "google".to_owned(),
+                ProviderSettingsPatch {
+                    values: HashMap::from([
+                        ("enabled".to_owned(), ProviderValue::from(true)),
+                        (
+                            "authMode".to_owned(),
+                            ProviderValue::text(GoogleAuthMode::ServiceAccount.as_str()),
+                        ),
+                        ("projectId".to_owned(), ProviderValue::text("demo-project")),
+                        (
+                            "edition".to_owned(),
+                            ProviderValue::text(GoogleEdition::Advanced.as_str()),
+                        ),
+                        ("location".to_owned(), ProviderValue::text("eu")),
+                    ]),
+                },
+            ),
+        ]),
+        ..SettingsPatch::default()
     };
     core.settings_update(&patch).is_ok()
 }

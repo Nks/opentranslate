@@ -3,8 +3,6 @@ use std::sync::Arc;
 use std::sync::MutexGuard;
 use std::sync::PoisonError;
 
-use serde_json::Value;
-
 use crate::core::Core;
 use crate::core::catalog::revalidate_selection;
 use crate::core::deps::AdapterSleeper;
@@ -16,6 +14,7 @@ use crate::types::providers::{
     ProviderCapabilities, ProviderCheckResponse, ProviderDescriptorDto, ProviderSwitchResponse,
     Selection,
 };
+use crate::types::settings::ProvidersFile;
 
 impl Core {
     #[must_use]
@@ -72,19 +71,13 @@ impl Core {
                 &format!("unknown provider \"{provider_id}\""),
             ));
         };
-        let settings = self
-            .settings_get()?
-            .providers
-            .get(provider_id)
-            .cloned()
-            .unwrap_or(Value::Null);
-        self.build_adapter(descriptor, settings)
+        self.build_adapter(descriptor, self.settings_get()?.providers)
     }
 
     fn build_adapter(
         &self,
         descriptor: &ProviderDescriptor,
-        settings: Value,
+        settings: ProvidersFile,
     ) -> Result<Arc<dyn TranslationProvider>, CoreError> {
         (descriptor.create_adapter)(AdapterDeps {
             settings,

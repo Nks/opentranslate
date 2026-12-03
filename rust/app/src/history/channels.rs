@@ -1,8 +1,6 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use serde_json::{Map, Value};
-
 use crate::deps::{Clock, IdSource};
 use crate::error::CoreError;
 use crate::history::deps::{RETENTION_30_DAYS_MS, SettingsStore, iso_utc};
@@ -11,7 +9,7 @@ use crate::types::history::{
     HistoryAddRequest, HistoryDeleteRequest, HistoryEntry, HistoryListRequest,
     HistorySearchRequest, HistoryToggleRequest,
 };
-use crate::types::settings::{HistoryRetentionMode, SettingsPatch};
+use crate::types::settings::{AppSettingsPatch, HistoryRetentionMode, SettingsPatch};
 
 const HISTORY_DB_FILE: &str = "history.db";
 
@@ -122,18 +120,18 @@ fn unavailable(cause: &str) -> CoreError {
 }
 
 fn toggle_patch(enabled: bool) -> SettingsPatch {
-    let mut app = Map::new();
-    app.insert("historyEnabled".to_owned(), Value::Bool(enabled));
     SettingsPatch {
-        app: Some(Value::Object(app)),
-        providers: None,
+        app: Some(AppSettingsPatch {
+            history_enabled: Some(enabled),
+            ..AppSettingsPatch::default()
+        }),
+        ..SettingsPatch::default()
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::{HistoryService, toggle_patch, unavailable};
-    use serde_json::json;
 
     #[test]
     fn service_is_send_and_sync_for_the_shared_core_object() {
@@ -154,9 +152,17 @@ mod tests {
     #[test]
     fn toggle_patch_carries_only_the_boolean_flag() {
         let on = toggle_patch(true);
-        assert_eq!(on.app, Some(json!({ "historyEnabled": true })));
-        assert_eq!(on.providers, None);
+        let app = on.app.expect("app patch");
+        assert_eq!(app.history_enabled, Some(true));
+        assert!(app.debounce_ms.is_none());
+        assert!(app.shortcuts.is_none());
+        assert!(app.advanced.is_none());
+        assert!(on.providers.is_empty());
         let off = toggle_patch(false);
-        assert_eq!(off.app, Some(json!({ "historyEnabled": false })));
+        assert_eq!(
+            off.app.expect("app patch").history_enabled,
+            Some(false),
+            "toggle must carry only the flag"
+        );
     }
 }

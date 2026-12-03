@@ -2,12 +2,11 @@ mod ffi_support;
 
 use std::sync::Arc;
 
-use ffi_support::{EventRecorder, open_core, translation_input};
+use ffi_support::{EventRecorder, libre_endpoint_patch, open_core, translation_input};
 use opentranslate_core::error::CoreError;
+use opentranslate_core::types::providers::ProviderValue;
 use opentranslate_ffi::format_error;
-use opentranslate_ffi::records::{
-    FfiLanguageListRequest, FfiProviderSwitchRequest, FfiSettingsPatch,
-};
+use opentranslate_ffi::records::{FfiLanguageListRequest, FfiProviderSwitchRequest};
 
 #[test]
 fn provider_language_and_translation_groups_map_an_unreachable_endpoint_to_a_typed_error() {
@@ -42,13 +41,10 @@ fn provider_language_and_translation_groups_map_an_unreachable_endpoint_to_a_typ
         .as_ref()
         .expect("depends_on");
     assert_eq!(dependency.key, "authMode");
-    assert_eq!(dependency.equals, r#""service-account""#);
+    assert_eq!(dependency.equals, ProviderValue::text("service-account"));
 
     runtime
-        .block_on(core.settings_update(FfiSettingsPatch {
-            app: None,
-            providers: Some(r#"{"libretranslate":{"endpoint":"http://127.0.0.1:9"}}"#.to_owned()),
-        }))
+        .block_on(core.settings_update(libre_endpoint_patch("http://127.0.0.1:9")))
         .expect("endpoint pointed at a closed local port");
 
     let response = runtime

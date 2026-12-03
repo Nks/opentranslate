@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::path::Path;
 use std::sync::PoisonError;
 use std::sync::{Arc, Mutex};
@@ -13,9 +14,9 @@ use crate::http::server_script::ScriptedResponse;
 use crate::secrets::SecretsVault;
 use crate::settings::SettingsPlatform;
 use crate::types::languages::Language;
-use crate::types::providers::{ProviderCheckResponse, ProviderSwitchResponse};
+use crate::types::providers::{ProviderCheckResponse, ProviderSwitchResponse, ProviderValue};
 use crate::types::secrets::SecretsSetRequest;
-use crate::types::settings::SettingsPatch;
+use crate::types::settings::{ProviderSettingsPatch, SettingsPatch};
 use crate::types::translation::{SourceLanguageSelection, TranslationInput, TranslationOutput};
 
 mod answers;
@@ -230,10 +231,18 @@ impl TwoProviders {
     }
 
     fn point_libre_at_a_closed_port(&self) {
-        let patch: SettingsPatch = serde_json::from_value(json!({
-            "providers": { "libretranslate": { "endpoint": CLOSED_PORT_ENDPOINT } },
-        }))
-        .expect("settings patch");
+        let patch = SettingsPatch {
+            providers: HashMap::from([(
+                "libretranslate".to_owned(),
+                ProviderSettingsPatch {
+                    values: HashMap::from([(
+                        "endpoint".to_owned(),
+                        ProviderValue::text(CLOSED_PORT_ENDPOINT),
+                    )]),
+                },
+            )]),
+            ..SettingsPatch::default()
+        };
         self.core.settings_update(&patch).expect("endpoint updated");
     }
 

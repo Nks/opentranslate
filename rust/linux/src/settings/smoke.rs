@@ -9,8 +9,7 @@ mod display_smoke {
     use gtk::prelude::*;
     use opentranslate_core::Core;
     use opentranslate_core::CoreError;
-    use opentranslate_core::types::settings::SettingsPatch;
-    use serde_json::json;
+    use opentranslate_core::types::settings::{AppSettingsPatch, SettingsPatch};
 
     use crate::bridge::AsyncBridge;
     use crate::controller::TranslatorApp;
@@ -62,8 +61,11 @@ mod display_smoke {
         };
         check_failure_toast_builder(log);
         let seed = SettingsPatch {
-            app: Some(json!({ "historyEnabled": false })),
-            providers: None,
+            app: Some(AppSettingsPatch {
+                history_enabled: Some(false),
+                ..AppSettingsPatch::default()
+            }),
+            ..SettingsPatch::default()
         };
         if core.settings_update(&seed).is_err() {
             log.check(false, "smoke settings file could not be seeded");

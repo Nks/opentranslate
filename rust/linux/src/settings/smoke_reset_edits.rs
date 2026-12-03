@@ -1,6 +1,7 @@
 #[cfg(test)]
 mod reset_edits_smoke {
     use std::cell::RefCell;
+    use std::collections::HashMap;
     use std::path::{Path, PathBuf};
     use std::rc::Rc;
     use std::sync::Arc;
@@ -10,9 +11,13 @@ mod reset_edits_smoke {
     use gtk::prelude::*;
     use libadwaita::prelude::*;
     use opentranslate_core::Core;
+    use opentranslate_core::types::providers::ProviderValue;
     use opentranslate_core::types::secrets::SecretsTestRequest;
-    use opentranslate_core::types::settings::{SettingsPatch, Theme};
-    use serde_json::json;
+    use opentranslate_core::types::settings::{
+        ActiveProviderPatch, AppSettingsPatch, ClearableText, ProviderSettingsPatch, SettingsPatch,
+        Theme,
+    };
+    use opentranslate_core::types::translation::SourceLanguageSelection;
 
     use crate::bridge::AsyncBridge;
     use crate::controller::TranslatorApp;
@@ -77,14 +82,21 @@ mod reset_edits_smoke {
     }
 
     fn seed_active_provider(log: &Rc<SmokeLog>, core: &Arc<Core>) {
-        let active = json!({
-            "providerId": "libretranslate",
-            "sourceSelection": { "mode": "auto" },
-            "targetLanguage": "ru",
-        });
         let patch = SettingsPatch {
-            app: Some(json!({ "activeProvider": active })),
-            providers: Some(json!({ "libretranslate": { "enabled": true } })),
+            app: Some(AppSettingsPatch {
+                active_provider: Some(ActiveProviderPatch {
+                    provider_id: ClearableText::set("libretranslate"),
+                    source_selection: Some(SourceLanguageSelection::Auto),
+                    target_language: ClearableText::set("ru"),
+                }),
+                ..AppSettingsPatch::default()
+            }),
+            providers: HashMap::from([(
+                "libretranslate".to_owned(),
+                ProviderSettingsPatch {
+                    values: HashMap::from([("enabled".to_owned(), ProviderValue::from(true))]),
+                },
+            )]),
         };
         if core.settings_update(&patch).is_err() {
             log.check(false, "smoke could not seed the active provider");

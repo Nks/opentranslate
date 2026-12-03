@@ -1,7 +1,5 @@
 use std::sync::{Arc, Mutex};
 
-use serde_json::{Value, json};
-
 use crate::error::{CoreError, ErrorCategory};
 use crate::http::server::{CapturedRequest, FakeServer};
 use crate::providers::contract::{
@@ -10,16 +8,20 @@ use crate::providers::contract::{
 use crate::providers::descriptor::{AdapterDeps, SecretReader};
 use crate::providers::libretranslate::provider_descriptor;
 use crate::providers::test_support::{FixedClock, NoopSleeper};
+use crate::types::settings::{GoogleSettings, LibreSettings, ProvidersFile};
 use crate::types::translation::SourceLanguageSelection;
 
-pub(crate) fn libre_settings(base_url: &str) -> Value {
-    json!({
-        "enabled": true,
-        "endpoint": base_url,
-        "apiKey": null,
-        "requestTimeoutMs": 5000,
-        "allowSelfSignedTls": false,
-    })
+pub(crate) fn libre_slice(base_url: &str) -> ProvidersFile {
+    ProvidersFile {
+        google: GoogleSettings::default(),
+        libretranslate: LibreSettings {
+            enabled: true,
+            endpoint: base_url.to_owned(),
+            api_key: None,
+            request_timeout_ms: 5_000,
+            allow_self_signed_tls: false,
+        },
+    }
 }
 
 pub(crate) fn fixed_secret(value: Option<&'static str>) -> (SecretReader, Arc<Mutex<usize>>) {
@@ -33,7 +35,7 @@ pub(crate) fn fixed_secret(value: Option<&'static str>) -> (SecretReader, Arc<Mu
 }
 
 pub(crate) fn build_adapter(
-    settings: Value,
+    settings: ProvidersFile,
     secret: Option<&'static str>,
 ) -> (Arc<dyn TranslationProvider>, Arc<Mutex<usize>>) {
     let (get_secret, reads) = fixed_secret(secret);

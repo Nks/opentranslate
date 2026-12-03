@@ -1,6 +1,5 @@
 use std::sync::Arc;
 
-use serde_json::json;
 use tokio::sync::OnceCell;
 
 use crate::error::CoreError;
@@ -8,9 +7,11 @@ use crate::providers::contract::TranslationProvider;
 use crate::providers::descriptor::{AdapterDeps, ProviderDescriptor};
 use crate::types::providers::{
     ProviderFieldDependency, ProviderFieldEnumOption, ProviderFieldGroup, ProviderFieldType,
-    ProviderSecretField, ProviderSettingsField,
+    ProviderSecretField, ProviderSettingsField, ProviderValue,
 };
-use crate::types::settings::CredentialProfile;
+use crate::types::settings::{
+    CredentialProfile, GoogleAuthMode as FileAuthMode, GoogleEdition as FileEdition,
+};
 
 use super::PRODUCTION_BASE_URL;
 use super::PROVIDER_ID;
@@ -32,7 +33,7 @@ pub(crate) fn provider_descriptor() -> ProviderDescriptor {
 }
 
 fn create_adapter(deps: AdapterDeps) -> Result<Arc<dyn TranslationProvider>, CoreError> {
-    let settings = GoogleProviderSettings::from_value(&deps.settings)?;
+    let settings = GoogleProviderSettings::from_settings(&deps.settings.google);
     let base_url = deps
         .api_base_url_override
         .as_deref()
@@ -112,11 +113,11 @@ fn auth_mode_field() -> ProviderSettingsField {
         r#type: ProviderFieldType::Enum,
         enum_options: Some(vec![
             ProviderFieldEnumOption {
-                value: "service-account".to_owned(),
+                value: FileAuthMode::ServiceAccount.as_str().to_owned(),
                 label: "Service account JSON".to_owned(),
             },
             ProviderFieldEnumOption {
-                value: "api-key".to_owned(),
+                value: FileAuthMode::ApiKey.as_str().to_owned(),
                 label: "API key (Basic / v2 only)".to_owned(),
             },
         ]),
@@ -158,7 +159,7 @@ fn credentials_path_field() -> ProviderSettingsField {
         group: ProviderFieldGroup::General,
         depends_on: Some(ProviderFieldDependency {
             key: "authMode".to_owned(),
-            equals: json!("service-account"),
+            equals: ProviderValue::text(FileAuthMode::ServiceAccount.as_str()),
         }),
         validate: Some(CredentialProfile::GoogleServiceAccount),
     }
@@ -173,11 +174,11 @@ fn edition_field() -> ProviderSettingsField {
         r#type: ProviderFieldType::Enum,
         enum_options: Some(vec![
             ProviderFieldEnumOption {
-                value: "basic".to_owned(),
+                value: FileEdition::Basic.as_str().to_owned(),
                 label: "Basic (v2)".to_owned(),
             },
             ProviderFieldEnumOption {
-                value: "advanced".to_owned(),
+                value: FileEdition::Advanced.as_str().to_owned(),
                 label: "Advanced (v3) \u{2014} required for documents".to_owned(),
             },
         ]),
@@ -185,7 +186,7 @@ fn edition_field() -> ProviderSettingsField {
         group: ProviderFieldGroup::General,
         depends_on: Some(ProviderFieldDependency {
             key: "authMode".to_owned(),
-            equals: json!("service-account"),
+            equals: ProviderValue::text(FileAuthMode::ServiceAccount.as_str()),
         }),
         validate: None,
     }
@@ -205,7 +206,7 @@ fn location_field() -> ProviderSettingsField {
         group: ProviderFieldGroup::General,
         depends_on: Some(ProviderFieldDependency {
             key: "edition".to_owned(),
-            equals: json!("advanced"),
+            equals: ProviderValue::text(FileEdition::Advanced.as_str()),
         }),
         validate: None,
     }

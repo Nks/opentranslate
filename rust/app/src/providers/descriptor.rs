@@ -1,18 +1,17 @@
 use std::sync::Arc;
 
-use serde_json::Value;
-
 use crate::error::CoreError;
 use crate::history::Clock;
 use crate::providers::google::Sleeper;
 use crate::types::providers::{ProviderDescriptorDto, ProviderSecretField, ProviderSettingsField};
+use crate::types::settings::ProvidersFile;
 
 use super::contract::TranslationProvider;
 
 pub(crate) type SecretReader = Arc<dyn Fn(&str) -> Result<Option<String>, CoreError> + Send + Sync>;
 
 pub(crate) struct AdapterDeps {
-    pub(crate) settings: Value,
+    pub(crate) settings: ProvidersFile,
     pub(crate) get_secret: SecretReader,
     pub(crate) clock: Arc<dyn Clock>,
     pub(crate) sleeper: Arc<dyn Sleeper>,
@@ -50,7 +49,7 @@ mod tests {
     use crate::error::CoreError;
     use crate::providers::contract::TranslationProvider;
     use crate::providers::test_support::{FixedClock, NoopSleeper};
-    use serde_json::Value;
+    use crate::types::settings::ProvidersFile;
     use std::sync::Arc;
 
     fn reject_adapter(_deps: AdapterDeps) -> Result<Arc<dyn TranslationProvider>, CoreError> {
@@ -96,7 +95,7 @@ mod tests {
     fn create_adapter_member_stays_unserialized() {
         let reader: SecretReader = Arc::new(|_field: &str| Ok(None));
         match (test_descriptor("x").create_adapter)(AdapterDeps {
-            settings: Value::Null,
+            settings: ProvidersFile::default(),
             get_secret: reader,
             clock: Arc::new(FixedClock),
             sleeper: Arc::new(NoopSleeper),

@@ -2,10 +2,9 @@ use opentranslate_core::types::providers::{
     ProviderDescriptorDto, ProviderFieldGroup, ProviderFieldType, ProviderSettingsField,
 };
 use opentranslate_core::types::settings::{HistoryRetentionMode, Theme};
-use serde_json::{Map, Value};
 
-use super::slices::{boolean_value, enum_index, field_visible, number_value};
-use super::state::SettingsState;
+use super::slices::{boolean_value, enum_index, field_visible, number_value, stored_text};
+use super::state::{ProviderSlice, SettingsState};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct GeneralSnapshot {
@@ -197,7 +196,7 @@ fn field_snapshot(
     state: &SettingsState,
     provider_id: &str,
     field: &ProviderSettingsField,
-    slice: &Map<String, Value>,
+    slice: &ProviderSlice,
 ) -> FieldSnapshot {
     let stored = slice.get(&field.key);
     FieldSnapshot {
@@ -205,21 +204,21 @@ fn field_snapshot(
         visible: field_visible(field, slice),
         control: match field.r#type {
             ProviderFieldType::Boolean => ControlSnapshot::Switch {
-                active: boolean_value(stored),
+                active: boolean_value(slice, &field.key),
             },
             ProviderFieldType::Enum => ControlSnapshot::Combo {
                 selected: enum_index(&enum_values(field), stored),
             },
             ProviderFieldType::Number => ControlSnapshot::Spin {
-                value: number_value(stored),
+                value: number_value(slice, &field.key),
             },
             ProviderFieldType::FilePath => ControlSnapshot::FilePath {
-                text: stored_text(stored),
+                text: stored_text(slice, &field.key),
                 browse_enabled: !state.is_picking(provider_id, &field.key),
                 error: state.file_error(provider_id, &field.key).cloned(),
             },
             _ => ControlSnapshot::Text {
-                text: stored_text(stored),
+                text: stored_text(slice, &field.key),
             },
         },
     }
@@ -230,14 +229,6 @@ fn enum_values(field: &ProviderSettingsField) -> Vec<String> {
         return Vec::new();
     };
     options.iter().map(|option| option.value.clone()).collect()
-}
-
-fn stored_text(value: Option<&Value>) -> String {
-    match value {
-        Some(Value::String(text)) => text.clone(),
-        Some(Value::Number(number)) => number.to_string(),
-        _ => String::new(),
-    }
 }
 
 #[cfg(test)]

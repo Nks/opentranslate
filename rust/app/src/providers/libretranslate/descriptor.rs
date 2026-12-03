@@ -24,7 +24,7 @@ pub(crate) fn provider_descriptor() -> ProviderDescriptor {
 }
 
 fn create_adapter(deps: AdapterDeps) -> Result<Arc<dyn TranslationProvider>, CoreError> {
-    let settings = LibreTranslateSettings::from_value(&deps.settings)?;
+    let settings = LibreTranslateSettings::from_settings(&deps.settings.libretranslate)?;
     Ok(LibreHttpClient::new(&settings, deps.get_secret)?.into_adapter())
 }
 
@@ -104,7 +104,8 @@ mod tests {
     use super::provider_descriptor;
     use crate::providers::descriptor::{AdapterDeps, SecretReader};
     use crate::providers::test_support::{FixedClock, NoopSleeper};
-    use serde_json::{Value, json};
+    use crate::types::settings::{GoogleSettings, LibreSettings, ProvidersFile};
+    use serde_json::Value;
     use std::sync::Arc;
 
     const IPC_TRANSLATION_686_707_LIBRE_DTO: &str = r#"{
@@ -133,37 +134,37 @@ mod tests {
         assert_eq!(serde_json::to_value(dto).unwrap(), expected);
     }
 
-    #[test]
-    fn create_adapter_builds_from_the_validated_slice() {
-        let adapter = (provider_descriptor().create_adapter)(AdapterDeps {
-            settings: json!({
-                "enabled": true,
-                "endpoint": "http://127.0.0.1:1",
-                "apiKey": null,
-                "requestTimeoutMs": 15000,
-                "allowSelfSignedTls": false,
-            }),
+    fn deps_with(endpoint: &str) -> AdapterDeps {
+        AdapterDeps {
+            settings: ProvidersFile {
+                google: GoogleSettings::default(),
+                libretranslate: LibreSettings {
+                    enabled: true,
+                    endpoint: endpoint.to_owned(),
+                    api_key: None,
+                    request_timeout_ms: 15_000,
+                    allow_self_signed_tls: false,
+                },
+            },
             get_secret: anonymous_secret(),
             clock: Arc::new(FixedClock),
             sleeper: Arc::new(NoopSleeper),
             token_url_override: None,
             api_base_url_override: None,
-        })
-        .unwrap();
+        }
+    }
+
+    #[test]
+    fn create_adapter_builds_from_the_validated_slice() {
+        let adapter = (provider_descriptor().create_adapter)(deps_with("http://127.0.0.1:1"))
+            .expect("validated slice");
         assert_eq!(adapter.id(), "libretranslate");
     }
 
     #[test]
-    fn create_adapter_refuses_an_unvalidated_slice() {
-        match (provider_descriptor().create_adapter)(AdapterDeps {
-            settings: json!({}),
-            get_secret: anonymous_secret(),
-            clock: Arc::new(FixedClock),
-            sleeper: Arc::new(NoopSleeper),
-            token_url_override: None,
-            api_base_url_override: None,
-        }) {
-            Ok(_) => panic!("adapter built from an empty slice"),
+    fn create_adapter_refuses_an_endpoint_outside_the_rule() {
+        match (provider_descriptor().create_adapter)(deps_with("ftp://nope.example")) {
+            Ok(_) => panic!("adapter built from an invalid endpoint"),
             Err(error) => assert_eq!(error.category_id(), "internal_app_error"),
         }
     }

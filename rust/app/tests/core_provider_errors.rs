@@ -2,7 +2,7 @@ mod core_support;
 
 use core_support::fake_provider::Reply;
 use core_support::{
-    ProviderHarness, both_providers, core_harness, provider_harness, settings_providers_patch,
+    ProviderHarness, both_providers, core_harness, libre_closed_patch, provider_harness,
     switch_libre_ok, translate_input,
 };
 use opentranslate_core::CoreError;
@@ -203,9 +203,7 @@ async fn malformed_and_oversized_success_bodies_are_refused() {
 #[tokio::test]
 async fn transport_failures_keep_the_network_prefix_and_a_cause() {
     let harness = with_libre().await;
-    let closed = settings_providers_patch(json!({
-        "libretranslate": core_support::libre_slice("http://127.0.0.1:9"),
-    }));
+    let closed = libre_closed_patch("http://127.0.0.1:9");
     harness.core.settings_update(&closed).unwrap();
     harness
         .core

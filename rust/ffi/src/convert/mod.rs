@@ -1,95 +1,18 @@
 mod documents;
 mod history;
 
-use opentranslate_core::error::{CoreError, ErrorCategory};
 use opentranslate_core::settings::{SettingsWriteBlock, SettingsWriteReason, block_texts};
 use opentranslate_core::types::providers::{ProviderDescriptorDto, ProviderSettingsField};
 use opentranslate_core::types::secrets::{SecretsSetRequest, SecretsTestRequest};
-use opentranslate_core::types::settings::{AppSettings, SettingsPatch, SettingsSnapshot};
 use opentranslate_core::types::translation::{
     LanguageDetectionResult, TranslationInput, TranslationOutput,
 };
-use serde_json::{Map, Value};
 
 use crate::records::{
-    FfiActiveProviderSelection, FfiAdvancedSettings, FfiAppSettings, FfiLanguageDetectionResult,
-    FfiProviderDescriptorDto, FfiProviderFieldDependency, FfiProviderSettingsField,
-    FfiSecretsSetRequest, FfiSecretsTestRequest, FfiSettingsPatch, FfiSettingsSnapshot,
-    FfiSettingsWriteBlock, FfiSettingsWriteReason, FfiShortcutsSettings, FfiTranslationInput,
-    FfiTranslationOutput,
+    FfiLanguageDetectionResult, FfiProviderDescriptorDto, FfiProviderFieldDependency,
+    FfiProviderSettingsField, FfiSecretsSetRequest, FfiSecretsTestRequest, FfiSettingsWriteBlock,
+    FfiSettingsWriteReason, FfiTranslationInput, FfiTranslationOutput,
 };
-
-fn map_json(map: &Map<String, Value>) -> String {
-    Value::Object(map.clone()).to_string()
-}
-
-fn value_json(value: &Value) -> String {
-    value.to_string()
-}
-
-impl From<SettingsSnapshot> for FfiSettingsSnapshot {
-    fn from(snapshot: SettingsSnapshot) -> Self {
-        Self {
-            app: snapshot.app.into(),
-            providers: map_json(&snapshot.providers),
-        }
-    }
-}
-
-impl From<AppSettings> for FfiAppSettings {
-    fn from(app: AppSettings) -> Self {
-        Self {
-            launch_at_startup: app.launch_at_startup,
-            theme: app.theme,
-            default_target_language: app.default_target_language,
-            debounce_ms: f64::from(app.debounce_ms),
-            history_enabled: app.history_enabled,
-            history_retention_mode: app.history_retention_mode,
-            show_tray: app.show_tray,
-            close_behavior: app.close_behavior,
-            shortcuts: FfiShortcutsSettings {
-                quick_translate: app.shortcuts.quick_translate,
-                open_main: app.shortcuts.open_main,
-                quick_translate_enabled: app.shortcuts.quick_translate_enabled,
-                unknown: map_json(&app.shortcuts.unknown),
-            },
-            advanced: FfiAdvancedSettings {
-                request_timeout_ms: f64::from(app.advanced.request_timeout_ms),
-                unknown: map_json(&app.advanced.unknown),
-            },
-            active_provider: FfiActiveProviderSelection {
-                provider_id: app.active_provider.provider_id,
-                source_selection: app.active_provider.source_selection,
-                target_language: app.active_provider.target_language,
-                unknown: map_json(&app.active_provider.unknown),
-            },
-            target_history: app.target_history,
-            unknown: map_json(&app.unknown),
-        }
-    }
-}
-
-impl FfiSettingsPatch {
-    pub(crate) fn into_core_patch(self) -> Result<SettingsPatch, CoreError> {
-        Ok(SettingsPatch {
-            app: parse_json_field("app", self.app)?,
-            providers: parse_json_field("providers", self.providers)?,
-        })
-    }
-}
-
-fn parse_json_field(label: &str, text: Option<String>) -> Result<Option<Value>, CoreError> {
-    let Some(text) = text else {
-        return Ok(None);
-    };
-    match serde_json::from_str::<Value>(&text) {
-        Ok(value) => Ok(Some(value)),
-        Err(error) => Err(CoreError::new(
-            ErrorCategory::InternalAppError,
-            format!("Invalid settings patch JSON at {label}: {error}"),
-        )),
-    }
-}
 
 impl From<ProviderDescriptorDto> for FfiProviderDescriptorDto {
     fn from(dto: ProviderDescriptorDto) -> Self {
@@ -118,7 +41,7 @@ impl From<ProviderSettingsField> for FfiProviderSettingsField {
                 .depends_on
                 .map(|dependency| FfiProviderFieldDependency {
                     key: dependency.key,
-                    equals: value_json(&dependency.equals),
+                    equals: dependency.equals,
                 }),
             validate: field.validate,
         }

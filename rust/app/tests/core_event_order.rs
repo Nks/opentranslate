@@ -4,13 +4,15 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
-use core_support::{FixedClock, NoopSleeper, START_MS, SeqIds, TempDir, patch};
+use core_support::{FixedClock, NoopSleeper, START_MS, SeqIds, TempDir};
 use opentranslate_core::core::{Core, CoreDeps};
 use opentranslate_core::deps::{CoreEvents, PathDataDir};
 use opentranslate_core::secrets::SecretsVault;
 use opentranslate_core::settings::SettingsPlatform;
-use opentranslate_core::types::settings::SettingsPatch;
-use serde_json::{Value, json};
+use opentranslate_core::types::settings::{
+    AppSettingsPatch, CloseBehavior, SettingsPatch, ShortcutsPatch,
+};
+use serde_json::Value;
 
 const ROUNDS: usize = 40;
 const WRITERS: usize = 2;
@@ -18,7 +20,8 @@ const EVENTS_PER_WRITE: usize = 3;
 const SLOW_EVENT: Duration = Duration::from_millis(10);
 const ACCELERATOR: &str = "CommandOrControl+C+C";
 const OPEN_MAIN: &str = "CommandOrControl+Shift+T";
-const CLOSE_BEHAVIORS: [&str; 3] = ["ask", "hide", "quit"];
+const CLOSE_BEHAVIORS: [CloseBehavior; 3] =
+    [CloseBehavior::Ask, CloseBehavior::Hide, CloseBehavior::Quit];
 
 #[derive(Default)]
 struct SleepingEvents {
@@ -52,16 +55,24 @@ impl CoreEvents for SleepingEvents {
     }
 }
 
-fn writer_patch(behavior: &str, show_tray: bool, quick_translate_enabled: bool) -> SettingsPatch {
-    patch(json!({
-        "shortcuts": {
-            "quickTranslate": ACCELERATOR,
-            "openMain": OPEN_MAIN,
-            "quickTranslateEnabled": quick_translate_enabled,
-        },
-        "showTray": show_tray,
-        "closeBehavior": behavior,
-    }))
+fn writer_patch(
+    behavior: CloseBehavior,
+    show_tray: bool,
+    quick_translate_enabled: bool,
+) -> SettingsPatch {
+    SettingsPatch {
+        app: Some(AppSettingsPatch {
+            show_tray: Some(show_tray),
+            close_behavior: Some(behavior),
+            shortcuts: Some(ShortcutsPatch {
+                quick_translate: Some(ACCELERATOR.to_owned()),
+                open_main: Some(OPEN_MAIN.to_owned()),
+                quick_translate_enabled: Some(quick_translate_enabled),
+            }),
+            ..AppSettingsPatch::default()
+        }),
+        ..SettingsPatch::default()
+    }
 }
 
 fn last_event_with<'events>(seen: &'events [String], prefix: &str) -> &'events str {

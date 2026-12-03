@@ -1,15 +1,14 @@
 use super::adopt_saved_state;
 use super::apply_start_state;
 use super::fixtures::{
-    base_snapshot, choice, descriptor, empty_providers_snapshot, provider, provider_ids, selection,
-    snapshot, state_with_window_selection,
+    base_snapshot, choice, descriptor, empty_providers_snapshot, provider_ids, selection, snapshot,
+    state_with_window_selection,
 };
 use crate::model::state::UiState;
 use crate::provider_switch::{RememberedSave, switch_is_stale};
 use crate::settings::SavedChange;
-use opentranslate_core::types::settings::Theme;
+use opentranslate_core::types::settings::{GoogleSettings, LibreSettings, ProvidersFile, Theme};
 use opentranslate_core::types::translation::SourceLanguageSelection;
-use serde_json::{Value, json};
 
 #[test]
 fn a_save_for_the_counted_provider_switches_it_even_after_the_save_disabled_it() {
@@ -109,10 +108,7 @@ fn with_no_counted_provider_any_save_switches_to_the_first_enabled_or_nothing() 
 fn a_provider_save_adopts_enabled_ids_and_debounce_never_the_window_selection() {
     let mut state = state_with_window_selection();
     let mut saved = base_snapshot();
-    saved.providers.insert(
-        "google".to_owned(),
-        provider(Value::Bool(false), json!({ "authMode": "api-key" })),
-    );
+    saved.providers.google.enabled = false;
     adopt_saved_state(&mut state, &saved);
     assert_eq!(
         state.enabled_provider_ids,
@@ -161,10 +157,16 @@ fn an_unknown_saved_provider_still_starts_on_the_first_enabled() {
     state.descriptors = vec![descriptor("google"), descriptor("libretranslate")];
     let saved = snapshot(
         selection(Some("ghost"), Some("de")),
-        json!({
-            "google": { "enabled": false },
-            "libretranslate": { "enabled": true }
-        }),
+        ProvidersFile {
+            google: GoogleSettings {
+                enabled: false,
+                ..GoogleSettings::default()
+            },
+            libretranslate: LibreSettings {
+                enabled: true,
+                ..LibreSettings::default()
+            },
+        },
     );
     let choice = apply_start_state(&mut state, &saved);
     assert_eq!(choice.as_deref(), Some("libretranslate"));

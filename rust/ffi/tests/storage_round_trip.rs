@@ -4,15 +4,18 @@ use std::sync::Arc;
 
 use ffi_support::{EventRecorder, open_core};
 use opentranslate_core::error::CoreError;
-use opentranslate_core::types::settings::{CloseBehavior, HistoryRetentionMode, Theme};
+use opentranslate_core::types::settings::{
+    AdvancedPatch, AppSettingsPatch, ClearableText, CloseBehavior, HistoryRetentionMode,
+    SettingsPatch, Theme,
+};
 use opentranslate_ffi::CoreObject;
 use opentranslate_ffi::records::{
     FfiHistoryAddRequest, FfiHistoryDeleteRequest, FfiHistoryListRequest, FfiHistorySearchRequest,
-    FfiHistoryToggleRequest, FfiSecretsSetRequest, FfiSecretsTestRequest, FfiSettingsPatch,
+    FfiHistoryToggleRequest, FfiSecretsSetRequest, FfiSecretsTestRequest,
 };
 
 #[test]
-fn settings_round_trip_keeps_unknown_maps_as_json_text_and_fires_events() {
+fn settings_round_trip_passes_typed_values_and_fires_events() {
     let recorder = Arc::new(EventRecorder::default());
     let (_temp, core) = open_core("settings", Arc::clone(&recorder));
     let runtime = tokio::runtime::Runtime::new().expect("runtime for the async surface");
@@ -20,34 +23,64 @@ fn settings_round_trip_keeps_unknown_maps_as_json_text_and_fires_events() {
     let snapshot = runtime
         .block_on(core.settings_get())
         .expect("defaults read");
-    assert_eq!(snapshot.app.debounce_ms, 350.0);
+    assert_eq!(snapshot.app.debounce_ms, 350);
     assert_eq!(snapshot.app.theme, Theme::System);
     assert_eq!(
         snapshot.app.history_retention_mode,
         HistoryRetentionMode::Forever
     );
     assert_eq!(snapshot.app.close_behavior, CloseBehavior::Ask);
-    assert_eq!(snapshot.app.unknown, "{}");
-
-    let updated = runtime
-        .block_on(core.settings_update(FfiSettingsPatch {
-            app: Some(r#"{"debounceMs":600,"betaFlag":true}"#.to_owned()),
-            providers: None,
-        }))
-        .expect("patched");
-    assert_eq!(updated.app.debounce_ms, 600.0);
-    assert_eq!(updated.app.unknown, r#"{"betaFlag":true}"#);
-    let providers: serde_json::Value =
-        serde_json::from_str(&updated.providers).expect("providers json");
     assert_eq!(
-        providers["libretranslate"]["endpoint"],
+        snapshot.providers.libretranslate.endpoint,
         "https://libretranslate.com"
     );
 
+    let updated = runtime
+        .block_on(core.settings_update(SettingsPatch {
+            app: Some(AppSettingsPatch {
+                debounce_ms: Some(600),
+                advanced: Some(AdvancedPatch {
+                    request_timeout_ms: Some(20_000),
+                }),
+                ..AppSettingsPatch::default()
+            }),
+            ..SettingsPatch::default()
+        }))
+        .expect("patched");
+    assert_eq!(updated.app.debounce_ms, 600);
+    assert_eq!(updated.app.advanced.request_timeout_ms, 20_000);
+    assert_eq!(
+        updated.providers.libretranslate.endpoint,
+        "https://libretranslate.com"
+    );
+
+    let cleared = runtime
+        .block_on(core.settings_update(SettingsPatch {
+            app: Some(AppSettingsPatch {
+                default_target_language: ClearableText::set("es"),
+                ..AppSettingsPatch::default()
+            }),
+            ..SettingsPatch::default()
+        }))
+        .expect("language set");
+    assert_eq!(cleared.app.default_target_language.as_deref(), Some("es"));
+    let cleared = runtime
+        .block_on(core.settings_update(SettingsPatch {
+            app: Some(AppSettingsPatch {
+                default_target_language: ClearableText::Clear,
+                ..AppSettingsPatch::default()
+            }),
+            ..SettingsPatch::default()
+        }))
+        .expect("language cleared");
+    assert!(cleared.app.default_target_language.is_none());
+
     let event_lines = recorder.events();
-    assert_eq!(event_lines.len(), 3);
-    assert_eq!(event_lines[0], "shortcuts CommandOrControl+C+C true");
-    assert_eq!(event_lines[2], "close ask");
+    assert_eq!(event_lines.len(), 9);
+    for set in event_lines.chunks(3) {
+        assert_eq!(set[0], "shortcuts CommandOrControl+C+C true");
+        assert_eq!(set[2], "close ask");
+    }
 
     let cancelled = runtime
         .block_on(core.pick_credentials_file(None, None))
@@ -56,55 +89,30 @@ fn settings_round_trip_keeps_unknown_maps_as_json_text_and_fires_events() {
     assert!(cancelled.validation.is_none());
 
     let reset = runtime.block_on(core.settings_reset()).expect("reset");
-    assert_eq!(reset.app.debounce_ms, 350.0);
+    assert_eq!(reset.app.debounce_ms, 350);
 }
 
 #[test]
-fn invalid_settings_patch_json_throws_the_unknown_error() {
+fn an_out_of_range_milliseconds_patch_is_refused_by_the_store() {
     let recorder = Arc::new(EventRecorder::default());
     let (_temp, core) = open_core("patch", recorder);
     let runtime = tokio::runtime::Runtime::new().expect("runtime for the async surface");
 
     let error = runtime
-        .block_on(core.settings_update(FfiSettingsPatch {
-            app: Some("{not json".to_owned()),
-            providers: None,
+        .block_on(core.settings_update(SettingsPatch {
+            app: Some(AppSettingsPatch {
+                debounce_ms: Some(5001),
+                ..AppSettingsPatch::default()
+            }),
+            ..SettingsPatch::default()
         }))
-        .expect_err("bad json rejected at the boundary");
+        .expect_err("cap enforced at the boundary");
     let CoreError::InternalAppError { message } = &error else {
         panic!("internal_app_error expected, got {error:?}");
     };
-    assert_eq!(error.category_id(), "internal_app_error");
-    assert!(
-        message
-            .strip_prefix("Invalid settings patch JSON at app: ")
-            .is_some_and(|cause| !cause.is_empty()),
-        "the parser cause must survive: {message}"
-    );
-}
-
-#[test]
-fn an_overly_deep_settings_patch_json_is_refused_with_a_cause() {
-    let recorder = Arc::new(EventRecorder::default());
-    let (_temp, core) = open_core("patch-deep", recorder);
-    let runtime = tokio::runtime::Runtime::new().expect("runtime for the async surface");
-
-    let deep = format!("{}null{}", "{\"a\":".repeat(130), "}".repeat(130));
-    let error = runtime
-        .block_on(core.settings_update(FfiSettingsPatch {
-            app: Some(deep),
-            providers: None,
-        }))
-        .expect_err("depth past the serde_json limit rejected at the boundary");
-    let CoreError::InternalAppError { message } = &error else {
-        panic!("internal_app_error expected, got {error:?}");
-    };
-    assert_eq!(error.category_id(), "internal_app_error");
-    assert!(
-        message
-            .strip_prefix("Invalid settings patch JSON at app: ")
-            .is_some_and(|cause| !cause.is_empty()),
-        "the parser cause must survive: {message}"
+    assert_eq!(
+        message,
+        "Invalid settings update at app.debounceMs: must be a whole number of milliseconds from 0 to 5000"
     );
 }
 
@@ -201,8 +209,8 @@ fn history_round_trip_adds_lists_searches_toggles_deletes_and_clears() {
 
     let whole_paging = runtime
         .block_on(core.history_list(FfiHistoryListRequest {
-            limit: Some(1.0),
-            offset: Some(0.0),
+            limit: Some(1),
+            offset: Some(0),
         }))
         .expect("whole numbers page");
     assert_eq!(whole_paging.len(), 1);
@@ -254,39 +262,27 @@ fn history_round_trip_adds_lists_searches_toggles_deletes_and_clears() {
 }
 
 #[test]
-fn history_paging_rejects_numbers_that_are_not_whole_u32_bounds() {
+fn history_paging_carries_optional_whole_numbers_unchanged() {
     let recorder = Arc::new(EventRecorder::default());
     let (_temp, core) = open_core("paging", recorder);
     let runtime = tokio::runtime::Runtime::new().expect("runtime for the async surface");
 
-    for bad_limit in [Some(2.5), Some(-1.0), Some(4_294_967_296.0), Some(f64::NAN)] {
-        let error = runtime
-            .block_on(core.history_list(FfiHistoryListRequest {
-                limit: bad_limit,
-                offset: None,
-            }))
-            .expect_err("fractional, negative, oversized and NaN limits are rejected");
-        assert_eq!(error.category_id(), "internal_app_error");
-        assert!(error.message().starts_with(
-            "Invalid history request: limit must be a whole number from 0 to 4294967295: "
-        ));
-    }
-    let offset_error = runtime
+    runtime
         .block_on(core.history_list(FfiHistoryListRequest {
-            limit: None,
-            offset: Some(1.5),
+            limit: Some(10),
+            offset: Some(0),
         }))
-        .expect_err("fractional offsets are rejected");
-    assert!(offset_error.message().starts_with(
-        "Invalid history request: offset must be a whole number from 0 to 4294967295: "
-    ));
-    let search_limit_error = runtime
+        .expect("u32 paging accepted");
+    runtime
         .block_on(core.history_search(FfiHistorySearchRequest {
             query: "ell".to_owned(),
-            limit: Some(-2.0),
+            limit: Some(3),
         }))
-        .expect_err("negative search limits are rejected");
-    assert!(search_limit_error.message().starts_with(
-        "Invalid history request: limit must be a whole number from 0 to 4294967295: "
-    ));
+        .expect("u32 search limit accepted");
+    runtime
+        .block_on(core.history_list(FfiHistoryListRequest {
+            limit: None,
+            offset: None,
+        }))
+        .expect("absent paging accepted");
 }

@@ -2,15 +2,13 @@ use std::fs;
 use std::io::ErrorKind;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use serde_json::Value;
-
 use crate::data_file::{set_aside, write_private};
 use crate::deps::{Clock, DataDir};
 use crate::error::CoreError;
 use crate::settings::accelerator::SettingsPlatform;
 use crate::settings::defaults::SETTINGS_FILE_NAME;
 use crate::settings::load::{file_from_root, newer_schema_version, parse_root};
-use crate::settings::patch::Update;
+use crate::settings::patch;
 use crate::settings::write_block::SettingsWriteBlock;
 use crate::settings::write_block::{block_error, newer_version_block, unreadable_block};
 use crate::types::settings::{SettingsFile, SettingsPatch, SettingsSnapshot};
@@ -49,7 +47,7 @@ impl SettingsStore {
     pub fn settings_get(&self) -> Result<SettingsSnapshot, CoreError> {
         let mut state = self.lock_state();
         self.load_locked(&mut state);
-        snapshot_of(&state.file)
+        Ok(snapshot_of(&state.file))
     }
 
     #[must_use]
@@ -61,14 +59,11 @@ impl SettingsStore {
     pub fn settings_update(&self, patch: &SettingsPatch) -> Result<SettingsSnapshot, CoreError> {
         let mut state = self.lock_state();
         self.ensure_writable_locked(&mut state)?;
-        let update = Update::parse(patch, self.platform)?;
         let mut file = state.file.clone();
-        update.apply(&mut file);
+        patch::apply(patch, &mut file, self.platform)?;
         self.write_settings_file(&file)?;
         state.file = file;
-        let mut snapshot = snapshot_of(&state.file)?;
-        update.graft_unknown(&mut snapshot);
-        Ok(snapshot)
+        Ok(snapshot_of(&state.file))
     }
 
     #[allow(clippy::missing_errors_doc)]
@@ -78,7 +73,7 @@ impl SettingsStore {
         let file = SettingsFile::default();
         self.write_settings_file(&file)?;
         state.file = file;
-        snapshot_of(&state.file)
+        Ok(snapshot_of(&state.file))
     }
 
     fn ensure_writable_locked(&self, state: &mut StoreState) -> Result<(), CoreError> {
@@ -129,17 +124,11 @@ impl SettingsStore {
     }
 }
 
-fn snapshot_of(file: &SettingsFile) -> Result<SettingsSnapshot, CoreError> {
-    let providers = serde_json::to_value(&file.providers).map_err(|err| serialize_error(&err))?;
-    let Value::Object(providers) = providers else {
-        return Err(serialize_error_text(
-            "provider settings did not serialize to an object",
-        ));
-    };
-    Ok(SettingsSnapshot {
+fn snapshot_of(file: &SettingsFile) -> SettingsSnapshot {
+    SettingsSnapshot {
         app: file.app.clone(),
-        providers,
-    })
+        providers: file.providers.clone(),
+    }
 }
 
 fn io_error(err: &std::io::Error) -> CoreError {
@@ -149,11 +138,7 @@ fn io_error(err: &std::io::Error) -> CoreError {
 }
 
 fn serialize_error(err: &serde_json::Error) -> CoreError {
-    serialize_error_text(&err.to_string())
-}
-
-fn serialize_error_text(message: &str) -> CoreError {
     CoreError::InternalAppError {
-        message: message.to_owned(),
+        message: err.to_string(),
     }
 }

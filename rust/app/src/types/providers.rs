@@ -1,5 +1,4 @@
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
 use crate::types::languages::Language;
 use crate::types::translation::SourceLanguageSelection;
@@ -98,7 +97,57 @@ pub struct ProviderFieldEnumOption {
 #[serde(rename_all = "camelCase")]
 pub struct ProviderFieldDependency {
     pub key: String,
-    pub equals: Value,
+    pub equals: ProviderValue,
+}
+
+#[cfg_attr(feature = "ffi", derive(uniffi::Enum))]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ProviderValue {
+    Boolean { value: bool },
+    Text { text: String },
+    Number { value: u32 },
+    Clear,
+}
+
+impl ProviderValue {
+    #[must_use]
+    pub fn text(value: &str) -> Self {
+        Self::Text {
+            text: value.to_owned(),
+        }
+    }
+
+    #[must_use]
+    pub fn as_text(&self) -> Option<&str> {
+        match self {
+            Self::Text { text } => Some(text),
+            _ => None,
+        }
+    }
+}
+
+impl From<bool> for ProviderValue {
+    fn from(value: bool) -> Self {
+        Self::Boolean { value }
+    }
+}
+
+impl From<&str> for ProviderValue {
+    fn from(text: &str) -> Self {
+        Self::text(text)
+    }
+}
+
+impl From<String> for ProviderValue {
+    fn from(text: String) -> Self {
+        Self::Text { text }
+    }
+}
+
+impl From<u32> for ProviderValue {
+    fn from(value: u32) -> Self {
+        Self::Number { value }
+    }
 }
 
 #[cfg_attr(feature = "ffi", derive(uniffi::Enum))]

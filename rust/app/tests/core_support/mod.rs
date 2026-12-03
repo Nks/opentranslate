@@ -23,11 +23,9 @@ use opentranslate_core::types::history::{
 use opentranslate_core::types::secrets::{
     SecretsSetRequest, SecretsSetResponse, SecretsTestRequest, SecretsTestResponse,
 };
-use opentranslate_core::types::settings::{
-    CredentialProfile, PickFileResponse, SettingsPatch, SettingsSnapshot,
-};
+use opentranslate_core::types::settings::{CredentialProfile, PickFileResponse, SettingsSnapshot};
 use serde::de::DeserializeOwned;
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 
 pub const START_MS: i64 = 1_700_000_000_000;
 pub const START_ISO: &str = "2023-11-14T22:13:20.000Z";
@@ -180,12 +178,6 @@ pub fn core_harness() -> CoreHarness {
 
 pub fn request<T: DeserializeOwned>(value: Value) -> T {
     serde_json::from_value(value).unwrap()
-}
-
-pub fn patch(app: Value) -> SettingsPatch {
-    let mut payload = Map::new();
-    payload.insert("app".to_owned(), app);
-    request(Value::Object(payload))
 }
 
 pub fn snapshot_json(snapshot: &SettingsSnapshot) -> Value {

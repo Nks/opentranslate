@@ -35,9 +35,6 @@ fn exported_async_calls_work_on_a_thread_without_a_tokio_runtime() {
     })
     .join()
     .expect("a plain thread completed both exported calls");
-    assert_eq!(
-        outcome.0.expect("defaults read on the crate runtime"),
-        350.0
-    );
+    assert_eq!(outcome.0.expect("defaults read on the crate runtime"), 350);
     assert!(!outcome.1.expect("status answers without an adapter"));
 }

@@ -1,10 +1,10 @@
 use crate::settings::ports::{FakePort, OutcomeQueue};
 use crate::settings::test_support::{
     app_error, google_descriptor, harness, libretranslate_descriptor, saved_snapshot,
-    secret_test_response, snapshot_with_active, string, write_block_error,
+    secret_test_response, snapshot_with_active, write_block_error,
 };
-use opentranslate_core::types::settings::Theme;
-use serde_json::{Value, json};
+use opentranslate_core::types::providers::ProviderValue;
+use opentranslate_core::types::settings::{HistoryRetentionMode, LibreSettings, Theme};
 
 fn settings_saved_event(kind: &str) -> String {
     format!("settings-saved:{kind}")
@@ -82,14 +82,13 @@ fn theme_save_patches_only_the_theme_key_and_reports_an_app_change() {
     let harness = harness(port);
     harness.session.change_theme(Theme::Dark);
     let patches = harness.port.update_patches.borrow();
-    let Value::Object(app) = patches[0].app.as_ref().expect("app patch") else {
-        panic!("app slice object");
-    };
-    assert_eq!(app.len(), 1);
-    assert_eq!(app["theme"], "dark");
-    assert!(!app.contains_key("activeProvider"));
-    assert!(!app.contains_key("debounceMs"));
-    assert!(!app.contains_key("shortcuts"));
+    let app = patches[0].app.as_ref().expect("app patch");
+    assert_eq!(app.theme, Some(Theme::Dark));
+    assert!(app.active_provider.is_none());
+    assert!(app.debounce_ms.is_none());
+    assert!(app.shortcuts.is_none());
+    assert!(app.advanced.is_none());
+    assert!(app.target_history.is_none());
     let events = harness.host.take();
     assert!(events.contains(&"saved".to_owned()));
     assert!(events.contains(&settings_saved_event("app")));
@@ -100,10 +99,11 @@ fn theme_save_patches_only_the_theme_key_and_reports_an_app_change() {
 fn a_save_answer_never_rewrites_the_form_the_user_is_editing() {
     let mut rolling_back = saved_snapshot();
     rolling_back.app.theme = Theme::System;
-    rolling_back.providers.insert(
-        "libretranslate".to_owned(),
-        json!({ "enabled": false, "endpoint": "https://old" }),
-    );
+    rolling_back.providers.libretranslate = LibreSettings {
+        enabled: false,
+        endpoint: "https://old".to_owned(),
+        ..LibreSettings::default()
+    };
     let port = FakePort {
         update_outcomes: OutcomeQueue::new(vec![Ok(rolling_back.clone()), Ok(rolling_back)]),
         ..FakePort::default()
@@ -111,12 +111,17 @@ fn a_save_answer_never_rewrites_the_form_the_user_is_editing() {
     let harness = harness(port);
     harness.session.change_theme(Theme::Light);
     assert_eq!(harness.state.borrow().app.theme, Theme::Light);
-    harness
-        .session
-        .change_provider_field("libretranslate", "endpoint", &string("https://mine"));
+    harness.session.change_provider_field(
+        "libretranslate",
+        "endpoint",
+        &ProviderValue::text("https://mine"),
+    );
     let state = harness.state.borrow();
     assert_eq!(state.app.theme, Theme::Light);
-    assert_eq!(state.slice("libretranslate")["endpoint"], "https://mine");
+    assert_eq!(
+        state.slice("libretranslate")["endpoint"],
+        ProviderValue::text("https://mine")
+    );
 }
 
 #[test]
@@ -134,21 +139,41 @@ fn a_main_window_selection_survives_because_settings_never_rewrite_it() {
     let patches = harness.port.update_patches.borrow();
     let touched = patches
         .iter()
-        .flat_map(|patch| {
-            patch
-                .app
-                .as_ref()
-                .and_then(Value::as_object)
-                .into_iter()
-                .flat_map(serde_json::Map::keys)
-                .cloned()
+        .filter_map(|patch| patch.app.as_ref())
+        .flat_map(|app| {
+            let mut keys: Vec<&str> = Vec::new();
+            if app.theme.is_some() {
+                keys.push("theme");
+            }
+            if app.debounce_ms.is_some() {
+                keys.push("debounceMs");
+            }
+            if app.history_enabled.is_some() {
+                keys.push("historyEnabled");
+            }
+            if app.history_retention_mode.is_some() {
+                keys.push("historyRetentionMode");
+            }
+            if app.shortcuts.is_some() {
+                keys.push("shortcuts");
+            }
+            if app.advanced.is_some() {
+                keys.push("advanced");
+            }
+            if app.active_provider.is_some() {
+                keys.push("activeProvider");
+            }
+            if app.target_history.is_some() {
+                keys.push("targetHistory");
+            }
+            keys
         })
-        .collect::<Vec<String>>();
+        .collect::<Vec<&str>>();
     assert_eq!(touched, ["debounceMs", "historyEnabled"]);
     assert!(
         !touched
             .iter()
-            .any(|key| key == "activeProvider" || key == "targetHistory")
+            .any(|key| *key == "activeProvider" || *key == "targetHistory")
     );
 }
 
@@ -163,11 +188,9 @@ fn a_debounce_save_reports_an_app_change_carrying_the_saved_snapshot() {
     let harness = harness(port);
     harness.session.change_debounce(600.0);
     let patches = harness.port.update_patches.borrow();
-    let Value::Object(app) = patches[0].app.as_ref().expect("app patch") else {
-        panic!("app slice object");
-    };
-    assert_eq!(app.len(), 1);
-    assert_eq!(app["debounceMs"], 600);
+    let app = patches[0].app.as_ref().expect("app patch");
+    assert_eq!(app.debounce_ms, Some(600));
+    assert!(app.theme.is_none());
     drop(patches);
     let events = harness.host.take();
     assert!(events.contains(&settings_saved_event("app")));
@@ -186,22 +209,17 @@ fn history_and_retention_saves_report_app_changes_without_switching_anything() {
     harness.session.change_history_enabled(false);
     harness
         .session
-        .change_retention(opentranslate_core::types::settings::HistoryRetentionMode::Last30Days);
+        .change_retention(HistoryRetentionMode::Last30Days);
     let patches = harness.port.update_patches.borrow();
-    let Value::Object(first) = patches[0].app.as_ref().expect("app patch") else {
-        panic!("app slice object");
-    };
-    assert_eq!(first.len(), 1);
-    assert_eq!(first["historyEnabled"], false);
-    let Value::Object(second) = patches[1].app.as_ref().expect("app patch") else {
-        panic!("app slice object");
-    };
-    assert_eq!(second.len(), 1);
+    let first = patches[0].app.as_ref().expect("app patch");
+    assert_eq!(first.history_enabled, Some(false));
+    assert!(first.history_retention_mode.is_none());
+    let second = patches[1].app.as_ref().expect("app patch");
     assert_eq!(
-        second["historyRetentionMode"],
-        serde_json::to_value(opentranslate_core::types::settings::HistoryRetentionMode::Last30Days)
-            .expect("retention serializes")
+        second.history_retention_mode,
+        Some(HistoryRetentionMode::Last30Days)
     );
+    assert!(second.history_enabled.is_none());
     let events = harness.host.take();
     assert_eq!(events.iter().filter(|event| *event == "saved").count(), 2);
     assert_eq!(

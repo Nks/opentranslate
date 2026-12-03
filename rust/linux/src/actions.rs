@@ -5,8 +5,9 @@ use std::time::Duration;
 use glib::timeout_add_local_once;
 use gtk::gdk::prelude::*;
 use opentranslate_core::format_error_message;
-use opentranslate_core::types::settings::{ActiveProviderSelection, SettingsPatch};
-use serde_json::{Map, json};
+use opentranslate_core::types::settings::{
+    ActiveProviderPatch, AppSettingsPatch, ClearableText, SettingsPatch,
+};
 
 use crate::controller::TranslatorApp;
 use crate::model::flow::{apply_translate_error, clear_input, swap};
@@ -58,8 +59,11 @@ impl TranslatorApp {
         let core = Arc::clone(&self.core);
         let app = Rc::clone(self);
         let patch = SettingsPatch {
-            app: Some(json!({ "targetHistory": history.clone() })),
-            providers: None,
+            app: Some(AppSettingsPatch {
+                target_history: Some(history.clone()),
+                ..AppSettingsPatch::default()
+            }),
+            ..SettingsPatch::default()
         };
         self.state.borrow_mut().target_history = history;
         self.bridge.submit(
@@ -167,13 +171,9 @@ impl TranslatorApp {
     }
 
     pub fn persist_selection(self: &Rc<Self>) {
-        let selection = current_selection_value(&self.state.borrow());
+        let patch = selection_patch(&self.state.borrow());
         let core = Arc::clone(&self.core);
         let app = Rc::clone(self);
-        let patch = SettingsPatch {
-            app: Some(json!({ "activeProvider": selection })),
-            providers: None,
-        };
         self.bridge.submit(
             async move { core.settings_update(&patch) },
             move |outcome| {
@@ -185,14 +185,25 @@ impl TranslatorApp {
     }
 }
 
-fn current_selection_value(state: &UiState) -> serde_json::Value {
-    let selection = ActiveProviderSelection {
-        provider_id: state.active_provider_id.clone(),
-        source_selection: state.pair.source.clone(),
-        target_language: state.pair.target.clone(),
-        unknown: Map::new(),
-    };
-    serde_json::to_value(selection).unwrap_or_else(|_| json!({}))
+fn selection_patch(state: &UiState) -> SettingsPatch {
+    SettingsPatch {
+        app: Some(AppSettingsPatch {
+            active_provider: Some(ActiveProviderPatch {
+                provider_id: clearable(state.active_provider_id.as_ref()),
+                source_selection: Some(state.pair.source.clone()),
+                target_language: clearable(state.pair.target.as_ref()),
+            }),
+            ..AppSettingsPatch::default()
+        }),
+        ..SettingsPatch::default()
+    }
+}
+
+fn clearable(value: Option<&String>) -> ClearableText {
+    match value {
+        Some(text) => ClearableText::set(text),
+        None => ClearableText::Clear,
+    }
 }
 
 pub(crate) fn copy_to_clipboard(text: &str) {

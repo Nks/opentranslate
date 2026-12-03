@@ -11,8 +11,7 @@ mod reset_display_smoke {
     use opentranslate_core::Core;
     use opentranslate_core::types::history::{HistoryAddRequest, HistoryListRequest};
     use opentranslate_core::types::secrets::{SecretsSetRequest, SecretsTestRequest};
-    use opentranslate_core::types::settings::{SettingsPatch, Theme};
-    use serde_json::json;
+    use opentranslate_core::types::settings::{AppSettingsPatch, SettingsPatch, Theme};
 
     use crate::bridge::AsyncBridge;
     use crate::controller::TranslatorApp;
@@ -72,8 +71,11 @@ mod reset_display_smoke {
             return None;
         }
         let theme_patch = SettingsPatch {
-            app: Some(json!({ "theme": "dark" })),
-            providers: None,
+            app: Some(AppSettingsPatch {
+                theme: Some(Theme::Dark),
+                ..AppSettingsPatch::default()
+            }),
+            ..SettingsPatch::default()
         };
         if core.settings_update(&theme_patch).is_err() {
             log.check(false, "smoke could not store the dark theme");

@@ -22,6 +22,15 @@ fn update_rejects_debounce_above_the_cap_with_a_plain_field_error() {
 
 #[test]
 fn update_rejects_fractional_milliseconds_as_not_whole() {
+    for value in [json!(600.5), json!(600.0)] {
+        assert!(
+            serde_json::from_value::<opentranslate_core::types::settings::SettingsPatch>(
+                json!({"app": {"debounceMs": value}}),
+            )
+            .is_err(),
+            "case: {value}"
+        );
+    }
     let fixture = Fixture::new();
     for value in [json!(600.5), json!(600.0)] {
         let message = internal_message(
@@ -29,21 +38,26 @@ fn update_rejects_fractional_milliseconds_as_not_whole() {
                 .update(json!({"app": {"debounceMs": value}}))
                 .expect_err("reject"),
         );
-        assert!(message.starts_with("Invalid settings update at app.debounceMs: "));
+        assert!(message.starts_with("Invalid settings patch shape: "));
     }
     assert!(!fixture.exists());
 }
 
 #[test]
 fn update_rejects_a_theme_outside_the_allowed_list_naming_the_field() {
+    assert!(
+        serde_json::from_value::<opentranslate_core::types::settings::SettingsPatch>(
+            json!({"app": {"theme": "neon"}}),
+        )
+        .is_err()
+    );
     let fixture = Fixture::new();
     let message = internal_message(
         fixture
             .update(json!({"app": {"theme": "neon"}}))
             .expect_err("reject"),
     );
-    assert!(message.starts_with("Invalid settings update at app.theme: "));
-    assert!(message.ends_with("must be system, light or dark"));
+    assert!(message.starts_with("Invalid settings patch shape: "));
     assert!(!fixture.exists());
 }
 
@@ -137,8 +151,14 @@ fn partial_advanced_and_active_provider_updates_keep_everything_else() {
 
 #[test]
 fn bad_accelerator_keeps_its_own_message() {
+    assert!(
+        serde_json::from_value::<opentranslate_core::types::settings::SettingsPatch>(
+            json!({"app": {"shortcuts": {"quickTranslate": 5}}}),
+        )
+        .is_err()
+    );
     let fixture = Fixture::new();
-    for bad in [json!("C+C"), json!(""), json!(5)] {
+    for bad in [json!("C+C"), json!("")] {
         let message = internal_message(
             fixture
                 .update(json!({"app": {"shortcuts": {"quickTranslate": bad}}}))
@@ -164,34 +184,41 @@ fn empty_open_main_is_rejected_naming_the_field() {
 
 #[test]
 fn source_selection_rejects_unknown_modes_and_empty_codes() {
-    let fixture = Fixture::new();
-    let message = internal_message(
-        fixture
-            .update(json!({"app": {"activeProvider": {"sourceSelection": {"mode": "weird"}}}}))
-            .expect_err("reject"),
+    assert!(
+        serde_json::from_value::<opentranslate_core::types::settings::SettingsPatch>(
+            json!({"app": {"activeProvider": {"sourceSelection": {"mode": "weird"}}}}),
+        )
+        .is_err()
     );
-    assert!(message.starts_with("Invalid settings update at app.activeProvider.sourceSelection: "));
-    assert!(message.ends_with("must be mode auto or explicit"));
+    let fixture = Fixture::new();
     let message = internal_message(
         fixture
             .update(json!({"app": {"activeProvider": {"sourceSelection": {"mode": "explicit", "code": ""}}}}))
             .expect_err("reject"),
     );
+    assert!(message.starts_with("Invalid settings update at app.activeProvider.sourceSelection: "));
     assert!(message.ends_with("explicit mode needs a non-empty code"));
     assert!(!fixture.exists());
 }
 
 #[test]
 fn target_history_rejects_empty_strings_and_non_strings() {
-    let fixture = Fixture::new();
-    for rejected in [json!([""]), json!(["a", 42]), json!("fr")] {
-        let message = internal_message(
-            fixture
-                .update(json!({"app": {"targetHistory": rejected}}))
-                .expect_err("reject"),
+    for rejected in [json!(["a", 42]), json!("fr")] {
+        assert!(
+            serde_json::from_value::<opentranslate_core::types::settings::SettingsPatch>(
+                json!({"app": {"targetHistory": rejected}}),
+            )
+            .is_err(),
+            "case: {rejected}"
         );
-        assert!(message.starts_with("Invalid settings update at app.targetHistory: "));
-        assert!(message.ends_with("must be an array of non-empty language codes"));
     }
+    let fixture = Fixture::new();
+    let message = internal_message(
+        fixture
+            .update(json!({"app": {"targetHistory": [""]}}))
+            .expect_err("reject"),
+    );
+    assert!(message.starts_with("Invalid settings update at app.targetHistory: "));
+    assert!(message.ends_with("must be an array of non-empty language codes"));
     assert!(!fixture.exists());
 }

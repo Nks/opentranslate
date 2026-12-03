@@ -1,15 +1,22 @@
+use std::collections::HashMap;
 use std::rc::Rc;
 
-use opentranslate_core::types::providers::ProviderDescriptorDto;
-use opentranslate_core::types::settings::{CredentialProfile, PickFileValidation, SettingsPatch};
-use serde_json::{Map, Value};
+use opentranslate_core::types::providers::{ProviderDescriptorDto, ProviderValue};
+use opentranslate_core::types::settings::{
+    CredentialProfile, PickFileValidation, ProviderSettingsPatch, SettingsPatch,
+};
 
 use super::copy;
 use super::flow::{SaveItems, SettingsSession, app_patch_for, push_unique};
 use super::state::SettingsState;
 
 impl SettingsSession {
-    pub fn change_provider_field(self: &Rc<Self>, provider_id: &str, key: &str, value: &Value) {
+    pub fn change_provider_field(
+        self: &Rc<Self>,
+        provider_id: &str,
+        key: &str,
+        value: &ProviderValue,
+    ) {
         {
             let mut state = self.state.borrow_mut();
             let mut slice = state.slice(provider_id);
@@ -23,23 +30,23 @@ impl SettingsSession {
         let (app_patch, providers_patch) = {
             let state = self.state.borrow();
             let app_patch = app_patch_for(&state.app, &app_keys);
-            let mut providers = Map::new();
+            let mut providers: HashMap<String, ProviderSettingsPatch> = HashMap::new();
             for id in &provider_ids {
-                let slice = if *id == provider_id && !riding {
-                    let mut field = Map::new();
+                let values = if *id == provider_id && !riding {
+                    let mut field = HashMap::new();
                     field.insert(key.to_owned(), value.clone());
                     field
                 } else {
                     state.slice(id)
                 };
 
-                providers.insert(id.clone(), Value::Object(slice));
+                providers.insert(id.clone(), ProviderSettingsPatch { values });
             }
-            (app_patch, Value::Object(providers))
+            (app_patch, providers)
         };
         let patch = SettingsPatch {
             app: app_patch,
-            providers: Some(providers_patch),
+            providers: providers_patch,
         };
         let sent = SaveItems {
             app_keys,
@@ -169,7 +176,7 @@ impl SettingsSession {
             self.state
                 .borrow_mut()
                 .set_file_error(provider_id, field_key, None);
-            self.change_provider_field(provider_id, field_key, &Value::String(file_path));
+            self.change_provider_field(provider_id, field_key, &ProviderValue::from(file_path));
         }
     }
 }

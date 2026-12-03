@@ -1,7 +1,7 @@
 use serde_json::json;
 
 use super::MAX_DOCUMENT_DOWNLOAD_BYTES;
-use super::test_support::{build_adapter, document_input, libre_settings, request_paths};
+use super::test_support::{build_adapter, document_input, libre_slice, request_paths};
 use crate::error::{CoreError, ErrorCategory};
 use crate::http::MESSAGE_SEPARATOR;
 use crate::http::server::{FakeServer, fake_server};
@@ -22,7 +22,7 @@ async fn document_output(
     source: SourceLanguageSelection,
     secret: Option<&'static str>,
 ) -> Result<DocumentTranslationOutput, CoreError> {
-    let (adapter, _reads) = build_adapter(libre_settings(&server.base_url), secret);
+    let (adapter, _reads) = build_adapter(libre_slice(&server.base_url), secret);
     adapter.translate_document(document_input(source)).await
 }
 
@@ -206,6 +206,6 @@ async fn document_probe_failure_never_breaks_the_boolean_ipc() {
         ScriptedResponse::status(500).json(r#"{"error":"boom"}"#),
     ])
     .await;
-    let (adapter, _reads) = build_adapter(libre_settings(&server.base_url), None);
+    let (adapter, _reads) = build_adapter(libre_slice(&server.base_url), None);
     assert!(!adapter.supports_document_translation().await.unwrap());
 }

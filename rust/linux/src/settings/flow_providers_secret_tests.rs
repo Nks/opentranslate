@@ -4,8 +4,8 @@ use crate::settings::test_support::{
     HeldPickPort, app_error, check_response, google_descriptor, harness, pick_response,
     saved_snapshot, secret_set_response, session_with_port,
 };
+use opentranslate_core::types::providers::ProviderValue;
 use opentranslate_core::types::settings::{CredentialProfile, PickFileValidation, Theme};
-use serde_json::Value;
 use std::rc::Rc;
 
 #[test]
@@ -236,10 +236,14 @@ fn accepted_pick_stores_the_path_and_sends_the_field_carrying_validate_profile()
         )]
     );
     let patches = harness.port.update_patches.borrow();
-    let Value::Object(providers) = patches[0].providers.as_ref().expect("providers object") else {
-        panic!("providers object");
-    };
-    assert_eq!(providers["google"]["credentialsJsonPath"], "/x.json");
+    let google = patches[0]
+        .providers
+        .get("google")
+        .expect("google providers slice");
+    assert_eq!(
+        google.values["credentialsJsonPath"],
+        ProviderValue::text("/x.json")
+    );
     assert!(
         harness
             .state

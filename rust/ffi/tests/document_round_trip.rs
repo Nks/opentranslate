@@ -11,10 +11,11 @@ use std::sync::Arc;
 
 use ffi_support::{EventRecorder, open_core};
 use opentranslate_core::error::CoreError;
+use opentranslate_core::types::providers::ProviderValue;
+use opentranslate_core::types::settings::{ProviderSettingsPatch, SettingsPatch};
 use opentranslate_ffi::records::FfiDocumentSourceLanguage;
 use opentranslate_ffi::records::FfiDocumentTranslateRequest;
 use opentranslate_ffi::records::FfiProviderSwitchRequest;
-use opentranslate_ffi::records::FfiSettingsPatch;
 
 const FRONTEND_SETTINGS: &str = r#"{"filesTranslation":true,"supportedFilesFormat":[".txt"]}"#;
 const LANGUAGES: &str = r#"[{"code":"en","name":"English","targets":["es"]},{"code":"es","name":"Spanish","targets":["en"]}]"#;
@@ -28,11 +29,17 @@ fn document_status_drop_translate_and_reveal_round_trip_over_the_exported_object
     let runtime = tokio::runtime::Runtime::new().expect("runtime for the async surface");
 
     runtime
-        .block_on(core.settings_update(FfiSettingsPatch {
-            app: None,
-            providers: Some(format!(
-                r#"{{"libretranslate":{{"endpoint":"http://127.0.0.1:{port}"}}}}"#
-            )),
+        .block_on(core.settings_update(SettingsPatch {
+            providers: std::collections::HashMap::from([(
+                "libretranslate".to_owned(),
+                ProviderSettingsPatch {
+                    values: std::collections::HashMap::from([(
+                        "endpoint".to_owned(),
+                        ProviderValue::text(&format!("http://127.0.0.1:{port}")),
+                    )]),
+                },
+            )]),
+            ..SettingsPatch::default()
         }))
         .expect("endpoint pointed at the fake provider");
 

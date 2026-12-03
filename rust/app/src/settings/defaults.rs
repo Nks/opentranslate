@@ -40,7 +40,6 @@ impl Default for AppSettings {
             advanced: AdvancedSettings::default(),
             active_provider: ActiveProviderSelection::default(),
             target_history: Vec::new(),
-            unknown: serde_json::Map::new(),
         }
     }
 }
@@ -51,7 +50,6 @@ impl Default for ShortcutsSettings {
             quick_translate: DEFAULT_QUICK_TRANSLATE_ACCELERATOR.to_owned(),
             open_main: DEFAULT_OPEN_MAIN_ACCELERATOR.to_owned(),
             quick_translate_enabled: true,
-            unknown: serde_json::Map::new(),
         }
     }
 }
@@ -60,7 +58,6 @@ impl Default for AdvancedSettings {
     fn default() -> Self {
         Self {
             request_timeout_ms: DEFAULT_REQUEST_TIMEOUT_MS,
-            unknown: serde_json::Map::new(),
         }
     }
 }
@@ -71,7 +68,6 @@ impl Default for ActiveProviderSelection {
             provider_id: None,
             source_selection: SourceLanguageSelection::Auto,
             target_language: None,
-            unknown: serde_json::Map::new(),
         }
     }
 }

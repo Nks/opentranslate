@@ -1,5 +1,6 @@
 #![allow(dead_code)]
 
+use std::collections::HashMap;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
@@ -9,8 +10,8 @@ use opentranslate_core::core::{Core, CoreDeps};
 use opentranslate_core::deps::{NoopCoreEvents, PathDataDir, Sleeper, TokioSleeper};
 use opentranslate_core::secrets::SecretsVault;
 use opentranslate_core::settings::SettingsPlatform;
-use opentranslate_core::types::providers::ProviderSwitchResponse;
-use opentranslate_core::types::settings::SettingsPatch;
+use opentranslate_core::types::providers::{ProviderSwitchResponse, ProviderValue};
+use opentranslate_core::types::settings::{ProviderSettingsPatch, SettingsPatch};
 use opentranslate_core::types::translation::{SourceLanguageSelection, TranslationInput};
 use serde_json::{Value, json};
 
@@ -141,9 +142,25 @@ pub async fn switch_libre_ok(harness: &ProviderHarness) -> ProviderSwitchRespons
         .unwrap()
 }
 
-pub fn settings_providers_patch(providers: Value) -> SettingsPatch {
+pub fn libre_closed_patch(endpoint: &str) -> SettingsPatch {
+    let mut providers = HashMap::new();
+    providers.insert(
+        "libretranslate".to_owned(),
+        ProviderSettingsPatch {
+            values: HashMap::from([
+                ("enabled".to_owned(), ProviderValue::from(true)),
+                ("endpoint".to_owned(), ProviderValue::text(endpoint)),
+                ("apiKey".to_owned(), ProviderValue::Clear),
+                (
+                    "requestTimeoutMs".to_owned(),
+                    ProviderValue::from(15_000_u32),
+                ),
+                ("allowSelfSignedTls".to_owned(), ProviderValue::from(false)),
+            ]),
+        },
+    );
     SettingsPatch {
         app: None,
-        providers: Some(providers),
+        providers,
     }
 }

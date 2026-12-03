@@ -85,10 +85,8 @@ fn endpoint_is_normalized_when_written_and_read() {
             .contains("\"endpoint\": \"https://x.example\"")
     );
     assert_eq!(
-        fixture.get().providers["libretranslate"]
-            .get("endpoint")
-            .and_then(serde_json::Value::as_str),
-        Some("https://x.example")
+        fixture.get().providers.libretranslate.endpoint,
+        "https://x.example"
     );
 }
 
@@ -139,7 +137,7 @@ fn target_history_is_deduplicated_and_capped_at_five_on_update() {
 fn rejected_update_does_not_stall_the_writer() {
     let fixture = Fixture::new();
     fixture
-        .update(json!({"app": {"debounceMs": -42}}))
+        .update(json!({"app": {"debounceMs": 5001}}))
         .expect_err("reject");
     fixture
         .update(json!({"app": {"closeBehavior": "hide"}}))
@@ -219,15 +217,17 @@ fn endpoint_rule_rejects_with_its_own_message_and_leaves_the_file_untouched() {
 }
 
 #[test]
-fn null_provider_slice_patch_is_rejected_naming_the_provider() {
+fn null_provider_slice_is_rejected_by_the_patch_type() {
+    let parsed = serde_json::from_value::<opentranslate_core::types::settings::SettingsPatch>(
+        json!({"providers": {"google": null}}),
+    );
+    assert!(parsed.is_err());
     let fixture = Fixture::new();
-    let message = internal_message(
+    assert!(
         fixture
             .update(json!({"providers": {"google": null}}))
-            .expect_err("reject"),
+            .is_err()
     );
-    assert!(message.starts_with("Invalid settings patch for provider \"google\": "));
-    assert!(message.ends_with("slice must be an object"));
 }
 
 #[test]
@@ -255,7 +255,7 @@ fn update_merges_two_provider_slices_in_one_patch() {
     );
     let after_restart = fixture.get();
     assert_eq!(
-        after_restart.providers["google"]["authMode"],
-        json!("api-key")
+        after_restart.providers.google.auth_mode,
+        opentranslate_core::types::settings::GoogleAuthMode::ApiKey
     );
 }

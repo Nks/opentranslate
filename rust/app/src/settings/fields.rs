@@ -2,7 +2,9 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
 use crate::error::CoreError;
-use crate::settings::defaults::MAX_DEBOUNCE_MS;
+use crate::types::settings::ClearableText;
+
+const OPTIONAL_TEXT_TAIL: &str = "must be a non-empty string or null";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct FieldError {
@@ -13,13 +15,6 @@ pub(crate) struct FieldError {
 impl FieldError {
     pub(crate) fn new(field: String, tail: &'static str) -> Self {
         Self { field, tail }
-    }
-
-    pub(crate) fn under(&self, parent: &str) -> Self {
-        Self {
-            field: format!("{parent}.{}", self.field),
-            tail: self.tail,
-        }
     }
 }
 
@@ -107,54 +102,24 @@ pub(crate) fn optional_any_string_field(
     }
 }
 
-pub(crate) fn whole_milliseconds_field(
-    map: &Map<String, Value>,
-    key: &'static str,
-    max: Option<u64>,
-    tail: &'static str,
-) -> Result<Option<u32>, FieldError> {
-    let Some(value) = map.get(key) else {
-        return Ok(None);
-    };
-    let whole = value.as_u64().and_then(|number| u32::try_from(number).ok());
-    match whole.filter(|number| *number > 0 || max.is_some()) {
-        Some(number) if max.is_none_or(|cap| u64::from(number) <= cap) => Ok(Some(number)),
-        _ => Err(FieldError::new(key.to_owned(), tail)),
-    }
-}
-
-pub(crate) fn timeout_field(
-    map: &Map<String, Value>,
-    key: &'static str,
-) -> Result<Option<u32>, FieldError> {
-    whole_milliseconds_field(
-        map,
-        key,
-        None,
-        "must be a whole number of milliseconds greater than 0",
-    )
-}
-
-pub(crate) fn debounce_field(
-    map: &Map<String, Value>,
-    key: &'static str,
-) -> Result<Option<u32>, FieldError> {
-    whole_milliseconds_field(
-        map,
-        key,
-        Some(u64::from(MAX_DEBOUNCE_MS)),
-        "must be a whole number of milliseconds from 0 to 5000",
-    )
-}
-
-pub(crate) fn object_field<'a>(
-    map: &'a Map<String, Value>,
-    key: &'static str,
-) -> Result<Option<&'a Map<String, Value>>, FieldError> {
-    match map.get(key) {
-        None => Ok(None),
-        Some(Value::Object(inner)) => Ok(Some(inner)),
-        Some(_) => Err(FieldError::new(key.to_owned(), "must be an object")),
+pub(crate) fn set_clearable(
+    target: &mut Option<String>,
+    value: &ClearableText,
+    field: String,
+) -> Result<(), FieldError> {
+    match value {
+        ClearableText::Keep => Ok(()),
+        ClearableText::Clear => {
+            target.take();
+            Ok(())
+        }
+        ClearableText::Set { text } if text.is_empty() => {
+            Err(FieldError::new(field, OPTIONAL_TEXT_TAIL))
+        }
+        ClearableText::Set { text } => {
+            *target = Some(text.clone());
+            Ok(())
+        }
     }
 }
 
@@ -166,17 +131,6 @@ pub(crate) fn typed_value<T: DeserializeOwned>(
         .and_then(|value| serde_json::from_value(value.clone()).ok())
 }
 
-pub(crate) fn typed_field<T: DeserializeOwned>(
-    map: &Map<String, Value>,
-    key: &'static str,
-    tail: &'static str,
-) -> Result<Option<T>, FieldError> {
-    if !map.contains_key(key) {
-        return Ok(None);
-    }
-    typed_value(map, key).ok_or_else(|| FieldError::new(key.to_owned(), tail))
-}
-
 pub(crate) fn merge_unique_capped(codes: &mut Vec<String>, item: &str, max: usize) {
     if codes.len() >= max {
         return;
@@ -186,47 +140,14 @@ pub(crate) fn merge_unique_capped(codes: &mut Vec<String>, item: &str, max: usiz
     }
 }
 
-pub(crate) fn unknown_keys(map: &Map<String, Value>, known: &[&str]) -> Map<String, Value> {
-    let mut unknown = Map::new();
-    for (key, value) in map {
-        if !known.contains(&key.as_str()) {
-            unknown.insert(key.clone(), value.clone());
-        }
-    }
-    unknown
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{
-        app_field_error, bool_field, debounce_field, provider_slice_error, timeout_field,
-        update_error,
-    };
+    use super::{FieldError, app_field_error, bool_field, provider_slice_error, update_error};
     use crate::error::CoreError;
     use serde_json::Value;
 
     fn map(text: &str) -> serde_json::Map<String, Value> {
         serde_json::from_str(text).expect("object")
-    }
-
-    #[test]
-    fn whole_number_fields_accept_in_range_integers_only() {
-        assert_eq!(
-            debounce_field(&map(r#"{"debounceMs":600}"#), "debounceMs"),
-            Ok(Some(600))
-        );
-        assert_eq!(debounce_field(&map("{}"), "debounceMs"), Ok(None));
-        assert!(debounce_field(&map(r#"{"debounceMs":5001}"#), "debounceMs").is_err());
-        assert_eq!(
-            debounce_field(&map(r#"{"debounceMs":0}"#), "debounceMs"),
-            Ok(Some(0))
-        );
-        assert!(timeout_field(&map(r#"{"requestTimeoutMs":0}"#), "requestTimeoutMs").is_err());
-        assert!(timeout_field(&map(r#"{"requestTimeoutMs":-5}"#), "requestTimeoutMs").is_err());
-        assert_eq!(
-            timeout_field(&map(r#"{"requestTimeoutMs":15000}"#), "requestTimeoutMs"),
-            Ok(Some(15_000))
-        );
     }
 
     #[test]
@@ -249,12 +170,12 @@ mod tests {
             "Invalid settings update at app.debounceMs: must be a whole number"
         );
         assert_eq!(
-            update_error("app", "must be an object").message(),
-            "Invalid settings update at app: must be an object"
+            update_error("app", "must be true or false").message(),
+            "Invalid settings update at app: must be true or false"
         );
         assert_eq!(
-            update_error("providers", "must be an object").message(),
-            "Invalid settings update at providers: must be an object"
+            update_error("providers", "must be a string").message(),
+            "Invalid settings update at providers: must be a string"
         );
         assert_eq!(
             provider_slice_error("libretranslate", "Invalid URL").message(),
@@ -263,15 +184,13 @@ mod tests {
     }
 
     #[test]
-    fn nested_errors_name_their_parent() {
-        let issue = bool_field(
-            &map(r#"{"quickTranslateEnabled":"yes"}"#),
-            "quickTranslateEnabled",
-        )
-        .expect_err("reject");
-        let nested = issue.under("shortcuts");
+    fn nested_errors_carry_their_full_path() {
+        let issue = FieldError::new(
+            "shortcuts.quickTranslateEnabled".to_owned(),
+            "must be true or false",
+        );
         assert_eq!(
-            app_field_error(&nested.field, nested.tail).message(),
+            app_field_error(&issue.field, issue.tail).message(),
             "Invalid settings update at app.shortcuts.quickTranslateEnabled: must be true or \
              false"
         );

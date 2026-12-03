@@ -9,13 +9,23 @@ use opentranslate_core::error::CoreError;
 use opentranslate_core::types::history::{
     HistoryDeleteRequest, HistoryListRequest, HistorySearchRequest, HistoryToggleRequest,
 };
-use serde_json::json;
+use opentranslate_core::types::settings::{AppSettingsPatch, SettingsPatch};
 use support::{
     FakeSettings, FixedClock, START_MS, SeqIds, add_text, base_add, category_of, harness, ids_of,
 };
 
 const UNAVAILABLE_APP_TEXT: &str =
     "History is unavailable: the history database could not be opened: ";
+
+fn toggled(enabled: bool) -> SettingsPatch {
+    SettingsPatch {
+        app: Some(AppSettingsPatch {
+            history_enabled: Some(enabled),
+            ..AppSettingsPatch::default()
+        }),
+        ..SettingsPatch::default()
+    }
+}
 
 fn every_channel_fails(service: &HistoryService) -> Vec<CoreError> {
     vec![
@@ -70,7 +80,7 @@ fn toggle_writes_the_flag_then_gates_add_and_untouched_channels() {
         .expect("toggle answers");
     assert_eq!(
         h.settings.patches.lock().unwrap().clone(),
-        vec![json!({ "historyEnabled": false })]
+        vec![toggled(false)]
     );
     assert!(
         h.service
@@ -119,10 +129,7 @@ fn toggling_the_flag_back_reopens_add() {
     );
     assert_eq!(
         h.settings.patches.lock().unwrap().clone(),
-        vec![
-            json!({ "historyEnabled": false }),
-            json!({ "historyEnabled": true })
-        ]
+        vec![toggled(false), toggled(true)]
     );
 }
 

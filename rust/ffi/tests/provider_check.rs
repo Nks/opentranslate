@@ -2,9 +2,9 @@ mod ffi_support;
 
 use std::sync::Arc;
 
-use ffi_support::{EventRecorder, open_core, translation_input};
+use ffi_support::{EventRecorder, libre_endpoint_patch, open_core, translation_input};
 use opentranslate_core::error::CoreError;
-use opentranslate_ffi::records::{FfiLanguageListRequest, FfiSettingsPatch};
+use opentranslate_ffi::records::FfiLanguageListRequest;
 
 #[test]
 fn provider_check_answers_in_band_without_installing_or_caching_anything() {
@@ -22,10 +22,7 @@ fn provider_check_answers_in_band_without_installing_or_caching_anything() {
     assert_eq!(message, "unknown provider \"deepl\"");
 
     runtime
-        .block_on(core.settings_update(FfiSettingsPatch {
-            app: None,
-            providers: Some(r#"{"libretranslate":{"endpoint":"http://127.0.0.1:9"}}"#.to_owned()),
-        }))
+        .block_on(core.settings_update(libre_endpoint_patch("http://127.0.0.1:9")))
         .expect("endpoint pointed at a closed local port");
 
     let checked = runtime

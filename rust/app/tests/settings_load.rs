@@ -115,13 +115,10 @@ fn saving_another_field_keeps_the_saved_endpoint_text_in_the_file() {
             .contains("\"endpoint\": \"ftp://own-server.example/v1\"")
     );
     assert_eq!(
-        fixture.get().providers["libretranslate"]["endpoint"],
-        json!("ftp://own-server.example/v1")
+        fixture.get().providers.libretranslate.endpoint,
+        "ftp://own-server.example/v1"
     );
-    assert_eq!(
-        fixture.get().providers["libretranslate"]["enabled"],
-        json!(true)
-    );
+    assert!(fixture.get().providers.libretranslate.enabled);
 }
 
 #[test]

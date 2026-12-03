@@ -1,27 +1,30 @@
 use std::fs;
 
 use opentranslate_core::CloseDecision;
-use serde_json::json;
+use opentranslate_core::types::settings::{AppSettingsPatch, CloseBehavior, SettingsPatch};
 
 use super::support::{qt_harness, reopen_core};
-use crate::core_support::patch;
 
-fn set_close_behavior(harness: &super::support::QtHarness, behavior: &str) {
-    harness
-        .core
-        .settings_update(&patch(json!({ "closeBehavior": behavior })))
-        .unwrap();
+fn set_close_behavior(harness: &super::support::QtHarness, behavior: CloseBehavior) {
+    let patch = SettingsPatch {
+        app: Some(AppSettingsPatch {
+            close_behavior: Some(behavior),
+            ..AppSettingsPatch::default()
+        }),
+        ..SettingsPatch::default()
+    };
+    harness.core.settings_update(&patch).unwrap();
 }
 
 #[test]
 fn quitting_allows_close_with_tray_and_any_behavior() {
     let harness = qt_harness(&[]);
-    for behavior in ["ask", "hide", "quit"] {
+    for behavior in [CloseBehavior::Ask, CloseBehavior::Hide, CloseBehavior::Quit] {
         set_close_behavior(&harness, behavior);
         assert_eq!(
             harness.core.window_close_decision(true, true),
             CloseDecision::Allow,
-            "behavior: {behavior}"
+            "behavior: {behavior:?}"
         );
     }
 }
@@ -29,7 +32,7 @@ fn quitting_allows_close_with_tray_and_any_behavior() {
 #[test]
 fn quitting_allows_close_without_tray() {
     let harness = qt_harness(&[]);
-    set_close_behavior(&harness, "hide");
+    set_close_behavior(&harness, CloseBehavior::Hide);
     assert_eq!(
         harness.core.window_close_decision(true, false),
         CloseDecision::Allow
@@ -39,17 +42,17 @@ fn quitting_allows_close_without_tray() {
 #[test]
 fn missing_tray_allows_close_hiding_or_asking_behaviors() {
     let harness = qt_harness(&[]);
-    set_close_behavior(&harness, "hide");
+    set_close_behavior(&harness, CloseBehavior::Hide);
     assert_eq!(
         harness.core.window_close_decision(false, false),
         CloseDecision::Allow
     );
-    set_close_behavior(&harness, "ask");
+    set_close_behavior(&harness, CloseBehavior::Ask);
     assert_eq!(
         harness.core.window_close_decision(false, false),
         CloseDecision::Allow
     );
-    set_close_behavior(&harness, "quit");
+    set_close_behavior(&harness, CloseBehavior::Quit);
     assert_eq!(
         harness.core.window_close_decision(false, false),
         CloseDecision::Allow
@@ -59,7 +62,7 @@ fn missing_tray_allows_close_hiding_or_asking_behaviors() {
 #[test]
 fn quit_behavior_allows_close() {
     let harness = qt_harness(&[]);
-    set_close_behavior(&harness, "quit");
+    set_close_behavior(&harness, CloseBehavior::Quit);
     assert_eq!(
         harness.core.window_close_decision(false, true),
         CloseDecision::Allow
@@ -69,7 +72,7 @@ fn quit_behavior_allows_close() {
 #[test]
 fn hide_behavior_hides() {
     let harness = qt_harness(&[]);
-    set_close_behavior(&harness, "hide");
+    set_close_behavior(&harness, CloseBehavior::Hide);
     assert_eq!(
         harness.core.window_close_decision(false, true),
         CloseDecision::Hide
@@ -83,7 +86,7 @@ fn ask_behavior_asks_and_the_default_behavior_asks() {
         harness.core.window_close_decision(false, true),
         CloseDecision::Ask
     );
-    set_close_behavior(&harness, "ask");
+    set_close_behavior(&harness, CloseBehavior::Ask);
     assert_eq!(
         harness.core.window_close_decision(false, true),
         CloseDecision::Ask
@@ -93,7 +96,7 @@ fn ask_behavior_asks_and_the_default_behavior_asks() {
 #[test]
 fn the_decision_reflects_the_written_behavior_without_reading_the_file() {
     let harness = qt_harness(&[]);
-    set_close_behavior(&harness, "hide");
+    set_close_behavior(&harness, CloseBehavior::Hide);
     assert_eq!(
         harness.core.window_close_decision(false, true),
         CloseDecision::Hide
@@ -114,7 +117,7 @@ fn the_decision_reflects_the_written_behavior_without_reading_the_file() {
 #[test]
 fn a_rebuilt_core_seeds_the_decision_from_the_stored_behavior() {
     let harness = qt_harness(&[]);
-    set_close_behavior(&harness, "hide");
+    set_close_behavior(&harness, CloseBehavior::Hide);
     let rebuilt = reopen_core(&harness);
     assert_eq!(
         rebuilt.window_close_decision(false, true),

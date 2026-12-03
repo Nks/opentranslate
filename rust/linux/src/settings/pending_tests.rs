@@ -1,42 +1,45 @@
 use crate::settings::copy;
 use crate::settings::ports::{FakePort, OutcomeQueue};
 use crate::settings::test_support::{
-    app_error, google_descriptor, harness, saved_snapshot, snapshot_with_active, string,
-    write_block_error,
+    app_error, google_descriptor, harness, saved_snapshot, snapshot_with_active, write_block_error,
 };
-use opentranslate_core::types::settings::{SettingsPatch, Theme};
-use serde_json::{Map, Value};
+use opentranslate_core::types::providers::ProviderValue;
+use opentranslate_core::types::settings::{AppSettingsPatch, SettingsPatch, Theme};
 
-fn app_keys(patch: &serde_json::Value) -> Vec<String> {
-    patch
-        .as_object()
-        .map(Map::keys)
-        .into_iter()
-        .flatten()
-        .cloned()
-        .collect()
-}
-
-fn object_at<'a>(root: &'a Value, path: &[&str]) -> Option<&'a Map<String, Value>> {
-    let mut current = root;
-    for segment in path {
-        current = current.get(*segment)?;
+fn app_keys(patch: &AppSettingsPatch) -> Vec<&'static str> {
+    let mut keys: Vec<&'static str> = Vec::new();
+    if patch.theme.is_some() {
+        keys.push("theme");
     }
-    current.as_object()
+    if patch.debounce_ms.is_some() {
+        keys.push("debounceMs");
+    }
+    if patch.history_enabled.is_some() {
+        keys.push("historyEnabled");
+    }
+    if patch.history_retention_mode.is_some() {
+        keys.push("historyRetentionMode");
+    }
+    if patch.shortcuts.is_some() {
+        keys.push("shortcuts");
+    }
+    if patch.advanced.is_some() {
+        keys.push("advanced");
+    }
+    if patch.active_provider.is_some() {
+        keys.push("activeProvider");
+    }
+    if patch.target_history.is_some() {
+        keys.push("targetHistory");
+    }
+    keys
 }
 
-fn taken_keys(patches: &[SettingsPatch]) -> Vec<String> {
+fn taken_keys(patches: &[SettingsPatch]) -> Vec<&'static str> {
     patches
         .iter()
-        .flat_map(|patch| {
-            patch
-                .app
-                .as_ref()
-                .and_then(Value::as_object)
-                .into_iter()
-                .flat_map(Map::keys)
-                .cloned()
-        })
+        .filter_map(|patch| patch.app.as_ref())
+        .flat_map(app_keys)
         .collect()
 }
 
@@ -57,14 +60,14 @@ fn a_refused_key_rides_the_next_app_save() {
         let patches = harness.port.update_patches.borrow();
         app_keys(patches[1].app.as_ref().expect("app patch"))
     };
-    assert!(carried.contains(&"theme".to_owned()));
-    assert!(carried.contains(&"debounceMs".to_owned()));
+    assert!(carried.contains(&"theme"));
+    assert!(carried.contains(&"debounceMs"));
     harness.session.change_history_enabled(false);
     let third = {
         let patches = harness.port.update_patches.borrow();
         app_keys(patches[2].app.as_ref().expect("app patch"))
     };
-    assert_eq!(third, ["historyEnabled".to_owned()]);
+    assert_eq!(third, ["historyEnabled"]);
 }
 
 #[test]
@@ -77,17 +80,13 @@ fn a_refused_provider_field_rides_the_next_app_save() {
     let harness = harness(port);
     harness
         .session
-        .change_provider_field("google", "projectId", &string("proj"));
+        .change_provider_field("google", "projectId", &ProviderValue::text("proj"));
     harness.session.change_theme(Theme::Dark);
     let patches = harness.port.update_patches.borrow();
-    let carried = object_at(
-        patches[1].providers.as_ref().expect("providers"),
-        &["google"],
-    )
-    .expect("google slice");
-    assert_eq!(carried["projectId"], "proj");
+    let carried = patches[1].providers.get("google").expect("google slice");
+    assert_eq!(carried.values["projectId"], ProviderValue::text("proj"));
     let carried_app = patches[1].app.as_ref().expect("no app part");
-    assert_eq!(app_keys(carried_app), ["theme".to_owned()]);
+    assert_eq!(app_keys(carried_app), ["theme"]);
 }
 
 #[test]
@@ -98,19 +97,17 @@ fn a_refused_app_key_rides_the_next_provider_save() {
     };
     let harness = harness(port);
     harness.session.change_theme(Theme::Light);
-    harness
-        .session
-        .change_provider_field("libretranslate", "endpoint", &string("https://x"));
+    harness.session.change_provider_field(
+        "libretranslate",
+        "endpoint",
+        &ProviderValue::text("https://x"),
+    );
     let patches = harness.port.update_patches.borrow();
-    let fields = object_at(
-        patches[1].providers.as_ref().expect("providers"),
-        &["libretranslate"],
-    )
-    .expect("slice");
-    assert_eq!(fields["endpoint"], "https://x");
+    let fields = patches[1].providers.get("libretranslate").expect("slice");
+    assert_eq!(fields.values["endpoint"], ProviderValue::text("https://x"));
     assert_eq!(
         app_keys(patches[1].app.as_ref().expect("app patch")),
-        ["theme".to_owned()]
+        ["theme"]
     );
 }
 
@@ -128,7 +125,7 @@ fn a_fresh_load_drops_the_refused_keys() {
     let patches = harness.port.update_patches.borrow();
     assert_eq!(
         app_keys(patches[1].app.as_ref().expect("app patch")),
-        ["historyEnabled".to_owned()]
+        ["historyEnabled"]
     );
 }
 
@@ -143,10 +140,7 @@ fn a_plain_failure_does_not_reattach_on_the_next_save() {
     harness.session.change_debounce(600.0);
     assert!(harness.state.borrow().read_only_note.is_none());
     let patches = harness.port.update_patches.borrow();
-    assert_eq!(
-        taken_keys(&patches),
-        ["theme".to_owned(), "debounceMs".to_owned()]
-    );
+    assert_eq!(taken_keys(&patches), ["theme", "debounceMs"]);
 }
 
 #[test]
@@ -168,17 +162,26 @@ fn shortcut_edits_patch_only_the_shortcuts_key() {
     let patches = harness.port.update_patches.borrow();
     assert_eq!(
         app_keys(patches[0].app.as_ref().expect("app patch")),
-        ["shortcuts".to_owned()]
+        ["shortcuts"]
     );
-    let shortcuts = object_at(patches[0].app.as_ref().expect("app patch"), &["shortcuts"])
-        .expect("shortcuts object");
-    assert_eq!(shortcuts["quickTranslate"], "Ctrl+K+K");
-    assert_eq!(shortcuts["openMain"], "CommandOrControl+Shift+T");
-    assert_eq!(shortcuts["quickTranslateEnabled"], true);
-    let second = object_at(patches[1].app.as_ref().expect("app patch"), &["shortcuts"])
-        .expect("shortcuts object");
-    assert_eq!(second["quickTranslateEnabled"], false);
-    assert_eq!(second["quickTranslate"], "Ctrl+K+K");
+    let shortcuts = patches[0]
+        .app
+        .as_ref()
+        .and_then(|app| app.shortcuts.as_ref())
+        .expect("shortcuts patch");
+    assert_eq!(shortcuts.quick_translate.as_deref(), Some("Ctrl+K+K"));
+    assert_eq!(
+        shortcuts.open_main.as_deref(),
+        Some("CommandOrControl+Shift+T")
+    );
+    assert_eq!(shortcuts.quick_translate_enabled, Some(true));
+    let second = patches[1]
+        .app
+        .as_ref()
+        .and_then(|app| app.shortcuts.as_ref())
+        .expect("shortcuts patch");
+    assert_eq!(second.quick_translate_enabled, Some(false));
+    assert_eq!(second.quick_translate.as_deref(), Some("Ctrl+K+K"));
     let events = harness.host.take();
     assert!(!events.contains(&"settings-saved:reset".to_owned()));
     assert_eq!(
@@ -215,9 +218,12 @@ fn a_timeout_edit_patches_only_the_advanced_key() {
     let patches = harness.port.update_patches.borrow();
     assert_eq!(
         app_keys(patches[0].app.as_ref().expect("app patch")),
-        ["advanced".to_owned()]
+        ["advanced"]
     );
-    let advanced = object_at(patches[0].app.as_ref().expect("app patch"), &["advanced"])
-        .expect("advanced object");
-    assert_eq!(advanced["requestTimeoutMs"], 20_000);
+    let advanced = patches[0]
+        .app
+        .as_ref()
+        .and_then(|app| app.advanced.as_ref())
+        .expect("advanced patch");
+    assert_eq!(advanced.request_timeout_ms, Some(20_000));
 }

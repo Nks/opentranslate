@@ -9,16 +9,6 @@ pub mod secrets;
 pub mod settings;
 pub mod translation;
 
-use serde::de::{Deserialize, Deserializer};
-use serde_json::Value;
-
-pub(crate) fn deserialize_present_value<'de, D>(deserializer: D) -> Result<Option<Value>, D::Error>
-where
-    D: Deserializer<'de>,
-{
-    Value::deserialize(deserializer).map(Some)
-}
-
 #[cfg(test)]
 pub(crate) mod test_support {
     use serde_json::Value;

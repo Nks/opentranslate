@@ -1,74 +1,16 @@
 use opentranslate_core::types::providers::{
     ProviderFieldEnumOption, ProviderFieldGroup, ProviderFieldType, ProviderSecretField,
+    ProviderValue,
 };
 use opentranslate_core::types::secrets::REDACTED;
-use opentranslate_core::types::settings::{
-    CloseBehavior, CredentialProfile, HistoryRetentionMode, Theme,
-};
+use opentranslate_core::types::settings::CredentialProfile;
 use opentranslate_core::types::translation::SourceLanguageSelection;
-
-#[derive(Debug, uniffi::Record)]
-#[uniffi(name = "AppSettings")]
-pub struct FfiAppSettings {
-    pub launch_at_startup: bool,
-    pub theme: Theme,
-    pub default_target_language: Option<String>,
-    pub debounce_ms: f64,
-    pub history_enabled: bool,
-    pub history_retention_mode: HistoryRetentionMode,
-    pub show_tray: bool,
-    pub close_behavior: CloseBehavior,
-    pub shortcuts: FfiShortcutsSettings,
-    pub advanced: FfiAdvancedSettings,
-    pub active_provider: FfiActiveProviderSelection,
-    pub target_history: Vec<String>,
-    pub unknown: String,
-}
-
-#[derive(Debug, uniffi::Record)]
-#[uniffi(name = "ShortcutsSettings")]
-pub struct FfiShortcutsSettings {
-    pub quick_translate: String,
-    pub open_main: String,
-    pub quick_translate_enabled: bool,
-    pub unknown: String,
-}
-
-#[derive(Debug, uniffi::Record)]
-#[uniffi(name = "AdvancedSettings")]
-pub struct FfiAdvancedSettings {
-    pub request_timeout_ms: f64,
-    pub unknown: String,
-}
-
-#[derive(Debug, uniffi::Record)]
-#[uniffi(name = "ActiveProviderSelection")]
-pub struct FfiActiveProviderSelection {
-    pub provider_id: Option<String>,
-    pub source_selection: SourceLanguageSelection,
-    pub target_language: Option<String>,
-    pub unknown: String,
-}
-
-#[derive(Debug, uniffi::Record)]
-#[uniffi(name = "SettingsSnapshot")]
-pub struct FfiSettingsSnapshot {
-    pub app: FfiAppSettings,
-    pub providers: String,
-}
-
-#[derive(Debug, uniffi::Record)]
-#[uniffi(name = "SettingsPatch")]
-pub struct FfiSettingsPatch {
-    pub app: Option<String>,
-    pub providers: Option<String>,
-}
 
 #[derive(Debug, uniffi::Record)]
 #[uniffi(name = "ProviderFieldDependency")]
 pub struct FfiProviderFieldDependency {
     pub key: String,
-    pub equals: String,
+    pub equals: ProviderValue,
 }
 
 #[derive(Debug, uniffi::Record)]
@@ -115,7 +57,7 @@ pub struct FfiTranslationInput {
     pub source: SourceLanguageSelection,
     pub target_language: String,
     pub format: Option<String>,
-    pub timeout_ms: Option<f64>,
+    pub timeout_ms: Option<u32>,
 }
 
 #[derive(Debug, uniffi::Record)]
@@ -158,15 +100,15 @@ pub struct FfiHistoryAddRequest {
 #[derive(Debug, uniffi::Record)]
 #[uniffi(name = "HistoryListRequest")]
 pub struct FfiHistoryListRequest {
-    pub limit: Option<f64>,
-    pub offset: Option<f64>,
+    pub limit: Option<u32>,
+    pub offset: Option<u32>,
 }
 
 #[derive(Debug, uniffi::Record)]
 #[uniffi(name = "HistorySearchRequest")]
 pub struct FfiHistorySearchRequest {
     pub query: String,
-    pub limit: Option<f64>,
+    pub limit: Option<u32>,
 }
 
 #[derive(Debug, uniffi::Record)]

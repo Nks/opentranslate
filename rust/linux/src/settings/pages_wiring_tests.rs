@@ -1,7 +1,5 @@
 use std::cell::Cell;
 
-use serde_json::json;
-
 use super::{shortcuts_state_set, timeout_value_changed};
 use crate::settings::ports::{FakePort, OutcomeQueue};
 use crate::settings::test_support::{harness, saved_snapshot};
@@ -19,8 +17,9 @@ fn the_enabled_switch_handler_saves_nothing_while_render_syncs_the_widget() {
     syncing.set(false);
     assert!(shortcuts_state_set(&syncing, &harness.session, true).is_proceed());
     let patches = harness.port.update_patches.borrow();
-    let shortcuts = patches[0].app.as_ref().expect("app patch");
-    assert_eq!(shortcuts["shortcuts"]["quickTranslateEnabled"], json!(true));
+    let app = patches[0].app.as_ref().expect("app patch");
+    let shortcuts = app.shortcuts.as_ref().expect("shortcuts patch");
+    assert_eq!(shortcuts.quick_translate_enabled, Some(true));
 }
 
 #[test]
@@ -36,6 +35,7 @@ fn the_timeout_handler_saves_nothing_while_render_syncs_the_widget() {
     syncing.set(false);
     timeout_value_changed(&syncing, &harness.session, 25_000.0);
     let patches = harness.port.update_patches.borrow();
-    let advanced = patches[0].app.as_ref().expect("app patch");
-    assert_eq!(advanced["advanced"]["requestTimeoutMs"], json!(25000));
+    let app = patches[0].app.as_ref().expect("app patch");
+    let advanced = app.advanced.as_ref().expect("advanced patch");
+    assert_eq!(advanced.request_timeout_ms, Some(25_000));
 }

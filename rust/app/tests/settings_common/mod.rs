@@ -174,7 +174,10 @@ impl Fixture {
     }
 
     pub fn update(&self, patch: Value) -> Result<SettingsSnapshot, CoreError> {
-        let parsed: SettingsPatch = serde_json::from_value(patch).expect("patch");
+        let parsed: SettingsPatch =
+            serde_json::from_value(patch).map_err(|error| CoreError::InternalAppError {
+                message: format!("Invalid settings patch shape: {error}"),
+            })?;
         self.store.settings_update(&parsed)
     }
 

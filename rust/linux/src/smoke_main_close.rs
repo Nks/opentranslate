@@ -8,8 +8,7 @@ mod main_window_ctrl_w_smoke {
     use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
     use gtk::prelude::*;
-    use opentranslate_core::types::settings::SettingsPatch;
-    use serde_json::json;
+    use opentranslate_core::types::settings::{AppSettingsPatch, CloseBehavior, SettingsPatch};
 
     use crate::bridge::AsyncBridge;
     use crate::close::{self, CloseCoordinator, GtkCloseActions};
@@ -118,8 +117,14 @@ mod main_window_ctrl_w_smoke {
         };
         if behavior != "ask" {
             let patch = SettingsPatch {
-                app: Some(json!({ "closeBehavior": behavior })),
-                providers: None,
+                app: Some(AppSettingsPatch {
+                    close_behavior: Some(match behavior {
+                        "hide" => CloseBehavior::Hide,
+                        _ => CloseBehavior::Quit,
+                    }),
+                    ..AppSettingsPatch::default()
+                }),
+                ..SettingsPatch::default()
             };
             if let Err(error) = core.settings_update(&patch) {
                 log.check(

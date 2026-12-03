@@ -1,12 +1,14 @@
 mod settings_common;
 
+use opentranslate_core::types::providers::ProviderValue;
 use opentranslate_core::types::settings::{
-    ActiveProviderSelection, AdvancedSettings, CloseBehavior, CredentialProfile, GoogleAuthMode,
-    GoogleEdition, GoogleSettings, HistoryRetentionMode, LibreSettings, PickFileResponse,
-    PickFileValidation, SettingsPatch, SettingsSnapshot, ShortcutsSettings, Theme,
+    ActiveProviderSelection, AdvancedPatch, AdvancedSettings, ClearableText, CloseBehavior,
+    CredentialProfile, GoogleAuthMode, GoogleEdition, GoogleSettings, HistoryRetentionMode,
+    LibreSettings, PickFileResponse, PickFileValidation, SettingsPatch, SettingsSnapshot,
+    ShortcutsSettings, Theme,
 };
 use opentranslate_core::types::translation::SourceLanguageSelection;
-use serde_json::{Value, json};
+use serde_json::json;
 use settings_common::{assert_round_trips, snapshot_json};
 
 #[test]
@@ -51,11 +53,13 @@ fn snapshot_round_trips_app_and_provider_slices() {
             code: "en".to_owned()
         }
     );
-    assert_eq!(snapshot.providers["google"], json!({ "enabled": true }));
+    assert!(snapshot.providers.google.enabled);
+    assert!(!snapshot.providers.libretranslate.enabled);
     let value = snapshot_json(&snapshot);
     assert_eq!(value["app"]["debounceMs"], json!(600));
     assert!(value.get("unknown").is_none());
     assert!(value.get("writtenBy").is_none());
+    assert_eq!(value["providers"]["google"]["enabled"], json!(true));
 }
 
 #[test]
@@ -126,32 +130,114 @@ fn enum_spellings_stay_the_written_strings() {
 }
 
 #[test]
-fn settings_patch_keeps_raw_values_and_omits_absent_keys() {
+fn settings_patch_deserializes_absent_sections_as_no_change() {
     let patch: SettingsPatch =
         serde_json::from_str(r#"{"app":{"debounceMs":600}}"#).expect("patch");
-    assert_eq!(patch.app, Some(serde_json::json!({ "debounceMs": 600 })));
-    assert_eq!(patch.providers, None);
+    let app = patch.app.expect("app patch");
+    assert_eq!(app.debounce_ms, Some(600));
+    assert!(app.theme.is_none());
+    assert!(patch.providers.is_empty());
     let empty: SettingsPatch = serde_json::from_str("{}").expect("empty");
-    assert!(empty.app.is_none() && empty.providers.is_none());
-    let with_providers: SettingsPatch =
-        serde_json::from_str(r#"{"providers":{"libretranslate":{"enabled":true}}}"#)
+    assert!(empty.app.is_none() && empty.providers.is_empty());
+}
+
+#[test]
+fn settings_patch_deserializes_provider_slices_into_typed_values() {
+    let patch: SettingsPatch =
+        serde_json::from_str(r#"{"providers":{"libretranslate":{"enabled":true,"endpoint":"https://x.example","requestTimeoutMs":20000,"apiKey":null,"beta":"on"}}}"#)
             .expect("patch");
-    assert!(with_providers.app.is_none());
+    let slice = &patch.providers["libretranslate"];
+    assert_eq!(slice.values.len(), 5);
     assert_eq!(
-        with_providers.providers.unwrap()["libretranslate"],
-        serde_json::json!({ "enabled": true })
+        slice.values["enabled"],
+        ProviderValue::Boolean { value: true }
     );
+    assert_eq!(
+        slice.values["endpoint"],
+        ProviderValue::Text {
+            text: "https://x.example".to_owned()
+        }
+    );
+    assert_eq!(
+        slice.values["requestTimeoutMs"],
+        ProviderValue::from(20_000_u32)
+    );
+    assert_eq!(slice.values["apiKey"], ProviderValue::Clear);
+    assert_eq!(slice.values["beta"], ProviderValue::text("on"));
+    assert!(patch.app.is_none());
+}
+
+#[test]
+fn settings_patch_keeps_app_values_in_their_real_types() {
+    let patch: SettingsPatch = serde_json::from_str(
+        r#"{"app":{"theme":"dark","historyEnabled":false,"shortcuts":{"quickTranslate":"Ctrl+Shift+X"},"advanced":{"requestTimeoutMs":30000},"activeProvider":{"providerId":"libretranslate","sourceSelection":{"mode":"auto"},"targetLanguage":null},"targetHistory":["fr"]}}"#,
+    )
+    .expect("patch");
+    let app = patch.app.expect("app patch");
+    assert_eq!(app.theme, Some(Theme::Dark));
+    assert_eq!(app.history_enabled, Some(false));
+    assert_eq!(
+        app.advanced,
+        Some(AdvancedPatch {
+            request_timeout_ms: Some(30_000)
+        })
+    );
+    assert_eq!(
+        app.active_provider
+            .expect("active provider patch")
+            .target_language,
+        ClearableText::Clear
+    );
+    assert_eq!(app.target_history, Some(vec!["fr".to_owned()]));
+}
+
+#[test]
+fn settings_patch_rejects_values_that_are_not_their_types() {
     for loose in [
         r#"{"providers":[]}"#,
-        r#"{"providers":null}"#,
         r#"{"providers":42}"#,
         r#"{"providers":"google"}"#,
+        r#"{"app":"xy"}"#,
+        r#"{"app":42}"#,
+        r#"{"app":[1]}"#,
+        r#"{"app":{"theme":"neon"}}"#,
+        r#"{"app":{"debounceMs":600.5}}"#,
+        r#"{"app":{"debounceMs":-42}}"#,
+        r#"{"app":{"launchAtStartup":"yes"}}"#,
+        r#"{"app":{"targetHistory":"fr"}}"#,
+        r#"{"app":{"targetHistory":["a",42]},"providers":null}"#,
+        r#"{"app":{},"providers":{"libretranslate":{"enabled":true,"requestTimeoutMs":-1}}}"#,
     ] {
-        assert_round_trips::<SettingsPatch>(loose);
+        assert!(
+            serde_json::from_str::<SettingsPatch>(loose).is_err(),
+            "case: {loose}"
+        );
     }
-    let null_providers: SettingsPatch =
-        serde_json::from_str(r#"{"providers":null}"#).expect("patch");
-    assert_eq!(null_providers.providers, Some(Value::Null));
+}
+
+#[test]
+fn provider_values_have_the_json_wire_forms_the_runner_reads_back() {
+    let cases = [
+        (ProviderValue::from(true), json!(true)),
+        (
+            ProviderValue::text("https://x.example"),
+            json!("https://x.example"),
+        ),
+        (ProviderValue::from(20_000_u32), json!(20_000)),
+        (ProviderValue::Clear, json!(null)),
+    ];
+    for (value, wire) in cases {
+        assert_eq!(
+            serde_json::to_value(&value).expect("serializable"),
+            wire,
+            "wire form of {value:?}"
+        );
+        assert_eq!(
+            serde_json::from_value::<ProviderValue>(wire.clone()).expect("parses"),
+            value
+        );
+    }
+    assert!(serde_json::from_value::<ProviderValue>(json!(4_294_967_296_u64)).is_err());
 }
 
 #[test]

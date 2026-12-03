@@ -1,14 +1,17 @@
 use std::collections::{HashMap, HashSet};
 
-use opentranslate_core::types::providers::ProviderDescriptorDto;
-use opentranslate_core::types::settings::{AppSettings, SettingsSnapshot};
-use serde_json::{Map, Value};
+use opentranslate_core::types::providers::{ProviderDescriptorDto, ProviderValue};
+use opentranslate_core::types::settings::{
+    AppSettings, GoogleSettings, LibreSettings, ProvidersFile, SettingsSnapshot,
+};
+
+pub type ProviderSlice = HashMap<String, ProviderValue>;
 
 #[derive(Clone, Debug)]
 pub struct SettingsState {
     pub descriptors: Vec<ProviderDescriptorDto>,
     pub app: AppSettings,
-    pub provider_slices: Map<String, Value>,
+    pub provider_slices: HashMap<String, ProviderSlice>,
     pub secret_presence: HashMap<String, bool>,
     pub ephemeral_providers: HashSet<String>,
     pub typed_secrets: HashMap<String, String>,
@@ -27,7 +30,7 @@ impl SettingsState {
         Self {
             descriptors: Vec::new(),
             app: AppSettings::default(),
-            provider_slices: Map::new(),
+            provider_slices: HashMap::new(),
             secret_presence: HashMap::new(),
             ephemeral_providers: HashSet::new(),
             typed_secrets: HashMap::new(),
@@ -42,22 +45,20 @@ impl SettingsState {
     }
 
     #[must_use]
-    pub fn slice(&self, provider_id: &str) -> Map<String, Value> {
+    pub fn slice(&self, provider_id: &str) -> ProviderSlice {
         self.provider_slices
             .get(provider_id)
-            .and_then(Value::as_object)
             .cloned()
             .unwrap_or_default()
     }
 
-    pub fn store_slice(&mut self, provider_id: &str, slice: Map<String, Value>) {
-        self.provider_slices
-            .insert(provider_id.to_owned(), Value::Object(slice));
+    pub fn store_slice(&mut self, provider_id: &str, slice: ProviderSlice) {
+        self.provider_slices.insert(provider_id.to_owned(), slice);
     }
 
     pub fn apply_snapshot(&mut self, snapshot: SettingsSnapshot) {
         self.app = snapshot.app;
-        self.provider_slices = snapshot.providers;
+        self.provider_slices = slices_of(&snapshot.providers);
         self.typed_secrets.clear();
         self.loaded = true;
     }
@@ -155,6 +156,61 @@ impl SettingsState {
     pub fn clear_save_error(&mut self) {
         self.save_error = None;
     }
+}
+
+#[must_use]
+pub fn slices_of(providers: &ProvidersFile) -> HashMap<String, ProviderSlice> {
+    HashMap::from([
+        ("google".to_owned(), google_slice(&providers.google)),
+        (
+            "libretranslate".to_owned(),
+            libre_slice(&providers.libretranslate),
+        ),
+    ])
+}
+
+fn google_slice(google: &GoogleSettings) -> ProviderSlice {
+    let mut slice = ProviderSlice::new();
+    slice.insert("enabled".to_owned(), ProviderValue::from(google.enabled));
+    slice.insert(
+        "authMode".to_owned(),
+        ProviderValue::text(google.auth_mode.as_str()),
+    );
+    slice.insert(
+        "projectId".to_owned(),
+        ProviderValue::text(&google.project_id),
+    );
+    slice.insert(
+        "credentialsJsonPath".to_owned(),
+        ProviderValue::text(&google.credentials_json_path),
+    );
+    slice.insert(
+        "edition".to_owned(),
+        ProviderValue::text(google.edition.as_str()),
+    );
+    if let Some(location) = &google.location {
+        slice.insert("location".to_owned(), ProviderValue::text(location));
+    }
+    slice.insert(
+        "requestTimeoutMs".to_owned(),
+        ProviderValue::from(google.request_timeout_ms),
+    );
+    slice
+}
+
+fn libre_slice(libre: &LibreSettings) -> ProviderSlice {
+    let mut slice = ProviderSlice::new();
+    slice.insert("enabled".to_owned(), ProviderValue::from(libre.enabled));
+    slice.insert("endpoint".to_owned(), ProviderValue::text(&libre.endpoint));
+    slice.insert(
+        "requestTimeoutMs".to_owned(),
+        ProviderValue::from(libre.request_timeout_ms),
+    );
+    slice.insert(
+        "allowSelfSignedTls".to_owned(),
+        ProviderValue::from(libre.allow_self_signed_tls),
+    );
+    slice
 }
 
 #[cfg(test)]

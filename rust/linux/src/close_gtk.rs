@@ -5,8 +5,7 @@ use std::time::Duration;
 
 use gtk::prelude::*;
 use opentranslate_core::Core;
-use opentranslate_core::types::settings::{CloseBehavior, SettingsPatch};
-use serde_json::json;
+use opentranslate_core::types::settings::{AppSettingsPatch, CloseBehavior, SettingsPatch};
 
 use crate::a11y;
 use crate::bridge::AsyncBridge;
@@ -138,17 +137,12 @@ impl CloseActions for GtkCloseActions {
 
     fn persist_close_behavior(&self, behavior: CloseBehavior, on_settled: SettleCallback) {
         let settled = Settled::new(on_settled);
-        let value = match serde_json::to_value(behavior) {
-            Ok(value) => value,
-            Err(error) => {
-                eprintln!("close behavior persistence failed: {error}");
-                settled.settle();
-                return;
-            }
-        };
         let patch = SettingsPatch {
-            app: Some(json!({ "closeBehavior": value })),
-            providers: None,
+            app: Some(AppSettingsPatch {
+                close_behavior: Some(behavior),
+                ..AppSettingsPatch::default()
+            }),
+            ..SettingsPatch::default()
         };
         let core = Arc::clone(&self.core);
         let main = Rc::clone(&self.main);

@@ -1,8 +1,6 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use serde_json::json;
-
 use crate::error::ErrorCategory;
 use crate::http::server::fake_server;
 use crate::http::server_script::ScriptedResponse;
@@ -10,6 +8,9 @@ use crate::providers::contract::{ProviderTranslationInput, TranslationProvider};
 use crate::providers::descriptor::{AdapterDeps, SecretReader};
 use crate::providers::google::descriptor::provider_descriptor;
 use crate::providers::test_support::{FixedClock, NoopSleeper};
+use crate::types::settings::{
+    GoogleAuthMode, GoogleEdition, GoogleSettings, LibreSettings, ProvidersFile,
+};
 use crate::types::translation::SourceLanguageSelection;
 
 use super::FAILED_TOKEN_APP_TEXT;
@@ -21,17 +22,25 @@ struct AdapterCase {
     _dir: tempfile::TempDir,
 }
 
-fn adapter_for_token_url(token_url: String, request_timeout_ms: u64) -> AdapterCase {
+fn adapter_for_token_url(token_url: String, request_timeout_ms: u32) -> AdapterCase {
     let key = test_key();
     let dir = tempfile::tempdir().expect("temp dir");
     let credentials_path = write_credentials(dir.path(), &key);
     let get_secret: SecretReader = Arc::new(|_| Ok(None));
     let adapter = (provider_descriptor().create_adapter)(AdapterDeps {
-        settings: json!({
-            "authMode": "service-account",
-            "credentialsJsonPath": credentials_path,
-            "requestTimeoutMs": request_timeout_ms,
-        }),
+        settings: ProvidersFile {
+            google: GoogleSettings {
+                enabled: true,
+                auth_mode: GoogleAuthMode::ServiceAccount,
+                project_id: "demo".to_owned(),
+                credentials_json_path: credentials_path,
+                api_key: None,
+                edition: GoogleEdition::Basic,
+                location: None,
+                request_timeout_ms,
+            },
+            libretranslate: LibreSettings::default(),
+        },
         get_secret,
         clock: Arc::new(FixedClock),
         sleeper: Arc::new(NoopSleeper),

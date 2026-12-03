@@ -1,11 +1,12 @@
 use std::cell::RefCell;
+use std::collections::HashMap;
 use std::rc::Rc;
 
 use opentranslate_core::types::settings::{
-    AppSettings, HistoryRetentionMode, SettingsPatch, SettingsSnapshot, Theme,
+    AdvancedPatch, AppSettings, AppSettingsPatch, HistoryRetentionMode, ProviderSettingsPatch,
+    SettingsPatch, SettingsSnapshot, ShortcutsPatch, Theme,
 };
 use opentranslate_core::{CoreError, format_error_message};
-use serde_json::{Map, Value};
 
 use super::copy;
 use super::ports::{SavedChange, SettingsHost, SettingsPort};
@@ -236,37 +237,65 @@ fn merged_app_keys(pending: &[String], key: &str) -> Vec<String> {
 }
 
 #[must_use]
-fn app_key_value(app: &AppSettings, key: &str) -> Option<Value> {
+fn fill_app_key(patch: &mut AppSettingsPatch, app: &AppSettings, key: &str) -> bool {
     match key {
-        "theme" => serde_json::to_value(app.theme).ok(),
-        "debounceMs" => serde_json::to_value(app.debounce_ms).ok(),
-        "historyEnabled" => Some(Value::Bool(app.history_enabled)),
-        "historyRetentionMode" => serde_json::to_value(app.history_retention_mode).ok(),
-        "shortcuts" => serde_json::to_value(&app.shortcuts).ok(),
-        "advanced" => serde_json::to_value(&app.advanced).ok(),
-        _ => None,
-    }
-}
-
-pub(super) fn app_patch_for(app: &AppSettings, keys: &[String]) -> Option<Value> {
-    let mut app_patch = Map::new();
-    for key in keys {
-        if let Some(value) = app_key_value(app, key) {
-            app_patch.insert(key.clone(), value);
+        "theme" => {
+            patch.theme = Some(app.theme);
+            true
         }
+        "debounceMs" => {
+            patch.debounce_ms = Some(app.debounce_ms);
+            true
+        }
+        "historyEnabled" => {
+            patch.history_enabled = Some(app.history_enabled);
+            true
+        }
+        "historyRetentionMode" => {
+            patch.history_retention_mode = Some(app.history_retention_mode);
+            true
+        }
+        "shortcuts" => {
+            patch.shortcuts = Some(ShortcutsPatch {
+                quick_translate: Some(app.shortcuts.quick_translate.clone()),
+                open_main: Some(app.shortcuts.open_main.clone()),
+                quick_translate_enabled: Some(app.shortcuts.quick_translate_enabled),
+            });
+            true
+        }
+        "advanced" => {
+            patch.advanced = Some(AdvancedPatch {
+                request_timeout_ms: Some(app.advanced.request_timeout_ms),
+            });
+            true
+        }
+        _ => false,
     }
-    (!app_patch.is_empty()).then_some(Value::Object(app_patch))
 }
 
-pub(super) fn slices_patch_for(state: &SettingsState, ids: &[String]) -> Option<Value> {
-    if ids.is_empty() {
-        return None;
+pub(super) fn app_patch_for(app: &AppSettings, keys: &[String]) -> Option<AppSettingsPatch> {
+    let mut patch = AppSettingsPatch::default();
+    let mut filled = false;
+    for key in keys {
+        filled |= fill_app_key(&mut patch, app, key);
     }
-    let mut providers = Map::new();
-    for id in ids {
-        providers.insert(id.clone(), Value::Object(state.slice(id)));
-    }
-    Some(Value::Object(providers))
+    filled.then_some(patch)
+}
+
+pub(super) fn slices_patch_for(
+    state: &SettingsState,
+    ids: &[String],
+) -> HashMap<String, ProviderSettingsPatch> {
+    ids.iter()
+        .map(|id| {
+            (
+                id.clone(),
+                ProviderSettingsPatch {
+                    values: state.slice(id),
+                },
+            )
+        })
+        .collect()
 }
 
 #[cfg(test)]

@@ -179,7 +179,6 @@ fn bad_shortcuts_fall_back_field_by_field() {
     assert_eq!(file.app.shortcuts.quick_translate, "CommandOrControl+C+C");
     assert_eq!(file.app.shortcuts.open_main, "Ctrl+T");
     assert!(file.app.shortcuts.quick_translate_enabled);
-    assert_eq!(file.app.shortcuts.unknown, serde_json::Map::new());
 }
 
 #[test]

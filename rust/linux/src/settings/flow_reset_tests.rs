@@ -4,13 +4,20 @@ use std::rc::Rc;
 use crate::settings::copy;
 use crate::settings::ports::{FakePort, OutcomeQueue};
 use crate::settings::test_support::{app_error, harness, saved_snapshot, write_block_error};
-use opentranslate_core::types::settings::Theme;
-use serde_json::Value;
+use opentranslate_core::types::settings::{AppSettingsPatch, Theme};
 
-fn app_keys(patch: &Value) -> Vec<String> {
-    patch
-        .as_object()
-        .map_or_else(Vec::new, |map| map.keys().cloned().collect())
+fn app_keys(patch: &AppSettingsPatch) -> Vec<&'static str> {
+    let mut keys: Vec<&'static str> = Vec::new();
+    if patch.theme.is_some() {
+        keys.push("theme");
+    }
+    if patch.history_enabled.is_some() {
+        keys.push("historyEnabled");
+    }
+    if patch.debounce_ms.is_some() {
+        keys.push("debounceMs");
+    }
+    keys
 }
 
 #[test]
@@ -38,7 +45,7 @@ fn a_successful_reset_adopts_the_snapshot_posts_it_and_drops_refused_keys() {
     let patches = harness.port.update_patches.borrow();
     assert_eq!(
         app_keys(patches[1].app.as_ref().expect("app patch")),
-        ["historyEnabled".to_owned()]
+        ["historyEnabled"]
     );
     assert!(harness.state.borrow().read_only_note.is_none());
 }

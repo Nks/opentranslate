@@ -7,9 +7,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use glib::MainContext;
 use opentranslate_core::deps::{PathDataDir, TokioSleeper};
 use opentranslate_core::settings::SettingsPlatform;
-use opentranslate_core::types::settings::SettingsPatch;
+use opentranslate_core::types::settings::{AppSettingsPatch, SettingsPatch, Theme};
 use opentranslate_core::{Core, CoreDeps, NoopCoreEvents, SecretsVault};
-use serde_json::json;
 
 use super::ports::{CorePort, SettingsPort};
 use crate::bridge::AsyncBridge;
@@ -66,8 +65,11 @@ fn queued_settings_writes_always_complete() {
     let flag = Rc::clone(&first_done);
     port.settings_update(
         SettingsPatch {
-            app: Some(json!({ "theme": "dark" })),
-            providers: None,
+            app: Some(AppSettingsPatch {
+                theme: Some(Theme::Dark),
+                ..AppSettingsPatch::default()
+            }),
+            ..SettingsPatch::default()
         },
         Box::new(move |outcome| {
             assert!(outcome.is_ok(), "first update should land");
@@ -96,8 +98,11 @@ fn settings_reset_restores_defaults_and_get_reads_them() {
     let flag = Rc::clone(&updated);
     port.settings_update(
         SettingsPatch {
-            app: Some(json!({ "theme": "dark" })),
-            providers: None,
+            app: Some(AppSettingsPatch {
+                theme: Some(Theme::Dark),
+                ..AppSettingsPatch::default()
+            }),
+            ..SettingsPatch::default()
         },
         Box::new(move |_outcome| flag.set(true)),
     );

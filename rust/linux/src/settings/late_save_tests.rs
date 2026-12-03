@@ -2,28 +2,38 @@ use std::rc::Rc;
 
 use crate::settings::ports::{FakePort, OutcomeQueue, SettingsPort};
 use crate::settings::test_support::{
-    HeldUpdatePort, saved_snapshot, secret_set_response, session_with_port, string,
-    write_block_error,
+    HeldUpdatePort, saved_snapshot, secret_set_response, session_with_port, write_block_error,
 };
-use opentranslate_core::types::settings::Theme;
-use serde_json::{Map, Value};
+use opentranslate_core::types::providers::ProviderValue;
+use opentranslate_core::types::settings::{AppSettingsPatch, Theme};
 
-fn app_keys(patch: &Value) -> Vec<String> {
-    patch
-        .as_object()
-        .map(Map::keys)
-        .into_iter()
-        .flatten()
-        .cloned()
-        .collect()
-}
-
-fn object_at<'a>(root: &'a Value, path: &[&str]) -> Option<&'a Map<String, Value>> {
-    let mut current = root;
-    for segment in path {
-        current = current.get(*segment)?;
+fn app_keys(patch: &AppSettingsPatch) -> Vec<&'static str> {
+    let mut keys: Vec<&'static str> = Vec::new();
+    if patch.theme.is_some() {
+        keys.push("theme");
     }
-    current.as_object()
+    if patch.debounce_ms.is_some() {
+        keys.push("debounceMs");
+    }
+    if patch.history_enabled.is_some() {
+        keys.push("historyEnabled");
+    }
+    if patch.history_retention_mode.is_some() {
+        keys.push("historyRetentionMode");
+    }
+    if patch.shortcuts.is_some() {
+        keys.push("shortcuts");
+    }
+    if patch.advanced.is_some() {
+        keys.push("advanced");
+    }
+    if patch.active_provider.is_some() {
+        keys.push("activeProvider");
+    }
+    if patch.target_history.is_some() {
+        keys.push("targetHistory");
+    }
+    keys
 }
 
 fn held_port(inner: FakePort) -> Rc<HeldUpdatePort> {
@@ -58,11 +68,11 @@ fn a_key_refused_in_a_late_answer_rides_the_next_save_after_that_answer_and_stop
     let patches = port.inner.update_patches.borrow();
     assert_eq!(
         app_keys(patches[0].app.as_ref().expect("first app patch")),
-        ["theme".to_owned()]
+        ["theme"]
     );
     assert_eq!(
         app_keys(patches[1].app.as_ref().expect("second app patch")),
-        ["debounceMs".to_owned()]
+        ["debounceMs"]
     );
     drop(patches);
     session.change_history_enabled(false);
@@ -76,8 +86,8 @@ fn a_key_refused_in_a_late_answer_rides_the_next_save_after_that_answer_and_stop
         let patches = port.inner.update_patches.borrow();
         app_keys(patches[2].app.as_ref().expect("third app patch"))
     };
-    assert!(third_keys.contains(&"theme".to_owned()));
-    assert!(third_keys.contains(&"historyEnabled".to_owned()));
+    assert!(third_keys.contains(&"theme"));
+    assert!(third_keys.contains(&"historyEnabled"));
     session.change_retention(opentranslate_core::types::settings::HistoryRetentionMode::Last30Days);
     let fourth_done = port
         .held_updates
@@ -88,7 +98,7 @@ fn a_key_refused_in_a_late_answer_rides_the_next_save_after_that_answer_and_stop
     let patches = port.inner.update_patches.borrow();
     assert_eq!(
         app_keys(patches[3].app.as_ref().expect("fourth app patch")),
-        ["historyRetentionMode".to_owned()]
+        ["historyRetentionMode"]
     );
 }
 
@@ -123,7 +133,7 @@ fn a_succeeding_save_then_a_refused_one_keeps_the_refused_key_off_earlier_saves(
         let patches = port.inner.update_patches.borrow();
         assert_eq!(
             app_keys(patches[0].app.as_ref().expect("first patch")),
-            ["debounceMs".to_owned()]
+            ["debounceMs"]
         );
     }
     let third_done = port
@@ -134,8 +144,8 @@ fn a_succeeding_save_then_a_refused_one_keeps_the_refused_key_off_earlier_saves(
     third_done(Ok(saved_snapshot()));
     let patches = port.inner.update_patches.borrow();
     let third_keys = app_keys(patches[2].app.as_ref().expect("app patch"));
-    assert!(third_keys.contains(&"theme".to_owned()));
-    assert!(third_keys.contains(&"historyEnabled".to_owned()));
+    assert!(third_keys.contains(&"theme"));
+    assert!(third_keys.contains(&"historyEnabled"));
 }
 
 #[test]
@@ -149,11 +159,19 @@ fn two_quick_edits_of_one_entry_keep_the_newer_value_while_answers_arrive_late()
         ..FakePort::default()
     });
     let (session, state, host) = session_with_port(Rc::clone(&port) as Rc<dyn SettingsPort>);
-    session.change_provider_field("libretranslate", "endpoint", &string("https://one"));
-    session.change_provider_field("libretranslate", "endpoint", &string("https://two"));
+    session.change_provider_field(
+        "libretranslate",
+        "endpoint",
+        &ProviderValue::text("https://one"),
+    );
+    session.change_provider_field(
+        "libretranslate",
+        "endpoint",
+        &ProviderValue::text("https://two"),
+    );
     assert_eq!(
         state.borrow().slice("libretranslate")["endpoint"],
-        "https://two"
+        ProviderValue::text("https://two")
     );
     {
         let mut held = port.held_updates.borrow_mut();
@@ -164,15 +182,17 @@ fn two_quick_edits_of_one_entry_keep_the_newer_value_while_answers_arrive_late()
     }
     assert_eq!(
         state.borrow().slice("libretranslate")["endpoint"],
-        "https://two"
+        ProviderValue::text("https://two")
     );
     let patches = port.inner.update_patches.borrow();
-    let first_fields = object_at(
-        patches[0].providers.as_ref().expect("providers"),
-        &["libretranslate"],
-    )
-    .expect("slice");
-    assert_eq!(first_fields["endpoint"], "https://one");
+    let first_fields = patches[0]
+        .providers
+        .get("libretranslate")
+        .expect("providers slice");
+    assert_eq!(
+        first_fields.values["endpoint"],
+        ProviderValue::text("https://one")
+    );
     let events = host.take();
     assert_eq!(
         events
