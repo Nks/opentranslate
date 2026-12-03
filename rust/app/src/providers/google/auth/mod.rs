@@ -4,9 +4,15 @@ mod sleeper;
 mod token_request;
 
 #[cfg(test)]
+mod case_support;
+#[cfg(test)]
 mod test_support;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_credentials;
+#[cfg(test)]
+mod tests_descriptor;
 #[cfg(test)]
 mod tests_errors;
 #[cfg(test)]
@@ -14,8 +20,6 @@ mod tests_retry;
 
 use std::sync::Arc;
 use std::time::Duration;
-
-use serde_json::Value;
 
 use crate::error::{CoreError, ErrorCategory};
 use crate::history::Clock;
@@ -43,7 +47,6 @@ pub(crate) const RETRY_DELAYS_MS: [Duration; 3] = [
 ];
 pub(crate) const MAX_STATUS_RETRIES: usize = 3;
 pub(crate) const MAX_NO_RESPONSE_RETRIES: usize = 2;
-pub(crate) const TOKEN_REQUEST_NO_TIMEOUT: Duration = Duration::from_hours(876_000);
 pub(crate) const COULD_NOT_REFRESH_MESSAGE: &str = "Could not refresh access token.";
 pub(crate) const NETWORK_ERROR_APP_TEXT: &str = "google: network error \u{2014} ";
 pub(crate) const FAILED_TOKEN_APP_TEXT: &str = "google: failed to obtain access token \u{2014} ";
@@ -51,6 +54,7 @@ pub(crate) const FAILED_TOKEN_APP_TEXT: &str = "google: failed to obtain access 
 pub(crate) struct GoogleTokenClientConfig {
     pub(crate) credentials_json_path: String,
     pub(crate) token_url: String,
+    pub(crate) request_timeout: Duration,
     pub(crate) clock: Arc<dyn Clock>,
     pub(crate) sleeper: Arc<dyn Sleeper>,
 }
@@ -73,11 +77,11 @@ struct RefreshState {
 
 pub(crate) struct CachedToken {
     pub(crate) access_token: String,
-    pub(crate) expires_at: Option<i64>,
+    pub(crate) expires_at: i64,
 }
 
 pub(crate) enum RefreshError {
-    Inner(String),
+    Inner(ErrorCategory, String),
 }
 
 impl GoogleTokenClient {
@@ -86,7 +90,7 @@ impl GoogleTokenClient {
         let http = ProviderHttp::new(ProviderHttpConfig {
             provider_id: PROVIDER_ID.to_owned(),
             base_url: config.token_url,
-            timeout: TOKEN_REQUEST_NO_TIMEOUT,
+            timeout: config.request_timeout,
             accept_invalid_certificates: false,
             auth: None,
             error_mapper: Arc::clone(&mapper) as Arc<dyn ProviderErrorMapper>,
@@ -106,23 +110,22 @@ impl GoogleTokenClient {
 
     pub(crate) async fn get_access_token(&self) -> Result<String, CoreError> {
         let now_ms = self.clock.now_ms();
-        let shared = {
-            let mut state = self.state.lock().await;
-            if let Some(cached) = state.cache.as_ref().filter(|cached| {
-                cached.expires_at.is_none_or(|expires_at| {
-                    expires_at > now_ms.saturating_add(EAGER_REFRESH_MARGIN_MS)
-                })
-            }) {
-                return Ok(cached.access_token.clone());
-            }
-            if let Some(in_flight) = state.in_flight.clone() {
-                in_flight
-            } else {
-                let fresh: SharedRefresh = Arc::new(tokio::sync::OnceCell::new());
-                state.in_flight = Some(Arc::clone(&fresh));
-                fresh
-            }
-        };
+        let shared =
+            {
+                let mut state = self.state.lock().await;
+                if let Some(cached) = state.cache.as_ref().filter(|cached| {
+                    cached.expires_at > now_ms.saturating_add(EAGER_REFRESH_MARGIN_MS)
+                }) {
+                    return Ok(cached.access_token.clone());
+                }
+                if let Some(in_flight) = state.in_flight.clone() {
+                    in_flight
+                } else {
+                    let fresh: SharedRefresh = Arc::new(tokio::sync::OnceCell::new());
+                    state.in_flight = Some(Arc::clone(&fresh));
+                    fresh
+                }
+            };
         shared.get_or_init(|| self.run_refresh()).await.clone()
     }
 
@@ -132,7 +135,9 @@ impl GoogleTokenClient {
                 let token = cached.access_token.clone();
                 (Some(cached), Ok(token))
             }
-            Err(RefreshError::Inner(message)) => (None, Err(token_failure(&message))),
+            Err(RefreshError::Inner(category, message)) => {
+                (None, Err(token_failure_in(category, &message)))
+            }
         };
         let mut state = self.state.lock().await;
         state.in_flight = None;
@@ -143,31 +148,24 @@ impl GoogleTokenClient {
     }
 
     async fn refresh(&self) -> Result<CachedToken, RefreshError> {
-        let account =
-            ServiceAccount::load(&self.credentials_json_path).map_err(RefreshError::Inner)?;
+        let account = ServiceAccount::load(&self.credentials_json_path).map_err(unusable_file)?;
         let iat_seconds = self.clock.now_ms().div_euclid(MS_PER_SECOND);
-        let assertion = sign_assertion(&account, iat_seconds).map_err(RefreshError::Inner)?;
+        let assertion = sign_assertion(&account, iat_seconds).map_err(unusable_file)?;
         let body = fetch_token(&self.http, &self.mapper, self.sleeper.as_ref(), &assertion).await?;
-        parse_token_body(&body, self.clock.now_ms())
+        parse_token_body(body, self.clock.now_ms())
     }
 }
 
 #[must_use]
 pub(crate) fn token_failure(message: &str) -> CoreError {
-    detail_message_error(
-        ErrorCategory::AuthenticationFailure,
-        FAILED_TOKEN_APP_TEXT,
-        message,
-    )
+    token_failure_in(ErrorCategory::AuthenticationFailure, message)
 }
 
 #[must_use]
-pub(crate) fn is_truthy_js(value: &Value) -> bool {
-    match value {
-        Value::Null => false,
-        Value::Bool(flag) => *flag,
-        Value::String(text) => !text.is_empty(),
-        Value::Number(number) => number.as_f64().is_some_and(|number| number != 0.0),
-        Value::Array(_) | Value::Object(_) => true,
-    }
+pub(crate) fn token_failure_in(category: ErrorCategory, message: &str) -> CoreError {
+    detail_message_error(category, FAILED_TOKEN_APP_TEXT, message)
+}
+
+fn unusable_file(message: String) -> RefreshError {
+    RefreshError::Inner(ErrorCategory::AuthenticationFailure, message)
 }

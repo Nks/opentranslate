@@ -58,6 +58,7 @@ fn create_adapter(deps: AdapterDeps) -> Result<Arc<dyn TranslationProvider>, Cor
                 token_url: deps
                     .token_url_override
                     .unwrap_or_else(|| PRODUCTION_TOKEN_URL.to_owned()),
+                request_timeout: settings.request_timeout,
                 clock: deps.clock,
                 sleeper: deps.sleeper,
             })?;

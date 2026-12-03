@@ -6,17 +6,19 @@ use std::time::Duration;
 use base64::Engine as _;
 use serde_json::{Value, json};
 
+use crate::error::CoreError;
 use crate::history::{Clock, iso_utc};
 use crate::http::BoxFuture;
-use crate::http::server::{CapturedRequest, FakeServer};
+use crate::http::server::{CapturedRequest, FakeServer, fake_server};
 use crate::http::server_script::ScriptedResponse;
 
 use super::sleeper::Sleeper;
 use super::{GoogleTokenClient, GoogleTokenClientConfig};
 
-pub(crate) const CLIENT_EMAIL: &str = "parity-sa@translator-testing.iam.gserviceaccount.com";
-pub(crate) const PINNED_NOW_MS: i64 = 1_700_000_000_000;
+pub(crate) const CLIENT_EMAIL: &str = "auth-test@translator-testing.iam.gserviceaccount.com";
+pub(crate) const START_NOW_MS: i64 = 1_700_000_000_000;
 pub(crate) const IAT_SECONDS: i64 = 1_700_000_000;
+pub(crate) const DEFAULT_TEST_REQUEST_TIMEOUT: Duration = Duration::from_secs(15);
 
 pub(crate) struct FakeClock {
     now_ms: AtomicI64,
@@ -31,7 +33,7 @@ impl FakeClock {
 impl Default for FakeClock {
     fn default() -> Self {
         Self {
-            now_ms: AtomicI64::new(PINNED_NOW_MS),
+            now_ms: AtomicI64::new(START_NOW_MS),
         }
     }
 }
@@ -103,7 +105,7 @@ pub(crate) fn write_credentials(dir: &Path, key: &TestKey) -> String {
         &json!({
             "client_email": CLIENT_EMAIL,
             "private_key": key.private_pem,
-            "project_id": "translator-parity",
+            "project_id": "translator-testing",
         }),
     )
 }
@@ -131,17 +133,26 @@ pub(crate) struct TestClient {
 }
 
 impl TestClient {
-    pub(crate) async fn token(&self) -> Result<String, crate::error::CoreError> {
+    pub(crate) async fn token(&self) -> Result<String, CoreError> {
         self.token_client.get_access_token().await
     }
 }
 
 pub(crate) fn build_client(token_url: String, credentials_path: String) -> TestClient {
+    build_client_with_timeout(token_url, credentials_path, DEFAULT_TEST_REQUEST_TIMEOUT)
+}
+
+pub(crate) fn build_client_with_timeout(
+    token_url: String,
+    credentials_path: String,
+    request_timeout: Duration,
+) -> TestClient {
     let clock = Arc::new(FakeClock::default());
     let sleeper = Arc::new(RecordingSleeper::default());
     let token_client = GoogleTokenClient::new(GoogleTokenClientConfig {
         credentials_json_path: credentials_path,
         token_url,
+        request_timeout,
         clock: Arc::clone(&clock) as Arc<dyn Clock>,
         sleeper: Arc::clone(&sleeper) as Arc<dyn Sleeper>,
     })
@@ -161,7 +172,7 @@ pub(crate) struct Fixture {
 }
 
 pub(crate) async fn fixture(responses: Vec<ScriptedResponse>) -> Fixture {
-    let server = crate::http::server::fake_server(responses).await;
+    let server = fake_server(responses).await;
     let key = test_key();
     let dir = tempfile::tempdir().expect("temp dir");
     let path = write_credentials(dir.path(), &key);
