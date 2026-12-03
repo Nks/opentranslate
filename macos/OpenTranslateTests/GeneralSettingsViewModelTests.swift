@@ -105,6 +105,13 @@ final class GeneralSettingsViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.debounceValue, 350)
     }
 
+    func testDebounceStepperRangeMatchesTheCoreBounds() {
+        XCTAssertEqual(GeneralSettingsViewModel.debounceRange.lowerBound, 0)
+        XCTAssertEqual(GeneralSettingsViewModel.debounceRange.upperBound, 5000)
+        XCTAssertTrue(GeneralSettingsViewModel.debounceRange.contains(5000))
+        XCTAssertFalse(GeneralSettingsViewModel.debounceRange.contains(5001))
+    }
+
     func testReadOnlyNoteClearsOnSuccessfulRetry() async {
         let (viewModel, core, bridge) = makeSetup()
         core.settingsUpdateError = makeBlockError(unreadable: true)

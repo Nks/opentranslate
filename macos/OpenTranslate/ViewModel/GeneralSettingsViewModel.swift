@@ -4,6 +4,8 @@ import Observation
 @MainActor
 @Observable
 final class GeneralSettingsViewModel {
+    static let debounceRange: ClosedRange<UInt32> = 0...5000
+
     let bridge: SettingsDataBridge
 
     init(bridge: SettingsDataBridge) {

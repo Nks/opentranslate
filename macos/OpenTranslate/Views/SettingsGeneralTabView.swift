@@ -80,6 +80,7 @@ struct SettingsGeneralTabView: View {
                 Stepper(
                     "Debounce milliseconds",
                     value: debounceStepperBinding,
+                    in: GeneralSettingsViewModel.debounceRange,
                     step: 1
                 )
                 .labelsHidden()

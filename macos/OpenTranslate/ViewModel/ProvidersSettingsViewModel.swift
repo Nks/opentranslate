@@ -11,6 +11,7 @@ struct ProviderTestOutcome: Equatable {
 final class ProvidersSettingsViewModel {
     static let ephemeralVaultNote =
         "The key is kept only until you quit, because no system keychain was found."
+    static let numberFieldRange: ClosedRange<UInt32> = 1...UInt32.max
 
     let bridge: SettingsDataBridge
     private(set) var testingProviderId: String?

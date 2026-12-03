@@ -48,8 +48,13 @@ struct ProviderFieldControlView: View {
                 .frame(width: 120)
                 .accessibilityLabel(field.label)
                 .accessibilityIdentifier(controlIdentifier)
-            Stepper(field.label, value: numberStepperBinding, step: 1)
-                .labelsHidden()
+            Stepper(
+                field.label,
+                value: numberStepperBinding,
+                in: ProvidersSettingsViewModel.numberFieldRange,
+                step: 1
+            )
+            .labelsHidden()
                 .accessibilityLabel(field.label)
                 .accessibilityIdentifier("\(controlIdentifier) stepper")
         }

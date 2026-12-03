@@ -56,6 +56,7 @@ struct SettingsAdvancedTabView: View {
             Stepper(
                 AdvancedSettingsViewModel.timeoutName,
                 value: timeoutStepperBinding,
+                in: AdvancedSettingsViewModel.timeoutRange,
                 step: 1
             )
             .labelsHidden()

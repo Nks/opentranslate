@@ -242,4 +242,11 @@ final class ProvidersSettingsViewModelTests: XCTestCase {
         XCTAssertEqual(core.secretsSetCalls.count, 1)
     }
 
+    func testProviderNumberStepperRangeMatchesTheCoreBounds() {
+        XCTAssertEqual(ProvidersSettingsViewModel.numberFieldRange.lowerBound, 1)
+        XCTAssertEqual(ProvidersSettingsViewModel.numberFieldRange.upperBound, UInt32.max)
+        XCTAssertFalse(ProvidersSettingsViewModel.numberFieldRange.contains(0))
+        XCTAssertTrue(ProvidersSettingsViewModel.numberFieldRange.contains(1))
+    }
+
 }

@@ -6,6 +6,7 @@ import Observation
 final class AdvancedSettingsViewModel {
     static let timeoutLabel = "Request timeout (ms)"
     static let timeoutName = "Request timeout"
+    static let timeoutRange: ClosedRange<UInt32> = 1...UInt32.max
     static let resetButtonLabel = "Reset Settings…"
     static let resetButtonIdentifier = "Reset all local data"
     static let resetHelperText =
