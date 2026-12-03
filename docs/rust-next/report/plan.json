@@ -779,6 +779,17 @@
       "mr": "https://github.com/Nks/opentranslate/commit/d1c77737b1d98985bb1c45388f661a77753bf7ef"
     },
     {
+      "id": "M14",
+      "ticket": "RN-23",
+      "title": "macOS: labels no longer hide the translated text, languages, provider and placeholder from VoiceOver",
+      "status": "progress",
+      "branch": "feature/rust-next",
+      "criteria": [
+        0,
+        1
+      ]
+    },
+    {
       "id": "L5",
       "ticket": "RN-27",
       "title": "Linux: polish pass (GNOME HIG), screenshots",
