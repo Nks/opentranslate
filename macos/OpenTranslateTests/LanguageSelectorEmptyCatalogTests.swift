@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 
+@MainActor
 final class LanguageSelectorEmptyCatalogTests: XCTestCase {
     func testEmptyCatalogReasonStaysThePinnedSentence() {
         XCTAssertEqual(
