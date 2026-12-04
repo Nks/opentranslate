@@ -55,22 +55,21 @@ impl Session {
     pub async fn locate_actionable(
         &self,
         root: &AccessibleProxy<'static>,
-        roles: &[String],
+        role: &str,
         name: &str,
     ) -> Result<Option<AccessibleProxy<'static>>, String> {
-        self.locate_ready(root, roles, name, &ACTIVATE_STATES).await
+        self.locate_ready(root, role, name, &ACTIVATE_STATES).await
     }
 
     pub async fn locate_target_actionable(
         &self,
         target: &StepTarget,
     ) -> Result<Option<AccessibleProxy<'static>>, String> {
-        let roles = self.target_roles(target);
         let name = self.target_name(target);
         let mut outcomes: Vec<Result<Option<AccessibleProxy<'static>>, String>> = Vec::new();
         for (frame, _) in self.windows_with_active().await {
             outcomes.push(
-                self.locate_ready(&frame, &roles, &name, &ACTIVATE_STATES)
+                self.locate_ready(&frame, &target.role, &name, &ACTIVATE_STATES)
                     .await,
             );
         }
@@ -92,12 +91,7 @@ impl Session {
     ) -> Result<Option<AccessibleProxy<'static>>, String> {
         for root in self.roots().await {
             if let Some(node) = self
-                .locate_ready(
-                    &root,
-                    &self.target_roles(target),
-                    &self.target_name(target),
-                    &TYPE_STATES,
-                )
+                .locate_ready(&root, &target.role, &self.target_name(target), &TYPE_STATES)
                 .await?
             {
                 return Ok(Some(node));
@@ -109,32 +103,29 @@ impl Session {
     async fn locate_ready(
         &self,
         root: &AccessibleProxy<'static>,
-        roles: &[String],
+        role: &str,
         name: &str,
         required: &[State],
     ) -> Result<Option<AccessibleProxy<'static>>, String> {
-        for role in roles {
-            let matches = self.tree.find_named(root, role, name).await;
-            let mut states = Vec::with_capacity(matches.len());
-            let mut visible = Vec::with_capacity(matches.len());
-            for node in &matches {
-                let inspected = tree::inspect(node).await?;
-                visible.push(self.tree.node_is_visible(&inspected, node).await?);
-                states.push(inspected.states);
-            }
-            let Some(index) = first_visible_index(&visible) else {
-                continue;
-            };
-            let missing = missing_states(states[index], required);
-            if !missing.is_empty() {
-                return Err(format!(
-                    "target {name:?} is not actionable, missing states: {}",
-                    missing.join(", ")
-                ));
-            }
-            return Ok(Some(matches[index].clone()));
+        let matches = self.tree.find_named(root, role, name).await;
+        let mut states = Vec::with_capacity(matches.len());
+        let mut visible = Vec::with_capacity(matches.len());
+        for node in &matches {
+            let inspected = tree::inspect(node).await?;
+            visible.push(self.tree.node_is_visible(&inspected, node).await?);
+            states.push(inspected.states);
         }
-        Ok(None)
+        let Some(index) = first_visible_index(&visible) else {
+            return Ok(None);
+        };
+        let missing = missing_states(states[index], required);
+        if !missing.is_empty() {
+            return Err(format!(
+                "target {name:?} is not actionable, missing states: {}",
+                missing.join(", ")
+            ));
+        }
+        Ok(Some(matches[index].clone()))
     }
 }
 

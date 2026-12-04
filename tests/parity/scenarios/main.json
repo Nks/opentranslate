@@ -8,13 +8,13 @@
     "steps": [
       { "do": "launch", "fresh": true },
       { "do": "wait-for", "text": "Configure a provider to start translating" },
-      { "do": "expect-text", "target": { "role": "heading", "name": "Configure a provider to start translating" }, "text": "Configure a provider to start translating" },
-      { "do": "expect-text", "target": { "role": "button", "name": "Open provider settings" }, "text": "Open Settings" },
-      { "do": "expect-absent", "target": { "role": "textbox", "name": "Source text" } },
-      { "do": "expect-absent", "target": { "role": "textbox", "name": "Translated text" } },
+      { "do": "expect-text", "target": { "role": "label", "name": "Configure a provider to start translating" }, "text": "Configure a provider to start translating" },
+      { "do": "expect-text", "target": { "role": "button", "name": "Open Settings" }, "text": "Open Settings" },
+      { "do": "expect-absent", "target": { "role": "text", "name": "Source text" } },
+      { "do": "expect-absent", "target": { "role": "text", "name": "Translated text" } },
       { "do": "expect-text", "text": "Provider has no languages" },
-      { "do": "expect-enabled", "target": { "role": "combobox", "name": "Source language" }, "enabled": false, "reason": "Active provider returned no languages — pick another provider in Settings" },
-      { "do": "expect-enabled", "target": { "role": "combobox", "name": "Target language" }, "enabled": false, "reason": "Active provider returned no languages — pick another provider in Settings" }
+      { "do": "expect-enabled", "target": { "role": "button", "name": "Source language" }, "enabled": false, "reason": "Active provider returned no languages — pick another provider in Settings" },
+      { "do": "expect-enabled", "target": { "role": "button", "name": "Target language" }, "enabled": false, "reason": "Active provider returned no languages — pick another provider in Settings" }
     ]
   },
   {
@@ -38,10 +38,10 @@
       { "do": "launch", "fresh": true },
       { "do": "configure-provider", "payload": { "providers": { "libretranslate": { "enabled": true } } } },
       { "do": "restart" },
-      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
-      { "do": "expect-value", "target": { "role": "combobox", "name": "Translation provider" }, "value": "LibreTranslate" },
-      { "do": "expect-value", "target": { "role": "combobox", "name": "Source language" }, "value": "Auto Detect" },
-      { "do": "expect-value", "target": { "role": "combobox", "name": "Target language" }, "value": "English" },
+      { "do": "wait-for", "target": { "role": "text", "name": "Source text" } },
+      { "do": "expect-value", "target": { "role": "toggle button", "name": "Translation provider" }, "value": "LibreTranslate" },
+      { "do": "expect-value", "target": { "role": "toggle button", "name": "Source language" }, "value": "Auto Detect" },
+      { "do": "expect-value", "target": { "role": "toggle button", "name": "Target language" }, "value": "English" },
       { "do": "expect-text", "text": "Type or paste text here..." },
       { "do": "expect-text", "text": "libretranslate" },
       { "do": "expect-text", "text": "Ready" }
@@ -69,11 +69,11 @@
       { "do": "launch", "fresh": true },
       { "do": "configure-provider", "payload": { "providers": { "libretranslate": { "enabled": true } } } },
       { "do": "restart" },
-      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
-      { "do": "select", "target": { "role": "combobox", "name": "Target language" }, "option": "Spanish" },
-      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "Hello world" },
-      { "do": "wait-for", "target": { "role": "textbox", "name": "Translated text" } },
-      { "do": "expect-value", "target": { "role": "textbox", "name": "Translated text" }, "value": "Hola mundo" },
+      { "do": "wait-for", "target": { "role": "text", "name": "Source text" } },
+      { "do": "select", "target": { "role": "toggle button", "name": "Target language" }, "option": "Spanish" },
+      { "do": "type", "into": { "role": "text", "name": "Source text" }, "text": "Hello world" },
+      { "do": "wait-for", "target": { "role": "text", "name": "Translated text" } },
+      { "do": "expect-value", "target": { "role": "text", "name": "Translated text" }, "value": "Hola mundo" },
       { "do": "expect-text", "text": "Ready" },
       { "do": "expect-history-rows", "count": 1 }
     ]
@@ -101,11 +101,11 @@
       { "do": "launch", "fresh": true },
       { "do": "configure-provider", "payload": { "providers": { "google": { "enabled": true, "authMode": "api-key" } } } },
       { "do": "restart" },
-      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
-      { "do": "select", "target": { "role": "combobox", "name": "Target language" }, "option": "Spanish" },
-      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "Hello world" },
-      { "do": "wait-for", "target": { "role": "textbox", "name": "Translated text" } },
-      { "do": "expect-value", "target": { "role": "textbox", "name": "Translated text" }, "value": "Hola mundo" },
+      { "do": "wait-for", "target": { "role": "text", "name": "Source text" } },
+      { "do": "select", "target": { "role": "toggle button", "name": "Target language" }, "option": "Spanish" },
+      { "do": "type", "into": { "role": "text", "name": "Source text" }, "text": "Hello world" },
+      { "do": "wait-for", "target": { "role": "text", "name": "Translated text" } },
+      { "do": "expect-value", "target": { "role": "text", "name": "Translated text" }, "value": "Hola mundo" },
       { "do": "expect-text", "text": "google" },
       { "do": "expect-history-rows", "count": 1 }
     ]
@@ -132,9 +132,9 @@
       { "do": "launch", "fresh": true },
       { "do": "configure-provider", "payload": { "providers": { "libretranslate": { "enabled": true } } } },
       { "do": "restart" },
-      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
+      { "do": "wait-for", "target": { "role": "text", "name": "Source text" } },
       { "do": "expect-absent", "target": { "role": "button", "name": "Clear input" } },
-      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "Hello" },
+      { "do": "type", "into": { "role": "text", "name": "Source text" }, "text": "Hello" },
       { "do": "expect-text", "text": "5 characters" },
       { "do": "expect-enabled", "target": { "role": "button", "name": "Clear input" }, "enabled": true, "reason": "" }
     ]
@@ -161,14 +161,14 @@
       { "do": "launch", "fresh": true },
       { "do": "configure-provider", "payload": { "providers": { "libretranslate": { "enabled": true } } } },
       { "do": "restart" },
-      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
-      { "do": "select", "target": { "role": "combobox", "name": "Target language" }, "option": "Spanish" },
-      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "Hello world" },
-      { "do": "wait-for", "target": { "role": "textbox", "name": "Translated text" } },
-      { "do": "expect-value", "target": { "role": "textbox", "name": "Translated text" }, "value": "Hola mundo" },
+      { "do": "wait-for", "target": { "role": "text", "name": "Source text" } },
+      { "do": "select", "target": { "role": "toggle button", "name": "Target language" }, "option": "Spanish" },
+      { "do": "type", "into": { "role": "text", "name": "Source text" }, "text": "Hello world" },
+      { "do": "wait-for", "target": { "role": "text", "name": "Translated text" } },
+      { "do": "expect-value", "target": { "role": "text", "name": "Translated text" }, "value": "Hola mundo" },
       { "do": "press", "target": { "role": "button", "name": "Clear input" } },
-      { "do": "expect-value", "target": { "role": "textbox", "name": "Source text" }, "value": "" },
-      { "do": "expect-value", "target": { "role": "textbox", "name": "Translated text" }, "value": "" },
+      { "do": "expect-value", "target": { "role": "text", "name": "Source text" }, "value": "" },
+      { "do": "expect-value", "target": { "role": "text", "name": "Translated text" }, "value": "" },
       { "do": "expect-absent", "target": { "role": "button", "name": "Clear input" } },
       { "do": "expect-text", "text": "Ready" }
     ]
@@ -195,18 +195,18 @@
       { "do": "launch", "fresh": true },
       { "do": "configure-provider", "payload": { "providers": { "libretranslate": { "enabled": true } } } },
       { "do": "restart" },
-      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
-      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "   " },
+      { "do": "wait-for", "target": { "role": "text", "name": "Source text" } },
+      { "do": "type", "into": { "role": "text", "name": "Source text" }, "text": "   " },
       { "do": "wait-for", "text": "Ready" },
-      { "do": "expect-value", "target": { "role": "textbox", "name": "Translated text" }, "value": "" },
+      { "do": "expect-value", "target": { "role": "text", "name": "Translated text" }, "value": "" },
       { "do": "expect-history-rows", "count": 0 }
     ]
   },
   {
     "id": "main-08",
-    "title": "Copy button label and accessible name flip to copied state",
+    "title": "Copy button name flips to the copied icon button and announces Copied",
     "spec": "13",
-    "sources": ["rust/research/ui-main.md: 1.3 Output pane", "rust/research/ui-main.md: 6 Layer-3 scenarios item 21"],
+    "sources": ["rust/research/ui-main.md: 1.3 Output pane", "rust/research/ui-main.md: 6 Layer-3 scenarios item 21", "rust/MAP.md: Main output footer"],
     "tags": ["libretranslate"],
     "fake_provider": {
       "routes": [
@@ -224,12 +224,12 @@
       { "do": "launch", "fresh": true },
       { "do": "configure-provider", "payload": { "providers": { "libretranslate": { "enabled": true } } } },
       { "do": "restart" },
-      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
-      { "do": "select", "target": { "role": "combobox", "name": "Target language" }, "option": "Spanish" },
-      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "Hello world" },
-      { "do": "wait-for", "target": { "role": "textbox", "name": "Translated text" } },
+      { "do": "wait-for", "target": { "role": "text", "name": "Source text" } },
+      { "do": "select", "target": { "role": "toggle button", "name": "Target language" }, "option": "Spanish" },
+      { "do": "type", "into": { "role": "text", "name": "Source text" }, "text": "Hello world" },
+      { "do": "wait-for", "target": { "role": "text", "name": "Translated text" } },
       { "do": "press", "target": { "role": "button", "name": "Copy translation" } },
-      { "do": "expect-text", "target": { "role": "button", "name": "Translation copied" }, "text": "Copied" }
+      { "do": "expect-text", "target": { "role": "button", "name": "Translation copied" }, "text": "Translation copied" }
     ]
   },
   {
@@ -253,8 +253,8 @@
       { "do": "launch", "fresh": true },
       { "do": "configure-provider", "payload": { "providers": { "libretranslate": { "enabled": true } } } },
       { "do": "restart" },
-      { "do": "wait-for", "target": { "role": "combobox", "name": "Source language" } },
-      { "do": "expect-value", "target": { "role": "combobox", "name": "Source language" }, "value": "Auto Detect" },
+      { "do": "wait-for", "target": { "role": "toggle button", "name": "Source language" } },
+      { "do": "expect-value", "target": { "role": "toggle button", "name": "Source language" }, "value": "Auto Detect" },
       { "do": "expect-enabled", "target": { "role": "button", "name": "Swap languages" }, "enabled": false, "reason": "" }
     ]
   },
@@ -280,17 +280,17 @@
       { "do": "launch", "fresh": true },
       { "do": "configure-provider", "payload": { "providers": { "libretranslate": { "enabled": true } } } },
       { "do": "restart" },
-      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
-      { "do": "select", "target": { "role": "combobox", "name": "Source language" }, "option": "English" },
-      { "do": "select", "target": { "role": "combobox", "name": "Target language" }, "option": "Spanish" },
+      { "do": "wait-for", "target": { "role": "text", "name": "Source text" } },
+      { "do": "select", "target": { "role": "toggle button", "name": "Source language" }, "option": "English" },
+      { "do": "select", "target": { "role": "toggle button", "name": "Target language" }, "option": "Spanish" },
       { "do": "expect-enabled", "target": { "role": "button", "name": "Swap languages" }, "enabled": true, "reason": "" },
-      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "Hello world" },
-      { "do": "wait-for", "target": { "role": "textbox", "name": "Translated text" } },
-      { "do": "expect-value", "target": { "role": "textbox", "name": "Translated text" }, "value": "Hola mundo" },
+      { "do": "type", "into": { "role": "text", "name": "Source text" }, "text": "Hello world" },
+      { "do": "wait-for", "target": { "role": "text", "name": "Translated text" } },
+      { "do": "expect-value", "target": { "role": "text", "name": "Translated text" }, "value": "Hola mundo" },
       { "do": "press", "target": { "role": "button", "name": "Swap languages" } },
-      { "do": "expect-value", "target": { "role": "combobox", "name": "Source language" }, "value": "Spanish" },
-      { "do": "expect-value", "target": { "role": "combobox", "name": "Target language" }, "value": "English" },
-      { "do": "expect-value", "target": { "role": "textbox", "name": "Source text" }, "value": "Hola mundo" },
+      { "do": "expect-value", "target": { "role": "toggle button", "name": "Source language" }, "value": "Spanish" },
+      { "do": "expect-value", "target": { "role": "toggle button", "name": "Target language" }, "value": "English" },
+      { "do": "expect-value", "target": { "role": "text", "name": "Source text" }, "value": "Hola mundo" },
       { "do": "wait-for", "text": "Ready" },
       { "do": "expect-history-rows", "count": 2 }
     ]
@@ -316,13 +316,13 @@
       { "do": "launch", "fresh": true },
       { "do": "configure-provider", "payload": { "providers": { "libretranslate": { "enabled": true } } } },
       { "do": "restart" },
-      { "do": "wait-for", "target": { "role": "combobox", "name": "Source language" } },
-      { "do": "press", "target": { "role": "combobox", "name": "Source language" } },
-      { "do": "wait-for", "target": { "role": "option", "name": "Auto Detect" } },
-      { "do": "select", "target": { "role": "combobox", "name": "Source language" }, "option": "German" },
-      { "do": "expect-value", "target": { "role": "combobox", "name": "Source language" }, "value": "German" },
-      { "do": "select", "target": { "role": "combobox", "name": "Source language" }, "option": "Auto Detect" },
-      { "do": "expect-value", "target": { "role": "combobox", "name": "Source language" }, "value": "Auto Detect" }
+      { "do": "wait-for", "target": { "role": "toggle button", "name": "Source language" } },
+      { "do": "press", "target": { "role": "toggle button", "name": "Source language" } },
+      { "do": "wait-for", "target": { "role": "label", "name": "Auto Detect" } },
+      { "do": "select", "target": { "role": "toggle button", "name": "Source language" }, "option": "German" },
+      { "do": "expect-value", "target": { "role": "toggle button", "name": "Source language" }, "value": "German" },
+      { "do": "select", "target": { "role": "toggle button", "name": "Source language" }, "option": "Auto Detect" },
+      { "do": "expect-value", "target": { "role": "toggle button", "name": "Source language" }, "value": "Auto Detect" }
     ]
   },
   {
@@ -346,12 +346,12 @@
       { "do": "launch", "fresh": true },
       { "do": "configure-provider", "payload": { "providers": { "libretranslate": { "enabled": true } } } },
       { "do": "restart" },
-      { "do": "wait-for", "target": { "role": "combobox", "name": "Target language" } },
-      { "do": "select", "target": { "role": "combobox", "name": "Source language" }, "option": "English" },
-      { "do": "select", "target": { "role": "combobox", "name": "Target language" }, "option": "French" },
-      { "do": "select", "target": { "role": "combobox", "name": "Source language" }, "option": "French" },
-      { "do": "expect-value", "target": { "role": "combobox", "name": "Source language" }, "value": "French" },
-      { "do": "expect-value", "target": { "role": "combobox", "name": "Target language" }, "value": "English" }
+      { "do": "wait-for", "target": { "role": "toggle button", "name": "Target language" } },
+      { "do": "select", "target": { "role": "toggle button", "name": "Source language" }, "option": "English" },
+      { "do": "select", "target": { "role": "toggle button", "name": "Target language" }, "option": "French" },
+      { "do": "select", "target": { "role": "toggle button", "name": "Source language" }, "option": "French" },
+      { "do": "expect-value", "target": { "role": "toggle button", "name": "Source language" }, "value": "French" },
+      { "do": "expect-value", "target": { "role": "toggle button", "name": "Target language" }, "value": "English" }
     ]
   },
   {
@@ -375,16 +375,16 @@
       { "do": "launch", "fresh": true },
       { "do": "configure-provider", "payload": { "providers": { "libretranslate": { "enabled": true } } } },
       { "do": "restart" },
-      { "do": "wait-for", "target": { "role": "combobox", "name": "Target language" } },
-      { "do": "press", "target": { "role": "combobox", "name": "Target language" } },
+      { "do": "wait-for", "target": { "role": "toggle button", "name": "Target language" } },
+      { "do": "press", "target": { "role": "toggle button", "name": "Target language" } },
       { "do": "wait-for", "text": "Search languages..." },
-      { "do": "type", "into": { "role": "textbox", "name": "Search languages..." }, "text": "fr" },
-      { "do": "wait-for", "target": { "role": "option", "name": "French" } },
-      { "do": "expect-absent", "target": { "role": "option", "name": "German" } },
-      { "do": "expect-absent", "target": { "role": "option", "name": "Spanish" } },
-      { "do": "type", "into": { "role": "textbox", "name": "Search languages..." }, "text": "" },
-      { "do": "wait-for", "target": { "role": "option", "name": "German" } },
-      { "do": "wait-for", "target": { "role": "option", "name": "Spanish" } }
+      { "do": "type", "into": { "role": "text", "name": "" }, "text": "fr" },
+      { "do": "wait-for", "target": { "role": "label", "name": "French" } },
+      { "do": "expect-absent", "target": { "role": "label", "name": "German" } },
+      { "do": "expect-absent", "target": { "role": "label", "name": "Spanish" } },
+      { "do": "type", "into": { "role": "text", "name": "" }, "text": "" },
+      { "do": "wait-for", "target": { "role": "label", "name": "German" } },
+      { "do": "wait-for", "target": { "role": "label", "name": "Spanish" } }
     ]
   },
   {
@@ -406,11 +406,11 @@
       { "do": "wait-for", "target": { "role": "label", "name": "This provider has no languages" } },
       { "do": "expect-text", "target": { "role": "label", "name": "This provider has no languages" }, "text": "This provider has no languages" },
       { "do": "expect-text", "text": "Active provider returned no languages — pick another provider in Settings" },
-      { "do": "expect-enabled", "target": { "role": "combobox", "name": "Source language" }, "enabled": false, "reason": "Active provider returned no languages — pick another provider in Settings" },
-      { "do": "expect-enabled", "target": { "role": "combobox", "name": "Target language" }, "enabled": false, "reason": "Active provider returned no languages — pick another provider in Settings" },
+      { "do": "expect-enabled", "target": { "role": "button", "name": "Source language" }, "enabled": false, "reason": "Active provider returned no languages — pick another provider in Settings" },
+      { "do": "expect-enabled", "target": { "role": "button", "name": "Target language" }, "enabled": false, "reason": "Active provider returned no languages — pick another provider in Settings" },
       { "do": "expect-text", "text": "Provider has no languages" },
-      { "do": "press", "target": { "role": "button", "name": "Open provider settings" } },
-      { "do": "wait-for", "target": { "role": "heading", "name": "Settings" } }
+      { "do": "press", "target": { "role": "button", "name": "Open Settings" } },
+      { "do": "wait-for", "target": { "role": "frame", "name": "Settings" } }
     ]
   },
   {
@@ -440,10 +440,10 @@
       { "do": "launch", "fresh": true },
       { "do": "configure-provider", "payload": { "providers": { "google": { "enabled": true, "authMode": "api-key" }, "libretranslate": { "enabled": true } } } },
       { "do": "restart" },
-      { "do": "wait-for", "target": { "role": "combobox", "name": "Translation provider" } },
-      { "do": "press", "target": { "role": "combobox", "name": "Translation provider" } },
-      { "do": "wait-for", "target": { "role": "option", "name": "Google Cloud Translation" } },
-      { "do": "wait-for", "target": { "role": "option", "name": "LibreTranslate" } }
+      { "do": "wait-for", "target": { "role": "toggle button", "name": "Translation provider" } },
+      { "do": "press", "target": { "role": "toggle button", "name": "Translation provider" } },
+      { "do": "wait-for", "target": { "role": "label", "name": "Google Cloud Translation" } },
+      { "do": "wait-for", "target": { "role": "label", "name": "LibreTranslate" } }
     ]
   },
   {
@@ -471,13 +471,13 @@
       { "do": "launch", "fresh": true },
       { "do": "configure-provider", "payload": { "providers": { "google": { "enabled": true, "authMode": "api-key" }, "libretranslate": { "enabled": true } } } },
       { "do": "restart" },
-      { "do": "wait-for", "target": { "role": "combobox", "name": "Source language" } },
-      { "do": "expect-value", "target": { "role": "combobox", "name": "Translation provider" }, "value": "Google Cloud Translation" },
-      { "do": "select", "target": { "role": "combobox", "name": "Source language" }, "option": "German" },
-      { "do": "select", "target": { "role": "combobox", "name": "Target language" }, "option": "French" },
-      { "do": "select", "target": { "role": "combobox", "name": "Translation provider" }, "option": "LibreTranslate" },
-      { "do": "expect-value", "target": { "role": "combobox", "name": "Source language" }, "value": "Auto Detect" },
-      { "do": "expect-value", "target": { "role": "combobox", "name": "Target language" }, "value": "English" }
+      { "do": "wait-for", "target": { "role": "toggle button", "name": "Source language" } },
+      { "do": "expect-value", "target": { "role": "toggle button", "name": "Translation provider" }, "value": "Google Cloud Translation" },
+      { "do": "select", "target": { "role": "toggle button", "name": "Source language" }, "option": "German" },
+      { "do": "select", "target": { "role": "toggle button", "name": "Target language" }, "option": "French" },
+      { "do": "select", "target": { "role": "toggle button", "name": "Translation provider" }, "option": "LibreTranslate" },
+      { "do": "expect-value", "target": { "role": "toggle button", "name": "Source language" }, "value": "Auto Detect" },
+      { "do": "expect-value", "target": { "role": "toggle button", "name": "Target language" }, "value": "English" }
     ]
   },
   {
@@ -498,8 +498,8 @@
       { "do": "wait-for", "target": { "role": "label", "name": "Provider unavailable" } },
       { "do": "expect-text", "target": { "role": "label", "name": "Provider unavailable" }, "text": "Provider unavailable" },
       { "do": "expect-text", "text": "google: Invalid API Key" },
-      { "do": "expect-absent", "target": { "role": "button", "name": "Dismiss error" } },
-      { "do": "expect-absent", "target": { "role": "textbox", "name": "Source text" } }
+      { "do": "expect-absent", "target": { "role": "button", "name": "Dismiss" } },
+      { "do": "expect-absent", "target": { "role": "text", "name": "Source text" } }
     ]
   },
   {
@@ -523,15 +523,15 @@
       { "do": "configure-provider", "payload": { "providers": { "google": { "enabled": true, "authMode": "api-key" }, "libretranslate": { "enabled": true } } } },
       { "do": "restart" },
       { "do": "wait-for", "target": { "role": "label", "name": "Provider unavailable" } },
-      { "do": "select", "target": { "role": "combobox", "name": "Translation provider" }, "option": "LibreTranslate" },
-      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
+      { "do": "select", "target": { "role": "toggle button", "name": "Translation provider" }, "option": "LibreTranslate" },
+      { "do": "wait-for", "target": { "role": "text", "name": "Source text" } },
       { "do": "expect-absent", "target": { "role": "label", "name": "Provider unavailable" } },
-      { "do": "expect-enabled", "target": { "role": "textbox", "name": "Source text" }, "enabled": true, "reason": "" }
+      { "do": "expect-enabled", "target": { "role": "text", "name": "Source text" }, "enabled": true, "reason": "" }
     ]
   },
   {
     "id": "main-19",
-    "title": "Translate fails 429: status shows rate-limited text, Retry and Show details present, Ready absent",
+    "title": "Translate fails 429: status shows rate-limited text, Retry and Details present, Ready absent",
     "spec": "15",
     "sources": ["rust/research/ui-main.md: 2.3 Error states", "rust/research/ui-main.md: 6 Layer-3 scenarios item 18"],
     "tags": ["google"],
@@ -550,13 +550,13 @@
       { "do": "launch", "fresh": true },
       { "do": "configure-provider", "payload": { "providers": { "google": { "enabled": true, "authMode": "api-key" } } } },
       { "do": "restart" },
-      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
-      { "do": "select", "target": { "role": "combobox", "name": "Target language" }, "option": "Spanish" },
-      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "Hello" },
+      { "do": "wait-for", "target": { "role": "text", "name": "Source text" } },
+      { "do": "select", "target": { "role": "toggle button", "name": "Target language" }, "option": "Spanish" },
+      { "do": "type", "into": { "role": "text", "name": "Source text" }, "text": "Hello" },
       { "do": "wait-for", "text": "Provider rate-limited the request. Wait a moment and retry." },
-      { "do": "expect-text", "target": { "role": "button", "name": "Retry translation" }, "text": "Retry" },
-      { "do": "expect-text", "target": { "role": "button", "name": "Show error details" }, "text": "Show details" },
-      { "do": "expect-absent", "target": { "role": "text", "name": "Ready" } }
+      { "do": "expect-text", "target": { "role": "button", "name": "Retry" }, "text": "Retry" },
+      { "do": "expect-text", "target": { "role": "button", "name": "Details" }, "text": "Details" },
+      { "do": "expect-absent", "target": { "role": "label", "name": "Ready" } }
     ]
   },
   {
@@ -580,13 +580,13 @@
       { "do": "launch", "fresh": true },
       { "do": "configure-provider", "payload": { "providers": { "google": { "enabled": true, "authMode": "api-key" } } } },
       { "do": "restart" },
-      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
-      { "do": "select", "target": { "role": "combobox", "name": "Target language" }, "option": "Spanish" },
-      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "Hello" },
-      { "do": "wait-for", "target": { "role": "button", "name": "Show error details" } },
-      { "do": "press", "target": { "role": "button", "name": "Show error details" } },
+      { "do": "wait-for", "target": { "role": "text", "name": "Source text" } },
+      { "do": "select", "target": { "role": "toggle button", "name": "Target language" }, "option": "Spanish" },
+      { "do": "type", "into": { "role": "text", "name": "Source text" }, "text": "Hello" },
+      { "do": "wait-for", "target": { "role": "button", "name": "Details" } },
+      { "do": "press", "target": { "role": "button", "name": "Details" } },
       { "do": "wait-for", "text": "google: Too Many Requests" },
-      { "do": "expect-text", "target": { "role": "button", "name": "Hide error details" }, "text": "Hide details" },
+      { "do": "expect-text", "target": { "role": "button", "name": "Details" }, "text": "Details" },
       { "do": "expect-enabled", "target": { "role": "button", "name": "Copy error detail" }, "enabled": true, "reason": "" }
     ]
   },
@@ -611,11 +611,11 @@
       { "do": "launch", "fresh": true },
       { "do": "configure-provider", "payload": { "providers": { "google": { "enabled": true, "authMode": "api-key" } } } },
       { "do": "restart" },
-      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
-      { "do": "select", "target": { "role": "combobox", "name": "Target language" }, "option": "Spanish" },
-      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "Hello" },
+      { "do": "wait-for", "target": { "role": "text", "name": "Source text" } },
+      { "do": "select", "target": { "role": "toggle button", "name": "Target language" }, "option": "Spanish" },
+      { "do": "type", "into": { "role": "text", "name": "Source text" }, "text": "Hello" },
       { "do": "wait-for", "text": "Provider rate-limited the request. Wait a moment and retry." },
-      { "do": "press", "target": { "role": "button", "name": "Retry translation" } },
+      { "do": "press", "target": { "role": "button", "name": "Retry" } },
       { "do": "wait-for", "text": "Provider rate-limited the request. Wait a moment and retry." },
       { "do": "expect-history-rows", "count": 0 }
     ]
@@ -641,9 +641,9 @@
       { "do": "launch", "fresh": true },
       { "do": "configure-provider", "payload": { "providers": { "google": { "enabled": true, "authMode": "api-key" } } } },
       { "do": "restart" },
-      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
-      { "do": "select", "target": { "role": "combobox", "name": "Target language" }, "option": "Spanish" },
-      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "Hello" },
+      { "do": "wait-for", "target": { "role": "text", "name": "Source text" } },
+      { "do": "select", "target": { "role": "toggle button", "name": "Target language" }, "option": "Spanish" },
+      { "do": "type", "into": { "role": "text", "name": "Source text" }, "text": "Hello" },
       { "do": "wait-for", "text": "Translation quota exceeded for this provider." }
     ]
   },
@@ -668,9 +668,9 @@
       { "do": "launch", "fresh": true },
       { "do": "configure-provider", "payload": { "providers": { "google": { "enabled": true, "authMode": "api-key" } } } },
       { "do": "restart" },
-      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
-      { "do": "select", "target": { "role": "combobox", "name": "Target language" }, "option": "Spanish" },
-      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "Hello" },
+      { "do": "wait-for", "target": { "role": "text", "name": "Source text" } },
+      { "do": "select", "target": { "role": "toggle button", "name": "Target language" }, "option": "Spanish" },
+      { "do": "type", "into": { "role": "text", "name": "Source text" }, "text": "Hello" },
       { "do": "wait-for", "text": "Provider rejected the credentials. Check Settings → Providers." }
     ]
   },
@@ -695,9 +695,9 @@
       { "do": "launch", "fresh": true },
       { "do": "configure-provider", "payload": { "providers": { "google": { "enabled": true, "authMode": "api-key" } } } },
       { "do": "restart" },
-      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
-      { "do": "select", "target": { "role": "combobox", "name": "Target language" }, "option": "Spanish" },
-      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "Hello" },
+      { "do": "wait-for", "target": { "role": "text", "name": "Source text" } },
+      { "do": "select", "target": { "role": "toggle button", "name": "Target language" }, "option": "Spanish" },
+      { "do": "type", "into": { "role": "text", "name": "Source text" }, "text": "Hello" },
       { "do": "wait-for", "text": "The selected language is not supported by this provider." }
     ]
   },
@@ -722,9 +722,9 @@
       { "do": "launch", "fresh": true },
       { "do": "configure-provider", "payload": { "providers": { "google": { "enabled": true, "authMode": "api-key" } } } },
       { "do": "restart" },
-      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
-      { "do": "select", "target": { "role": "combobox", "name": "Target language" }, "option": "Spanish" },
-      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "Hello" },
+      { "do": "wait-for", "target": { "role": "text", "name": "Source text" } },
+      { "do": "select", "target": { "role": "toggle button", "name": "Target language" }, "option": "Spanish" },
+      { "do": "type", "into": { "role": "text", "name": "Source text" }, "text": "Hello" },
       { "do": "wait-for", "text": "Could not reach the translation provider. Check the endpoint URL in Settings." }
     ]
   },
@@ -749,9 +749,9 @@
       { "do": "launch", "fresh": true },
       { "do": "configure-provider", "payload": { "providers": { "google": { "enabled": true, "authMode": "api-key" } } } },
       { "do": "restart" },
-      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
-      { "do": "select", "target": { "role": "combobox", "name": "Target language" }, "option": "Spanish" },
-      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "Hello" },
+      { "do": "wait-for", "target": { "role": "text", "name": "Source text" } },
+      { "do": "select", "target": { "role": "toggle button", "name": "Target language" }, "option": "Spanish" },
+      { "do": "type", "into": { "role": "text", "name": "Source text" }, "text": "Hello" },
       { "do": "wait-for", "text": "Provider returned an unexpected response." },
       { "do": "expect-history-rows", "count": 0 }
     ]
@@ -778,9 +778,9 @@
       { "do": "launch", "fresh": true },
       { "do": "configure-provider", "payload": { "providers": { "libretranslate": { "enabled": true } } } },
       { "do": "restart" },
-      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
-      { "do": "select", "target": { "role": "combobox", "name": "Target language" }, "option": "Spanish" },
-      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "Hello" },
+      { "do": "wait-for", "target": { "role": "text", "name": "Source text" } },
+      { "do": "select", "target": { "role": "toggle button", "name": "Target language" }, "option": "Spanish" },
+      { "do": "type", "into": { "role": "text", "name": "Source text" }, "text": "Hello" },
       { "do": "wait-for", "text": "This file type is not supported for translation." }
     ]
   },
@@ -806,18 +806,18 @@
       { "do": "launch", "fresh": true },
       { "do": "configure-provider", "payload": { "providers": { "libretranslate": { "enabled": true } } } },
       { "do": "restart" },
-      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
-      { "do": "select", "target": { "role": "combobox", "name": "Source language" }, "option": "French" },
-      { "do": "select", "target": { "role": "combobox", "name": "Target language" }, "option": "German" },
-      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "Bonjour" },
-      { "do": "wait-for", "target": { "role": "textbox", "name": "Translated text" } },
+      { "do": "wait-for", "target": { "role": "text", "name": "Source text" } },
+      { "do": "select", "target": { "role": "toggle button", "name": "Source language" }, "option": "French" },
+      { "do": "select", "target": { "role": "toggle button", "name": "Target language" }, "option": "German" },
+      { "do": "type", "into": { "role": "text", "name": "Source text" }, "text": "Bonjour" },
+      { "do": "wait-for", "target": { "role": "text", "name": "Translated text" } },
       { "do": "expect-history-rows", "count": 1 },
       { "do": "restart" },
-      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
-      { "do": "expect-value", "target": { "role": "combobox", "name": "Translation provider" }, "value": "LibreTranslate" },
-      { "do": "expect-value", "target": { "role": "combobox", "name": "Source language" }, "value": "French" },
-      { "do": "expect-value", "target": { "role": "combobox", "name": "Target language" }, "value": "German" },
-      { "do": "expect-value", "target": { "role": "textbox", "name": "Source text" }, "value": "" },
+      { "do": "wait-for", "target": { "role": "text", "name": "Source text" } },
+      { "do": "expect-value", "target": { "role": "toggle button", "name": "Translation provider" }, "value": "LibreTranslate" },
+      { "do": "expect-value", "target": { "role": "toggle button", "name": "Source language" }, "value": "French" },
+      { "do": "expect-value", "target": { "role": "toggle button", "name": "Target language" }, "value": "German" },
+      { "do": "expect-value", "target": { "role": "text", "name": "Source text" }, "value": "" },
       { "do": "expect-history-rows", "count": 1 }
     ]
   },
@@ -840,10 +840,10 @@
       { "do": "launch", "fresh": true },
       { "do": "configure-provider", "payload": { "providers": { "libretranslate": { "enabled": true } }, "app": { "activeProvider": { "providerId": "deepl", "sourceSelection": { "mode": "explicit", "code": "de" }, "targetLanguage": "fr" } } } },
       { "do": "restart" },
-      { "do": "wait-for", "target": { "role": "combobox", "name": "Source language" } },
-      { "do": "expect-value", "target": { "role": "combobox", "name": "Translation provider" }, "value": "LibreTranslate" },
-      { "do": "expect-value", "target": { "role": "combobox", "name": "Source language" }, "value": "Auto Detect" },
-      { "do": "expect-value", "target": { "role": "combobox", "name": "Target language" }, "value": "English" }
+      { "do": "wait-for", "target": { "role": "toggle button", "name": "Source language" } },
+      { "do": "expect-value", "target": { "role": "toggle button", "name": "Translation provider" }, "value": "LibreTranslate" },
+      { "do": "expect-value", "target": { "role": "toggle button", "name": "Source language" }, "value": "Auto Detect" },
+      { "do": "expect-value", "target": { "role": "toggle button", "name": "Target language" }, "value": "English" }
     ]
   },
   {
@@ -868,12 +868,12 @@
       { "do": "launch", "fresh": true },
       { "do": "configure-provider", "payload": { "providers": { "libretranslate": { "enabled": true } }, "app": { "targetHistory": ["de", "es"] } } },
       { "do": "restart" },
-      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
-      { "do": "select", "target": { "role": "combobox", "name": "Target language" }, "option": "English" },
-      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "Hello" },
+      { "do": "wait-for", "target": { "role": "text", "name": "Source text" } },
+      { "do": "select", "target": { "role": "toggle button", "name": "Target language" }, "option": "English" },
+      { "do": "type", "into": { "role": "text", "name": "Source text" }, "text": "Hello" },
       { "do": "wait-for", "text": "Ready" },
-      { "do": "expect-value", "target": { "role": "combobox", "name": "Target language" }, "value": "German" },
-      { "do": "expect-value", "target": { "role": "textbox", "name": "Translated text" }, "value": "Hola mundo" },
+      { "do": "expect-value", "target": { "role": "toggle button", "name": "Target language" }, "value": "German" },
+      { "do": "expect-value", "target": { "role": "text", "name": "Translated text" }, "value": "Hola mundo" },
       { "do": "expect-history-rows", "count": 2 }
     ]
   }

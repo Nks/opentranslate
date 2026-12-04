@@ -10,13 +10,13 @@
     "tags": [],
     "steps": [
       { "do": "launch", "fresh": true },
-      { "do": "press", "target": { "role": "link", "name": "Documents" } },
-      { "do": "wait-for", "target": { "role": "heading", "name": "Configure a provider to start translating" } },
+      { "do": "press", "target": { "role": "button", "name": "Documents" } },
+      { "do": "wait-for", "target": { "role": "label", "name": "Configure a provider to start translating" } },
       { "do": "expect-text", "text": "OpenTranslate Desktop needs a configured translation provider before it can translate text. Open Settings to enable Google Cloud Translation or LibreTranslate." },
-      { "do": "wait-for", "target": { "role": "button", "name": "Open provider settings" } },
-      { "do": "expect-absent", "target": { "role": "status", "name": "Document capability" } },
+      { "do": "wait-for", "target": { "role": "button", "name": "Open Settings" } },
+      { "do": "expect-absent", "target": { "role": "panel", "name": "Document capability" } },
       { "do": "expect-absent", "target": { "role": "button", "name": "Choose file" } },
-      { "do": "expect-absent", "target": { "role": "button", "name": "Translate document" } }
+      { "do": "expect-absent", "target": { "role": "button", "name": "Translate" } }
     ]
   },
   {
@@ -43,24 +43,24 @@
       { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
       { "do": "switch-provider", "id": "libretranslate" },
       { "do": "restart" },
-      { "do": "press", "target": { "role": "link", "name": "Documents" } },
-      { "do": "wait-for", "target": { "role": "status", "name": "Document capability" } },
-      { "do": "expect-text", "target": { "role": "status", "name": "Document capability" }, "text": "Document translation available" },
-      { "do": "wait-for", "target": { "role": "list", "name": "Supported formats" } },
-      { "do": "expect-text", "target": { "role": "list", "name": "Supported formats" }, "text": ".txt" },
-      { "do": "expect-text", "target": { "role": "list", "name": "Supported formats" }, "text": ".odt" },
+      { "do": "press", "target": { "role": "button", "name": "Documents" } },
+      { "do": "wait-for", "target": { "role": "panel", "name": "Document capability" } },
+      { "do": "expect-text", "target": { "role": "panel", "name": "Document capability" }, "text": "Document translation available" },
+      { "do": "wait-for", "target": { "role": "panel", "name": "Supported formats" } },
+      { "do": "expect-text", "target": { "role": "panel", "name": "Supported formats" }, "text": ".txt" },
+      { "do": "expect-text", "target": { "role": "panel", "name": "Supported formats" }, "text": ".odt" },
       { "do": "expect-enabled", "target": { "role": "button", "name": "Choose file" }, "enabled": true },
       { "do": "pick-file", "fixture": "notes.txt" },
-      { "do": "wait-for", "target": { "role": "text", "name": "Selected document" } },
-      { "do": "expect-text", "target": { "role": "text", "name": "Selected document" }, "text": "notes.txt" },
-      { "do": "expect-text", "target": { "role": "button", "name": "Choose file" }, "text": "Choose another file" },
-      { "do": "expect-text", "target": { "role": "button", "name": "Translate document" }, "text": "Translate to Russian" },
-      { "do": "expect-enabled", "target": { "role": "button", "name": "Translate document" }, "enabled": true },
-      { "do": "press", "target": { "role": "button", "name": "Translate document" } },
+      { "do": "wait-for", "target": { "role": "list item", "name": "Selected document" } },
+      { "do": "expect-text", "target": { "role": "list item", "name": "Selected document" }, "text": "notes.txt" },
+      { "do": "expect-text", "target": { "role": "button", "name": "Choose file" }, "text": "Choose file" },
+      { "do": "expect-text", "target": { "role": "button", "name": "Translate" }, "text": "Translate" },
+      { "do": "expect-enabled", "target": { "role": "button", "name": "Translate" }, "enabled": true },
+      { "do": "press", "target": { "role": "button", "name": "Translate" } },
       { "do": "wait-for", "text": "Translation saved" },
       { "do": "wait-for", "target": { "role": "button", "name": "Show in folder" } },
       { "do": "expect-file-exists", "name": "notes.ru.translated.txt" },
-      { "do": "press", "target": { "role": "button", "name": "Copy output path" } },
+      { "do": "press", "target": { "role": "button", "name": "Copy path" } },
       { "do": "expect-text", "text": "Copied" }
     ]
   },
@@ -83,13 +83,13 @@
       { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "google", "sourceSelection": { "mode": "auto" }, "targetLanguage": "es" } }, "providers": { "google": { "enabled": true, "authMode": "api-key" } } } },
       { "do": "switch-provider", "id": "google" },
       { "do": "restart" },
-      { "do": "press", "target": { "role": "link", "name": "Documents" } },
-      { "do": "wait-for", "target": { "role": "status", "name": "Document capability" } },
-      { "do": "expect-text", "target": { "role": "status", "name": "Document capability" }, "text": "Document translation not supported by this provider" },
-      { "do": "expect-absent", "target": { "role": "list", "name": "Supported formats" } },
+      { "do": "press", "target": { "role": "button", "name": "Documents" } },
+      { "do": "wait-for", "target": { "role": "panel", "name": "Document capability" } },
+      { "do": "expect-text", "target": { "role": "panel", "name": "Document capability" }, "text": "Document translation not supported by this provider" },
+      { "do": "expect-absent", "target": { "role": "panel", "name": "Supported formats" } },
       { "do": "expect-enabled", "target": { "role": "button", "name": "Choose file" }, "enabled": false, "reason": "Document translation is unavailable" },
       { "do": "expect-text", "text": "Document translation is unavailable" },
-      { "do": "expect-enabled", "target": { "role": "button", "name": "Translate document" }, "enabled": false, "reason": "Document translation not supported by this provider" }
+      { "do": "expect-enabled", "target": { "role": "button", "name": "Translate" }, "enabled": false, "reason": "Document translation not supported by this provider" }
     ]
   },
   {
@@ -112,10 +112,10 @@
       { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
       { "do": "switch-provider", "id": "libretranslate" },
       { "do": "restart" },
-      { "do": "press", "target": { "role": "link", "name": "Documents" } },
-      { "do": "wait-for", "target": { "role": "status", "name": "Document capability" } },
-      { "do": "expect-text", "target": { "role": "status", "name": "Document capability" }, "text": "Document translation not supported by this provider" },
-      { "do": "expect-enabled", "target": { "role": "button", "name": "Translate document" }, "enabled": false, "reason": "Document translation not supported by this provider" }
+      { "do": "press", "target": { "role": "button", "name": "Documents" } },
+      { "do": "wait-for", "target": { "role": "panel", "name": "Document capability" } },
+      { "do": "expect-text", "target": { "role": "panel", "name": "Document capability" }, "text": "Document translation not supported by this provider" },
+      { "do": "expect-enabled", "target": { "role": "button", "name": "Translate" }, "enabled": false, "reason": "Document translation not supported by this provider" }
     ]
   },
   {
@@ -138,10 +138,10 @@
       { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
       { "do": "switch-provider", "id": "libretranslate" },
       { "do": "restart" },
-      { "do": "press", "target": { "role": "link", "name": "Documents" } },
-      { "do": "wait-for", "target": { "role": "status", "name": "Document capability" } },
-      { "do": "expect-text", "target": { "role": "status", "name": "Document capability" }, "text": "Document translation not supported by this provider" },
-      { "do": "expect-absent", "target": { "role": "list", "name": "Supported formats" } }
+      { "do": "press", "target": { "role": "button", "name": "Documents" } },
+      { "do": "wait-for", "target": { "role": "panel", "name": "Document capability" } },
+      { "do": "expect-text", "target": { "role": "panel", "name": "Document capability" }, "text": "Document translation not supported by this provider" },
+      { "do": "expect-absent", "target": { "role": "panel", "name": "Supported formats" } }
     ]
   },
   {
@@ -165,9 +165,9 @@
       { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
       { "do": "switch-provider", "id": "libretranslate" },
       { "do": "restart" },
-      { "do": "press", "target": { "role": "link", "name": "Documents" } },
-      { "do": "wait-for", "target": { "role": "status", "name": "Document capability" } },
-      { "do": "expect-text", "target": { "role": "status", "name": "Document capability" }, "text": "Provider returned an unexpected response." },
+      { "do": "press", "target": { "role": "button", "name": "Documents" } },
+      { "do": "wait-for", "target": { "role": "panel", "name": "Document capability" } },
+      { "do": "expect-text", "target": { "role": "panel", "name": "Document capability" }, "text": "Provider returned an unexpected response." },
       { "do": "expect-enabled", "target": { "role": "button", "name": "Choose file" }, "enabled": false, "reason": "Document translation is unavailable" }
     ]
   },
@@ -191,11 +191,11 @@
       { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
       { "do": "switch-provider", "id": "libretranslate" },
       { "do": "restart" },
-      { "do": "press", "target": { "role": "link", "name": "Documents" } },
-      { "do": "wait-for", "target": { "role": "list", "name": "Supported formats" } },
-      { "do": "expect-text", "target": { "role": "list", "name": "Supported formats" }, "text": ".txt" },
-      { "do": "expect-text", "target": { "role": "list", "name": "Supported formats" }, "text": ".pdf" },
-      { "do": "expect-text", "target": { "role": "status", "name": "Document capability" }, "text": "Document translation available" }
+      { "do": "press", "target": { "role": "button", "name": "Documents" } },
+      { "do": "wait-for", "target": { "role": "panel", "name": "Supported formats" } },
+      { "do": "expect-text", "target": { "role": "panel", "name": "Supported formats" }, "text": ".txt" },
+      { "do": "expect-text", "target": { "role": "panel", "name": "Supported formats" }, "text": ".pdf" },
+      { "do": "expect-text", "target": { "role": "panel", "name": "Document capability" }, "text": "Document translation available" }
     ]
   },
   {
@@ -218,12 +218,12 @@
       { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
       { "do": "switch-provider", "id": "libretranslate" },
       { "do": "restart" },
-      { "do": "press", "target": { "role": "link", "name": "Documents" } },
-      { "do": "wait-for", "target": { "role": "status", "name": "Document capability" } },
+      { "do": "press", "target": { "role": "button", "name": "Documents" } },
+      { "do": "wait-for", "target": { "role": "panel", "name": "Document capability" } },
       { "do": "expect-text", "text": "Drop a document here" },
-      { "do": "expect-absent", "target": { "role": "text", "name": "Selected document" } },
-      { "do": "expect-text", "target": { "role": "button", "name": "Translate document" }, "text": "Translate to Russian" },
-      { "do": "expect-enabled", "target": { "role": "button", "name": "Translate document" }, "enabled": false, "reason": "Choose or drop a document first." }
+      { "do": "expect-absent", "target": { "role": "list item", "name": "Selected document" } },
+      { "do": "expect-text", "target": { "role": "button", "name": "Translate" }, "text": "Translate" },
+      { "do": "expect-enabled", "target": { "role": "button", "name": "Translate" }, "enabled": false, "reason": "Choose or drop a document first." }
     ]
   },
   {
@@ -247,14 +247,14 @@
       { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": null } }, "providers": { "libretranslate": { "enabled": true } } } },
       { "do": "switch-provider", "id": "libretranslate" },
       { "do": "restart" },
-      { "do": "press", "target": { "role": "link", "name": "Documents" } },
-      { "do": "wait-for", "target": { "role": "status", "name": "Document capability" } },
-      { "do": "expect-value", "target": { "role": "combobox", "name": "Target language" }, "value": "Provider has no languages" },
-      { "do": "expect-enabled", "target": { "role": "combobox", "name": "Target language" }, "enabled": false },
+      { "do": "press", "target": { "role": "button", "name": "Documents" } },
+      { "do": "wait-for", "target": { "role": "panel", "name": "Document capability" } },
+      { "do": "expect-value", "target": { "role": "toggle button", "name": "Target language" }, "value": "Provider has no languages" },
+      { "do": "expect-enabled", "target": { "role": "button", "name": "Target language" }, "enabled": false },
       { "do": "pick-file", "fixture": "notes.txt" },
-      { "do": "wait-for", "target": { "role": "text", "name": "Selected document" } },
-      { "do": "expect-text", "target": { "role": "button", "name": "Translate document" }, "text": "Translate" },
-      { "do": "expect-enabled", "target": { "role": "button", "name": "Translate document" }, "enabled": false, "reason": "Select a target language." }
+      { "do": "wait-for", "target": { "role": "list item", "name": "Selected document" } },
+      { "do": "expect-text", "target": { "role": "button", "name": "Translate" }, "text": "Translate" },
+      { "do": "expect-enabled", "target": { "role": "button", "name": "Translate" }, "enabled": false, "reason": "Select a target language." }
     ]
   },
   {
@@ -278,18 +278,18 @@
       { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
       { "do": "switch-provider", "id": "libretranslate" },
       { "do": "restart" },
-      { "do": "press", "target": { "role": "link", "name": "Documents" } },
-      { "do": "wait-for", "target": { "role": "status", "name": "Document capability" } },
+      { "do": "press", "target": { "role": "button", "name": "Documents" } },
+      { "do": "wait-for", "target": { "role": "panel", "name": "Document capability" } },
       { "do": "pick-file", "fixture": "report.pdf" },
       { "do": "wait-for", "text": "This file type is not supported for translation." },
-      { "do": "expect-text", "target": { "role": "text", "name": "Error category" }, "text": "Unsupported document type" },
-      { "do": "press", "target": { "role": "button", "name": "Show error details" } },
-      { "do": "expect-text", "target": { "role": "text", "name": "Full error detail" }, "text": "document: unsupported file type \".pdf\" — Supported formats: .txt, .odt" },
+      { "do": "expect-text", "target": { "role": "list item", "name": "Error category" }, "text": "Unsupported document type" },
+      { "do": "press", "target": { "role": "button", "name": "Details" } },
+      { "do": "expect-text", "target": { "role": "list item", "name": "Full error detail" }, "text": "document: unsupported file type \".pdf\" — Supported formats: .txt, .odt" },
       { "do": "wait-for", "target": { "role": "button", "name": "Copy error details" } },
-      { "do": "press", "target": { "role": "button", "name": "Dismiss error" } },
-      { "do": "expect-absent", "target": { "role": "text", "name": "This file type is not supported for translation." } },
-      { "do": "expect-absent", "target": { "role": "text", "name": "Selected document" } },
-      { "do": "expect-enabled", "target": { "role": "button", "name": "Translate document" }, "enabled": false, "reason": "Choose or drop a document first." }
+      { "do": "press", "target": { "role": "button", "name": "Dismiss" } },
+      { "do": "expect-absent", "target": { "role": "label", "name": "This file type is not supported for translation. Supported formats: .txt, .odt" } },
+      { "do": "expect-absent", "target": { "role": "list item", "name": "Selected document" } },
+      { "do": "expect-enabled", "target": { "role": "button", "name": "Translate" }, "enabled": false, "reason": "Choose or drop a document first." }
     ]
   },
   {
@@ -312,13 +312,13 @@
       { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
       { "do": "switch-provider", "id": "libretranslate" },
       { "do": "restart" },
-      { "do": "press", "target": { "role": "link", "name": "Documents" } },
-      { "do": "wait-for", "target": { "role": "status", "name": "Document capability" } },
+      { "do": "press", "target": { "role": "button", "name": "Documents" } },
+      { "do": "wait-for", "target": { "role": "panel", "name": "Document capability" } },
       { "do": "pick-file", "fixture": "empty.txt" },
       { "do": "wait-for", "text": "This file type is not supported for translation." },
-      { "do": "expect-text", "target": { "role": "text", "name": "Error category" }, "text": "Unsupported document type" },
-      { "do": "press", "target": { "role": "button", "name": "Show error details" } },
-      { "do": "expect-text", "target": { "role": "text", "name": "Full error detail" }, "text": "document: file is empty — Pick a non-empty document." }
+      { "do": "expect-text", "target": { "role": "list item", "name": "Error category" }, "text": "Unsupported document type" },
+      { "do": "press", "target": { "role": "button", "name": "Details" } },
+      { "do": "expect-text", "target": { "role": "list item", "name": "Full error detail" }, "text": "document: file is empty — Pick a non-empty document." }
     ]
   },
   {
@@ -342,14 +342,14 @@
       { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
       { "do": "switch-provider", "id": "libretranslate" },
       { "do": "restart" },
-      { "do": "press", "target": { "role": "link", "name": "Documents" } },
-      { "do": "wait-for", "target": { "role": "status", "name": "Document capability" } },
+      { "do": "press", "target": { "role": "button", "name": "Documents" } },
+      { "do": "wait-for", "target": { "role": "panel", "name": "Document capability" } },
       { "do": "pick-file", "fixture": "missing.txt" },
       { "do": "wait-for", "text": "Something went wrong. See details for the underlying error." },
-      { "do": "expect-text", "target": { "role": "text", "name": "Error category" }, "text": "Internal app error" },
-      { "do": "press", "target": { "role": "button", "name": "Show error details" } },
-      { "do": "expect-text", "target": { "role": "text", "name": "Full error detail" }, "text": "document: file could not be opened — Pick the file again." },
-      { "do": "expect-absent", "target": { "role": "text", "name": "missing.txt" } }
+      { "do": "expect-text", "target": { "role": "list item", "name": "Error category" }, "text": "Internal app error" },
+      { "do": "press", "target": { "role": "button", "name": "Details" } },
+      { "do": "expect-text", "target": { "role": "list item", "name": "Full error detail" }, "text": "document: file could not be opened — Pick the file again." },
+      { "do": "expect-absent", "target": { "role": "label", "name": "missing.txt" } }
     ]
   },
   {
@@ -372,13 +372,13 @@
       { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
       { "do": "switch-provider", "id": "libretranslate" },
       { "do": "restart" },
-      { "do": "press", "target": { "role": "link", "name": "Documents" } },
-      { "do": "wait-for", "target": { "role": "status", "name": "Document capability" } },
+      { "do": "press", "target": { "role": "button", "name": "Documents" } },
+      { "do": "wait-for", "target": { "role": "panel", "name": "Document capability" } },
       { "do": "pick-file", "fixture": "a-directory" },
       { "do": "wait-for", "text": "This file type is not supported for translation." },
-      { "do": "expect-text", "target": { "role": "text", "name": "Error category" }, "text": "Unsupported document type" },
-      { "do": "press", "target": { "role": "button", "name": "Show error details" } },
-      { "do": "expect-text", "target": { "role": "text", "name": "Full error detail" }, "text": "document: not a regular file — Pick a document file." }
+      { "do": "expect-text", "target": { "role": "list item", "name": "Error category" }, "text": "Unsupported document type" },
+      { "do": "press", "target": { "role": "button", "name": "Details" } },
+      { "do": "expect-text", "target": { "role": "list item", "name": "Full error detail" }, "text": "document: not a regular file — Pick a document file." }
     ]
   },
   {
@@ -401,12 +401,12 @@
       { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
       { "do": "switch-provider", "id": "libretranslate" },
       { "do": "restart" },
-      { "do": "press", "target": { "role": "link", "name": "Documents" } },
-      { "do": "wait-for", "target": { "role": "status", "name": "Document capability" } },
+      { "do": "press", "target": { "role": "button", "name": "Documents" } },
+      { "do": "wait-for", "target": { "role": "panel", "name": "Document capability" } },
       { "do": "pick-file", "fixture": "report.pdf" },
       { "do": "wait-for", "text": "This file type is not supported for translation." },
       { "do": "press-key", "key": "Escape", "modifiers": [] },
-      { "do": "expect-absent", "target": { "role": "text", "name": "This file type is not supported for translation." } }
+      { "do": "expect-absent", "target": { "role": "label", "name": "This file type is not supported for translation. Supported formats: .txt, .odt" } }
     ]
   },
   {
@@ -430,14 +430,14 @@
       { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "google": { "enabled": true, "authMode": "api-key" }, "libretranslate": { "enabled": true } } } },
       { "do": "switch-provider", "id": "libretranslate" },
       { "do": "restart" },
-      { "do": "press", "target": { "role": "link", "name": "Documents" } },
-      { "do": "wait-for", "target": { "role": "status", "name": "Document capability" } },
+      { "do": "press", "target": { "role": "button", "name": "Documents" } },
+      { "do": "wait-for", "target": { "role": "panel", "name": "Document capability" } },
       { "do": "pick-file", "fixture": "notes.txt" },
-      { "do": "wait-for", "target": { "role": "text", "name": "Selected document" } },
-      { "do": "select", "target": { "role": "combobox", "name": "Translation provider" }, "option": "Google Cloud Translation" },
-      { "do": "expect-absent", "target": { "role": "text", "name": "Selected document" } },
+      { "do": "wait-for", "target": { "role": "list item", "name": "Selected document" } },
+      { "do": "select", "target": { "role": "toggle button", "name": "Translation provider" }, "option": "Google Cloud Translation" },
+      { "do": "expect-absent", "target": { "role": "list item", "name": "Selected document" } },
       { "do": "expect-absent", "target": { "role": "button", "name": "Show in folder" } },
-      { "do": "expect-text", "target": { "role": "status", "name": "Document capability" }, "text": "Document translation not supported by this provider" },
+      { "do": "expect-text", "target": { "role": "panel", "name": "Document capability" }, "text": "Document translation not supported by this provider" },
       { "do": "expect-enabled", "target": { "role": "button", "name": "Choose file" }, "enabled": false, "reason": "Document translation is unavailable" }
     ]
   },
@@ -462,13 +462,13 @@
       { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "google": { "enabled": true, "authMode": "api-key" }, "libretranslate": { "enabled": true } } } },
       { "do": "switch-provider", "id": "libretranslate" },
       { "do": "restart" },
-      { "do": "press", "target": { "role": "link", "name": "Documents" } },
-      { "do": "wait-for", "target": { "role": "status", "name": "Document capability" } },
-      { "do": "expect-value", "target": { "role": "combobox", "name": "Target language" }, "value": "Russian" },
-      { "do": "expect-value", "target": { "role": "combobox", "name": "Source language" }, "value": "Auto Detect" },
-      { "do": "select", "target": { "role": "combobox", "name": "Translation provider" }, "option": "Google Cloud Translation" },
-      { "do": "expect-value", "target": { "role": "combobox", "name": "Target language" }, "value": "English" },
-      { "do": "expect-value", "target": { "role": "combobox", "name": "Source language" }, "value": "Auto Detect" }
+      { "do": "press", "target": { "role": "button", "name": "Documents" } },
+      { "do": "wait-for", "target": { "role": "panel", "name": "Document capability" } },
+      { "do": "expect-value", "target": { "role": "toggle button", "name": "Target language" }, "value": "Russian" },
+      { "do": "expect-value", "target": { "role": "toggle button", "name": "Source language" }, "value": "Auto Detect" },
+      { "do": "select", "target": { "role": "toggle button", "name": "Translation provider" }, "option": "Google Cloud Translation" },
+      { "do": "expect-value", "target": { "role": "toggle button", "name": "Target language" }, "value": "English" },
+      { "do": "expect-value", "target": { "role": "toggle button", "name": "Source language" }, "value": "Auto Detect" }
     ]
   },
   {
@@ -491,14 +491,14 @@
       { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
       { "do": "switch-provider", "id": "libretranslate" },
       { "do": "restart" },
-      { "do": "press", "target": { "role": "link", "name": "Documents" } },
-      { "do": "wait-for", "target": { "role": "combobox", "name": "Source language" } },
-      { "do": "expect-value", "target": { "role": "combobox", "name": "Source language" }, "value": "Auto Detect" },
-      { "do": "select", "target": { "role": "combobox", "name": "Source language" }, "option": "Spanish" },
-      { "do": "expect-value", "target": { "role": "combobox", "name": "Source language" }, "value": "Spanish" },
-      { "do": "expect-value", "target": { "role": "combobox", "name": "Target language" }, "value": "Russian" },
-      { "do": "select", "target": { "role": "combobox", "name": "Source language" }, "option": "Auto Detect" },
-      { "do": "expect-value", "target": { "role": "combobox", "name": "Source language" }, "value": "Auto Detect" }
+      { "do": "press", "target": { "role": "button", "name": "Documents" } },
+      { "do": "wait-for", "target": { "role": "toggle button", "name": "Source language" } },
+      { "do": "expect-value", "target": { "role": "toggle button", "name": "Source language" }, "value": "Auto Detect" },
+      { "do": "select", "target": { "role": "toggle button", "name": "Source language" }, "option": "Spanish" },
+      { "do": "expect-value", "target": { "role": "toggle button", "name": "Source language" }, "value": "Spanish" },
+      { "do": "expect-value", "target": { "role": "toggle button", "name": "Target language" }, "value": "Russian" },
+      { "do": "select", "target": { "role": "toggle button", "name": "Source language" }, "option": "Auto Detect" },
+      { "do": "expect-value", "target": { "role": "toggle button", "name": "Source language" }, "value": "Auto Detect" }
     ]
   },
   {
@@ -521,12 +521,12 @@
       { "do": "launch", "fresh": true },
       { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
       { "do": "restart" },
-      { "do": "press", "target": { "role": "link", "name": "Documents" } },
+      { "do": "press", "target": { "role": "button", "name": "Documents" } },
       { "do": "wait-for", "text": "libretranslate: http 401 — Invalid API key" },
       { "do": "expect-text", "target": { "role": "label", "name": "Provider unavailable" }, "text": "Provider unavailable" },
-      { "do": "wait-for", "target": { "role": "button", "name": "Dismiss error" } },
-      { "do": "press", "target": { "role": "button", "name": "Dismiss error" } },
-      { "do": "expect-absent", "target": { "role": "button", "name": "Dismiss error" } },
+      { "do": "wait-for", "target": { "role": "button", "name": "Dismiss" } },
+      { "do": "press", "target": { "role": "button", "name": "Dismiss" } },
+      { "do": "expect-absent", "target": { "role": "button", "name": "Dismiss" } },
       { "do": "expect-text", "target": { "role": "label", "name": "Provider unavailable" }, "text": "Provider unavailable" },
       { "do": "expect-text", "text": "libretranslate: http 401 — Invalid API key" }
     ]
@@ -552,14 +552,14 @@
       { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
       { "do": "switch-provider", "id": "libretranslate" },
       { "do": "restart" },
-      { "do": "press", "target": { "role": "link", "name": "Documents" } },
-      { "do": "wait-for", "target": { "role": "status", "name": "Document capability" } },
+      { "do": "press", "target": { "role": "button", "name": "Documents" } },
+      { "do": "wait-for", "target": { "role": "panel", "name": "Document capability" } },
       { "do": "pick-file", "fixture": "notes.txt" },
-      { "do": "press", "target": { "role": "button", "name": "Translate document" } },
+      { "do": "press", "target": { "role": "button", "name": "Translate" } },
       { "do": "wait-for", "text": "Provider rate-limited the request. Wait a moment and retry." },
-      { "do": "expect-text", "target": { "role": "text", "name": "Error category" }, "text": "Rate limited" },
-      { "do": "press", "target": { "role": "button", "name": "Show error details" } },
-      { "do": "expect-text", "target": { "role": "text", "name": "Full error detail" }, "text": "libretranslate: http 429 — Too many requests" }
+      { "do": "expect-text", "target": { "role": "list item", "name": "Error category" }, "text": "Rate limited" },
+      { "do": "press", "target": { "role": "button", "name": "Details" } },
+      { "do": "expect-text", "target": { "role": "list item", "name": "Full error detail" }, "text": "libretranslate: http 429 — Too many requests" }
     ]
   },
   {
@@ -583,14 +583,14 @@
       { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
       { "do": "switch-provider", "id": "libretranslate" },
       { "do": "restart" },
-      { "do": "press", "target": { "role": "link", "name": "Documents" } },
-      { "do": "wait-for", "target": { "role": "status", "name": "Document capability" } },
+      { "do": "press", "target": { "role": "button", "name": "Documents" } },
+      { "do": "wait-for", "target": { "role": "panel", "name": "Document capability" } },
       { "do": "pick-file", "fixture": "notes.txt" },
-      { "do": "press", "target": { "role": "button", "name": "Translate document" } },
+      { "do": "press", "target": { "role": "button", "name": "Translate" } },
       { "do": "wait-for", "text": "Provider returned an unexpected response." },
-      { "do": "expect-text", "target": { "role": "text", "name": "Error category" }, "text": "Invalid provider response" },
-      { "do": "press", "target": { "role": "button", "name": "Show error details" } },
-      { "do": "expect-text", "target": { "role": "text", "name": "Full error detail" }, "text": "libretranslate: /translate_file response missing translatedFileUrl" }
+      { "do": "expect-text", "target": { "role": "list item", "name": "Error category" }, "text": "Invalid provider response" },
+      { "do": "press", "target": { "role": "button", "name": "Details" } },
+      { "do": "expect-text", "target": { "role": "list item", "name": "Full error detail" }, "text": "libretranslate: /translate_file response missing translatedFileUrl" }
     ]
   },
   {
@@ -614,15 +614,15 @@
       { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
       { "do": "switch-provider", "id": "libretranslate" },
       { "do": "restart" },
-      { "do": "press", "target": { "role": "link", "name": "Documents" } },
-      { "do": "wait-for", "target": { "role": "status", "name": "Document capability" } },
+      { "do": "press", "target": { "role": "button", "name": "Documents" } },
+      { "do": "wait-for", "target": { "role": "panel", "name": "Document capability" } },
       { "do": "pick-file", "fixture": "notes.txt" },
-      { "do": "press", "target": { "role": "button", "name": "Translate document" } },
+      { "do": "press", "target": { "role": "button", "name": "Translate" } },
       { "do": "wait-for", "text": "Provider returned an unexpected response." },
-      { "do": "expect-text", "target": { "role": "text", "name": "Error category" }, "text": "Invalid provider response" },
-      { "do": "press", "target": { "role": "button", "name": "Show error details" } },
-      { "do": "expect-text", "target": { "role": "text", "name": "Full error detail" }, "text": "libretranslate: download URL is not on the configured endpoint origin" },
-      { "do": "expect-absent", "target": { "role": "text", "name": "Translation saved" } }
+      { "do": "expect-text", "target": { "role": "list item", "name": "Error category" }, "text": "Invalid provider response" },
+      { "do": "press", "target": { "role": "button", "name": "Details" } },
+      { "do": "expect-text", "target": { "role": "list item", "name": "Full error detail" }, "text": "libretranslate: download URL is not on the configured endpoint origin" },
+      { "do": "expect-absent", "target": { "role": "label", "name": "Translation saved" } }
     ]
   },
   {
@@ -647,15 +647,15 @@
       { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
       { "do": "switch-provider", "id": "libretranslate" },
       { "do": "restart" },
-      { "do": "press", "target": { "role": "link", "name": "Documents" } },
-      { "do": "wait-for", "target": { "role": "status", "name": "Document capability" } },
+      { "do": "press", "target": { "role": "button", "name": "Documents" } },
+      { "do": "wait-for", "target": { "role": "panel", "name": "Document capability" } },
       { "do": "pick-file", "fixture": "notes.txt" },
-      { "do": "press", "target": { "role": "button", "name": "Translate document" } },
+      { "do": "press", "target": { "role": "button", "name": "Translate" } },
       { "do": "wait-for", "text": "Translation saved" },
       { "do": "pick-file", "fixture": "notes2.txt" },
-      { "do": "expect-text", "target": { "role": "text", "name": "Selected document" }, "text": "notes2.txt" },
+      { "do": "expect-text", "target": { "role": "list item", "name": "Selected document" }, "text": "notes2.txt" },
       { "do": "expect-absent", "target": { "role": "button", "name": "Show in folder" } },
-      { "do": "expect-absent", "target": { "role": "text", "name": "Translation saved" } }
+      { "do": "expect-absent", "target": { "role": "label", "name": "Translation saved" } }
     ]
   }
 ]

@@ -1,11 +1,12 @@
 use atspi::proxy::accessible::AccessibleProxy;
 
-use crate::exec::{Session, alias_roles};
+use crate::exec::Session;
 use crate::scenario::StepTarget;
 use crate::timeouts;
 use crate::tree;
 
 const NAVIGATE_LIMIT: u32 = 200;
+const OPTION_NAME_ROLE: &str = "label";
 
 impl Session {
     pub async fn select_option(&self, target: &StepTarget, option: &str) -> Result<(), String> {
@@ -35,11 +36,10 @@ impl Session {
 
     async fn select_evidence(&self, target: &StepTarget, wanted: &str) -> Option<String> {
         let combo = self.locate_combo(target).await.ok()??;
-        let roles = alias_roles("option");
         let lists = self.tree.own_option_lists(&combo).await;
         let mut carrying = 0_usize;
         for list in &lists {
-            if self.list_carries(list, &roles, wanted).await {
+            if self.list_carries(list, wanted).await {
                 carrying += 1;
             }
         }
@@ -57,7 +57,7 @@ impl Session {
     ) -> Result<Option<AccessibleProxy<'static>>, String> {
         for root in self.roots().await {
             if let Some(combo) = self
-                .locate_actionable(&root, &self.target_roles(target), &self.target_name(target))
+                .locate_actionable(&root, &target.role, &self.target_name(target))
                 .await?
             {
                 return Ok(Some(combo));
@@ -69,11 +69,10 @@ impl Session {
     async fn option_list(
         &self,
         combo: &AccessibleProxy<'static>,
-        roles: &[String],
         name: &str,
     ) -> Option<AccessibleProxy<'static>> {
         for list in self.tree.own_option_lists(combo).await {
-            if self.list_carries(&list, roles, name).await {
+            if self.list_carries(&list, name).await {
                 return Some(list);
             }
         }
@@ -90,23 +89,12 @@ impl Session {
         }
     }
 
-    async fn list_carries(
-        &self,
-        list: &AccessibleProxy<'static>,
-        roles: &[String],
-        name: &str,
-    ) -> bool {
-        for role in roles {
-            if !self
-                .tree
-                .find_named_visible(list, role, name)
-                .await
-                .is_empty()
-            {
-                return true;
-            }
-        }
-        false
+    async fn list_carries(&self, list: &AccessibleProxy<'static>, name: &str) -> bool {
+        !self
+            .tree
+            .find_named_visible(list, OPTION_NAME_ROLE, name)
+            .await
+            .is_empty()
     }
 
     async fn open_combo(&self, combo: &AccessibleProxy<'static>) -> Result<(), String> {
@@ -146,12 +134,11 @@ impl Session {
         combo: &AccessibleProxy<'static>,
         name: &str,
     ) -> Result<(), String> {
-        let roles = alias_roles("option");
-        let Some(list) = self.option_list(combo, &roles, name).await else {
+        let Some(list) = self.option_list(combo, name).await else {
             return self.open_combo(combo).await;
         };
-        let Some(index) = self.option_index(&list, &roles, name).await else {
-            return self.click_named(&list, &roles, name).await;
+        let Some(index) = self.option_index(&list, name).await else {
+            return self.click_named(&list, name).await;
         };
         match self.navigate_to_row(&list, index).await {
             Ok(()) => {
@@ -159,36 +146,25 @@ impl Session {
                 tokio::time::sleep(timeouts::PRESS_SETTLE).await;
                 Ok(())
             }
-            Err(navigate_error) => {
-                self.click_named(&list, &roles, name)
-                    .await
-                    .map_err(|click_error| {
-                        format!("row focus failed: {navigate_error}; click failed: {click_error}")
-                    })
-            }
+            Err(navigate_error) => self.click_named(&list, name).await.map_err(|click_error| {
+                format!("row focus failed: {navigate_error}; click failed: {click_error}")
+            }),
         }
     }
 
-    async fn option_index(
-        &self,
-        list: &AccessibleProxy<'static>,
-        roles: &[String],
-        name: &str,
-    ) -> Option<usize> {
+    async fn option_index(&self, list: &AccessibleProxy<'static>, name: &str) -> Option<usize> {
         let refs = list.get_children().await.ok()?;
         for (index, object_ref) in refs.iter().enumerate() {
             let Ok(item) = tree::proxy_from_ref(object_ref, self.tree.bus()).await else {
                 continue;
             };
-            for role in roles {
-                if !self
-                    .tree
-                    .find_named_visible(&item, role, name)
-                    .await
-                    .is_empty()
-                {
-                    return Some(index);
-                }
+            if !self
+                .tree
+                .find_named_visible(&item, OPTION_NAME_ROLE, name)
+                .await
+                .is_empty()
+            {
+                return Some(index);
             }
         }
         None
@@ -240,22 +216,19 @@ impl Session {
         None
     }
 
-    async fn click_named(
-        &self,
-        list: &AccessibleProxy<'static>,
-        roles: &[String],
-        name: &str,
-    ) -> Result<(), String> {
+    async fn click_named(&self, list: &AccessibleProxy<'static>, name: &str) -> Result<(), String> {
         let mut last_error = String::new();
-        for role in roles {
-            for row in self.tree.find_named_visible(list, role, name).await {
-                match tree::press(&row).await {
-                    Ok(()) => {
-                        tokio::time::sleep(timeouts::PRESS_SETTLE).await;
-                        return Ok(());
-                    }
-                    Err(error) => last_error = error,
+        for row in self
+            .tree
+            .find_named_visible(list, OPTION_NAME_ROLE, name)
+            .await
+        {
+            match tree::press(&row).await {
+                Ok(()) => {
+                    tokio::time::sleep(timeouts::PRESS_SETTLE).await;
+                    return Ok(());
                 }
+                Err(error) => last_error = error,
             }
         }
         if last_error.is_empty() {

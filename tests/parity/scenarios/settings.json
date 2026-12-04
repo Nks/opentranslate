@@ -11,18 +11,18 @@
     "tags": [],
     "steps": [
       { "do": "launch", "fresh": true },
-      { "do": "press", "target": { "role": "link", "name": "Settings" } },
-      { "do": "wait-for", "target": { "role": "heading", "name": "Settings" } },
-      { "do": "wait-for", "target": { "role": "tab", "name": "General" } },
-      { "do": "wait-for", "target": { "role": "tab", "name": "Providers" } },
-      { "do": "wait-for", "target": { "role": "tab", "name": "Shortcuts" } },
-      { "do": "wait-for", "target": { "role": "tab", "name": "Advanced" } },
-      { "do": "wait-for", "target": { "role": "tab", "name": "About" } },
-      { "do": "expect-value", "target": { "role": "combobox", "name": "Theme" }, "value": "System" },
-      { "do": "expect-value", "target": { "role": "textbox", "name": "Debounce milliseconds" }, "value": "350" },
-      { "do": "expect-value", "target": { "role": "combobox", "name": "History retention mode" }, "value": "Keep forever" },
-      { "do": "wait-for", "target": { "role": "switch", "name": "Translation history" } },
-      { "do": "expect-absent", "target": { "role": "text", "name": "Saved" } }
+      { "do": "press", "target": { "role": "button", "name": "Settings" } },
+      { "do": "wait-for", "target": { "role": "frame", "name": "Settings" } },
+      { "do": "wait-for", "target": { "role": "page tab", "name": "General" } },
+      { "do": "wait-for", "target": { "role": "page tab", "name": "Providers" } },
+      { "do": "wait-for", "target": { "role": "page tab", "name": "Shortcuts" } },
+      { "do": "wait-for", "target": { "role": "page tab", "name": "Advanced" } },
+      { "do": "wait-for", "target": { "role": "page tab", "name": "About" } },
+      { "do": "expect-value", "target": { "role": "combo box", "name": "Theme" }, "value": "System" },
+      { "do": "expect-value", "target": { "role": "spin button", "name": "Debounce milliseconds" }, "value": "350" },
+      { "do": "expect-value", "target": { "role": "combo box", "name": "History retention" }, "value": "Keep forever" },
+      { "do": "wait-for", "target": { "role": "check box", "name": "Translation history" } },
+      { "do": "expect-absent", "target": { "role": "label", "name": "Saved" } }
     ]
   },
   {
@@ -36,12 +36,12 @@
     "tags": [],
     "steps": [
       { "do": "launch", "fresh": true },
-      { "do": "press", "target": { "role": "link", "name": "Settings" } },
-      { "do": "select", "target": { "role": "combobox", "name": "Theme" }, "option": "Dark" },
+      { "do": "press", "target": { "role": "button", "name": "Settings" } },
+      { "do": "select", "target": { "role": "combo box", "name": "Theme" }, "option": "Dark" },
       { "do": "wait-for", "text": "Saved" },
       { "do": "restart" },
-      { "do": "press", "target": { "role": "link", "name": "Settings" } },
-      { "do": "expect-value", "target": { "role": "combobox", "name": "Theme" }, "value": "Dark" }
+      { "do": "press", "target": { "role": "button", "name": "Settings" } },
+      { "do": "expect-value", "target": { "role": "combo box", "name": "Theme" }, "value": "Dark" }
     ]
   },
   {
@@ -56,12 +56,12 @@
     "tags": [],
     "steps": [
       { "do": "launch", "fresh": true },
-      { "do": "press", "target": { "role": "link", "name": "Settings" } },
-      { "do": "type", "into": { "role": "textbox", "name": "Debounce milliseconds" }, "text": "6000" },
+      { "do": "press", "target": { "role": "button", "name": "Settings" } },
+      { "do": "type", "into": { "role": "spin button", "name": "Debounce milliseconds" }, "text": "6000" },
       { "do": "wait-for", "text": "Invalid settings update at app.debounceMs" },
       { "do": "restart" },
-      { "do": "press", "target": { "role": "link", "name": "Settings" } },
-      { "do": "expect-value", "target": { "role": "textbox", "name": "Debounce milliseconds" }, "value": "350" }
+      { "do": "press", "target": { "role": "button", "name": "Settings" } },
+      { "do": "expect-value", "target": { "role": "spin button", "name": "Debounce milliseconds" }, "value": "350" }
     ]
   },
   {
@@ -75,12 +75,12 @@
     "tags": [],
     "steps": [
       { "do": "launch", "fresh": true },
-      { "do": "press", "target": { "role": "link", "name": "Settings" } },
-      { "do": "type", "into": { "role": "textbox", "name": "Debounce milliseconds" }, "text": "500" },
+      { "do": "press", "target": { "role": "button", "name": "Settings" } },
+      { "do": "type", "into": { "role": "spin button", "name": "Debounce milliseconds" }, "text": "500" },
       { "do": "wait-for", "text": "Saved" },
       { "do": "restart" },
-      { "do": "press", "target": { "role": "link", "name": "Settings" } },
-      { "do": "expect-value", "target": { "role": "textbox", "name": "Debounce milliseconds" }, "value": "500" }
+      { "do": "press", "target": { "role": "button", "name": "Settings" } },
+      { "do": "expect-value", "target": { "role": "spin button", "name": "Debounce milliseconds" }, "value": "500" }
     ]
   },
   {
@@ -94,15 +94,15 @@
     "tags": [],
     "steps": [
       { "do": "launch", "fresh": true },
-      { "do": "press", "target": { "role": "link", "name": "Settings" } },
-      { "do": "wait-for", "target": { "role": "combobox", "name": "History retention mode" } },
-      { "do": "select", "target": { "role": "combobox", "name": "History retention mode" }, "option": "Last 100 entries" },
+      { "do": "press", "target": { "role": "button", "name": "Settings" } },
+      { "do": "wait-for", "target": { "role": "combo box", "name": "History retention" } },
+      { "do": "select", "target": { "role": "combo box", "name": "History retention" }, "option": "Last 100 entries" },
       { "do": "wait-for", "text": "Saved" },
       { "do": "restart" },
-      { "do": "press", "target": { "role": "link", "name": "Settings" } },
-      { "do": "expect-value", "target": { "role": "combobox", "name": "History retention mode" }, "value": "Last 100 entries" },
-      { "do": "select", "target": { "role": "combobox", "name": "History retention mode" }, "option": "Last 30 days" },
-      { "do": "expect-value", "target": { "role": "combobox", "name": "History retention mode" }, "value": "Last 30 days" }
+      { "do": "press", "target": { "role": "button", "name": "Settings" } },
+      { "do": "expect-value", "target": { "role": "combo box", "name": "History retention" }, "value": "Last 100 entries" },
+      { "do": "select", "target": { "role": "combo box", "name": "History retention" }, "option": "Last 30 days" },
+      { "do": "expect-value", "target": { "role": "combo box", "name": "History retention" }, "value": "Last 30 days" }
     ]
   },
   {
@@ -127,13 +127,13 @@
       { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
       { "do": "switch-provider", "id": "libretranslate" },
       { "do": "restart" },
-      { "do": "press", "target": { "role": "link", "name": "Settings" } },
-      { "do": "press", "target": { "role": "switch", "name": "Translation history" } },
+      { "do": "press", "target": { "role": "button", "name": "Settings" } },
+      { "do": "press", "target": { "role": "check box", "name": "Translation history" } },
       { "do": "wait-for", "text": "Saved" },
-      { "do": "press", "target": { "role": "button", "name": "Back to translate" } },
-      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "cat food" },
-      { "do": "expect-value", "target": { "role": "textbox", "name": "Translated text" }, "value": "Hola" },
-      { "do": "press", "target": { "role": "link", "name": "History" } },
+      { "do": "press", "target": { "role": "button", "name": "Close" } },
+      { "do": "type", "into": { "role": "text", "name": "Source text" }, "text": "cat food" },
+      { "do": "expect-value", "target": { "role": "text", "name": "Translated text" }, "value": "Hola" },
+      { "do": "press", "target": { "role": "button", "name": "History" } },
       { "do": "expect-history-rows", "count": 0 },
       { "do": "expect-text", "text": "No translation history yet" }
     ]
@@ -149,10 +149,10 @@
     "tags": [],
     "steps": [
       { "do": "launch", "fresh": true },
-      { "do": "press", "target": { "role": "link", "name": "Settings" } },
-      { "do": "press", "target": { "role": "tab", "name": "Providers" } },
-      { "do": "wait-for", "target": { "role": "heading", "name": "Google Cloud Translation" } },
-      { "do": "wait-for", "target": { "role": "heading", "name": "LibreTranslate" } },
+      { "do": "press", "target": { "role": "button", "name": "Settings" } },
+      { "do": "press", "target": { "role": "page tab", "name": "Providers" } },
+      { "do": "wait-for", "target": { "role": "label", "name": "Google Cloud Translation" } },
+      { "do": "wait-for", "target": { "role": "label", "name": "LibreTranslate" } },
       { "do": "expect-text", "text": "Official Google Cloud Translation API. Supports Basic (v2) and Advanced (v3) editions; Advanced is required for document translation. Authentication is either a service-account JSON key or a v2 API key." },
       { "do": "expect-text", "text": "Open-source translation API. Works with the public libretranslate.com endpoint, a private deployment, or a local self-hosted instance." }
     ]
@@ -168,14 +168,14 @@
     "tags": [],
     "steps": [
       { "do": "launch", "fresh": true },
-      { "do": "press", "target": { "role": "link", "name": "Settings" } },
-      { "do": "press", "target": { "role": "tab", "name": "Providers" } },
-      { "do": "wait-for", "target": { "role": "text", "name": "Service account credentials (JSON file)" } },
-      { "do": "wait-for", "target": { "role": "text", "name": "API edition" } },
-      { "do": "expect-value", "target": { "role": "combobox", "name": "Authentication" }, "value": "Service account JSON" },
-      { "do": "select", "target": { "role": "combobox", "name": "Authentication" }, "option": "API key (Basic / v2 only)" },
-      { "do": "expect-absent", "target": { "role": "text", "name": "Service account credentials (JSON file)" } },
-      { "do": "expect-absent", "target": { "role": "text", "name": "API edition" } },
+      { "do": "press", "target": { "role": "button", "name": "Settings" } },
+      { "do": "press", "target": { "role": "page tab", "name": "Providers" } },
+      { "do": "wait-for", "target": { "role": "label", "name": "Service account credentials (JSON file)" } },
+      { "do": "wait-for", "target": { "role": "label", "name": "API edition" } },
+      { "do": "expect-value", "target": { "role": "combo box", "name": "Authentication" }, "value": "Service account JSON" },
+      { "do": "select", "target": { "role": "combo box", "name": "Authentication" }, "option": "API key (Basic / v2 only)" },
+      { "do": "expect-absent", "target": { "role": "label", "name": "Service account credentials (JSON file)" } },
+      { "do": "expect-absent", "target": { "role": "label", "name": "API edition" } },
       { "do": "expect-text", "text": "Saved" }
     ]
   },
@@ -190,13 +190,13 @@
     "tags": [],
     "steps": [
       { "do": "launch", "fresh": true },
-      { "do": "press", "target": { "role": "link", "name": "Settings" } },
-      { "do": "press", "target": { "role": "tab", "name": "Providers" } },
-      { "do": "expect-absent", "target": { "role": "text", "name": "Location (Advanced only)" } },
-      { "do": "select", "target": { "role": "combobox", "name": "API edition" }, "option": "Advanced (v3) — required for documents" },
-      { "do": "wait-for", "target": { "role": "text", "name": "Location (Advanced only)" } },
-      { "do": "select", "target": { "role": "combobox", "name": "API edition" }, "option": "Basic (v2)" },
-      { "do": "expect-absent", "target": { "role": "text", "name": "Location (Advanced only)" } }
+      { "do": "press", "target": { "role": "button", "name": "Settings" } },
+      { "do": "press", "target": { "role": "page tab", "name": "Providers" } },
+      { "do": "expect-absent", "target": { "role": "label", "name": "Location (Advanced only)" } },
+      { "do": "select", "target": { "role": "combo box", "name": "API edition" }, "option": "Advanced (v3) — required for documents" },
+      { "do": "wait-for", "target": { "role": "label", "name": "Location (Advanced only)" } },
+      { "do": "select", "target": { "role": "combo box", "name": "API edition" }, "option": "Basic (v2)" },
+      { "do": "expect-absent", "target": { "role": "label", "name": "Location (Advanced only)" } }
     ]
   },
   {
@@ -210,12 +210,12 @@
     "tags": [],
     "steps": [
       { "do": "launch", "fresh": true },
-      { "do": "press", "target": { "role": "link", "name": "Settings" } },
-      { "do": "press", "target": { "role": "tab", "name": "Providers" } },
-      { "do": "expect-value", "target": { "role": "textbox", "name": "Service account credentials (JSON file)" }, "value": "No file selected" },
+      { "do": "press", "target": { "role": "button", "name": "Settings" } },
+      { "do": "press", "target": { "role": "page tab", "name": "Providers" } },
+      { "do": "expect-value", "target": { "role": "list item", "name": "Service account credentials (JSON file)" }, "value": "No file selected" },
       { "do": "pick-file", "fixture": "not-json.json" },
       { "do": "wait-for", "text": "File is not valid JSON." },
-      { "do": "expect-value", "target": { "role": "textbox", "name": "Service account credentials (JSON file)" }, "value": "No file selected" }
+      { "do": "expect-value", "target": { "role": "list item", "name": "Service account credentials (JSON file)" }, "value": "No file selected" }
     ]
   },
   {
@@ -229,11 +229,11 @@
     "tags": [],
     "steps": [
       { "do": "launch", "fresh": true },
-      { "do": "press", "target": { "role": "link", "name": "Settings" } },
-      { "do": "press", "target": { "role": "tab", "name": "Providers" } },
+      { "do": "press", "target": { "role": "button", "name": "Settings" } },
+      { "do": "press", "target": { "role": "page tab", "name": "Providers" } },
       { "do": "pick-file", "fixture": "missing-one-key.json" },
       { "do": "wait-for", "text": "Missing required key: project_id." },
-      { "do": "expect-value", "target": { "role": "textbox", "name": "Service account credentials (JSON file)" }, "value": "No file selected" }
+      { "do": "expect-value", "target": { "role": "list item", "name": "Service account credentials (JSON file)" }, "value": "No file selected" }
     ]
   },
   {
@@ -246,8 +246,8 @@
     "tags": [],
     "steps": [
       { "do": "launch", "fresh": true },
-      { "do": "press", "target": { "role": "link", "name": "Settings" } },
-      { "do": "press", "target": { "role": "tab", "name": "Providers" } },
+      { "do": "press", "target": { "role": "button", "name": "Settings" } },
+      { "do": "press", "target": { "role": "page tab", "name": "Providers" } },
       { "do": "pick-file", "fixture": "missing-keys.json" },
       { "do": "wait-for", "text": "Missing required keys: private_key, project_id." }
     ]
@@ -263,13 +263,13 @@
     "tags": [],
     "steps": [
       { "do": "launch", "fresh": true },
-      { "do": "press", "target": { "role": "link", "name": "Settings" } },
-      { "do": "press", "target": { "role": "tab", "name": "Providers" } },
-      { "do": "expect-absent", "target": { "role": "text", "name": "Stored" } },
-      { "do": "type", "into": { "role": "textbox", "name": "Google Cloud API key" }, "text": "AIzaTESTKEY" },
-      { "do": "press", "target": { "role": "button", "name": "Back to translate" } },
-      { "do": "press", "target": { "role": "link", "name": "Settings" } },
-      { "do": "press", "target": { "role": "tab", "name": "Providers" } },
+      { "do": "press", "target": { "role": "button", "name": "Settings" } },
+      { "do": "press", "target": { "role": "page tab", "name": "Providers" } },
+      { "do": "expect-absent", "target": { "role": "label", "name": "Stored" } },
+      { "do": "type", "into": { "role": "text", "name": "Google Cloud API key" }, "text": "AIzaTESTKEY" },
+      { "do": "press", "target": { "role": "button", "name": "Close" } },
+      { "do": "press", "target": { "role": "button", "name": "Settings" } },
+      { "do": "press", "target": { "role": "page tab", "name": "Providers" } },
       { "do": "wait-for", "text": "Stored" }
     ]
   },
@@ -284,16 +284,16 @@
     "tags": ["env-dependent", "env-reason:needs a system keyring"],
     "steps": [
       { "do": "launch", "fresh": true },
-      { "do": "press", "target": { "role": "link", "name": "Settings" } },
-      { "do": "press", "target": { "role": "tab", "name": "Providers" } },
-      { "do": "type", "into": { "role": "textbox", "name": "Google Cloud API key" }, "text": "AIzaTESTKEY" },
-      { "do": "press", "target": { "role": "button", "name": "Back to translate" } },
-      { "do": "press", "target": { "role": "link", "name": "Settings" } },
-      { "do": "press", "target": { "role": "tab", "name": "Providers" } },
+      { "do": "press", "target": { "role": "button", "name": "Settings" } },
+      { "do": "press", "target": { "role": "page tab", "name": "Providers" } },
+      { "do": "type", "into": { "role": "text", "name": "Google Cloud API key" }, "text": "AIzaTESTKEY" },
+      { "do": "press", "target": { "role": "button", "name": "Close" } },
+      { "do": "press", "target": { "role": "button", "name": "Settings" } },
+      { "do": "press", "target": { "role": "page tab", "name": "Providers" } },
       { "do": "wait-for", "text": "Stored" },
       { "do": "restart" },
-      { "do": "press", "target": { "role": "link", "name": "Settings" } },
-      { "do": "press", "target": { "role": "tab", "name": "Providers" } },
+      { "do": "press", "target": { "role": "button", "name": "Settings" } },
+      { "do": "press", "target": { "role": "page tab", "name": "Providers" } },
       { "do": "wait-for", "text": "Stored" }
     ]
   },
@@ -315,9 +315,9 @@
     },
     "steps": [
       { "do": "launch", "fresh": true },
-      { "do": "press", "target": { "role": "link", "name": "Settings" } },
-      { "do": "press", "target": { "role": "tab", "name": "Providers" } },
-      { "do": "press", "target": { "role": "button", "name": "Test LibreTranslate connection" } },
+      { "do": "press", "target": { "role": "button", "name": "Settings" } },
+      { "do": "press", "target": { "role": "page tab", "name": "Providers" } },
+      { "do": "press", "target": { "role": "button", "name": "Test Connection, LibreTranslate" } },
       { "do": "wait-for", "text": "OK — 5 languages loaded" }
     ]
   },
@@ -338,10 +338,10 @@
     },
     "steps": [
       { "do": "launch", "fresh": true },
-      { "do": "press", "target": { "role": "link", "name": "Settings" } },
-      { "do": "press", "target": { "role": "tab", "name": "Providers" } },
-      { "do": "select", "target": { "role": "combobox", "name": "Authentication" }, "option": "API key (Basic / v2 only)" },
-      { "do": "press", "target": { "role": "button", "name": "Test Google Cloud Translation connection" } },
+      { "do": "press", "target": { "role": "button", "name": "Settings" } },
+      { "do": "press", "target": { "role": "page tab", "name": "Providers" } },
+      { "do": "select", "target": { "role": "combo box", "name": "Authentication" }, "option": "API key (Basic / v2 only)" },
+      { "do": "press", "target": { "role": "button", "name": "Test Connection, Google Cloud Translation" } },
       { "do": "wait-for", "text": "OK — 2 languages loaded" }
     ]
   },
@@ -362,9 +362,9 @@
     },
     "steps": [
       { "do": "launch", "fresh": true },
-      { "do": "press", "target": { "role": "link", "name": "Settings" } },
-      { "do": "press", "target": { "role": "tab", "name": "Providers" } },
-      { "do": "press", "target": { "role": "button", "name": "Test LibreTranslate connection" } },
+      { "do": "press", "target": { "role": "button", "name": "Settings" } },
+      { "do": "press", "target": { "role": "page tab", "name": "Providers" } },
+      { "do": "press", "target": { "role": "button", "name": "Test Connection, LibreTranslate" } },
       { "do": "wait-for", "text": "libretranslate: http 401 — Invalid API key" }
     ]
   },
@@ -379,12 +379,12 @@
     "tags": [],
     "steps": [
       { "do": "launch", "fresh": true },
-      { "do": "press", "target": { "role": "link", "name": "Settings" } },
-      { "do": "press", "target": { "role": "tab", "name": "Shortcuts" } },
-      { "do": "expect-text", "text": "Click the field, then press the key combo you want. The chord pattern (same key pressed twice) is fixed." },
+      { "do": "press", "target": { "role": "button", "name": "Settings" } },
+      { "do": "press", "target": { "role": "page tab", "name": "Shortcuts" } },
+      { "do": "expect-text", "text": "Click the field, then press the key combination you want. The shortcut is always the same key pressed twice." },
       { "do": "expect-text", "text": "Ctrl+C+C" },
-      { "do": "wait-for", "target": { "role": "button", "name": "Clear shortcut" } },
-      { "do": "wait-for", "target": { "role": "switch", "name": "Enable quick translate" } }
+      { "do": "wait-for", "target": { "role": "button", "name": "Clear" } },
+      { "do": "wait-for", "target": { "role": "check box", "name": "Enable quick translate" } }
     ]
   },
   {
@@ -398,16 +398,16 @@
     "tags": [],
     "steps": [
       { "do": "launch", "fresh": true },
-      { "do": "press", "target": { "role": "link", "name": "Settings" } },
-      { "do": "press", "target": { "role": "tab", "name": "Shortcuts" } },
-      { "do": "press", "target": { "role": "button", "name": "Quick translate shortcut" } },
+      { "do": "press", "target": { "role": "button", "name": "Settings" } },
+      { "do": "press", "target": { "role": "page tab", "name": "Shortcuts" } },
+      { "do": "press", "target": { "role": "button", "name": "Ctrl+C+C" } },
       { "do": "wait-for", "text": "Press shortcut… (Esc to cancel)" },
-      { "do": "wait-for", "target": { "role": "button", "name": "Cancel recording" } },
+      { "do": "wait-for", "target": { "role": "button", "name": "Cancel" } },
       { "do": "press-key", "key": "Escape", "modifiers": [] },
-      { "do": "expect-absent", "target": { "role": "text", "name": "Press shortcut… (Esc to cancel)" } },
-      { "do": "expect-absent", "target": { "role": "button", "name": "Cancel recording" } },
+      { "do": "expect-absent", "target": { "role": "label", "name": "Press shortcut… (Esc to cancel)" } },
+      { "do": "expect-absent", "target": { "role": "button", "name": "Cancel" } },
       { "do": "expect-text", "text": "Ctrl+C+C" },
-      { "do": "expect-absent", "target": { "role": "text", "name": "Saved" } }
+      { "do": "expect-absent", "target": { "role": "label", "name": "Saved" } }
     ]
   },
   {
@@ -422,15 +422,15 @@
     "tags": ["env-dependent"],
     "steps": [
       { "do": "launch", "fresh": true },
-      { "do": "press", "target": { "role": "link", "name": "Settings" } },
-      { "do": "press", "target": { "role": "tab", "name": "Shortcuts" } },
-      { "do": "press", "target": { "role": "button", "name": "Quick translate shortcut" } },
+      { "do": "press", "target": { "role": "button", "name": "Settings" } },
+      { "do": "press", "target": { "role": "page tab", "name": "Shortcuts" } },
+      { "do": "press", "target": { "role": "button", "name": "Ctrl+C+C" } },
       { "do": "press-key", "key": "k", "modifiers": [] },
-      { "do": "wait-for", "text": "Shortcut must include at least one modifier (Ctrl/⌘/Alt/Shift)" },
+      { "do": "wait-for", "text": "Shortcut must include at least one modifier (Win, Ctrl, Alt, or Shift)." },
       { "do": "expect-text", "text": "Press shortcut… (Esc to cancel)" },
       { "do": "press-key", "key": "k", "modifiers": ["Ctrl", "Shift"] },
       { "do": "press-key", "key": "k", "modifiers": ["Ctrl", "Shift"] },
-      { "do": "expect-absent", "target": { "role": "text", "name": "Press shortcut… (Esc to cancel)" } },
+      { "do": "expect-absent", "target": { "role": "label", "name": "Press shortcut… (Esc to cancel)" } },
       { "do": "wait-for", "text": "Saved" }
     ]
   },
@@ -445,12 +445,12 @@
     "tags": [],
     "steps": [
       { "do": "launch", "fresh": true },
-      { "do": "press", "target": { "role": "link", "name": "Settings" } },
-      { "do": "press", "target": { "role": "tab", "name": "Shortcuts" } },
-      { "do": "press", "target": { "role": "button", "name": "Clear shortcut" } },
-      { "do": "wait-for", "text": "Shortcut cannot be empty. Record a new combo or keep the current one." },
+      { "do": "press", "target": { "role": "button", "name": "Settings" } },
+      { "do": "press", "target": { "role": "page tab", "name": "Shortcuts" } },
+      { "do": "press", "target": { "role": "button", "name": "Clear" } },
+      { "do": "wait-for", "text": "Shortcut can't be empty. Record a new shortcut or keep the current one." },
       { "do": "expect-text", "text": "Ctrl+C+C" },
-      { "do": "expect-absent", "target": { "role": "text", "name": "(not set — click to record)" } }
+      { "do": "expect-absent", "target": { "role": "label", "name": "Click to record" } }
     ]
   },
   {
@@ -465,17 +465,17 @@
     "tags": [],
     "steps": [
       { "do": "launch", "fresh": true },
-      { "do": "press", "target": { "role": "link", "name": "Settings" } },
-      { "do": "press", "target": { "role": "tab", "name": "Advanced" } },
-      { "do": "expect-text", "text": "Clears stored settings and the renderer cache. Translation history and credentials in the OS keychain are not affected." },
-      { "do": "expect-value", "target": { "role": "textbox", "name": "Request timeout" }, "value": "15000" },
-      { "do": "type", "into": { "role": "textbox", "name": "Request timeout" }, "text": "0" },
+      { "do": "press", "target": { "role": "button", "name": "Settings" } },
+      { "do": "press", "target": { "role": "page tab", "name": "Advanced" } },
+      { "do": "expect-text", "text": "Erases saved settings. Translation history and keys in the keyring are kept." },
+      { "do": "expect-value", "target": { "role": "spin button", "name": "Request timeout" }, "value": "15000" },
+      { "do": "type", "into": { "role": "spin button", "name": "Request timeout" }, "text": "0" },
       { "do": "wait-for", "text": "Error: " },
       { "do": "expect-text", "text": "Invalid settings update at app." },
       { "do": "restart" },
-      { "do": "press", "target": { "role": "link", "name": "Settings" } },
-      { "do": "press", "target": { "role": "tab", "name": "Advanced" } },
-      { "do": "expect-value", "target": { "role": "textbox", "name": "Request timeout" }, "value": "15000" }
+      { "do": "press", "target": { "role": "button", "name": "Settings" } },
+      { "do": "press", "target": { "role": "page tab", "name": "Advanced" } },
+      { "do": "expect-value", "target": { "role": "spin button", "name": "Request timeout" }, "value": "15000" }
     ]
   },
   {
@@ -489,23 +489,23 @@
     "tags": [],
     "steps": [
       { "do": "launch", "fresh": true },
-      { "do": "press", "target": { "role": "link", "name": "Settings" } },
-      { "do": "select", "target": { "role": "combobox", "name": "Theme" }, "option": "Dark" },
+      { "do": "press", "target": { "role": "button", "name": "Settings" } },
+      { "do": "select", "target": { "role": "combo box", "name": "Theme" }, "option": "Dark" },
       { "do": "wait-for", "text": "Saved" },
-      { "do": "press", "target": { "role": "tab", "name": "Advanced" } },
-      { "do": "press", "target": { "role": "button", "name": "Reset all local data" } },
-      { "do": "wait-for", "target": { "role": "dialog", "name": "Reset all local data?" } },
-      { "do": "expect-text", "text": "This will erase stored settings and the renderer cache (cached languages, last-used provider). Translation history and provider credentials in the OS keychain are not affected." },
-      { "do": "wait-for", "target": { "role": "button", "name": "Cancel reset" } },
-      { "do": "press", "target": { "role": "button", "name": "Cancel reset" } },
-      { "do": "expect-absent", "target": { "role": "dialog", "name": "Reset all local data?" } },
-      { "do": "press", "target": { "role": "tab", "name": "General" } },
-      { "do": "expect-value", "target": { "role": "combobox", "name": "Theme" }, "value": "Dark" }
+      { "do": "press", "target": { "role": "page tab", "name": "Advanced" } },
+      { "do": "press", "target": { "role": "button", "name": "Reset Settings…" } },
+      { "do": "wait-for", "target": { "role": "dialog", "name": "Reset settings?" } },
+      { "do": "expect-text", "text": "This erases the settings saved on this computer, including cached languages and the last-used provider. Translation history and keys in the keyring are not affected." },
+      { "do": "wait-for", "target": { "role": "button", "name": "Cancel" } },
+      { "do": "press", "target": { "role": "button", "name": "Cancel" } },
+      { "do": "expect-absent", "target": { "role": "dialog", "name": "Reset settings?" } },
+      { "do": "press", "target": { "role": "page tab", "name": "General" } },
+      { "do": "expect-value", "target": { "role": "combo box", "name": "Theme" }, "value": "Dark" }
     ]
   },
   {
     "id": "settings-23",
-    "title": "Confirming the reset restores defaults, keeps history and the keychain, and toasts the outcome",
+    "title": "Confirming the reset restores defaults, keeps history and the keyring, and toasts the outcome",
     "spec": "13.3",
     "sources": [
       "rust/research/ui-screens.md: 5. Reset local data (app/composables/useResetLocalData.ts:10-30)",
@@ -524,27 +524,26 @@
       { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
       { "do": "switch-provider", "id": "libretranslate" },
       { "do": "restart" },
-      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "cat food" },
-      { "do": "expect-value", "target": { "role": "textbox", "name": "Translated text" }, "value": "Hola" },
-      { "do": "press", "target": { "role": "link", "name": "Settings" } },
-      { "do": "select", "target": { "role": "combobox", "name": "Theme" }, "option": "Dark" },
-      { "do": "type", "into": { "role": "textbox", "name": "Debounce milliseconds" }, "text": "500" },
-      { "do": "press", "target": { "role": "tab", "name": "Providers" } },
-      { "do": "type", "into": { "role": "textbox", "name": "API key" }, "text": "test-libre-key" },
-      { "do": "press", "target": { "role": "tab", "name": "Advanced" } },
-      { "do": "press", "target": { "role": "button", "name": "Reset all local data" } },
-      { "do": "press", "target": { "role": "button", "name": "Confirm reset local data" } },
-      { "do": "wait-for", "text": "Local data reset" },
-      { "do": "expect-text", "text": "Stored settings cleared. History and keychain credentials were not affected." },
-      { "do": "expect-absent", "target": { "role": "dialog", "name": "Reset all local data?" } },
-      { "do": "press", "target": { "role": "tab", "name": "General" } },
-      { "do": "expect-value", "target": { "role": "combobox", "name": "Theme" }, "value": "System" },
-      { "do": "expect-value", "target": { "role": "textbox", "name": "Debounce milliseconds" }, "value": "350" },
-      { "do": "expect-value", "target": { "role": "combobox", "name": "History retention mode" }, "value": "Keep forever" },
-      { "do": "press", "target": { "role": "tab", "name": "Providers" } },
+      { "do": "type", "into": { "role": "text", "name": "Source text" }, "text": "cat food" },
+      { "do": "expect-value", "target": { "role": "text", "name": "Translated text" }, "value": "Hola" },
+      { "do": "press", "target": { "role": "button", "name": "Settings" } },
+      { "do": "select", "target": { "role": "combo box", "name": "Theme" }, "option": "Dark" },
+      { "do": "type", "into": { "role": "spin button", "name": "Debounce milliseconds" }, "text": "500" },
+      { "do": "press", "target": { "role": "page tab", "name": "Providers" } },
+      { "do": "type", "into": { "role": "text", "name": "API key" }, "text": "test-libre-key" },
+      { "do": "press", "target": { "role": "page tab", "name": "Advanced" } },
+      { "do": "press", "target": { "role": "button", "name": "Reset Settings…" } },
+      { "do": "press", "target": { "role": "button", "name": "Reset Settings" } },
+      { "do": "wait-for", "text": "Settings cleared. History and keyring keys were not affected." },
+      { "do": "expect-absent", "target": { "role": "dialog", "name": "Reset settings?" } },
+      { "do": "press", "target": { "role": "page tab", "name": "General" } },
+      { "do": "expect-value", "target": { "role": "combo box", "name": "Theme" }, "value": "System" },
+      { "do": "expect-value", "target": { "role": "spin button", "name": "Debounce milliseconds" }, "value": "350" },
+      { "do": "expect-value", "target": { "role": "combo box", "name": "History retention" }, "value": "Keep forever" },
+      { "do": "press", "target": { "role": "page tab", "name": "Providers" } },
       { "do": "wait-for", "text": "Stored" },
-      { "do": "press", "target": { "role": "button", "name": "Back to translate" } },
-      { "do": "press", "target": { "role": "link", "name": "History" } },
+      { "do": "press", "target": { "role": "button", "name": "Close" } },
+      { "do": "press", "target": { "role": "button", "name": "History" } },
       { "do": "expect-history-rows", "count": 1 }
     ]
   },
@@ -559,12 +558,12 @@
     "tags": [],
     "steps": [
       { "do": "launch", "fresh": true },
-      { "do": "press", "target": { "role": "link", "name": "Settings" } },
-      { "do": "press", "target": { "role": "tab", "name": "About" } },
-      { "do": "wait-for", "target": { "role": "heading", "name": "OpenTranslate Desktop" } },
+      { "do": "press", "target": { "role": "button", "name": "Settings" } },
+      { "do": "press", "target": { "role": "page tab", "name": "About" } },
+      { "do": "wait-for", "target": { "role": "label", "name": "OpenTranslate Desktop" } },
       { "do": "expect-text", "text": "MIT-licensed desktop translator with a two-pane workflow." },
       { "do": "expect-text", "text": "License: MIT" },
-      { "do": "expect-text", "text": "Built with Electron, Nuxt 4, and Nuxt UI." }
+      { "do": "expect-text", "text": "Built with Rust, GTK 4, and libadwaita." }
     ]
   },
   {
@@ -585,14 +584,14 @@
     "steps": [
       { "do": "launch", "fresh": true },
       { "do": "expect-text", "text": "Configure a provider to start translating" },
-      { "do": "press", "target": { "role": "link", "name": "Settings" } },
-      { "do": "press", "target": { "role": "tab", "name": "Providers" } },
-      { "do": "press", "target": { "role": "switch", "name": "Enable LibreTranslate" } },
+      { "do": "press", "target": { "role": "button", "name": "Settings" } },
+      { "do": "press", "target": { "role": "page tab", "name": "Providers" } },
+      { "do": "press", "target": { "role": "check box", "name": "Enable LibreTranslate" } },
       { "do": "wait-for", "text": "Saved" },
-      { "do": "press", "target": { "role": "button", "name": "Back to translate" } },
-      { "do": "expect-absent", "target": { "role": "heading", "name": "Configure a provider to start translating" } },
-      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
-      { "do": "expect-value", "target": { "role": "combobox", "name": "Translation provider" }, "value": "LibreTranslate" }
+      { "do": "press", "target": { "role": "button", "name": "Close" } },
+      { "do": "expect-absent", "target": { "role": "label", "name": "Configure a provider to start translating" } },
+      { "do": "wait-for", "target": { "role": "text", "name": "Source text" } },
+      { "do": "expect-value", "target": { "role": "toggle button", "name": "Translation provider" }, "value": "LibreTranslate" }
     ]
   },
   {
@@ -608,7 +607,8 @@
     "fake_provider": {
       "routes": [
         { "match": "GET /languages", "status": 200, "headers": {}, "body": [{ "code": "en", "name": "English", "targets": ["es", "pt", "de", "ru"] }, { "code": "es", "name": "Spanish", "targets": ["en", "pt", "de", "ru"] }, { "code": "pt", "name": "Portuguese", "targets": ["en", "es", "de", "ru"] }, { "code": "de", "name": "German", "targets": ["en", "es", "pt", "ru"] }, { "code": "ru", "name": "Russian", "targets": ["en", "es", "pt", "de"] }] },
-        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } }
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } },
+        { "match": "POST /translate", "status": 200, "headers": {}, "body": { "translatedText": "Hola", "detectedLanguage": { "language": "es" } } }
       ]
     },
     "steps": [
@@ -616,16 +616,16 @@
       { "do": "configure-provider", "payload": { "app": { "activeProvider": { "providerId": "libretranslate", "sourceSelection": { "mode": "auto" }, "targetLanguage": "ru" } }, "providers": { "libretranslate": { "enabled": true } } } },
       { "do": "switch-provider", "id": "libretranslate" },
       { "do": "restart" },
-      { "do": "press", "target": { "role": "link", "name": "Settings" } },
-      { "do": "press", "target": { "role": "tab", "name": "Providers" } },
-      { "do": "expect-value", "target": { "role": "textbox", "name": "Endpoint URL" }, "value": "<fake>" },
-      { "do": "type", "into": { "role": "textbox", "name": "Endpoint URL" }, "text": "ftp://nope.example" },
+      { "do": "press", "target": { "role": "button", "name": "Settings" } },
+      { "do": "press", "target": { "role": "page tab", "name": "Providers" } },
+      { "do": "wait-for", "target": { "role": "text", "name": "Endpoint URL" } },
+      { "do": "type", "into": { "role": "text", "name": "Endpoint URL" }, "text": "ftp://nope.example" },
       { "do": "wait-for", "text": "endpoint must use http or https" },
       { "do": "expect-text", "text": "Invalid settings patch for provider \"libretranslate\"" },
       { "do": "restart" },
-      { "do": "press", "target": { "role": "link", "name": "Settings" } },
-      { "do": "press", "target": { "role": "tab", "name": "Providers" } },
-      { "do": "expect-value", "target": { "role": "textbox", "name": "Endpoint URL" }, "value": "<fake>" }
+      { "do": "type", "into": { "role": "text", "name": "Source text" }, "text": "Hello" },
+      { "do": "wait-for", "target": { "role": "text", "name": "Translated text" } },
+      { "do": "expect-value", "target": { "role": "text", "name": "Translated text" }, "value": "Hola" }
     ]
   }
 ]

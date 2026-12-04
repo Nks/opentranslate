@@ -1,11 +1,9 @@
 mod a11y_startup;
 mod actionable;
 mod appctl;
-mod binding;
 mod combo;
 mod coreconfig;
 mod delegation;
-mod difference;
 mod events;
 mod evidence;
 mod exec;
@@ -165,9 +163,6 @@ async fn main_run(args: Args) -> Result<(), String> {
             Some(path) => PathBuf::from(path),
             None => default_fake_provider_path()?,
         },
-        bindings_file: root
-            .join("tests/parity/scenario-runner/bindings")
-            .join("linux.json"),
         results_path: resolve_results_path(&args.flags, &root),
         dbus_binary: flag(&args.flags, "dbus").unwrap_or_else(|| "dbus-run-session".to_owned()),
         dump_steps: flag(&args.flags, "dump-steps").is_some_and(|value| value == "true"),

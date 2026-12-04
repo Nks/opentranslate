@@ -4,8 +4,6 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::{Value, json};
 
-use crate::difference::DifferenceCheck;
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Status {
     Pass,
@@ -25,41 +23,11 @@ impl Status {
 }
 
 #[derive(Clone, Debug)]
-pub struct AppliedDifference {
-    pub scenario: String,
-    pub step: u64,
-    pub map: String,
-    pub check: DifferenceCheck,
-}
-
-impl AppliedDifference {
-    #[must_use]
-    pub fn to_value(&self) -> Value {
-        json!({
-            "scenario": self.scenario,
-            "step": self.step,
-            "map": self.map,
-            "check": self.check.to_value(),
-        })
-    }
-
-    pub(crate) fn parse(value: &Value) -> Option<Self> {
-        Some(Self {
-            scenario: value.get("scenario")?.as_str()?.to_owned(),
-            step: value.get("step")?.as_u64()?,
-            map: value.get("map")?.as_str()?.to_owned(),
-            check: DifferenceCheck::from_value(value.get("check")?)?,
-        })
-    }
-}
-
-#[derive(Clone, Debug)]
 pub struct ScenarioResult {
     pub scenario: String,
     pub status: Status,
     pub step: Option<u64>,
     pub reason: Option<String>,
-    pub differences: Vec<AppliedDifference>,
 }
 
 impl ScenarioResult {
@@ -71,11 +39,6 @@ impl ScenarioResult {
             "status": self.status.label(),
             "step": self.step,
             "reason": self.reason,
-            "differences": self
-                .differences
-                .iter()
-                .map(AppliedDifference::to_value)
-                .collect::<Vec<Value>>(),
         })
     }
 }
@@ -169,12 +132,8 @@ pub fn default_results_path(root: &Path, run_id: &str) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::{
-        AppliedDifference, ScenarioResult, Status, failed_count, run_id_from_env, summarize,
-        timestamp_run_id,
+        ScenarioResult, Status, failed_count, run_id_from_env, summarize, timestamp_run_id,
     };
-    use crate::difference::DifferenceCheck;
-    use crate::scenario::StepTarget;
-    use serde_json::json;
 
     fn record(status: Status) -> ScenarioResult {
         ScenarioResult {
@@ -182,43 +141,7 @@ mod tests {
             status,
             step: None,
             reason: None,
-            differences: Vec::new(),
         }
-    }
-
-    fn applied_difference() -> AppliedDifference {
-        AppliedDifference {
-            scenario: "main-08".to_owned(),
-            step: 8,
-            map: "rust/MAP.md: Main output footer".to_owned(),
-            check: DifferenceCheck::Description {
-                target: StepTarget {
-                    role: "button".to_owned(),
-                    name: "Translation copied".to_owned(),
-                },
-                description: "Copied".to_owned(),
-            },
-        }
-    }
-
-    #[test]
-    fn result_value_lists_applied_differences() {
-        let mut passed = record(Status::Pass);
-        passed.differences.push(applied_difference());
-        let value = passed.to_value();
-        let entries = value["differences"].as_array().expect("differences array");
-        assert_eq!(entries.len(), 1);
-        assert_eq!(entries[0]["scenario"], json!("main-08"));
-        assert_eq!(entries[0]["step"], json!(8));
-        assert_eq!(entries[0]["map"], json!("rust/MAP.md: Main output footer"));
-        assert_eq!(entries[0]["check"]["role"], json!("button"));
-        assert_eq!(entries[0]["check"]["name"], json!("Translation copied"));
-        assert_eq!(entries[0]["check"]["description"], json!("Copied"));
-    }
-
-    #[test]
-    fn result_without_differences_carries_empty_list() {
-        assert_eq!(record(Status::Pass).to_value()["differences"], json!([]));
     }
 
     #[test]

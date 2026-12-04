@@ -2,10 +2,10 @@ use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use serde_json::{Map, Value};
+
 use crate::appctl::App;
-use crate::binding::{Binding, with_fake_origin};
 use crate::coreconfig;
-use crate::difference::RecordedDifference;
 use crate::scenario::{Scenario, Step};
 use crate::timeouts;
 use crate::tree::Tree;
@@ -13,35 +13,33 @@ use crate::tree::Tree;
 pub const MAIN_WINDOW_TITLE: &str = "OpenTranslate Desktop";
 pub const HISTORY_WINDOW_TITLE: &str = "History";
 pub const HISTORY_OPEN_BUTTON: &str = "History";
-
-const ROLE_ALIASES: &[(&str, &[&str])] = &[
-    ("button", &["button", "push button"]),
-    ("textbox", &["text", "entry"]),
-    ("combobox", &["combo box"]),
-    ("option", &["list item", "label", "cell", "menu item"]),
-    ("heading", &["heading"]),
-    ("text", &["label", "static"]),
-    ("link", &["link"]),
-    ("spinbutton", &["spin button"]),
-    ("tab", &["page tab"]),
-    ("switch", &["toggle button", "check box"]),
-    ("dialog", &["dialog", "alert"]),
-];
+pub const FAKE_ORIGIN_TOKEN: &str = "<fake>";
 
 #[must_use]
-pub fn alias_roles(scenario_role: &str) -> Vec<String> {
-    ROLE_ALIASES
-        .iter()
-        .find(|(role, _)| *role == scenario_role)
-        .map_or_else(
-            || vec![scenario_role.to_owned()],
-            |(_, aliases)| aliases.iter().map(|role| (*role).to_owned()).collect(),
-        )
+pub fn with_fake_origin(text: &str, fake_origin: &str) -> String {
+    text.replace(FAKE_ORIGIN_TOKEN, fake_origin)
+}
+
+#[must_use]
+pub fn rewrite_provider_payload(
+    payload: &Map<String, Value>,
+    fake_origin: &str,
+) -> Map<String, Value> {
+    let serialized = Value::Object(payload.clone()).to_string();
+    let patched_text = with_fake_origin(&serialized, fake_origin);
+    let Ok(Value::Object(mut patched)) = serde_json::from_str::<Value>(&patched_text) else {
+        return payload.clone();
+    };
+    if let Some(Value::Object(providers_map)) = patched.get_mut("providers")
+        && let Some(Value::Object(libre_map)) = providers_map.get_mut("libretranslate")
+    {
+        libre_map.insert("endpoint".to_owned(), Value::String(fake_origin.to_owned()));
+    }
+    patched
 }
 
 pub struct Session {
     pub tree: Tree,
-    pub binding: Binding,
     pub fake_origin: String,
     pub scenario: Scenario,
     pub app_bin: PathBuf,
@@ -55,7 +53,6 @@ impl Session {
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         tree: Tree,
-        binding: Binding,
         fake_origin: String,
         scenario: Scenario,
         app_bin: PathBuf,
@@ -65,7 +62,6 @@ impl Session {
     ) -> Self {
         Self {
             tree,
-            binding,
             fake_origin,
             scenario,
             app_bin,
@@ -83,14 +79,7 @@ impl Session {
     }
 
     pub fn resolved(&self, text: &str) -> String {
-        with_fake_origin(&self.binding.resolve_text(text), &self.fake_origin)
-    }
-
-    #[must_use]
-    pub fn recorded_difference(&self, step: u64) -> Option<RecordedDifference> {
-        self.binding
-            .difference_for(&self.scenario.id, step)
-            .cloned()
+        with_fake_origin(text, &self.fake_origin)
     }
 
     pub async fn retry<T, F, Fut>(&self, budget: Duration, attempt: F) -> Result<T, String>
@@ -202,7 +191,7 @@ impl Session {
         &mut self,
         payload: &serde_json::Map<String, serde_json::Value>,
     ) -> Result<(), String> {
-        let patched = crate::binding::rewrite_provider_payload(payload, &self.fake_origin);
+        let patched = rewrite_provider_payload(payload, &self.fake_origin);
         coreconfig::apply_settings_patch(&self.xdg_dir, &patched)?;
         if self.app.is_some() {
             self.restart().await?;

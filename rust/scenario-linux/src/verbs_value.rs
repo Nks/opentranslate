@@ -1,7 +1,6 @@
 use atspi::proxy::accessible::AccessibleProxy;
 
 use crate::combo;
-use crate::coreconfig;
 use crate::exec::Session;
 use crate::scenario::StepTarget;
 use crate::timeouts;
@@ -10,20 +9,12 @@ use crate::tree;
 impl Session {
     pub async fn expect_value(&self, target: &StepTarget, value: &str) -> Result<(), String> {
         let expected = self.resolved(value);
-        let role = target.role.clone();
         let outcome = self
             .retry(timeouts::STEP_TIMEOUT, || async {
                 let Some(node) = self.locate_target_visible(target).await else {
                     return Ok(None);
                 };
-                if role == "textbox" {
-                    return self.textbox_matches(&node, &expected).await;
-                }
-                if role == "combobox" {
-                    return Ok(self.combo_shows(&node, &expected).await?.then_some(()));
-                }
-                let displayed = self.tree.displayed_text(&node).await;
-                Ok(tree::exact_text_matches(&displayed, &expected).then_some(()))
+                Ok(self.node_shows_value(&node, &expected).await?.then_some(()))
             })
             .await;
         match outcome {
@@ -35,53 +26,79 @@ impl Session {
         }
     }
 
-    pub async fn expect_saved_setting(&self, key: &str, expected: &str) -> Result<(), String> {
-        let wanted = self.resolved(expected);
-        let outcome = self
-            .retry(timeouts::STEP_TIMEOUT, || async {
-                let actual = coreconfig::saved_setting(&self.xdg_dir, key)?;
-                Ok(tree::exact_text_matches(&actual, &wanted).then_some(()))
-            })
-            .await;
-        match outcome {
-            Ok(()) => Ok(()),
-            Err(reason) => {
-                let note = match coreconfig::saved_setting(&self.xdg_dir, key) {
-                    Ok(actual) => format!("saved-length={}", actual.chars().count()),
-                    Err(error) => error,
-                };
-                Err(format!(
-                    "saved setting check at {key} failed: {reason}; {note}"
-                ))
-            }
-        }
-    }
-
-    async fn textbox_matches(
+    async fn node_shows_value(
         &self,
         node: &AccessibleProxy<'static>,
         expected: &str,
-    ) -> Result<Option<()>, String> {
-        let inspected = tree::inspect(node).await?;
-        if inspected.interfaces.iter().any(|iface| iface == "Value")
-            && expected.parse::<f64>().is_ok()
-        {
-            let value = tree::numeric_value(node).await?;
-            return Ok((value.to_string() == expected).then_some(()));
+    ) -> Result<bool, String> {
+        if combo::exact_any(&self.tree.candidate_values(node).await, expected) {
+            return Ok(true);
         }
-        if inspected.interfaces.iter().any(|iface| iface == "Text") {
-            return Ok((tree::text_content(node).await? == expected).then_some(()));
+        if let Some(reads) = self.numeric_value_is(node, expected).await? {
+            return Ok(reads);
         }
-        let description = node.description().await.unwrap_or_default();
-        if !expected.is_empty() && tree::exact_text_matches(&description, expected) {
-            return Ok(Some(()));
+        if let Some(reads) = self.text_value_is(node, expected).await? {
+            return Ok(reads);
         }
-        let labels = self.tree.own_label_texts(node).await;
-        if combo::exact_any(&labels, expected) {
-            return Ok(Some(()));
+        if self.description_is(node, expected).await? {
+            return Ok(true);
+        }
+        if combo::exact_any(&self.tree.own_label_texts(node).await, expected) {
+            return Ok(true);
         }
         let displayed = self.tree.displayed_text(node).await;
-        Ok(tree::exact_text_matches(&displayed, expected).then_some(()))
+        Ok(tree::exact_text_matches(&displayed, expected))
+    }
+
+    async fn numeric_value_is(
+        &self,
+        node: &AccessibleProxy<'static>,
+        expected: &str,
+    ) -> Result<Option<bool>, String> {
+        if !self.node_has_interface(node, "Value").await? {
+            return Ok(None);
+        }
+        if expected.parse::<f64>().is_err() {
+            return Ok(None);
+        }
+        let value = tree::numeric_value(node).await?;
+        Ok(Some(value.to_string() == expected))
+    }
+
+    async fn text_value_is(
+        &self,
+        node: &AccessibleProxy<'static>,
+        expected: &str,
+    ) -> Result<Option<bool>, String> {
+        if !self.node_has_interface(node, "Text").await? {
+            return Ok(None);
+        }
+        let contents = tree::text_content(node).await?;
+        Ok(Some(contents == expected))
+    }
+
+    async fn description_is(
+        &self,
+        node: &AccessibleProxy<'static>,
+        expected: &str,
+    ) -> Result<bool, String> {
+        if expected.is_empty() {
+            return Ok(false);
+        }
+        let description = node
+            .description()
+            .await
+            .map_err(|error| format!("description read failed: {error}"))?;
+        Ok(tree::exact_text_matches(&description, expected))
+    }
+
+    async fn node_has_interface(
+        &self,
+        node: &AccessibleProxy<'static>,
+        wanted: &str,
+    ) -> Result<bool, String> {
+        let inspected = tree::inspect(node).await?;
+        Ok(inspected.interfaces.iter().any(|iface| iface == wanted))
     }
 
     async fn value_evidence_note(&self, target: &StepTarget, expected: &str) -> String {

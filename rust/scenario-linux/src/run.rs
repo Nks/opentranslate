@@ -4,8 +4,6 @@ use serde_json::{Value, json};
 use tokio::signal::unix::{SignalKind, signal};
 
 use crate::appctl::Xvfb;
-use crate::binding::Binding;
-use crate::difference::validate_difference_scenarios;
 use crate::gating;
 use crate::lane::supervise_lane;
 use crate::results::{self, ScenarioResult, Status};
@@ -19,7 +17,6 @@ pub struct RunOptions {
     pub include: Vec<String>,
     pub app_bin: PathBuf,
     pub fake_provider_bin: PathBuf,
-    pub bindings_file: PathBuf,
     pub results_path: PathBuf,
     pub dbus_binary: String,
     pub dump_steps: bool,
@@ -61,36 +58,13 @@ async fn run_all(
     let scenarios = parse_scenarios(&raw_text, &file_name(&options.group_file))?;
     let raw: Vec<Value> = serde_json::from_str(&raw_text)
         .map_err(|error| format!("group file not an array: {error}"))?;
-    let binding_text = std::fs::read_to_string(&options.bindings_file).unwrap_or_else(|_| {
-        eprintln!(
-            "scenario-runner: no binding file at {}, running with empty bindings",
-            options.bindings_file.display()
-        );
-        "{\"targets\":{},\"texts\":{}}".to_owned()
-    });
-    let binding =
-        Binding::parse(&binding_text).map_err(|error| format!("scenario run: {error}"))?;
-    let known_ids = known_scenario_ids(&options.root)?;
-    validate_difference_scenarios(&binding.differences, &known_ids)
-        .map_err(|error| format!("scenario run: {error}"))?;
-    binding
-        .validate_against(&scenarios)
-        .map_err(|error| format!("scenario run: {error}"))?;
     let mut records = Vec::new();
     for (index, scenario) in scenarios.iter().enumerate() {
         if !include_matches(&options.include, &scenario.id) {
             continue;
         }
         let raw_scenario = raw.get(index).cloned().unwrap_or(Value::Null);
-        let record = run_one(
-            options,
-            temp,
-            ledger,
-            &binding_text,
-            scenario,
-            &raw_scenario,
-        )
-        .await;
+        let record = run_one(options, temp, ledger, scenario, &raw_scenario).await;
         println!(
             "{}: {}{}",
             record.scenario,
@@ -114,26 +88,6 @@ async fn run_all(
     Ok(())
 }
 
-fn known_scenario_ids(root: &Path) -> Result<Vec<String>, String> {
-    let dir = root.join("tests/parity/scenarios");
-    let entries = std::fs::read_dir(&dir)
-        .map_err(|error| format!("scenario run: cannot read {}: {error}", dir.display()))?;
-    let mut files: Vec<PathBuf> = entries
-        .filter_map(Result::ok)
-        .map(|entry| entry.path())
-        .filter(|path| path.extension().is_some_and(|ext| ext == "json"))
-        .collect();
-    files.sort();
-    let mut ids = Vec::new();
-    for file in files {
-        let text = std::fs::read_to_string(&file)
-            .map_err(|error| format!("scenario run: cannot read {}: {error}", file.display()))?;
-        let parsed = parse_scenarios(&text, &file_name(&file))?;
-        ids.extend(parsed.iter().map(|entry| entry.id.clone()));
-    }
-    Ok(ids)
-}
-
 fn file_name(path: &Path) -> String {
     path.file_name().map_or_else(
         || path.display().to_string(),
@@ -154,7 +108,6 @@ async fn run_one(
     options: &RunOptions,
     temp: &TempRunDir,
     ledger: &GroupLedger,
-    binding_text: &str,
     scenario: &Scenario,
     raw_scenario: &Value,
 ) -> ScenarioResult {
@@ -165,17 +118,14 @@ async fn run_one(
             status: Status::Skip,
             step: None,
             reason: Some(reason),
-            differences: Vec::new(),
         };
     }
     let lane = temp.path().join(&scenario.id);
     if let Err(error) = std::fs::create_dir_all(lane.join("xdg")) {
         return failed(&scenario.id, format!("cannot create lane dir: {error}"));
     }
-    let binding_value: Value = serde_json::from_str(binding_text).unwrap_or(Value::Null);
     let spec = json!({
         "scenario": raw_scenario,
-        "binding": binding_value,
         "dumpSteps": options.dump_steps,
         "paths": {
             "app": options.app_bin.to_string_lossy(),
@@ -230,6 +180,5 @@ fn failed(id: &str, reason: String) -> ScenarioResult {
         status: Status::Fail,
         step: None,
         reason: Some(reason),
-        differences: Vec::new(),
     }
 }

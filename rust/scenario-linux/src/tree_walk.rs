@@ -179,34 +179,6 @@ impl Tree {
     }
 }
 
-impl Tree {
-    pub async fn find_named_visible_any(
-        &self,
-        root: &AccessibleProxy<'static>,
-        roles: &[String],
-        name: &str,
-    ) -> Vec<AccessibleProxy<'static>> {
-        let mut found = Vec::new();
-        let mut walk = crate::walk::AtspiWalk::new(root, self.bus());
-        while let Some(item) = walk.next().await {
-            if !self
-                .node_is_visible(&item.inspected, &item.proxy)
-                .await
-                .unwrap_or(false)
-            {
-                continue;
-            }
-            if roles.contains(&item.inspected.role)
-                && exact_text_matches(&item.inspected.name, name)
-            {
-                found.push(item.proxy.clone());
-            }
-            walk.expand(&item);
-        }
-        found
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::accessible_match_text;

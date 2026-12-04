@@ -6,7 +6,7 @@ use crate::tree;
 impl Session {
     pub async fn type_text(&self, into: &StepTarget, text: &str) -> Result<(), String> {
         let contents = self.resolved(text);
-        let spin_target = self.binding.resolve_target(into).role == "spin button";
+        let spin_target = into.role == "spin button";
         let spin_value = spin_target.then(|| contents.parse::<f64>().ok()).flatten();
         self.retry(timeouts::STEP_TIMEOUT, || async {
             let Some(node) = self.locate_target_typeable(into).await? else {
@@ -28,7 +28,6 @@ impl Session {
                 return Ok(None);
             };
             tree::press(&node).await?;
-            // GTK dispatches the accessibility click after DoAction replies; reads issued sooner starve that source.
             tokio::time::sleep(timeouts::PRESS_SETTLE).await;
             Ok(Some(()))
         })
@@ -92,14 +91,7 @@ impl Session {
             let Some((node, window)) = self.locate_target_in_window(target).await else {
                 return Ok(None);
             };
-            let state_node = if target.role == "combobox" {
-                tree::parent_of(&node, self.tree.bus())
-                    .await
-                    .unwrap_or_else(|| node.clone())
-            } else {
-                node.clone()
-            };
-            let inspected = tree::inspect(&state_node).await?;
+            let inspected = tree::inspect(&node).await?;
             if tree::is_interactive_enabled(inspected.states) != enabled {
                 return Ok(None);
             }
@@ -121,7 +113,6 @@ impl Session {
     }
 
     pub async fn expect_absent(&self, target: &StepTarget) -> Result<(), String> {
-        let roles = self.target_roles(target);
         let name = self.target_name(target);
         let deadline = tokio::time::Instant::now() + timeouts::STEP_TIMEOUT;
         loop {
@@ -134,7 +125,7 @@ impl Session {
             for window in &frames {
                 if !self
                     .tree
-                    .find_named_visible_any(window, &roles, &name)
+                    .find_named_visible(window, &target.role, &name)
                     .await
                     .is_empty()
                 {
@@ -153,25 +144,6 @@ impl Session {
             }
             tokio::time::sleep(timeouts::POLL_INTERVAL).await;
         }
-    }
-
-    pub async fn expect_description(
-        &self,
-        target: &StepTarget,
-        description: &str,
-    ) -> Result<(), String> {
-        let wanted = self.resolved(description);
-        self.retry(timeouts::STEP_TIMEOUT, || async {
-            let Some(node) = self.locate_target_visible(target).await else {
-                return Ok(None);
-            };
-            let actual = node
-                .description()
-                .await
-                .map_err(|error| format!("description read failed: {error}"))?;
-            Ok(tree::exact_text_matches(&actual, &wanted).then_some(()))
-        })
-        .await
     }
 }
 

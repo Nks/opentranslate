@@ -3,7 +3,7 @@ use crate::gating::{GOOGLE_DISPLAY_NAME, PROVIDER_COMBO_NAME};
 use crate::scenario::StepTarget;
 
 pub const LIBRETRANSLATE_DISPLAY_NAME: &str = "LibreTranslate";
-pub const DISMISS_ERROR_BUTTON: &str = "Dismiss error";
+pub const DISMISS_ERROR_BUTTON: &str = "Dismiss";
 
 #[must_use]
 pub fn provider_display_name(id: &str) -> Option<&'static str> {
@@ -19,7 +19,7 @@ impl Session {
         let display = provider_display_name(id)
             .ok_or_else(|| format!("switch-provider: unknown provider id {id:?}"))?;
         let target = StepTarget {
-            role: "combobox".to_owned(),
+            role: "toggle button".to_owned(),
             name: PROVIDER_COMBO_NAME.to_owned(),
         };
         match self.select_option(&target, display).await {

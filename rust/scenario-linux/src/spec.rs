@@ -2,13 +2,11 @@ use std::path::PathBuf;
 
 use serde_json::Value;
 
-use crate::binding::Binding;
 use crate::scenario::parse_scenarios;
 
 pub(crate) struct Spec {
     pub scenario: crate::scenario::Scenario,
     pub scenario_raw: Value,
-    pub binding: Binding,
     pub app_bin: PathBuf,
     pub fake_provider_bin: PathBuf,
     pub xdg_dir: PathBuf,
@@ -27,11 +25,6 @@ pub(crate) fn parse_spec(text: &str) -> Result<Spec, String> {
     let scenario = scenarios
         .pop()
         .ok_or_else(|| "spec: scenario array is empty".to_owned())?;
-    let binding_value = parsed
-        .get("binding")
-        .cloned()
-        .unwrap_or_else(|| Value::Object(serde_json::Map::new()));
-    let binding = Binding::parse(&binding_value.to_string())?;
     let paths = parsed
         .get("paths")
         .and_then(Value::as_object)
@@ -46,7 +39,6 @@ pub(crate) fn parse_spec(text: &str) -> Result<Spec, String> {
     Ok(Spec {
         scenario_raw: scenario_value,
         scenario,
-        binding,
         app_bin: path_of("app")?,
         fake_provider_bin: path_of("fake_provider")?,
         xdg_dir: path_of("xdg")?,

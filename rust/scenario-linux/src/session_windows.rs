@@ -1,11 +1,10 @@
-use atspi::State;
-use atspi::proxy::accessible::AccessibleProxy;
-
-use crate::exec::{MAIN_WINDOW_TITLE, Session, alias_roles};
+use crate::exec::{MAIN_WINDOW_TITLE, Session};
 use crate::scenario::StepTarget;
 use crate::tree;
 
-/// Active is the window the user last presented; the newest listed window is its fallback when none is focused.
+use atspi::State;
+use atspi::proxy::accessible::AccessibleProxy;
+
 #[must_use]
 pub fn window_search_order(active_flags: &[bool]) -> Vec<usize> {
     let mut active = Vec::new();
@@ -23,17 +22,8 @@ pub fn window_search_order(active_flags: &[bool]) -> Vec<usize> {
 }
 
 impl Session {
-    pub fn target_roles(&self, target: &StepTarget) -> Vec<String> {
-        let mapped = self.binding.resolve_target(target);
-        if mapped.role != target.role || mapped.name != target.name {
-            return vec![mapped.role];
-        }
-        alias_roles(&target.role)
-    }
-
     pub fn target_name(&self, target: &StepTarget) -> String {
-        let mapped = self.binding.resolve_target(target);
-        self.resolved(&mapped.name)
+        self.resolved(&target.name)
     }
 
     pub async fn window(&self) -> Option<AccessibleProxy<'static>> {
@@ -70,31 +60,23 @@ impl Session {
     pub async fn locate(
         &self,
         root: &AccessibleProxy<'static>,
-        roles: &[String],
+        role: &str,
         name: &str,
     ) -> Option<AccessibleProxy<'static>> {
-        for role in roles {
-            if let Some(node) = self
-                .tree
-                .find_named(root, role, name)
-                .await
-                .first()
-                .cloned()
-            {
-                return Some(node);
-            }
-        }
-        None
+        self.tree
+            .find_named(root, role, name)
+            .await
+            .first()
+            .cloned()
     }
 
     pub async fn locate_target_in_window(
         &self,
         target: &StepTarget,
     ) -> Option<(AccessibleProxy<'static>, AccessibleProxy<'static>)> {
-        let roles = self.target_roles(target);
         let name = self.target_name(target);
         for root in self.roots().await {
-            if let Some(node) = self.locate(&root, &roles, &name).await {
+            if let Some(node) = self.locate(&root, &target.role, &name).await {
                 return Some((node, root));
             }
         }
@@ -105,19 +87,16 @@ impl Session {
         &self,
         target: &StepTarget,
     ) -> Option<AccessibleProxy<'static>> {
-        let roles = self.target_roles(target);
         let name = self.target_name(target);
         for root in self.roots().await {
-            for role in &roles {
-                if let Some(node) = self
-                    .tree
-                    .find_named_visible(&root, role, &name)
-                    .await
-                    .first()
-                    .cloned()
-                {
-                    return Some(node);
-                }
+            if let Some(node) = self
+                .tree
+                .find_named_visible(&root, &target.role, &name)
+                .await
+                .first()
+                .cloned()
+            {
+                return Some(node);
             }
         }
         None

@@ -3,11 +3,10 @@ use std::path::Path;
 
 use serde_json::{Value, json};
 
-use crate::binding::Binding;
 use crate::delegation;
 use crate::exec::Session;
 use crate::fake::FakeProvider;
-use crate::results::{AppliedDifference, ScenarioResult, Status};
+use crate::results::{ScenarioResult, Status};
 use crate::scenario::Scenario;
 use crate::spec::{Spec, parse_spec};
 use crate::steps::run_steps;
@@ -15,7 +14,7 @@ use crate::teardown::{self, SweepGuard};
 use crate::timeouts;
 use crate::tree::Tree;
 
-type ExecOutcome = Result<Vec<AppliedDifference>, (ScenarioResult, String)>;
+type ExecOutcome = Result<(), (ScenarioResult, String)>;
 
 pub async fn supervise(
     spec_path: &str,
@@ -45,16 +44,7 @@ async fn supervise_as_group_leader(
     let spec = parse_spec(&text)?;
     let outcome = execute(spec, &display).await;
     match &outcome {
-        Ok(differences) => emit(
-            "result",
-            &json!({
-                "status": "pass",
-                "differences": differences
-                    .iter()
-                    .map(AppliedDifference::to_value)
-                    .collect::<Vec<Value>>(),
-            }),
-        ),
+        Ok(()) => emit("result", &json!({ "status": "pass" })),
         Err((record, debug)) => {
             let mut value = record.to_value();
             if let Some(object) = value.as_object_mut() {
@@ -64,7 +54,7 @@ async fn supervise_as_group_leader(
         }
     }
     match outcome {
-        Ok(_) => Ok(()),
+        Ok(()) => Ok(()),
         Err((record, _)) => Err(record.reason.unwrap_or_else(|| "failed".to_owned())),
     }
 }
@@ -105,7 +95,6 @@ async fn execute(spec: Spec, display: &str) -> ExecOutcome {
     let Spec {
         scenario,
         scenario_raw,
-        binding,
         app_bin,
         fake_provider_bin,
         xdg_dir,
@@ -125,7 +114,7 @@ async fn execute(spec: Spec, display: &str) -> ExecOutcome {
         fixture_source_dir: fixture_source_dir.as_deref(),
         display,
     };
-    let outcome = run_scenario(&binding, &fake.origin, &scenario, &lane, dump_steps).await;
+    let outcome = run_scenario(&fake.origin, &scenario, &lane, dump_steps).await;
     let paths = fake.request_paths().await;
     emit(
         "debug",
@@ -143,7 +132,6 @@ struct Lane<'a> {
 }
 
 async fn run_scenario(
-    binding: &Binding,
     fake_origin: &str,
     scenario: &Scenario,
     lane: &Lane<'_>,
@@ -156,7 +144,6 @@ async fn run_scenario(
         .0;
     let mut session = Session::new(
         tree,
-        binding.clone(),
         fake_origin.to_owned(),
         scenario.clone(),
         lane.app_bin.to_path_buf(),
@@ -164,10 +151,9 @@ async fn run_scenario(
         lane.display.to_owned(),
         lane.fixture_source_dir.map(Path::to_path_buf),
     );
-    let mut applied: Vec<AppliedDifference> = Vec::new();
     let budget = tokio::time::timeout(
         timeouts::SCENARIO_TIMEOUT,
-        run_steps(&mut session, scenario, dump_steps, &mut applied),
+        run_steps(&mut session, scenario, dump_steps),
     );
     let outcome: Result<(), (Option<u64>, String)> = match budget.await {
         Ok(Ok(())) => {
@@ -195,7 +181,7 @@ async fn run_scenario(
         )),
     };
     let result = match outcome {
-        Ok(()) => Ok(applied),
+        Ok(()) => Ok(()),
         Err((index, reason)) => {
             let debug = tokio::time::timeout(timeouts::DEBUG_DUMP_TIMEOUT, session.debug_dump())
                 .await
@@ -204,9 +190,7 @@ async fn run_scenario(
                 "debug",
                 &json!({ "scenario": scenario.id, "step": index, "text": debug }),
             );
-            let mut record = failure(&scenario.id, index, reason);
-            record.differences = applied;
-            Err((record, debug))
+            Err((failure(&scenario.id, index, reason), debug))
         }
     };
     session.teardown().await;
@@ -219,6 +203,5 @@ fn failure(id: &str, step: Option<u64>, reason: String) -> ScenarioResult {
         status: Status::Fail,
         step,
         reason: Some(reason),
-        differences: Vec::new(),
     }
 }
