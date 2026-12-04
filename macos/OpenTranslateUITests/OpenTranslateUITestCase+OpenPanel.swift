@@ -3,12 +3,14 @@ import XCTest
 
 @MainActor
 extension OpenTranslateUITestCase {
+    static let lastPickedFolderArgument = "-OpenTranslateLastPickedFileFolder"
+
     var optionsDisclosureProbeBound: TimeInterval {
         stepTimeout / 6
     }
 
-    private var goToCommitTries: Int {
-        3
+    var stagedItemProbeBound: TimeInterval {
+        stepTimeout / 2
     }
 
     func stageFixtureFile(named name: String, contents: String) throws -> URL {
@@ -29,7 +31,7 @@ extension OpenTranslateUITestCase {
         if revealTypeFilter {
             try pickAllFilesInPanelFilter(panel)
         }
-        try commitGoToFolderPath(fileURL.path, in: panel)
+        try selectStagedFileNamed(fileURL.lastPathComponent, in: panel)
         try confirmPanelOpenButton(panel)
         app.activate()
     }
@@ -53,87 +55,42 @@ extension OpenTranslateUITestCase {
         try click(allFilesOption, "All Files filter option")
     }
 
-    private var completionRowProbeBound: TimeInterval {
-        stepTimeout / 6
-    }
-
-    private var goToCommitBound: TimeInterval {
-        stepTimeout / 2
-    }
-
-    private func goToSheet(in panel: XCUIElement) -> XCUIElement {
-        panel.sheets.firstMatch
-    }
-
-    private func goToCompletionRows(in sheet: XCUIElement) -> XCUIElement {
-        sheet.descendants(matching: .cell).firstMatch
-    }
-
-    private func goToFieldHolding(_ path: String, in sheet: XCUIElement) -> XCUIElement {
-        sheet.textFields.matching(
+    private func stagedFileItem(
+        named name: String,
+        matching kind: XCUIElement.ElementType,
+        in panel: XCUIElement
+    ) -> XCUIElement {
+        let displayName = (name as NSString).deletingPathExtension
+        return panel.descendants(matching: kind).matching(
             NSPredicate(
-                format: "value BEGINSWITH %@ AND value ENDSWITH %@",
-                String(path.prefix(16)),
-                (path as NSString).lastPathComponent
+                format: "label == %@ OR label == %@ OR value == %@ OR value == %@",
+                name,
+                displayName,
+                name,
+                displayName
             )
         ).firstMatch
     }
 
-    private func showGoToSheet(in panel: XCUIElement) throws {
-        app.typeKey(XCUIKeyboardKey(rawValue: "g"), modifierFlags: [.command, .shift])
-        try waitForVisible(goToSheet(in: panel), "go to folder sheet")
-    }
-
-    private func enterGoToPath(_ path: String, in panel: XCUIElement) throws {
-        let sheet = goToSheet(in: panel)
-        let gotoField = sheet.textFields.firstMatch
-        try waitForVisible(gotoField, "go to folder field")
-        guard !goToFieldHolding(path, in: sheet).exists else {
-            return
-        }
-        try click(gotoField, "go to folder field")
-        gotoField.typeText(path)
-        try waitForVisible(
-            goToFieldHolding(path, in: sheet),
-            "go to folder field holding the staged path"
-        )
-    }
-
-    private func commitGoToFolderPath(_ path: String, in panel: XCUIElement) throws {
-        try showGoToSheet(in: panel)
-        try enterGoToPath(path, in: panel)
-        var commitTries = 0
-        while commitTries < goToCommitTries {
-            commitTries += 1
-            let sheet = goToSheet(in: panel)
-            if !sheet.exists {
-                try showGoToSheet(in: panel)
-                try enterGoToPath(path, in: panel)
-            }
-            if goToCompletionRows(in: sheet).waitForExistence(timeout: completionRowProbeBound) {
-                app.typeKey(.escape, modifierFlags: [])
-                guard sheet.exists, goToFieldHolding(path, in: sheet).exists else {
-                    continue
-                }
-            }
-            app.typeKey(.return, modifierFlags: [])
-            if sheet.waitForNonExistence(timeout: goToCommitBound) {
+    private func selectStagedFileNamed(_ name: String, in panel: XCUIElement) throws {
+        for kind in [XCUIElement.ElementType.cell, XCUIElement.ElementType.tableRow] {
+            let probedItem = stagedFileItem(named: name, matching: kind, in: panel)
+            if probedItem.waitForExistence(timeout: stagedItemProbeBound) {
+                try click(probedItem, "staged file \(name) in the open panel")
                 return
             }
         }
-        let stalledSheet = goToSheet(in: panel)
-        throw UIStepFailure(
-            message: "expected the go to folder sheet closed after \(goToCommitTries) "
-                + "completion-dismissed Returns; sheet state: \(elementState(stalledSheet)); "
-                + "completion state: \(elementState(goToCompletionRows(in: stalledSheet)))"
-        )
+        let panelItem = stagedFileItem(named: name, matching: .button, in: panel)
+        try waitForVisible(panelItem, "staged file \(name) in the open panel")
+        try click(panelItem, "staged file \(name) in the open panel")
     }
 
     private func confirmPanelOpenButton(_ panel: XCUIElement) throws {
         guard panel.exists else {
             throw UIStepFailure(
-                message: "expected the file open panel still open here so its Open button confirms "
-                    + "the staged file; a closed panel means the go to folder path never reached it"
+                message: "expected the file open panel still open here so its Open button "
+                    + "confirms the staged file; a closed panel means the staged file "
+                    + "was never picked"
             )
         }
         let openButton = panel.buttons.matching(

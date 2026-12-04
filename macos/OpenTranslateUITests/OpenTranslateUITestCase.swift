@@ -101,6 +101,10 @@ class OpenTranslateUITestCase: XCTestCase {
                 "launch refused: another instance of the app under test is already running"
             )
         }
+        app.launchArguments = [
+            Self.lastPickedFolderArgument,
+            dataDirectory.path,
+        ]
         app.launchEnvironment = [
             "OPENTRANSLATE_DATA_DIR": dataDirectory.path,
             "NO_PROXY": "127.0.0.1,localhost",

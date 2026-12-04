@@ -63,12 +63,19 @@ final class DocumentPanelFilterController: NSObject {
 }
 
 struct SystemDocumentOpenPanel: DocumentPicking {
+    let folderStore: any LastPickedFolderStoring
+
+    init(folderStore: LastPickedFolderStoring) {
+        self.folderStore = folderStore
+    }
+
     @MainActor
     func pickDocumentPath(formats: [String]) -> String? {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
         panel.canChooseFiles = true
+        panel.directoryURL = folderStore.rememberedFolderURL()
         var seenIdentifiers = Set<String>()
         let supportedTypes = formats
             .map { format in
@@ -84,10 +91,11 @@ struct SystemDocumentOpenPanel: DocumentPicking {
         let response = withExtendedLifetime(controller) {
             panel.runModal()
         }
-        guard response == .OK else {
+        guard response == .OK, let pickedURL = panel.url else {
             return nil
         }
-        return panel.url?.path
+        folderStore.rememberFolder(of: pickedURL)
+        return pickedURL.path
     }
 }
 

@@ -6,6 +6,12 @@ protocol CredentialsFilePicking: Sendable {
 }
 
 struct SystemJSONFilePicker: CredentialsFilePicking {
+    let folderStore: any LastPickedFolderStoring
+
+    init(folderStore: LastPickedFolderStoring) {
+        self.folderStore = folderStore
+    }
+
     @MainActor
     func pickJSONPath() -> String? {
         let panel = NSOpenPanel()
@@ -13,9 +19,11 @@ struct SystemJSONFilePicker: CredentialsFilePicking {
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
         panel.canChooseFiles = true
-        guard panel.runModal() == .OK else {
+        panel.directoryURL = folderStore.rememberedFolderURL()
+        guard panel.runModal() == .OK, let pickedURL = panel.url else {
             return nil
         }
-        return panel.url?.path
+        folderStore.rememberFolder(of: pickedURL)
+        return pickedURL.path
     }
 }

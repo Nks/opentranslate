@@ -143,12 +143,12 @@ struct OpenTranslateApp: App {
             }
             documentsViewModel = DocumentsViewModel(
                 session: madeSession,
-                picker: SystemDocumentOpenPanel(),
+                picker: SystemDocumentOpenPanel(folderStore: UserDefaultsLastPickedFolderStore()),
                 revealer: SystemFolderRevealer()
             )
             let madeBridge = SettingsDataBridge(
                 core: madeHost.core,
-                picker: SystemJSONFilePicker(),
+                picker: SystemJSONFilePicker(folderStore: UserDefaultsLastPickedFolderStore()),
                 session: madeSession
             )
             settingsBridge = madeBridge
