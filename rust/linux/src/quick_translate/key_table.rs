@@ -7,10 +7,6 @@ const MODIFIER_SLOTS: usize = 8;
 
 #[cfg(test)]
 pub const KEYSYM_LOWER_C: u32 = 0x63;
-#[cfg(test)]
-pub const KEYSYM_LOWER_Q: u32 = 0x71;
-#[cfg(test)]
-pub const KEYSYM_LOWER_W: u32 = 0x77;
 pub const KEYSYM_SHIFT_L: u32 = 0xffe1;
 pub const KEYSYM_SHIFT_R: u32 = 0xffe2;
 pub const KEYSYM_CONTROL_L: u32 = 0xffe3;

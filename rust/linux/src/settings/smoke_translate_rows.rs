@@ -110,7 +110,6 @@ mod translate_rows_smoke {
             Rc::clone(&translator),
             None,
             tray,
-            Arc::new(std::sync::atomic::AtomicBool::new(false)),
         );
         window.wire_signals();
         window.show();

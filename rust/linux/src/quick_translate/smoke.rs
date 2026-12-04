@@ -51,7 +51,7 @@ mod chord_smoke {
             return;
         }
         assert!(
-            crate::smoke_press::running_in_own_smoke_xvfb(),
+            crate::smoke_xvfb::running_in_own_smoke_xvfb(),
             "smoke key injection refuses to run outside its own Xvfb (OPENTRANSLATE_SMOKE_DISPLAY must equal DISPLAY)"
         );
         let data_dir = smoke_data_dir();

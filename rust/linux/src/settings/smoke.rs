@@ -89,7 +89,6 @@ mod display_smoke {
             translator,
             None,
             Arc::clone(&tray),
-            Arc::new(std::sync::atomic::AtomicBool::new(false)),
         );
         settings.wire_signals();
         settings.show();

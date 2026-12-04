@@ -87,6 +87,7 @@ pub fn run() -> glib::ExitCode {
     app_startup::attach_tray_actions(&glib::MainContext::default(), &session, actions_receiver);
     let application =
         libadwaita::Application::new(Some(APPLICATION_ID), gtk::gio::ApplicationFlags::empty());
+    crate::shortcuts::install_application_shortcuts(&application, &session.quitting);
     {
         let session = Rc::clone(&session);
         application.connect_activate(move |app| {
@@ -174,7 +175,7 @@ fn on_activate(session: &Rc<Session>, app: &libadwaita::Application) {
         });
     }
     session.wire_nav_buttons(&translator, app);
-    wire_main_shortcuts(session, &translator, &coordinator);
+    wire_main_shortcuts(session, &translator);
     app_startup::start_quick_translate_runtime(session, &translator);
     app_startup::wire_quick_translate(session, &translator);
     app_startup::apply_saved_startup_settings(session);
@@ -184,16 +185,11 @@ fn on_activate(session: &Rc<Session>, app: &libadwaita::Application) {
     *session.window.borrow_mut() = Some(translator);
 }
 
-fn wire_main_shortcuts(
-    session: &Rc<Session>,
-    translator: &Rc<TranslatorApp>,
-    coordinator: &Rc<CloseCoordinator>,
-) {
+fn wire_main_shortcuts(session: &Rc<Session>, translator: &Rc<TranslatorApp>) {
     let settings_session = Rc::clone(session);
     let settings_translator = Rc::clone(translator);
-    crate::close::install_main_window_shortcuts(
+    crate::shortcuts::install_main_window_shortcuts(
         &translator.widgets.window,
-        coordinator,
         Rc::new(move || {
             settings_session.open_empty_settings(&settings_translator);
         }),

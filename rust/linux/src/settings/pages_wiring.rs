@@ -97,6 +97,7 @@ pub(super) fn build_key_controller(window: &Rc<SettingsWindow>) -> gtk::EventCon
         };
         let input = recorder_input(key, state);
         let outcome = window.recorder.borrow_mut().handle_key(&input);
+        let consumed = consumed_recorder_key(&outcome);
         match outcome {
             RecorderOutcome::Ignored => {}
             RecorderOutcome::Cancelled => window.render(),
@@ -109,9 +110,18 @@ pub(super) fn build_key_controller(window: &Rc<SettingsWindow>) -> gtk::EventCon
                 window.render();
             }
         }
-        glib::Propagation::Stop
+        if consumed {
+            glib::Propagation::Stop
+        } else {
+            glib::Propagation::Proceed
+        }
     });
     controller
+}
+
+#[must_use]
+fn consumed_recorder_key(outcome: &RecorderOutcome) -> bool {
+    !matches!(outcome, RecorderOutcome::Ignored)
 }
 
 fn recorder_input(key: gtk::gdk::Key, state: gtk::gdk::ModifierType) -> RecorderKeyInput {

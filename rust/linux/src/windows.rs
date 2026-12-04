@@ -77,7 +77,6 @@ impl Session {
             Rc::clone(translator),
             unavailable_note,
             Arc::clone(&self.tray_state),
-            Arc::clone(&self.quitting),
         );
         created.wire_signals();
         *self.settings.borrow_mut() = Some(Rc::clone(&created));

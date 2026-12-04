@@ -1,10 +1,9 @@
 #[cfg(test)]
-mod main_window_ctrl_w_smoke {
+mod main_window_close_action_smoke {
     use std::path::{Path, PathBuf};
     use std::rc::Rc;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
-    use std::thread;
     use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
     use gtk::prelude::*;
@@ -14,15 +13,16 @@ mod main_window_ctrl_w_smoke {
     use crate::close::{self, CloseCoordinator, GtkCloseActions};
     use crate::controller::TranslatorApp;
     use crate::copy;
-    use crate::smoke_press::press_ctrl_w;
+    use crate::shortcuts::install_main_window_shortcuts;
     use crate::smoke_support::{
         SmokeLog, build_core, settle, toplevel_button, toplevel_contains_text,
     };
 
     const SMOKE_ENV: &str = "OPENTRANSLATE_SMOKE_DISPLAY";
-    const SMOKE_APP_ID: &str = "com.opentranslate.desktop.smoke.translator.rn.gtkclose.ctrlw";
+    const SMOKE_APP_ID: &str = "com.opentranslate.desktop.smoke.translator.rn.gtkclose.action";
     const SETTLE_BOUND: Duration = Duration::from_secs(8);
     const MAP_BOUND: Duration = Duration::from_secs(4);
+    const CLOSE_ACTION: &str = "win.close";
 
     struct CloseCase {
         translator: Rc<TranslatorApp>,
@@ -30,23 +30,23 @@ mod main_window_ctrl_w_smoke {
     }
 
     #[test]
-    fn ctrl_w_with_an_active_tray_presents_the_close_dialog() {
-        run_case("ctrlwask", "ask", true, ask_checks);
+    fn the_close_action_with_an_active_tray_presents_the_close_dialog() {
+        run_case("actionask", "ask", true, ask_checks);
     }
 
     #[test]
-    fn ctrl_w_with_an_inactive_tray_quits_the_app() {
-        run_case("ctrlwinactive", "ask", false, inactive_tray_checks);
+    fn the_close_action_with_an_inactive_tray_quits_the_app() {
+        run_case("actioninactive", "ask", false, inactive_tray_checks);
     }
 
     #[test]
-    fn ctrl_w_with_hide_behavior_hides_the_window() {
-        run_case("ctrlwhide", "hide", true, hide_behavior_checks);
+    fn the_close_action_with_hide_behavior_hides_the_window() {
+        run_case("actionhide", "hide", true, hide_behavior_checks);
     }
 
     #[test]
-    fn ctrl_w_with_active_tray_and_quit_behavior_quits_the_app() {
-        run_case("ctrlwquit", "quit", true, quit_behavior_checks);
+    fn the_close_action_with_active_tray_and_quit_behavior_quits_the_app() {
+        run_case("actionquit", "quit", true, quit_behavior_checks);
     }
 
     fn run_case(
@@ -68,25 +68,20 @@ mod main_window_ctrl_w_smoke {
         {
             let log = Rc::clone(&log);
             let data_dir = data_dir.clone();
-            let wm_name = process_name.clone();
             let behavior = behavior.to_owned();
             application.connect_activate(move |app| {
                 match build_case(app, &log, &data_dir, tray_registered, &behavior) {
                     Some(case) => {
-                        let synth = thread::spawn({
-                            let synth_name = wm_name.clone();
-                            move || press_ctrl_w(&synth_name)
-                        });
+                        let activated = gtk::prelude::WidgetExt::activate_action(
+                            &case.translator.widgets.window,
+                            CLOSE_ACTION,
+                            None,
+                        )
+                        .is_ok();
+                        log.check(activated, "the main window answers the win.close action");
                         check(&log, &case.translator, &case.quitting);
-                        match synth.join() {
-                            Ok(Ok(())) => {}
-                            Ok(Err(reason)) => {
-                                log.check(false, &format!("smoke key synthesis failed: {reason}"));
-                            }
-                            Err(_) => log.check(false, "smoke key synthesis thread panicked"),
-                        }
                     }
-                    None => log.check(false, "the ctrl+w smoke case could not be built"),
+                    None => log.check(false, "the close action smoke case could not be built"),
                 }
                 app.quit();
             });
@@ -96,7 +91,7 @@ mod main_window_ctrl_w_smoke {
         let _ignored = std::fs::remove_dir_all(&data_dir);
         assert!(
             problems.is_empty(),
-            "ctrl+w {tag} smoke problems: {problems:?}"
+            "win.close {tag} smoke problems: {problems:?}"
         );
     }
 
@@ -156,11 +151,7 @@ mod main_window_ctrl_w_smoke {
         let coordinator =
             CloseCoordinator::new(decision_source, tray, Arc::clone(&quitting), actions);
         coordinator.wire(&translator.widgets.window);
-        close::install_main_window_shortcuts(
-            &translator.widgets.window,
-            &coordinator,
-            Rc::new(|| {}),
-        );
+        install_main_window_shortcuts(&translator.widgets.window, Rc::new(|| {}));
         translator.window_present();
         translator.focus_input();
         settle(&glib::MainContext::default(), MAP_BOUND, || {
@@ -168,7 +159,7 @@ mod main_window_ctrl_w_smoke {
         });
         log.check(
             translator.widgets.window.is_visible(),
-            "the smoke main window is visible before the key press",
+            "the smoke main window is visible before the close action",
         );
         Some(CloseCase {
             translator,
@@ -183,7 +174,7 @@ mod main_window_ctrl_w_smoke {
         });
         log.check(
             shown,
-            "Ctrl+W on the main window presents the close dialog when the tray is active",
+            "win.close on the main window presents the close dialog when the tray is active",
         );
         log.check(
             translator.widgets.window.is_visible(),
@@ -191,17 +182,20 @@ mod main_window_ctrl_w_smoke {
         );
         log.check(
             !quitting.load(Ordering::SeqCst),
-            "the Ctrl+W ask path does not mark the app quitting",
+            "the win.close ask path does not mark the app quitting",
         );
         if let Some(button) = toplevel_button(copy::CLOSE_TITLE, copy::CLOSE_HIDE_LABEL) {
             button.emit_by_name::<()>("clicked", &[]);
         } else {
-            log.check(false, "the Ctrl+W close dialog carries the hide button");
+            log.check(false, "the win.close close dialog carries the hide button");
         }
         let hidden = settle(&context, SETTLE_BOUND, || {
             !translator.widgets.window.is_visible()
         });
-        log.check(hidden, "choosing hide after Ctrl+W hides the main window");
+        log.check(
+            hidden,
+            "choosing hide after win.close hides the main window",
+        );
         let gone = settle(&context, SETTLE_BOUND, || {
             !toplevel_contains_text(copy::CLOSE_TITLE)
         });
@@ -217,11 +211,11 @@ mod main_window_ctrl_w_smoke {
         let quit = settle(&context, SETTLE_BOUND, || quitting.load(Ordering::SeqCst));
         log.check(
             quit,
-            "Ctrl+W on the main window quits the app when the tray is inactive",
+            "win.close on the main window quits the app when the tray is inactive",
         );
         log.check(
             !toplevel_contains_text(copy::CLOSE_TITLE),
-            "Ctrl+W with an inactive tray never asks",
+            "win.close with an inactive tray never asks",
         );
     }
 
@@ -236,15 +230,15 @@ mod main_window_ctrl_w_smoke {
         });
         log.check(
             hidden,
-            "Ctrl+W on the main window hides it when the applied behavior is hide",
+            "win.close on the main window hides it when the applied behavior is hide",
         );
         log.check(
             !toplevel_contains_text(copy::CLOSE_TITLE),
-            "Ctrl+W with the hide behavior never asks",
+            "win.close with the hide behavior never asks",
         );
         log.check(
             !quitting.load(Ordering::SeqCst),
-            "the Ctrl+W hide path leaves the app running",
+            "the win.close hide path leaves the app running",
         );
     }
 
@@ -257,11 +251,11 @@ mod main_window_ctrl_w_smoke {
         let quit = settle(&context, SETTLE_BOUND, || quitting.load(Ordering::SeqCst));
         log.check(
             quit,
-            "Ctrl+W with an active tray and the quit behavior quits the app",
+            "win.close with an active tray and the quit behavior quits the app",
         );
         log.check(
             !toplevel_contains_text(copy::CLOSE_TITLE),
-            "Ctrl+W with the quit behavior never asks",
+            "win.close with the quit behavior never asks",
         );
     }
 

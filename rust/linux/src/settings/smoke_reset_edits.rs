@@ -126,7 +126,6 @@ mod reset_edits_smoke {
             translator,
             None,
             Arc::clone(&tray),
-            Arc::new(std::sync::atomic::AtomicBool::new(false)),
         );
         window.wire_signals();
         window.show();

@@ -1,8 +1,21 @@
 use std::cell::Cell;
 
-use super::{shortcuts_state_set, timeout_value_changed};
+use super::{consumed_recorder_key, shortcuts_state_set, timeout_value_changed};
 use crate::settings::ports::{FakePort, OutcomeQueue};
+use crate::settings::recorder::RecorderOutcome;
 use crate::settings::test_support::{harness, saved_snapshot};
+
+#[test]
+fn the_recorder_swallows_only_the_keys_its_recording_consumed() {
+    assert!(!consumed_recorder_key(&RecorderOutcome::Ignored));
+    assert!(consumed_recorder_key(&RecorderOutcome::Cancelled));
+    assert!(consumed_recorder_key(&RecorderOutcome::Error(
+        "the chord needs a modifier".to_owned()
+    )));
+    assert!(consumed_recorder_key(&RecorderOutcome::Committed(
+        "Ctrl+W+W".to_owned()
+    )));
+}
 
 #[test]
 fn the_enabled_switch_handler_saves_nothing_while_render_syncs_the_widget() {

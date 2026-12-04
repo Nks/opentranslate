@@ -87,7 +87,6 @@ pub struct SettingsWindow {
     pub(super) reset_flow: RefCell<ResetFlow>,
     pub(super) chord_unavailable: Option<String>,
     tray: Arc<crate::tray::TrayState>,
-    quitting: Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl SettingsWindow {
@@ -98,7 +97,6 @@ impl SettingsWindow {
         main: Rc<TranslatorApp>,
         chord_unavailable: Option<String>,
         tray: Arc<crate::tray::TrayState>,
-        quitting: Arc<std::sync::atomic::AtomicBool>,
     ) -> Rc<Self> {
         let port: Rc<dyn SettingsPort> = Rc::new(CorePort::new(core, bridge));
         let descriptors = port.providers_list();
@@ -128,7 +126,6 @@ impl SettingsWindow {
             reset_flow: RefCell::new(ResetFlow::default()),
             chord_unavailable,
             tray,
-            quitting,
         })
     }
 
@@ -150,14 +147,7 @@ impl SettingsWindow {
         wiring::wire_providers(self);
         pages_wiring::wire_shortcuts(self);
         pages_wiring::wire_advanced(self);
-        let close_window = Rc::clone(self);
-        crate::shortcuts::Shortcuts::default()
-            .with_quit(crate::close::quitting_app_quit_handler(
-                &self.widgets.window,
-                &self.quitting,
-            ))
-            .with_close(Rc::new(move || close_window.hide_window()))
-            .install(&self.widgets.window);
+        crate::shortcuts::install_settings_window_shortcuts(&self.widgets.window);
         self.attach_tray_watcher();
     }
 

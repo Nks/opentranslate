@@ -3,7 +3,6 @@ use std::rc::Rc;
 use gtk::prelude::*;
 
 use crate::history::controller::HistoryWindow;
-use crate::shortcuts::{Shortcuts, quit_handler};
 
 pub(super) fn wire_history(window: &Rc<HistoryWindow>) {
     let this = Rc::clone(window);
@@ -29,13 +28,11 @@ pub(super) fn wire_history(window: &Rc<HistoryWindow>) {
 }
 
 fn wire_shortcuts(window: &Rc<HistoryWindow>) {
-    let close_window = Rc::clone(window);
     let search_entry = window.widgets.search_entry.clone();
-    Shortcuts::default()
-        .with_quit(quit_handler(&window.widgets.window))
-        .with_close(Rc::new(move || close_window.hide_window()))
-        .with_search(Rc::new(move || {
+    crate::shortcuts::install_history_window_shortcuts(
+        &window.widgets.window,
+        Rc::new(move || {
             search_entry.grab_focus();
-        }))
-        .install(&window.widgets.window);
+        }),
+    );
 }

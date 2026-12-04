@@ -23,6 +23,9 @@ pub fn build_settings_window(
     recorder: &RecorderModel,
 ) -> SettingsWidgets {
     let window = PreferencesWindow::new();
+    if let Some(application) = transient.application() {
+        window.set_application(Some(&application));
+    }
     window.set_title(Some(copy::SETTINGS_TITLE));
     window.set_default_size(760, 620);
     window.set_transient_for(Some(transient));

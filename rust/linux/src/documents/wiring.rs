@@ -114,18 +114,7 @@ pub(super) fn wire_documents(window: &Rc<DocumentsWindow>) {
 }
 
 fn wire_shortcuts(window: &Rc<DocumentsWindow>) {
-    let close_window = Rc::downgrade(window);
-    let application = window.widgets.window.application();
-    crate::shortcuts::Shortcuts::default()
-        .with_quit(Rc::new(move || {
-            if let Some(application) = &application {
-                application.quit();
-            }
-        }))
-        .with_close(Rc::new(move || {
-            pressed(&close_window, |this| this.hide_window());
-        }))
-        .install(&window.widgets.window);
+    crate::shortcuts::install_documents_window_shortcuts(&window.widgets.window);
 }
 
 fn wire_drop_target(window: &Rc<DocumentsWindow>) {

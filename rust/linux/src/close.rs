@@ -7,7 +7,6 @@ use gtk::prelude::*;
 use opentranslate_core::types::settings::CloseBehavior;
 use opentranslate_core::{CloseDecision, Core};
 
-use crate::shortcuts::Handler;
 use crate::tray::TrayState;
 
 #[path = "close_gtk.rs"]
@@ -144,36 +143,6 @@ impl CloseCoordinator {
     pub fn mark_quitting(&self) {
         self.quitting.store(true, Ordering::SeqCst);
     }
-}
-
-pub fn quitting_app_quit_handler(
-    window: &impl IsA<gtk::Window>,
-    quitting: &Arc<AtomicBool>,
-) -> Handler {
-    let window = window.as_ref().clone();
-    let quitting = Arc::clone(quitting);
-    Rc::new(move || {
-        quitting.store(true, Ordering::SeqCst);
-        if let Some(application) = window.application() {
-            application.quit();
-        }
-    })
-}
-
-pub(crate) fn install_main_window_shortcuts(
-    window: &gtk::ApplicationWindow,
-    coordinator: &Rc<CloseCoordinator>,
-    on_settings: Handler,
-) {
-    let coordinator_for_quit = Rc::clone(coordinator);
-    let coordinator_for_close = Rc::clone(coordinator);
-    crate::shortcuts::Shortcuts::default()
-        .with_quit(Rc::new(move || coordinator_for_quit.quit()))
-        .with_close(Rc::new(move || {
-            let _ignored = coordinator_for_close.handle_close_request();
-        }))
-        .with_settings(on_settings)
-        .install(window);
 }
 
 #[cfg(test)]

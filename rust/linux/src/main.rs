@@ -31,9 +31,9 @@ mod smoke_bus;
 #[cfg(test)]
 mod smoke_main_close;
 #[cfg(test)]
-mod smoke_press;
-#[cfg(test)]
 mod smoke_support;
+#[cfg(test)]
+mod smoke_xvfb;
 mod status_bar;
 mod status_pages;
 mod tray;

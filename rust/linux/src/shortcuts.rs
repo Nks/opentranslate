@@ -1,212 +1,173 @@
 use std::rc::Rc;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
+use gtk::gio;
 use gtk::prelude::*;
 
 pub type Handler = Rc<dyn Fn()>;
 
-#[derive(Default)]
-pub struct Shortcuts {
-    quit: Option<Handler>,
-    close: Option<Handler>,
-    search: Option<Handler>,
-    settings: Option<Handler>,
+const QUIT_ACCEL: &str = "<Control>q";
+const CLOSE_ACCEL: &str = "<Control>w";
+const FIND_ACCEL: &str = "<Control>f";
+const PREFERENCES_ACCEL: &str = "<Control>comma";
+
+const APPLICATION_ACTION_ACCELS: &[(&str, &str)] = &[("app.quit", QUIT_ACCEL)];
+
+const WINDOW_ACTION_ACCELS: &[(&str, &str)] = &[
+    ("win.close", CLOSE_ACCEL),
+    ("win.find", FIND_ACCEL),
+    ("win.preferences", PREFERENCES_ACCEL),
+];
+
+pub(crate) fn install_application_shortcuts(
+    application: &libadwaita::Application,
+    quitting: &Arc<AtomicBool>,
+) {
+    let application_for_quit = application.clone();
+    let quitting = Arc::clone(quitting);
+    application.add_action(&stateless_action(
+        "quit",
+        Rc::new(move || {
+            quitting.store(true, Ordering::SeqCst);
+            application_for_quit.quit();
+        }),
+    ));
+    for (action, accel) in APPLICATION_ACTION_ACCELS
+        .iter()
+        .chain(WINDOW_ACTION_ACCELS.iter())
+    {
+        application.set_accels_for_action(action, &[*accel]);
+    }
 }
 
-impl Shortcuts {
-    #[must_use]
-    pub fn with_quit(mut self, handler: Handler) -> Self {
-        self.quit = Some(handler);
-        self
-    }
+pub(crate) fn install_main_window_shortcuts(
+    window: &gtk::ApplicationWindow,
+    on_preferences: Handler,
+) {
+    window.add_action(&close_action(window));
+    window.add_action(&stateless_action("preferences", on_preferences));
+}
 
-    #[must_use]
-    pub fn with_close(mut self, handler: Handler) -> Self {
-        self.close = Some(handler);
-        self
-    }
+pub(crate) fn install_history_window_shortcuts(window: &gtk::ApplicationWindow, on_find: Handler) {
+    window.add_action(&close_action(window));
+    window.add_action(&stateless_action("find", on_find));
+}
 
-    #[must_use]
-    pub fn with_search(mut self, handler: Handler) -> Self {
-        self.search = Some(handler);
-        self
-    }
+pub(crate) fn install_documents_window_shortcuts(window: &gtk::ApplicationWindow) {
+    window.add_action(&close_action(window));
+}
 
-    #[must_use]
-    pub fn with_settings(mut self, handler: Handler) -> Self {
-        self.settings = Some(handler);
-        self
-    }
+pub(crate) fn install_settings_window_shortcuts(window: &libadwaita::PreferencesWindow) {
+    let actions = gio::SimpleActionGroup::new();
+    actions.add_action(&close_action(window));
+    window.insert_action_group("win", Some(&actions));
+}
 
-    pub fn install(self, widget: &impl IsA<gtk::Widget>) {
-        let controller = gtk::EventControllerKey::new();
-        controller.set_propagation_phase(gtk::PropagationPhase::Capture);
-        let quit = self.quit;
-        let close = self.close;
-        let search = self.search;
-        let settings = self.settings;
-        controller.connect_key_pressed(move |_controller, key, _keycode, state| {
-            let handler = match slot_for(state, key) {
-                Some(Slot::Quit) => quit.as_ref(),
-                Some(Slot::Close) => close.as_ref(),
-                Some(Slot::Search) => search.as_ref(),
-                Some(Slot::Settings) => settings.as_ref(),
-                None => None,
-            };
-            match handler {
-                Some(handler) => {
-                    handler();
-                    glib::Propagation::Stop
-                }
-                None => glib::Propagation::Proceed,
+#[must_use]
+fn stateless_action(name: &str, handler: Handler) -> gio::SimpleAction {
+    let action = gio::SimpleAction::new(name, None);
+    action.connect_activate(move |_action, _parameter| handler());
+    action
+}
+
+#[must_use]
+fn close_action(window: &impl IsA<gtk::Window>) -> gio::SimpleAction {
+    let weak_window = window.downgrade();
+    stateless_action(
+        "close",
+        Rc::new(move || {
+            if let Some(window) = weak_window.upgrade() {
+                window.close();
             }
-        });
-        widget.add_controller(controller);
-    }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) enum Slot {
-    Quit,
-    Close,
-    Search,
-    Settings,
-}
-
-#[must_use]
-fn slot_for(state: gtk::gdk::ModifierType, key: gtk::gdk::Key) -> Option<Slot> {
-    if !is_primary(state) {
-        return None;
-    }
-    match key.to_lower() {
-        gtk::gdk::Key::q => Some(Slot::Quit),
-        gtk::gdk::Key::w => Some(Slot::Close),
-        gtk::gdk::Key::f => Some(Slot::Search),
-        gtk::gdk::Key::comma => Some(Slot::Settings),
-        _ => None,
-    }
-}
-
-#[must_use]
-pub fn quit_handler(window: &impl IsA<gtk::Window>) -> Handler {
-    let window = window.as_ref().clone();
-    Rc::new(move || {
-        if let Some(application) = window.application() {
-            application.quit();
-        }
-    })
-}
-
-fn is_primary(state: gtk::gdk::ModifierType) -> bool {
-    state.contains(gtk::gdk::ModifierType::CONTROL_MASK)
-        && !state.intersects(chord_blocking_modifiers())
-}
-
-fn chord_blocking_modifiers() -> gtk::gdk::ModifierType {
-    gtk::gdk::ModifierType::SHIFT_MASK
-        | gtk::gdk::ModifierType::ALT_MASK
-        | gtk::gdk::ModifierType::SUPER_MASK
-        | gtk::gdk::ModifierType::META_MASK
-        | gtk::gdk::ModifierType::HYPER_MASK
+        }),
+    )
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Slot, is_primary, slot_for};
-    use gtk::gdk::{Key, ModifierType};
+    use super::{
+        CLOSE_ACCEL, FIND_ACCEL, PREFERENCES_ACCEL, QUIT_ACCEL, install_application_shortcuts,
+        stateless_action,
+    };
+    use gtk::prelude::*;
+    use std::cell::Cell;
+    use std::rc::Rc;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
 
-    const X_MOD2_NUM_LOCK: u32 = 16;
+    fn unit_application() -> libadwaita::Application {
+        libadwaita::Application::new(
+            Some("com.opentranslate.desktop.unit.window.shortcuts"),
+            gtk::gio::ApplicationFlags::NON_UNIQUE,
+        )
+    }
 
-    #[test]
-    fn control_opens_the_gnome_standard_window_shortcuts() {
-        assert!(is_primary(ModifierType::CONTROL_MASK));
-        assert!(!is_primary(
-            ModifierType::CONTROL_MASK | ModifierType::SHIFT_MASK
-        ));
+    fn action_names(application: &libadwaita::Application, accel: &str) -> Vec<String> {
+        application
+            .actions_for_accel(accel)
+            .iter()
+            .map(ToString::to_string)
+            .collect()
+    }
+
+    fn accelled_actions(application: &libadwaita::Application) -> Vec<String> {
+        let mut names: Vec<String> = application
+            .list_action_descriptions()
+            .iter()
+            .map(ToString::to_string)
+            .collect();
+        names.sort();
+        names
     }
 
     #[test]
-    fn control_locks_neither_open_nor_block_a_window_shortcut() {
-        assert!(is_primary(
-            ModifierType::CONTROL_MASK | ModifierType::LOCK_MASK
-        ));
-        assert!(is_primary(
-            ModifierType::CONTROL_MASK | ModifierType::from_bits_retain(X_MOD2_NUM_LOCK)
-        ));
-    }
-
-    #[test]
-    fn shift_alt_super_meta_and_hyper_take_their_chords_to_the_app() {
+    fn the_gnome_hig_accels_reach_the_named_actions() {
+        let application = unit_application();
+        let quitting = Arc::new(AtomicBool::new(false));
+        install_application_shortcuts(&application, &quitting);
+        assert_eq!(action_names(&application, QUIT_ACCEL), ["app.quit"]);
+        assert_eq!(action_names(&application, CLOSE_ACCEL), ["win.close"]);
+        assert_eq!(action_names(&application, FIND_ACCEL), ["win.find"]);
         assert_eq!(
-            slot_for(
-                ModifierType::CONTROL_MASK | ModifierType::SHIFT_MASK,
-                Key::q
-            ),
-            None,
-            "Ctrl+Shift+Q is not the quit accelerator; Electron's CommandOrControl+Q matches Ctrl alone"
+            action_names(&application, PREFERENCES_ACCEL),
+            ["win.preferences"]
         );
-        assert!(!is_primary(
-            ModifierType::CONTROL_MASK | ModifierType::SUPER_MASK
-        ));
-        assert!(!is_primary(
-            ModifierType::CONTROL_MASK | ModifierType::META_MASK
-        ));
-        assert!(!is_primary(
-            ModifierType::CONTROL_MASK | ModifierType::HYPER_MASK
-        ));
-    }
-
-    #[test]
-    fn super_is_left_to_gnome_shell() {
-        assert!(!is_primary(ModifierType::SUPER_MASK));
-        assert!(!is_primary(
-            ModifierType::SUPER_MASK | ModifierType::SHIFT_MASK
-        ));
-        assert!(!is_primary(ModifierType::empty()));
-    }
-
-    #[test]
-    fn alt_with_control_is_not_a_window_accelerator() {
         assert_eq!(
-            slot_for(ModifierType::CONTROL_MASK | ModifierType::ALT_MASK, Key::w),
-            None,
-            "Ctrl+Alt+W stays with the app or Shell, as Ctrl+W in Electron takes only the bare Ctrl"
+            accelled_actions(&application),
+            ["app.quit", "win.close", "win.find", "win.preferences"]
         );
     }
 
     #[test]
-    fn letters_match_their_caps_lock_forms() {
+    fn an_unbound_accel_reaches_no_action() {
+        let application = unit_application();
+        let quitting = Arc::new(AtomicBool::new(false));
+        install_application_shortcuts(&application, &quitting);
         assert_eq!(
-            slot_for(ModifierType::CONTROL_MASK, Key::W),
-            Some(Slot::Close)
-        );
-        assert_eq!(
-            slot_for(ModifierType::CONTROL_MASK, Key::Q),
-            Some(Slot::Quit)
-        );
-        assert_eq!(
-            slot_for(ModifierType::CONTROL_MASK | ModifierType::LOCK_MASK, Key::F),
-            Some(Slot::Search)
-        );
-        assert_eq!(
-            slot_for(
-                ModifierType::CONTROL_MASK | ModifierType::SHIFT_MASK,
-                Key::F
-            ),
-            None,
-            "the uppercase Shift form of a letter is not a Caps Lock form of its chord"
+            action_names(&application, "<Control>x"),
+            Vec::<String>::new()
         );
     }
 
     #[test]
-    fn bare_control_combos_match_their_slots() {
-        assert_eq!(
-            slot_for(ModifierType::CONTROL_MASK, Key::w),
-            Some(Slot::Close)
-        );
-        assert_eq!(
-            slot_for(ModifierType::CONTROL_MASK, Key::comma),
-            Some(Slot::Settings)
-        );
-        assert_eq!(slot_for(ModifierType::CONTROL_MASK, Key::space), None);
+    fn activating_the_quit_action_marks_the_app_quitting() {
+        let application = unit_application();
+        let quitting = Arc::new(AtomicBool::new(false));
+        install_application_shortcuts(&application, &quitting);
+        let quit = application
+            .lookup_action("quit")
+            .expect("the application quit action");
+        quit.activate(None);
+        assert!(quitting.load(Ordering::SeqCst));
+    }
+
+    #[test]
+    fn a_stateless_action_runs_its_handler_when_activated() {
+        let fired = Rc::new(Cell::new(false));
+        let fired_from_handler = Rc::clone(&fired);
+        let action = stateless_action("find", Rc::new(move || fired_from_handler.set(true)));
+        action.activate(None);
+        assert!(fired.get());
     }
 }

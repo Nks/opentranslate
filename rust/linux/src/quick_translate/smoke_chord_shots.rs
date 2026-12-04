@@ -84,7 +84,7 @@ mod chord_dialog_shot_smoke {
     }
 
     fn run_steps(app: &libadwaita::Application, log: &Rc<SmokeLog>, data_dir: &Path, dir: &Path) {
-        if !crate::smoke_press::running_in_own_smoke_xvfb() {
+        if !crate::smoke_xvfb::running_in_own_smoke_xvfb() {
             log.check(
                 false,
                 "the chord dialog shots inject keys only in their own Xvfb",
