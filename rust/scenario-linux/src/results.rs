@@ -4,6 +4,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::{Value, json};
 
+use crate::data;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Status {
     Pass,
@@ -124,9 +126,7 @@ pub fn write_results(path: &Path, results: &[ScenarioResult]) -> Result<(), Stri
 
 #[must_use]
 pub fn default_results_path(root: &Path, run_id: &str) -> PathBuf {
-    root.join("tests/parity/results")
-        .join(run_id)
-        .join("linux.json")
+    data::results_dir(root).join(run_id).join("linux.json")
 }
 
 #[cfg(test)]

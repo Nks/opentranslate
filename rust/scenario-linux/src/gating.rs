@@ -74,8 +74,8 @@ fn provider_enabled(payload: &Map<String, Value>, provider_id: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::{DIRECTORY_PICK_SKIP_REASON, GOOGLE_SKIP_REASON, skip_reason};
+    use crate::data;
     use crate::scenario::{Scenario, parse_scenarios};
-    use std::path::Path;
 
     fn absent_fixtures() -> std::path::PathBuf {
         std::env::temp_dir().join("translator-rn-scenlinux11-gating-absent")
@@ -200,19 +200,14 @@ mod tests {
 
     #[test]
     fn repository_main_group_google_skips_match_google_involvement() {
-        let path = concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../tests/parity/scenarios/main.json"
-        );
+        let repository = data::repository_root();
+        let path = data::scenarios_dir(&repository).join("main.json");
         let raw = std::fs::read_to_string(path).expect("main.json readable");
         let scenarios = parse_scenarios(&raw, "main.json").expect("valid");
-        let fixtures = Path::new(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../tests/parity/scenario-runner/fixtures"
-        ));
+        let fixtures = data::fixtures_dir(&repository);
         let google_skipped: Vec<String> = scenarios
             .iter()
-            .filter(|entry| skip_reason(entry, fixtures).as_deref() == Some(GOOGLE_SKIP_REASON))
+            .filter(|entry| skip_reason(entry, &fixtures).as_deref() == Some(GOOGLE_SKIP_REASON))
             .map(|entry| entry.id.clone())
             .collect();
         let google_tagged: Vec<String> = scenarios
@@ -262,20 +257,15 @@ mod tests {
 
     #[test]
     fn only_documents_13_skips_on_the_chooser_gap_in_the_repository() {
-        let fixtures = Path::new(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../tests/parity/scenario-runner/fixtures"
-        ));
-        let raw = std::fs::read_to_string(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../tests/parity/scenarios/documents.json"
-        ))
-        .expect("documents.json readable");
+        let repository = data::repository_root();
+        let fixtures = data::fixtures_dir(&repository);
+        let raw = std::fs::read_to_string(data::scenarios_dir(&repository).join("documents.json"))
+            .expect("documents.json readable");
         let scenarios = parse_scenarios(&raw, "documents.json").expect("valid");
         let directory_picks: Vec<String> = scenarios
             .iter()
             .filter(|entry| {
-                skip_reason(entry, fixtures).as_deref() == Some(DIRECTORY_PICK_SKIP_REASON)
+                skip_reason(entry, &fixtures).as_deref() == Some(DIRECTORY_PICK_SKIP_REASON)
             })
             .map(|entry| entry.id.clone())
             .collect();

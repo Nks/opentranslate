@@ -599,7 +599,7 @@ over both trees (results exhaustive for these patterns):
 
 ### Recommendation (f)
 
-- Format: `tests/parity/scenarios/<id>.json`, one list, neutral verbs only:
+- Format: `rust/scenarios/<id>.json`, one list, neutral verbs only:
   `launch(app)`, `fake-provider(script-id)`, `configure-provider(settings
   payload)`, `switch-provider(id)`, `type(into, text)`, `press(name)`,
   `pick-file(fixture)`, `reveal-expect(path-suffix)`, `wait(text|count)`,
@@ -619,7 +619,7 @@ over both trees (results exhaustive for these patterns):
 - The fake provider from (c) is a shared binary all three runners start
   locally; scenario files reference its script by id.
 - Expected outputs: one matrix row per (scenario, app, pass/fail), written by
-  the runners to `tests/parity/results/<run>/`.
+  the runners to `rust/scenarios/results/<run>/`.
 
 ### Traps (f)
 

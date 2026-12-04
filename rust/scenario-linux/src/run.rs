@@ -4,6 +4,7 @@ use serde_json::{Value, json};
 use tokio::signal::unix::{SignalKind, signal};
 
 use crate::appctl::Xvfb;
+use crate::data;
 use crate::gating;
 use crate::lane::supervise_lane;
 use crate::results::{self, ScenarioResult, Status};
@@ -111,7 +112,7 @@ async fn run_one(
     scenario: &Scenario,
     raw_scenario: &Value,
 ) -> ScenarioResult {
-    let fixtures_dir = options.root.join("tests/parity/scenario-runner/fixtures");
+    let fixtures_dir = data::fixtures_dir(&options.root);
     if let Some(reason) = gating::skip_reason(scenario, &fixtures_dir) {
         return ScenarioResult {
             scenario: scenario.id.clone(),
@@ -131,10 +132,7 @@ async fn run_one(
             "app": options.app_bin.to_string_lossy(),
             "fake_provider": options.fake_provider_bin.to_string_lossy(),
             "xdg": lane.join("xdg").to_string_lossy(),
-            "fixtures": options
-                .root
-                .join("tests/parity/scenario-runner/fixtures")
-                .to_string_lossy(),
+            "fixtures": fixtures_dir.to_string_lossy(),
         },
     });
     let spec_path = lane.join("spec.json");

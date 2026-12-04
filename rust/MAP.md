@@ -28,7 +28,7 @@ States: `open`, `claimed by <session> <date>`, `done (<commit> or <path>)`, `dro
 | Task | Unit | State |
 |---|---|---|
 | RN-06 | Node oracle harness + fake providers | dropped (2026-12-03: the Node oracle went with the old stack; the scripted provider survives as the `rust/fake-provider` crate, started inside the scenario runner's one command) |
-| RN-07 | Contract case corpus per channel, recorded twice | dropped (2026-12-03: the contract replay retired with ADR-003; the proof is the crate's tests plus the scenario JSON in `tests/parity/scenarios`) |
+| RN-07 | Contract case corpus per channel, recorded twice | dropped (2026-12-03: the contract replay retired with ADR-003; the proof is the crate's tests plus the scenario JSON in `rust/scenarios`) |
 
 ## Wave 2 - Rust core (`rust/app`)
 
@@ -61,7 +61,7 @@ States: `open`, `claimed by <session> <date>`, `done (<commit> or <path>)`, `dro
 | RN-26 | main window | done (rust/linux/src) |
 | RN-27 | history, settings, documents screens | done (rust/linux/src/history, settings, documents) |
 | RN-28 | quick-translate (shipped main-window path), global shortcut, tray; floor Ubuntu 22.04 = GTK 4.6, libadwaita 1.1 API only, built against 22.04 libraries (owner S15) | done (rust/linux/src/quick_translate, tray; floor pinned by the gtk4 `v4_6` / libadwaita `v1_1` features and the ci.yml floor checks) |
-| RN-29 | AT-SPI scenarios | done (rust/scenario-linux over tests/parity/scenarios; the linux-ui job in .github/workflows/ci.yml) |
+| RN-29 | AT-SPI scenarios | done (rust/scenario-linux over rust/scenarios; the linux-ui job in .github/workflows/ci.yml) |
 
 ## Wave 5 - parity, packaging, cutover
 

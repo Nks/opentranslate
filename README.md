@@ -83,7 +83,7 @@ xcodebuild test -project macos/OpenTranslate.xcodeproj \
 cargo build --release -p opentranslate-linux -p opentranslate-scenario-linux \
   -p opentranslate-fake-provider   # from rust/
 ./rust/target/release/opentranslate-scenario-linux run --root . \
-  --group main --results tests/parity/results/main-linux.json
+  --group main --results rust/scenarios/results/main-linux.json
 # groups: main settings history documents quick-translate window
 ```
 
@@ -149,7 +149,7 @@ and [docs/self-hosting/libretranslate.md](docs/self-hosting/libretranslate.md).
 | `rust/scenario-linux` | AT-SPI scenario runner |
 | `rust/packaging/linux` | deb + AppImage build scripts |
 | `macos` | SwiftUI/AppKit app, Swift unit tests, XCUITest suite, build scripts |
-| `tests/parity/scenarios` | the scenario groups (main, settings, history, documents, quick-translate, window) |
+| `rust/scenarios` | the scenario groups (main, settings, history, documents, quick-translate, window) |
 | `.github/workflows` | CI (Rust gates, Linux scenarios, macOS build + tests, UI tests), packaging, release |
 
 ---

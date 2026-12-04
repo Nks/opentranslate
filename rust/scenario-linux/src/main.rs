@@ -3,6 +3,7 @@ mod actionable;
 mod appctl;
 mod combo;
 mod coreconfig;
+mod data;
 mod delegation;
 mod events;
 mod evidence;
@@ -116,7 +117,7 @@ fn main() -> std::process::ExitCode {
         },
         other => {
             eprintln!(
-                "usage: opentranslate-scenario-linux run --root <dir> [--group main] [--include a,b] [--app <bin>] [--fake-provider <bin>] | supervise --spec <file> [--watch <pid>] | inspect-history --xdg <dir>"
+                "usage: opentranslate-scenario-linux run [--root <dir>] [--group main] [--include a,b] [--app <bin>] [--fake-provider <bin>] | supervise --spec <file> [--watch <pid>] | inspect-history --xdg <dir>"
             );
             let _ = other;
             std::process::ExitCode::FAILURE
@@ -133,9 +134,11 @@ fn main_inspect_history(args: &Args) -> Result<(), String> {
 }
 
 async fn main_run(args: Args) -> Result<(), String> {
-    let root = PathBuf::from(
-        flag(&args.flags, "root").ok_or_else(|| "run needs --root <repo directory>".to_owned())?,
-    );
+    let root = match flag(&args.flags, "root") {
+        Some(value) => PathBuf::from(value),
+        None => std::env::current_dir()
+            .map_err(|error| format!("cannot resolve the working directory: {error}"))?,
+    };
     let group = flag(&args.flags, "group").unwrap_or_else(|| "main".to_owned());
     let include = flag(&args.flags, "include").map_or_default(|value| {
         value
@@ -145,10 +148,7 @@ async fn main_run(args: Args) -> Result<(), String> {
             .collect::<Vec<String>>()
     });
     let group_file = flag(&args.flags, "scenario-file").map_or_else(
-        || {
-            root.join("tests/parity/scenarios")
-                .join(format!("{group}.json"))
-        },
+        || data::scenarios_dir(&root).join(format!("{group}.json")),
         PathBuf::from,
     );
     let options = RunOptions {

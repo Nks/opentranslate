@@ -42,8 +42,8 @@ macos/                project.yml (XcodeGen; the .xcodeproj is generated, not co
   OpenTranslate/      App/ Bridge/ ViewModel/ Views/ Info.plist
   OpenTranslateTests/ OpenTranslateUITests/ Resources/
   Scripts/            bootstrap.sh build-core.sh build-dmg.sh
-tests/parity/         scenarios/ (main settings history documents quick-translate window .json)
-                      scenario-runner/ (bindings/linux.json, fixtures/) · results/
+rust/scenarios/       (main settings history documents quick-translate window .json)
+                      fixtures/ · results/
 docs/                 opentranslate-desktop-spec.md (SoT #2)  opentranslate-desktop-prd.md (SoT #3)
                       architecture.md packaging.md security.md threat-model.md install.md apple-signing.md
                       rust-next/ (STATE.md ledger, MEMORY.md owner statements, report/)  providers/ self-hosting/
@@ -92,7 +92,7 @@ cargo run -p opentranslate-linux
 
 # Linux scenario groups, from the repo root, after building the release binaries:
 cargo build --release -p opentranslate-linux -p opentranslate-scenario-linux -p opentranslate-fake-provider   # from rust/
-./rust/target/release/opentranslate-scenario-linux run --root . --group main --results tests/parity/results/main-linux.json
+./rust/target/release/opentranslate-scenario-linux run --root . --group main --results rust/scenarios/results/main-linux.json
 # groups: main settings history documents quick-translate window
 
 # macOS (prerequisites: brew install xcodegen; rustup target add aarch64-apple-darwin):
@@ -431,7 +431,7 @@ Provider HTTP runs only in the core; neither app talks to a provider directly.
 |--------------------|-----------------------------------------------------------------------------------------------------------------------------------------------|
 | Rust unit + integration (`cargo test --workspace`) | core: provider adapters, normalization, error mappers, settings store, history store, secret vault, capability checks; FFI conversions       |
 | Swift unit tests (`xcodebuild`, `OpenTranslateTests`) | macOS view models, bridge, settings slices, quick-translate controller, tray; fake core, hostless                                                |
-| Linux scenario groups (`opentranslate-scenario-linux`, AT-SPI, `tests/parity/scenarios/`) | the GTK app end to end against the fake provider: main, settings, history, documents, quick-translate, window                                |
+| Linux scenario groups (`opentranslate-scenario-linux`, AT-SPI, `rust/scenarios/`) | the GTK app end to end against the fake provider: main, settings, history, documents, quick-translate, window                                |
 | macOS XCUITest (`OpenTranslateUITests`, GitHub Actions only) | macOS UI scenarios driven by plain platform accessibility against the fake provider                                                            |
 
 No mark untested code complete. No remove tests to make builds pass. No weaken assertions to hide regressions. Tests mock the injected traits and the secret backend, never the real keychain, Secret Service, user data directory, clipboard or session bus; the scenario runner drives the real app in its own throwaway lane.

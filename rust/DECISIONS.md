@@ -15,7 +15,7 @@ Decision: rust-next targets macOS (arm64, x64) and Linux x64. Windows is dropped
 Consequences: Windows CI, packaging and code paths are removed at cutover (ADR-006).
 
 ## ADR-003: Equivalence bar - three-layer parity
-Status: superseded (2026-12-03) by the native proof set: `cargo test --workspace`, the AT-SPI scenario groups (`rust/scenario-linux` over `tests/parity/scenarios` against `rust/fake-provider`) and the macOS XCUITest lane (`.github/workflows/ci.yml`). The Electron unit gating and the contract replay below could not outlive the old stack; the scenario layer survives in that runner form. Historical text kept for the record.
+Status: superseded (2026-12-03) by the native proof set: `cargo test --workspace`, the AT-SPI scenario groups (`rust/scenario-linux` over `rust/scenarios` against `rust/fake-provider`) and the macOS XCUITest lane (`.github/workflows/ci.yml`). The Electron unit gating and the contract replay below could not outlive the old stack; the scenario layer survives in that runner form. Historical text kept for the record.
 Context: the owner wants proof the rewrite behaves the same.
 Decision:
 1. Unit layer: rust-anything `bridge`/`record`/`diff`/`gate` per pure unit (shared/, normalization, error mapping, schemas, shortcut parsing).
@@ -47,7 +47,7 @@ Status: accepted (2026-11-30, S5, S7)
 Decision: no tickets, no issues, no per-task PRs. Each task: Qwen writes, Codex reviews, gates green, the coordinator commits to `feature/rust-next` and pushes. One final PR into develop after the full parity run and the owner's approval.
 
 ## ADR-009: Repository layout
-Status: superseded (2026-12-03) by the built workspace in `rust/Cargo.toml`: members `app` (the core), `ffi` (UniFFI surface for macOS), `linux` (GTK4 app), `scenario-linux` (AT-SPI runner), `fake-provider` (scripted provider server); plus `macos/` for the Swift app and `tests/parity/` for the scenario JSON, the runner's bindings and fixtures. There is no `rust/harness`, no `rust/<unit>-rs` crates and no Node oracle. Historical text kept for the record.
+Status: superseded (2026-12-03) by the built workspace in `rust/Cargo.toml`: members `app` (the core), `ffi` (UniFFI surface for macOS), `linux` (GTK4 app), `scenario-linux` (AT-SPI runner), `fake-provider` (scripted provider server); plus `macos/` for the Swift app and `rust/scenarios/` for the scenario JSON, the runner's bindings and fixtures. There is no `rust/harness`, no `rust/<unit>-rs` crates and no Node oracle. Historical text kept for the record.
 Decision: `rust/` is a cargo workspace. `rust/app`: the core library crate (`opentranslate_core`), also rust-anything's front door. `rust/ffi`: UniFFI bindings. `rust/harness`: the parity binary. `rust/linux`: the GTK4 app. `macos/`: the Swift app. `tests/parity/`: the Node oracle, fake providers and the scenario list. rust-anything unit crates sit in `rust/<unit>-rs` until the lift folds them into `rust/app`.
 
 ## ADR-010: Security boundary carried over
@@ -64,7 +64,7 @@ Decision:
 - Normalization: temp paths with `--normalize name=regex`; the `app:get-version` value; clock and ids pinned by control lines.
 - Error text: app-authored message text is compared exactly; text appended from an underlying library or OS error (for example `provider-http.ts:131`) is compared by category only.
 - Multipart bodies are compared structurally (fields and file bytes).
-- Layer 3: `tests/parity/scenarios/<screen>.json`, each a list of scenarios in neutral verbs that name elements by role and visible name; app-authored visible strings are identical across the three apps, so no per-app selector tables (an override table only where a platform forces a different name); OS-provided dialogs are out; scenarios that need OS permissions are tagged `env-dependent`.
+- Layer 3: `rust/scenarios/<screen>.json`, each a list of scenarios in neutral verbs that name elements by role and visible name; app-authored visible strings are identical across the three apps, so no per-app selector tables (an override table only where a platform forces a different name); OS-provided dialogs are out; scenarios that need OS permissions are tagged `env-dependent`.
 - Google service-account mode stays in scope through the fake token endpoint.
 
 ## ADR-012: Shipped behavior is the contract

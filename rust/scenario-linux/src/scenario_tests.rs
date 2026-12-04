@@ -111,10 +111,8 @@ fn expect_enabled_reason_defaults_to_empty() {
 
 #[test]
 fn parses_the_repository_main_group() {
-    let path = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../tests/parity/scenarios/main.json"
-    );
+    let repository = crate::data::repository_root();
+    let path = crate::data::scenarios_dir(&repository).join("main.json");
     let text = std::fs::read_to_string(path).expect("main.json readable");
     let scenarios = parse_scenarios(&text, "main.json").expect("main.json valid");
     assert_eq!(scenarios.len(), 30);
