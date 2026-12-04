@@ -3,10 +3,9 @@ mod settings_common;
 use opentranslate_core::settings::{SettingsWriteReason, block_texts};
 use opentranslate_core::types::settings::Theme;
 use serde_json::{Value, json};
-use settings_common::{Fixture, assert_read_only_block, default_file};
+use settings_common::{Fixture, default_file, internal_message};
 
 const FAKE_KEY: &str = "old-inline-value";
-const UNREADABLE_APP_TEXT: &str = "Settings can't be saved: the settings file could not be read.";
 
 #[test]
 fn an_inline_key_leaves_the_settings_file_at_load_and_the_rest_stays() {
@@ -103,7 +102,7 @@ fn key_field_text_in_values_is_not_treated_as_an_inline_key() {
 }
 
 #[test]
-fn an_inline_key_that_cannot_be_rewritten_blocks_writes_until_the_lane_is_clear() {
+fn a_sweep_that_cannot_write_leaves_the_store_writable_and_the_next_save_drops_the_key() {
     let fixture = Fixture::new();
     let mut seeded = default_file();
     seeded["providers"]["libretranslate"]["apiKey"] = json!(FAKE_KEY);
@@ -111,37 +110,32 @@ fn an_inline_key_that_cannot_be_rewritten_blocks_writes_until_the_lane_is_clear(
     fixture.set_dir_mode(0o500);
     let snapshot = fixture.get();
     assert_eq!(snapshot.app.debounce_ms, 350);
-    let block = fixture.block().expect("an unswept key blocks writes");
-    assert_eq!(block.reason, SettingsWriteReason::Unreadable);
-    assert_eq!(
-        block.detail,
-        format!("{}: PermissionDenied", fixture.file_path_text())
+    assert!(
+        fixture.block().is_none(),
+        "a failed sweep must not block the store"
     );
     assert!(
         fixture.read_text().contains(FAKE_KEY),
-        "the file must stay as it is until the rewrite can run"
+        "the file must stay as it is while the sweep cannot write"
     );
-    let (_app_text, message) = block_texts(&block);
-    assert!(
-        !message.contains(FAKE_KEY) && !message.contains("apiKey"),
-        "the block message must not carry the key: {message}"
-    );
-    assert_read_only_block(
+    let message = internal_message(
         fixture
             .update(json!({ "app": { "debounceMs": 400 } }))
-            .expect_err("blocked"),
-        UNREADABLE_APP_TEXT,
-        &block.detail,
+            .expect_err("the unwritable folder must fail the save itself"),
+    );
+    assert!(
+        !message.contains(FAKE_KEY) && !message.contains("apiKey"),
+        "the save error must not carry the key: {message}"
     );
     fixture.set_dir_mode(0o700);
-    fixture.get();
-    assert!(fixture.block().is_none());
-    let swept_text = fixture.read_text();
-    assert!(
-        !swept_text.contains("apiKey") && !swept_text.contains(FAKE_KEY),
-        "the retried load must sweep the key: {swept_text}"
-    );
     fixture
         .update(json!({ "app": { "debounceMs": 400 } }))
-        .expect("writable again");
+        .expect("the save runs once the folder is writable again");
+    assert!(fixture.block().is_none());
+    let saved_text = fixture.read_text();
+    assert!(
+        !saved_text.contains("apiKey") && !saved_text.contains(FAKE_KEY),
+        "the next save must drop the key: {saved_text}"
+    );
+    assert!(saved_text.contains("\"debounceMs\": 400"), "{saved_text}");
 }

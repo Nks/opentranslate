@@ -115,13 +115,10 @@ impl SettingsStore {
             newer_schema_version(&root).map(|version| newer_version_block(&target, version));
         let swept = block.is_none() && legacy_key::strip_legacy_api_keys(&mut root);
         state.file = file_from_root(&root, self.platform);
-        state.block = if swept {
-            legacy_key::write_without_legacy_api_keys(&target, &root)
-                .err()
-                .map(|err| unreadable_block(&target, &err))
-        } else {
-            block
-        };
+        state.block = block;
+        if swept {
+            let _ = legacy_key::write_without_legacy_api_keys(&target, &root);
+        }
     }
 
     fn write_settings_file(&self, file: &SettingsFile) -> Result<(), CoreError> {
