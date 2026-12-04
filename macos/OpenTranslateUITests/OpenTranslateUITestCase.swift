@@ -18,6 +18,26 @@ enum UITestSetupError: Error, CustomStringConvertible {
     }
 }
 
+struct UIStepFailure: Error, LocalizedError, CustomStringConvertible {
+    let message: String
+    let file: StaticString
+    let line: UInt
+
+    init(message: String, file: StaticString = #filePath, line: UInt = #line) {
+        self.message = message
+        self.file = file
+        self.line = line
+    }
+
+    var description: String {
+        "\(message) (at \(file):\(line))"
+    }
+
+    var errorDescription: String? {
+        description
+    }
+}
+
 @MainActor
 class OpenTranslateUITestCase: XCTestCase {
     static let mainWindowTitle = "OpenTranslate Desktop"
@@ -26,7 +46,7 @@ class OpenTranslateUITestCase: XCTestCase {
     static let launchTimeout: TimeInterval = 60
 
     static let boundedExecutionTimeAllowance: TimeInterval =
-        2 * (2 * launchTimeout) + 8 * stepTimeout
+        2 * launchTimeout + 2 * stepTimeout
 
     static let refusalOutsideGitHubActions =
         "UI test refused: the macOS UI scenarios run only on a GitHub Actions "
@@ -71,7 +91,7 @@ class OpenTranslateUITestCase: XCTestCase {
         }
     }
 
-    func launchApp() throws {
+    func launchApp(file: StaticString = #filePath, line: UInt = #line) throws {
         guard let dataDirectory else {
             throw UITestSetupError.missingDataDirectory
         }
@@ -90,15 +110,22 @@ class OpenTranslateUITestCase: XCTestCase {
             "ALL_PROXY": "",
         ]
         app.launch()
-        XCTAssertTrue(
-            mainWindow.waitForExistence(timeout: launchTimeout),
-            "launch: the main window never appeared"
-        )
+        guard mainWindow.waitForExistence(timeout: launchTimeout) else {
+            throw UIStepFailure(
+                message: "launch: the main window never appeared; "
+                    + "state after waiting: \(elementState(mainWindow))",
+                file: file,
+                line: line
+            )
+        }
         app.activate()
-        XCTAssertTrue(
-            app.wait(for: .runningForeground, timeout: launchTimeout),
-            "launch: the app never reached the foreground"
-        )
+        guard app.wait(for: .runningForeground, timeout: launchTimeout) else {
+            throw UIStepFailure(
+                message: "launch: the app never reached the foreground",
+                file: file,
+                line: line
+            )
+        }
     }
 
     func restartApp() throws {

@@ -73,15 +73,14 @@ extension OpenTranslateUITestCase {
         _ label: String,
         file: StaticString = #filePath,
         line: UInt = #line
-    ) {
-        if element.waitForExistence(timeout: stepTimeout) {
-            return
+    ) throws {
+        guard element.waitForExistence(timeout: stepTimeout) else {
+            throw UIStepFailure(
+                message: "expected visible: \(label); state after waiting: \(elementState(element))",
+                file: file,
+                line: line
+            )
         }
-        XCTFail(
-            "expected visible: \(label); state after waiting: \(elementState(element))",
-            file: file,
-            line: line
-        )
     }
 
     func waitForHidden(
@@ -89,15 +88,14 @@ extension OpenTranslateUITestCase {
         _ label: String,
         file: StaticString = #filePath,
         line: UInt = #line
-    ) {
-        if element.waitForNonExistence(timeout: stepTimeout) {
-            return
+    ) throws {
+        guard element.waitForNonExistence(timeout: stepTimeout) else {
+            throw UIStepFailure(
+                message: "expected gone: \(label); state after waiting: \(elementState(element))",
+                file: file,
+                line: line
+            )
         }
-        XCTFail(
-            "expected gone: \(label); state after waiting: \(elementState(element))",
-            file: file,
-            line: line
-        )
     }
 
     func waitForValue(
@@ -106,19 +104,18 @@ extension OpenTranslateUITestCase {
         _ label: String,
         file: StaticString = #filePath,
         line: UInt = #line
-    ) {
+    ) throws {
         let predicate = NSPredicate(format: "value == %@", value)
         let expectation = XCTNSPredicateExpectation(predicate: predicate, object: element)
         let result = XCTWaiter().wait(for: [expectation], timeout: stepTimeout)
-        if result == .completed {
-            return
+        guard result == .completed else {
+            throw UIStepFailure(
+                message: "expected value '\(value)' on \(label); "
+                    + "state after waiting: \(elementState(element))",
+                file: file,
+                line: line
+            )
         }
-        XCTFail(
-            "expected value '\(value)' on \(label); "
-                + "state after waiting: \(elementState(element))",
-            file: file,
-            line: line
-        )
     }
 
     func waitForEmptyValue(
@@ -126,18 +123,18 @@ extension OpenTranslateUITestCase {
         _ label: String,
         file: StaticString = #filePath,
         line: UInt = #line
-    ) {
+    ) throws {
         let predicate = NSPredicate(format: "value == nil OR value == ''")
         let expectation = XCTNSPredicateExpectation(predicate: predicate, object: element)
         let result = XCTWaiter().wait(for: [expectation], timeout: stepTimeout)
-        if result == .completed {
-            return
+        guard result == .completed else {
+            throw UIStepFailure(
+                message: "expected empty value on \(label); "
+                    + "state after waiting: \(elementState(element))",
+                file: file,
+                line: line
+            )
         }
-        XCTFail(
-            "expected empty value on \(label); state after waiting: \(elementState(element))",
-            file: file,
-            line: line
-        )
     }
 
     func waitForEnabled(
@@ -146,19 +143,18 @@ extension OpenTranslateUITestCase {
         _ label: String,
         file: StaticString = #filePath,
         line: UInt = #line
-    ) {
+    ) throws {
         let predicate = NSPredicate(format: "isEnabled == %@", NSNumber(value: enabled))
         let expectation = XCTNSPredicateExpectation(predicate: predicate, object: element)
         let result = XCTWaiter().wait(for: [expectation], timeout: stepTimeout)
-        if result == .completed {
-            return
+        guard result == .completed else {
+            throw UIStepFailure(
+                message: "expected enabled=\(enabled) on \(label); "
+                    + "state after waiting: \(elementState(element))",
+                file: file,
+                line: line
+            )
         }
-        XCTFail(
-            "expected enabled=\(enabled) on \(label); "
-                + "state after waiting: \(elementState(element))",
-            file: file,
-            line: line
-        )
     }
 
     func click(
@@ -166,21 +162,20 @@ extension OpenTranslateUITestCase {
         _ label: String,
         file: StaticString = #filePath,
         line: UInt = #line
-    ) {
-        waitForVisible(element, label, file: file, line: line)
+    ) throws {
+        try waitForVisible(element, label, file: file, line: line)
         guard element.isHittable else {
-            XCTFail(
-                "expected hittable: \(label); state: \(elementState(element))",
+            throw UIStepFailure(
+                message: "expected hittable: \(label); state: \(elementState(element))",
                 file: file,
                 line: line
             )
-            return
         }
         element.click()
     }
 
-    func enterText(_ text: String, into element: XCUIElement, _ label: String) {
-        click(element, label)
+    func enterText(_ text: String, into element: XCUIElement, _ label: String) throws {
+        try click(element, label)
         app.typeKey(XCUIKeyboardKey(rawValue: "a"), modifierFlags: [.command])
         app.typeKey(.delete, modifierFlags: [])
         if !text.isEmpty {
@@ -197,26 +192,26 @@ extension OpenTranslateUITestCase {
         try await server.script(
             baseRoutes + [LibreTranslateFixtures.translateRoute(bodyJSON: bodyJSON)]
         )
-        enterText(text, into: textView("Source text"), "source pane")
+        try enterText(text, into: textView("Source text"), "source pane")
     }
 
-    func pickLanguage(code: String, in selectorIdentifier: String) {
-        click(button(selectorIdentifier), "language selector \(selectorIdentifier)")
-        click(button(code), "language row \(code)")
-        waitForHidden(textField("Search languages..."), "language popover after \(code)")
+    func pickLanguage(code: String, in selectorIdentifier: String) throws {
+        try click(button(selectorIdentifier), "language selector \(selectorIdentifier)")
+        try click(button(code), "language row \(code)")
+        try waitForHidden(textField("Search languages..."), "language popover after \(code)")
     }
 
-    func openHistoryWindow() {
+    func openHistoryWindow() throws {
         if !historyWindow.exists {
-            click(button("History"), "History toolbar button")
+            try click(button("History"), "History toolbar button")
         }
-        waitForVisible(historyWindow, "History window")
+        try waitForVisible(historyWindow, "History window")
     }
 
-    func closeHistoryWindow() {
-        click(textField("Search history"), "history search field")
+    func closeHistoryWindow() throws {
+        try click(textField("Search history"), "history search field")
         app.typeKey(XCUIKeyboardKey(rawValue: "w"), modifierFlags: [.command])
-        waitForHidden(historyWindow, "History window")
+        try waitForHidden(historyWindow, "History window")
     }
 
     func historyRows() -> XCUIElementQuery {
@@ -227,23 +222,23 @@ extension OpenTranslateUITestCase {
         _ count: Int,
         file: StaticString = #filePath,
         line: UInt = #line
-    ) {
+    ) throws {
         let rows = historyRows()
         if count > 0 {
-            if !rows.element(boundBy: count - 1).waitForExistence(timeout: stepTimeout) {
-                XCTFail(
-                    "history never showed \(count) rows; "
-                        + "state of row \(count): \(elementState(rows.element(boundBy: count - 1)))",
+            guard rows.element(boundBy: count - 1).waitForExistence(timeout: stepTimeout) else {
+                throw UIStepFailure(
+                    message: "history never showed \(count) rows; state of row \(count): "
+                        + elementState(rows.element(boundBy: count - 1)),
                     file: file,
                     line: line
                 )
-                return
             }
         }
-        if !rows.element(boundBy: count).waitForNonExistence(timeout: stepTimeout) {
-            XCTFail(
-                "history still shows more than \(count) rows; "
-                    + "state of row \(count + 1): \(elementState(rows.element(boundBy: count)))",
+        let rowAfterBound = rows.element(boundBy: count)
+        guard !rowAfterBound.waitForNonExistence(timeout: stepTimeout) else {
+            throw UIStepFailure(
+                message: "history still shows more than \(count) rows; state of row \(count + 1): "
+                    + elementState(rowAfterBound),
                 file: file,
                 line: line
             )
@@ -264,16 +259,15 @@ extension OpenTranslateUITestCase {
         _ text: String,
         file: StaticString = #filePath,
         line: UInt = #line
-    ) {
-        if translatedValueElement(text).waitForExistence(timeout: stepTimeout) {
-            return
+    ) throws {
+        guard translatedValueElement(text).waitForExistence(timeout: stepTimeout) else {
+            throw UIStepFailure(
+                message: "expected translated output '\(text)'; "
+                    + "state: \(elementState(translatedValueElement(text)))",
+                file: file,
+                line: line
+            )
         }
-        XCTFail(
-            "expected translated output '\(text)'; "
-                + "state: \(elementState(translatedValueElement(text)))",
-            file: file,
-            line: line
-        )
     }
 
     func rowButton(boundBy index: Int, identifier: String) -> XCUIElement {

@@ -21,16 +21,16 @@ final class SettingsShortcutsTabTests: OpenTranslateUITestCase {
     private func openShortcutsTab() throws {
         try seedSettings(.noProviders())
         try launchApp()
-        openSettings()
-        openSettingsTab("Shortcuts")
+        try openSettings()
+        try openSettingsTab("Shortcuts")
     }
 
     func testShortcutsTabShowsHelpTextDefaultChordClearAndEnableControls() throws {
         try openShortcutsTab()
-        waitForVisible(textElement(equalTo: Self.helpText), "shortcuts help text")
-        waitForValue(Self.defaultChordText, on: recorder, "recorder button")
-        waitForVisible(button("Clear shortcut"), "Clear shortcut button")
-        waitForVisible(
+        try waitForVisible(textElement(equalTo: Self.helpText), "shortcuts help text")
+        try waitForValue(Self.defaultChordText, on: recorder, "recorder button")
+        try waitForVisible(button("Clear shortcut"), "Clear shortcut button")
+        try waitForVisible(
             toggleElement("Enable quick translate"),
             "quick translate switch"
         )
@@ -38,36 +38,36 @@ final class SettingsShortcutsTabTests: OpenTranslateUITestCase {
 
     func testRecorderEntersRecordingModeAndEscapeCancelsWithoutSaving() throws {
         try openShortcutsTab()
-        settingsClick(recorder, "recorder button")
-        waitForValue(Self.recordingPromptText, on: recorder, "recorder button recording")
-        waitForVisible(button("Cancel recording"), "Cancel recording button")
+        try settingsClick(recorder, "recorder button")
+        try waitForValue(Self.recordingPromptText, on: recorder, "recorder button recording")
+        try waitForVisible(button("Cancel recording"), "Cancel recording button")
         app.typeKey(.escape, modifierFlags: [])
-        waitForValue(Self.defaultChordText, on: recorder, "recorder button after Escape")
-        waitForHidden(button("Cancel recording"), "Cancel recording button after Escape")
-        waitForHidden(anyElement(identifier: "Save message"), "Saved notice after cancelled recording")
+        try waitForValue(Self.defaultChordText, on: recorder, "recorder button after Escape")
+        try waitForHidden(button("Cancel recording"), "Cancel recording button after Escape")
+        try waitForHidden(anyElement(identifier: "Save message"), "Saved notice after cancelled recording")
     }
 
     func testBareKeyDuringRecordingReportsModifierErrorAndControlShiftKTwiceCommits() throws {
         try openShortcutsTab()
-        settingsClick(recorder, "recorder button")
-        waitForValue(Self.recordingPromptText, on: recorder, "recorder button recording")
+        try settingsClick(recorder, "recorder button")
+        try waitForValue(Self.recordingPromptText, on: recorder, "recorder button recording")
         app.typeKey(XCUIKeyboardKey(rawValue: "k"), modifierFlags: [])
-        waitForVisible(textElement(equalTo: Self.missingModifierText), "missing modifier alert")
-        click(alertButton("OK"), "alert OK button")
-        waitForValue(Self.recordingPromptText, on: recorder, "recorder button still recording")
+        try waitForVisible(textElement(equalTo: Self.missingModifierText), "missing modifier alert")
+        try click(alertButton("OK"), "alert OK button")
+        try waitForValue(Self.recordingPromptText, on: recorder, "recorder button still recording")
         app.typeKey(XCUIKeyboardKey(rawValue: "k"), modifierFlags: [.control, .shift])
         app.typeKey(XCUIKeyboardKey(rawValue: "k"), modifierFlags: [.control, .shift])
-        waitSaved()
-        waitForValue(Self.committedChordText, on: recorder, "recorder button after commit")
+        try waitSaved()
+        try waitForValue(Self.committedChordText, on: recorder, "recorder button after commit")
     }
 
     func testClearShortcutCannotClearAndKeepsTheOldChord() throws {
         try openShortcutsTab()
-        waitForValue(Self.defaultChordText, on: recorder, "recorder button before clearing")
-        settingsClick(button("Clear shortcut"), "Clear shortcut button")
-        waitForVisible(textElement(equalTo: Self.emptyShortcutText), "empty shortcut alert")
-        click(alertButton("OK"), "alert OK button")
-        waitForValue(Self.defaultChordText, on: recorder, "recorder button after refused clear")
-        waitForHidden(anyElement(identifier: "Save message"), "Saved notice after refused clear")
+        try waitForValue(Self.defaultChordText, on: recorder, "recorder button before clearing")
+        try settingsClick(button("Clear shortcut"), "Clear shortcut button")
+        try waitForVisible(textElement(equalTo: Self.emptyShortcutText), "empty shortcut alert")
+        try click(alertButton("OK"), "alert OK button")
+        try waitForValue(Self.defaultChordText, on: recorder, "recorder button after refused clear")
+        try waitForHidden(anyElement(identifier: "Save message"), "Saved notice after refused clear")
     }
 }

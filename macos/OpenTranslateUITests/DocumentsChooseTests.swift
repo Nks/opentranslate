@@ -15,17 +15,17 @@ final class DocumentsChooseTests: OpenTranslateUITestCase {
             targetLanguage: nil
         ))
         try launchApp()
-        openDocumentsWindow()
-        waitCapability("Document translation available")
+        try openDocumentsWindow()
+        try waitCapability("Document translation available")
         let targetSelector = documentButton("Target language")
-        waitForValue("Provider has no languages", on: targetSelector, "target selector")
-        waitForEnabled(targetSelector, false, "target selector")
+        try waitForValue("Provider has no languages", on: targetSelector, "target selector")
+        try waitForEnabled(targetSelector, false, "target selector")
         try pickDocumentFixture(named: "notes.txt", contents: "Hello world")
-        waitForSelectedDocument("notes.txt")
+        try waitForSelectedDocument("notes.txt")
         let translateButton = documentButton("Translate document")
-        waitForEnabled(translateButton, false, "Translate document button")
+        try waitForEnabled(translateButton, false, "Translate document button")
         XCTAssertEqual(translateButton.label, "Translate")
-        waitTranslateBlocked(reason: "Select a target language.")
+        try waitTranslateBlocked(reason: "Select a target language.")
     }
 
     func testPickingAnUnsupportedExtensionThroughAllFilesRaisesTheAlert() async throws {
@@ -40,25 +40,25 @@ final class DocumentsChooseTests: OpenTranslateUITestCase {
             targetLanguage: "ru"
         ))
         try launchApp()
-        openDocumentsWindow()
-        waitCapability("Document translation available")
+        try openDocumentsWindow()
+        try waitCapability("Document translation available")
         try pickDocumentFixture(
             named: "report.pdf",
             contents: "%PDF-1.4 fake document bytes",
             allowAllFilesFilter: true
         )
-        waitDocumentsError(
+        try waitDocumentsError(
             "This file type is not supported for translation.",
             categoryLabel: "Unsupported document type"
         )
-        openDocumentsErrorDetails(assertDetail: """
+        try openDocumentsErrorDetails(assertDetail: """
         document: unsupported file type ".pdf" \u{2014} Supported formats: .txt, .odt
         """)
-        waitForVisible(documentButton("Copy error details"), "copy error details button")
-        documentsClick(documentButton("Dismiss error"), "dismiss error button")
-        waitForHidden(documentAnyElement("Error category"), "error category after dismiss")
-        waitForHidden(documentAnyElement("Selected document"), "selected document name")
-        waitTranslateBlocked(reason: "Choose or drop a document first.")
+        try waitForVisible(documentButton("Copy error details"), "copy error details button")
+        try documentsClick(documentButton("Dismiss error"), "dismiss error button")
+        try waitForHidden(documentAnyElement("Error category"), "error category after dismiss")
+        try waitForHidden(documentAnyElement("Selected document"), "selected document name")
+        try waitTranslateBlocked(reason: "Choose or drop a document first.")
     }
 
     func testEmptyDocumentIsRejectedUnderTheUnsupportedCategory() async throws {
@@ -71,14 +71,14 @@ final class DocumentsChooseTests: OpenTranslateUITestCase {
             targetLanguage: "ru"
         ))
         try launchApp()
-        openDocumentsWindow()
-        waitCapability("Document translation available")
+        try openDocumentsWindow()
+        try waitCapability("Document translation available")
         try pickDocumentFixture(named: "empty.txt", contents: "")
-        waitDocumentsError(
+        try waitDocumentsError(
             "This file type is not supported for translation.",
             categoryLabel: "Unsupported document type"
         )
-        openDocumentsErrorDetails(assertDetail: """
+        try openDocumentsErrorDetails(assertDetail: """
         document: file is empty \u{2014} Pick a non-empty document.
         """)
     }
@@ -93,19 +93,19 @@ final class DocumentsChooseTests: OpenTranslateUITestCase {
             targetLanguage: "ru"
         ))
         try launchApp()
-        openDocumentsWindow()
-        waitCapability("Document translation available")
+        try openDocumentsWindow()
+        try waitCapability("Document translation available")
         try pickDocumentFixture(named: "empty.txt", contents: "")
-        waitDocumentsError(
+        try waitDocumentsError(
             "This file type is not supported for translation.",
             categoryLabel: "Unsupported document type"
         )
         app.activate()
         app.typeKey(.escape, modifierFlags: [])
-        waitForHidden(
+        try waitForHidden(
             documentText(equalTo: "This file type is not supported for translation."),
             "document error line after Escape"
         )
-        waitForHidden(documentAnyElement("Error category"), "error category after Escape")
+        try waitForHidden(documentAnyElement("Error category"), "error category after Escape")
     }
 }

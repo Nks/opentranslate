@@ -6,19 +6,19 @@ final class MainWindowTranslationTests: OpenTranslateUITestCase {
     func testNoEnabledProviderShowsEmptyStateAndDisabledSelectors() throws {
         try seedSettings(.noProviders())
         try launchApp()
-        waitForVisible(
+        try waitForVisible(
             anyElement(identifier: "Configure a provider to start translating"),
             "empty provider state"
         )
         let settingsButton = button("Open provider settings")
-        waitForVisible(settingsButton, "Open provider settings button")
+        try waitForVisible(settingsButton, "Open provider settings button")
         XCTAssertEqual(settingsButton.label, "Open Settings")
         XCTAssertTrue(settingsButton.isEnabled)
-        waitForHidden(textView("Source text"), "source text pane")
-        waitForHidden(staticText(identifier: "Translated text"), "translated text pane")
+        try waitForHidden(textView("Source text"), "source text pane")
+        try waitForHidden(staticText(identifier: "Translated text"), "translated text pane")
         for selectorIdentifier in ["Source language", "Target language"] {
-            waitForValue("Provider has no languages", on: button(selectorIdentifier), "selector")
-            waitForEnabled(button(selectorIdentifier), false, "selector \(selectorIdentifier)")
+            try waitForValue("Provider has no languages", on: button(selectorIdentifier), "selector")
+            try waitForEnabled(button(selectorIdentifier), false, "selector \(selectorIdentifier)")
         }
     }
 
@@ -27,13 +27,13 @@ final class MainWindowTranslationTests: OpenTranslateUITestCase {
         try await server.script(LibreTranslateFixtures.standardBootRoutes(detectedLanguage: "es"))
         try seedSettings(.libreTranslateEnabled(endpoint: try fakeOriginString()))
         try launchApp()
-        waitForVisible(textView("Source text"), "source text pane")
-        waitForValue("LibreTranslate", on: providerControl(), "provider control")
-        waitForValue("Auto Detect", on: button("Source language"), "source selector")
-        waitForValue("English", on: button("Target language"), "target selector")
-        waitForVisible(textElement(equalTo: "Type or paste text here..."), "input placeholder")
-        waitForVisible(textElement(equalTo: "libretranslate"), "provider badge")
-        waitForVisible(staticText(identifier: "Ready"), "Ready status")
+        try waitForVisible(textView("Source text"), "source text pane")
+        try waitForValue("LibreTranslate", on: providerControl(), "provider control")
+        try waitForValue("Auto Detect", on: button("Source language"), "source selector")
+        try waitForValue("English", on: button("Target language"), "target selector")
+        try waitForVisible(textElement(equalTo: "Type or paste text here..."), "input placeholder")
+        try waitForVisible(textElement(equalTo: "libretranslate"), "provider badge")
+        try waitForVisible(staticText(identifier: "Ready"), "Ready status")
     }
 
     func testTypingTextLandsTranslationAndWritesOneHistoryRow() async throws {
@@ -41,13 +41,13 @@ final class MainWindowTranslationTests: OpenTranslateUITestCase {
         try await server.script(LibreTranslateFixtures.standardBootRoutes(detectedLanguage: "es"))
         try seedSettings(.libreTranslateEnabled(endpoint: try fakeOriginString()))
         try launchApp()
-        pickLanguage(code: "es", in: "Target language")
-        waitForValue("Spanish", on: button("Target language"), "target selector")
-        enterText("Hello world", into: textView("Source text"), "source pane")
-        waitTranslatedValue("Hola mundo")
-        waitForVisible(staticText(identifier: "Ready"), "Ready status")
-        openHistoryWindow()
-        assertHistoryRowCount(1)
+        try pickLanguage(code: "es", in: "Target language")
+        try waitForValue("Spanish", on: button("Target language"), "target selector")
+        try enterText("Hello world", into: textView("Source text"), "source pane")
+        try waitTranslatedValue("Hola mundo")
+        try waitForVisible(staticText(identifier: "Ready"), "Ready status")
+        try openHistoryWindow()
+        try assertHistoryRowCount(1)
     }
 
     func testCharacterCounterAndClearButtonAppearWithNonEmptyInput() async throws {
@@ -55,12 +55,12 @@ final class MainWindowTranslationTests: OpenTranslateUITestCase {
         try await server.script(LibreTranslateFixtures.standardBootRoutes(detectedLanguage: "es"))
         try seedSettings(.libreTranslateEnabled(endpoint: try fakeOriginString()))
         try launchApp()
-        waitForVisible(textView("Source text"), "source text pane")
-        waitForHidden(button("Clear input"), "Clear input button")
-        waitForHidden(textElement(equalTo: "5 characters"), "character counter before typing")
-        enterText("Hello", into: textView("Source text"), "source pane")
-        waitForVisible(textElement(equalTo: "5 characters"), "character counter")
-        waitForEnabled(button("Clear input"), true, "Clear input button")
+        try waitForVisible(textView("Source text"), "source text pane")
+        try waitForHidden(button("Clear input"), "Clear input button")
+        try waitForHidden(textElement(equalTo: "5 characters"), "character counter before typing")
+        try enterText("Hello", into: textView("Source text"), "source pane")
+        try waitForVisible(textElement(equalTo: "5 characters"), "character counter")
+        try waitForEnabled(button("Clear input"), true, "Clear input button")
     }
 
     func testClearEmptiesInputAndOutputAndReturnsToReady() async throws {
@@ -68,15 +68,15 @@ final class MainWindowTranslationTests: OpenTranslateUITestCase {
         try await server.script(LibreTranslateFixtures.standardBootRoutes(detectedLanguage: "es"))
         try seedSettings(.libreTranslateEnabled(endpoint: try fakeOriginString()))
         try launchApp()
-        pickLanguage(code: "es", in: "Target language")
-        enterText("Hello world", into: textView("Source text"), "source pane")
-        waitTranslatedValue("Hola mundo")
+        try pickLanguage(code: "es", in: "Target language")
+        try enterText("Hello world", into: textView("Source text"), "source pane")
+        try waitTranslatedValue("Hola mundo")
         let clearButton = button("Clear input")
-        click(clearButton, "Clear input button")
-        waitForHidden(translatedValueElement("Hola mundo"), "the cleared translation text")
-        waitForHidden(clearButton, "Clear input button")
-        waitForVisible(textElement(equalTo: "Type or paste text here..."), "input placeholder")
-        waitForVisible(staticText(identifier: "Ready"), "Ready status")
+        try click(clearButton, "Clear input button")
+        try waitForHidden(translatedValueElement("Hola mundo"), "the cleared translation text")
+        try waitForHidden(clearButton, "Clear input button")
+        try waitForVisible(textElement(equalTo: "Type or paste text here..."), "input placeholder")
+        try waitForVisible(staticText(identifier: "Ready"), "Ready status")
     }
 
     func testWhitespaceOnlyInputRunsTheTranslatePassWithoutARequest() async throws {
@@ -84,10 +84,10 @@ final class MainWindowTranslationTests: OpenTranslateUITestCase {
         try await server.script(LibreTranslateFixtures.standardBootRoutes(detectedLanguage: "es"))
         try seedSettings(.libreTranslateEnabled(endpoint: try fakeOriginString()))
         try launchApp()
-        enterText("Hi", into: textView("Source text"), "source pane")
-        waitTranslatedValue("Hola mundo")
-        enterText("   ", into: textView("Source text"), "source pane")
-        waitForHidden(
+        try enterText("Hi", into: textView("Source text"), "source pane")
+        try waitTranslatedValue("Hola mundo")
+        try enterText("   ", into: textView("Source text"), "source pane")
+        try waitForHidden(
             translatedValueElement("Hola mundo"),
             "output cleared by the whitespace translate pass"
         )
@@ -96,13 +96,13 @@ final class MainWindowTranslationTests: OpenTranslateUITestCase {
                 bodyJSON: LibreTranslateFixtures.translatedDetected(text: "Buenas noches", language: "es")
             ),
         ])
-        enterText("Hi", into: textView("Source text"), "source pane")
-        waitTranslatedValue("Buenas noches")
+        try enterText("Hi", into: textView("Source text"), "source pane")
+        try waitTranslatedValue("Buenas noches")
         let translateCalls = try await server.requestLog()
             .filter { entry in entry.path == "/translate" }
         XCTAssertEqual(translateCalls.count, 2, "whitespace input reached the provider")
-        openHistoryWindow()
-        assertHistoryRowCount(2)
+        try openHistoryWindow()
+        try assertHistoryRowCount(2)
     }
 
     func testCopyTranslationFlipsLabelAndAccessibleNameToCopied() async throws {
@@ -110,11 +110,11 @@ final class MainWindowTranslationTests: OpenTranslateUITestCase {
         try await server.script(LibreTranslateFixtures.standardBootRoutes(detectedLanguage: "es"))
         try seedSettings(.libreTranslateEnabled(endpoint: try fakeOriginString()))
         try launchApp()
-        pickLanguage(code: "es", in: "Target language")
-        enterText("Hello world", into: textView("Source text"), "source pane")
-        waitTranslatedValue("Hola mundo")
+        try pickLanguage(code: "es", in: "Target language")
+        try enterText("Hello world", into: textView("Source text"), "source pane")
+        try waitTranslatedValue("Hola mundo")
         let copyButton = button("Copy translation")
-        click(copyButton, "Copy translation button")
+        try click(copyButton, "Copy translation button")
         let flippedCopyButton = app.buttons.matching(
             NSPredicate(
                 format: "identifier == %@ AND label == %@",
@@ -122,7 +122,7 @@ final class MainWindowTranslationTests: OpenTranslateUITestCase {
                 "Copied"
             )
         ).firstMatch
-        waitForVisible(flippedCopyButton, "copy button flipped to copied")
+        try waitForVisible(flippedCopyButton, "copy button flipped to copied")
     }
 
     func testFileFormatRejectionFromProviderShowsUnsupportedDocumentText() async throws {
@@ -137,10 +137,10 @@ final class MainWindowTranslationTests: OpenTranslateUITestCase {
         ])
         try seedSettings(.libreTranslateEnabled(endpoint: try fakeOriginString()))
         try launchApp()
-        waitForVisible(textView("Source text"), "source text pane")
-        pickLanguage(code: "es", in: "Target language")
-        enterText("Hello", into: textView("Source text"), "source pane")
-        waitForVisible(
+        try waitForVisible(textView("Source text"), "source text pane")
+        try pickLanguage(code: "es", in: "Target language")
+        try enterText("Hello", into: textView("Source text"), "source pane")
+        try waitForVisible(
             textElement(
                 equalTo: "This file type is not supported for translation. File format not supported"
             ),

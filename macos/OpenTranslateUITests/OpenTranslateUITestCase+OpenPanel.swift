@@ -22,19 +22,19 @@ extension OpenTranslateUITestCase {
         browseLabel: String,
         fileURL: URL,
         revealTypeFilter: Bool
-    ) {
-        click(browseButton, browseLabel)
+    ) throws {
+        try click(browseButton, browseLabel)
         let panel = app.dialogs.firstMatch
-        waitForVisible(panel, "file open panel")
+        try waitForVisible(panel, "file open panel")
         if revealTypeFilter {
-            pickAllFilesInPanelFilter(panel)
+            try pickAllFilesInPanelFilter(panel)
         }
-        commitGoToFolderPath(fileURL.path, in: panel)
-        confirmPanelOpenButton(panel)
+        try commitGoToFolderPath(fileURL.path, in: panel)
+        try confirmPanelOpenButton(panel)
         app.activate()
     }
 
-    private func pickAllFilesInPanelFilter(_ panel: XCUIElement) {
+    private func pickAllFilesInPanelFilter(_ panel: XCUIElement) throws {
         let filterPopup = panel.popUpButtons.matching(
             NSPredicate(
                 format: "label == %@ OR value == %@",
@@ -44,22 +44,22 @@ extension OpenTranslateUITestCase {
         ).firstMatch
         let optionsButton = panel.buttons.matching(identifier: "OptionsButton").firstMatch
         if !filterPopup.waitForExistence(timeout: optionsDisclosureProbeBound), optionsButton.exists {
-            click(optionsButton, "open panel options disclosure")
+            try click(optionsButton, "open panel options disclosure")
         }
-        waitForVisible(filterPopup, "document type filter popup")
-        click(filterPopup, "document type filter popup")
+        try waitForVisible(filterPopup, "document type filter popup")
+        try click(filterPopup, "document type filter popup")
         let allFilesOption = menuOption("All Files", in: filterPopup)
-        waitForVisible(allFilesOption, "All Files filter option")
-        click(allFilesOption, "All Files filter option")
+        try waitForVisible(allFilesOption, "All Files filter option")
+        try click(allFilesOption, "All Files filter option")
     }
 
-    private func commitGoToFolderPath(_ path: String, in panel: XCUIElement) {
+    private func commitGoToFolderPath(_ path: String, in panel: XCUIElement) throws {
         app.typeKey(XCUIKeyboardKey(rawValue: "g"), modifierFlags: [.command, .shift])
         let gotoSheet = panel.sheets.firstMatch
-        waitForVisible(gotoSheet, "go to folder sheet")
+        try waitForVisible(gotoSheet, "go to folder sheet")
         let gotoField = gotoSheet.textFields.firstMatch
-        waitForVisible(gotoField, "go to folder field")
-        click(gotoField, "go to folder field")
+        try waitForVisible(gotoField, "go to folder field")
+        try click(gotoField, "go to folder field")
         gotoField.typeText(path)
         var commitTries = 0
         while gotoSheet.exists, commitTries < goToCommitTries {
@@ -70,27 +70,26 @@ extension OpenTranslateUITestCase {
             }
         }
         if gotoSheet.exists {
-            XCTFail(
-                "expected the go to folder sheet closed after \(goToCommitTries) Returns "
+            throw UIStepFailure(
+                message: "expected the go to folder sheet closed after \(goToCommitTries) Returns "
                     + "so no later Return can reach the panel's default button; "
                     + "state after waiting: \(elementState(gotoSheet))"
             )
         }
     }
 
-    private func confirmPanelOpenButton(_ panel: XCUIElement) {
+    private func confirmPanelOpenButton(_ panel: XCUIElement) throws {
         guard panel.exists else {
-            XCTFail(
-                "expected the file open panel still open here so its Open button confirms "
+            throw UIStepFailure(
+                message: "expected the file open panel still open here so its Open button confirms "
                     + "the staged file; a closed panel means the go to folder path never reached it"
             )
-            return
         }
         let openButton = panel.buttons.matching(
             NSPredicate(format: "label == %@ OR title == %@", "Open", "Open")
         ).firstMatch
-        waitForEnabled(openButton, true, "file open panel Open button")
-        click(openButton, "file open panel Open button")
-        waitForHidden(panel, "file open panel after Open")
+        try waitForEnabled(openButton, true, "file open panel Open button")
+        try click(openButton, "file open panel Open button")
+        try waitForHidden(panel, "file open panel after Open")
     }
 }

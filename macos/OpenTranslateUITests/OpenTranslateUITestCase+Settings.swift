@@ -15,24 +15,24 @@ extension OpenTranslateUITestCase {
         settingsWindow.scrollViews.firstMatch
     }
 
-    func openSettings() {
+    func openSettings() throws {
         app.activate()
         app.typeKey(XCUIKeyboardKey(rawValue: ","), modifierFlags: [.command])
-        waitForVisible(anyElement(identifier: "General"), "Settings window General tab")
+        try waitForVisible(anyElement(identifier: "General"), "Settings window General tab")
     }
 
-    func openSettingsTab(_ title: String) {
-        click(anyElement(identifier: title), "\(title) tab")
+    func openSettingsTab(_ title: String) throws {
+        try click(anyElement(identifier: title), "\(title) tab")
     }
 
-    func closeSettings() {
-        openSettingsTab("General")
+    func closeSettings() throws {
+        try openSettingsTab("General")
         app.typeKey(XCUIKeyboardKey(rawValue: "w"), modifierFlags: [.command])
-        waitForHidden(anyElement(identifier: "General"), "Settings window after close")
+        try waitForHidden(anyElement(identifier: "General"), "Settings window after close")
     }
 
-    func revealInSettings(_ element: XCUIElement, _ label: String) {
-        waitForVisible(element, label)
+    func revealInSettings(_ element: XCUIElement, _ label: String) throws {
+        try waitForVisible(element, label)
         let scrollArea = settingsScrollArea
         var scrollTries = 0
         while !element.isHittable && scrollTries < 6, scrollArea.exists {
@@ -41,14 +41,14 @@ extension OpenTranslateUITestCase {
         }
     }
 
-    func settingsClick(_ element: XCUIElement, _ label: String) {
-        revealInSettings(element, label)
-        click(element, label)
+    func settingsClick(_ element: XCUIElement, _ label: String) throws {
+        try revealInSettings(element, label)
+        try click(element, label)
     }
 
-    func settingsEnterText(_ text: String, into element: XCUIElement, _ label: String) {
-        revealInSettings(element, label)
-        enterText(text, into: element, label)
+    func settingsEnterText(_ text: String, into element: XCUIElement, _ label: String) throws {
+        try revealInSettings(element, label)
+        try enterText(text, into: element, label)
     }
 
     func popupButton(_ identifier: String) -> XCUIElement {
@@ -65,18 +65,25 @@ extension OpenTranslateUITestCase {
         ).firstMatch
     }
 
-    func selectOption(_ option: String, in identifier: String, _ label: String) {
+    func selectOption(
+        _ option: String,
+        in identifier: String,
+        _ label: String,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) throws {
         let control = popupButton(identifier)
-        revealInSettings(control, label)
-        click(control, label)
+        try revealInSettings(control, label)
+        try click(control, label)
         let optionItem = menuOption(option, in: control)
         guard optionItem.waitForExistence(timeout: stepTimeout) else {
             app.typeKey(.escape, modifierFlags: [])
-            XCTFail(
-                "expected menu option \(option); "
-                    + "state after waiting: \(elementState(optionItem))"
+            throw UIStepFailure(
+                message: "expected menu option \(option); "
+                    + "state after waiting: \(elementState(optionItem))",
+                file: file,
+                line: line
             )
-            return
         }
         optionItem.click()
     }
@@ -91,8 +98,8 @@ extension OpenTranslateUITestCase {
         ).firstMatch
     }
 
-    func waitSaved() {
-        waitForVisible(textElement(equalTo: "Saved"), "Saved notice")
+    func waitSaved() throws {
+        try waitForVisible(textElement(equalTo: "Saved"), "Saved notice")
     }
 
     func saveMessageContaining(_ fragment: String) -> XCUIElement {
@@ -108,7 +115,7 @@ extension OpenTranslateUITestCase {
 
     func pickFixtureThroughOpenPanel(named fileName: String, contents: String) throws {
         let fileURL = try stageFixtureFile(named: fileName, contents: contents)
-        selectStagedFileThroughOpenPanel(
+        try selectStagedFileThroughOpenPanel(
             browseButton: button("google.credentialsJsonPath.browse"),
             browseLabel: "credentials Browse button",
             fileURL: fileURL,

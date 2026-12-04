@@ -6,12 +6,12 @@ final class DocumentsCapabilityTests: OpenTranslateUITestCase {
     func testNoEnabledProviderShowsEmptyStateWithoutWorkspace() throws {
         try seedSettings(.noProviders())
         try launchApp()
-        openDocumentsWindow()
-        waitForVisible(
+        try openDocumentsWindow()
+        try waitForVisible(
             documentAnyElement("Configure a provider to start translating"),
             "documents empty provider state"
         )
-        waitForVisible(
+        try waitForVisible(
             documentText(
                 equalTo: "OpenTranslate Desktop needs a configured translation provider "
                     + "before it can translate text. Open Settings to enable "
@@ -20,11 +20,11 @@ final class DocumentsCapabilityTests: OpenTranslateUITestCase {
             "documents empty provider description"
         )
         let settingsButton = documentButton("Open provider settings")
-        waitForVisible(settingsButton, "Open provider settings button")
+        try waitForVisible(settingsButton, "Open provider settings button")
         XCTAssertTrue(settingsButton.isEnabled)
-        waitForHidden(documentAnyElement("Document capability"), "document capability area")
-        waitForHidden(documentButton("Choose file"), "Choose file button")
-        waitForHidden(documentButton("Translate document"), "Translate document button")
+        try waitForHidden(documentAnyElement("Document capability"), "document capability area")
+        try waitForHidden(documentButton("Choose file"), "Choose file button")
+        try waitForHidden(documentButton("Translate document"), "Translate document button")
     }
 
     func testDeploymentWithoutFilesTranslationReportsUnsupportedLine() async throws {
@@ -40,14 +40,14 @@ final class DocumentsCapabilityTests: OpenTranslateUITestCase {
             targetLanguage: "ru"
         ))
         try launchApp()
-        openDocumentsWindow()
-        waitCapability("Document translation not supported by this provider")
-        waitForEnabled(documentButton("Choose file"), false, "Choose file button")
-        waitForVisible(
+        try openDocumentsWindow()
+        try waitCapability("Document translation not supported by this provider")
+        try waitForEnabled(documentButton("Choose file"), false, "Choose file button")
+        try waitForVisible(
             documentText(equalTo: "Document translation is unavailable"),
             "drop zone unavailable hint"
         )
-        waitTranslateBlocked(reason: "Document translation not supported by this provider")
+        try waitTranslateBlocked(reason: "Document translation not supported by this provider")
     }
 
     func testMissingFileApiShowsUnsupportedNotAnError() async throws {
@@ -63,10 +63,10 @@ final class DocumentsCapabilityTests: OpenTranslateUITestCase {
             targetLanguage: "ru"
         ))
         try launchApp()
-        openDocumentsWindow()
-        waitCapability("Document translation not supported by this provider")
-        waitForHidden(documentAnyElement("Supported formats"), "supported formats badges")
-        waitForHidden(documentAnyElement("Error category"), "document error panel")
+        try openDocumentsWindow()
+        try waitCapability("Document translation not supported by this provider")
+        try waitForHidden(documentAnyElement("Supported formats"), "supported formats badges")
+        try waitForHidden(documentAnyElement("Error category"), "document error panel")
     }
 
     func testMalformedCapabilityProbeShowsInvalidResponseLine() async throws {
@@ -82,10 +82,10 @@ final class DocumentsCapabilityTests: OpenTranslateUITestCase {
             targetLanguage: "ru"
         ))
         try launchApp()
-        openDocumentsWindow()
-        waitCapability("Provider returned an unexpected response.")
-        waitForEnabled(documentButton("Choose file"), false, "Choose file button")
-        waitForVisible(
+        try openDocumentsWindow()
+        try waitCapability("Provider returned an unexpected response.")
+        try waitForEnabled(documentButton("Choose file"), false, "Choose file button")
+        try waitForVisible(
             documentText(equalTo: "Document translation is unavailable"),
             "drop zone unavailable hint"
         )
@@ -103,17 +103,17 @@ final class DocumentsCapabilityTests: OpenTranslateUITestCase {
             targetLanguage: "ru"
         ))
         try launchApp()
-        openDocumentsWindow()
-        waitCapability("Document translation available")
-        waitForVisible(documentAnyElement("Supported formats"), "supported formats badges")
+        try openDocumentsWindow()
+        try waitCapability("Document translation available")
+        try waitForVisible(documentAnyElement("Supported formats"), "supported formats badges")
         let txtBadges = documentTextQuery(equalTo: ".txt")
-        waitForVisible(txtBadges.firstMatch, "txt badge")
+        try waitForVisible(txtBadges.firstMatch, "txt badge")
         XCTAssertEqual(txtBadges.count, 1, "the txt badge is not deduped")
         let pdfBadges = documentTextQuery(equalTo: ".pdf")
-        waitForVisible(pdfBadges.firstMatch, "pdf badge")
+        try waitForVisible(pdfBadges.firstMatch, "pdf badge")
         XCTAssertEqual(pdfBadges.count, 1, "the pdf badge is not deduped")
-        waitForHidden(documentText(containing: "bad"), "invalid format badge")
-        waitForHidden(documentText(containing: "waytoolong"), "overlong format badge")
+        try waitForHidden(documentText(containing: "bad"), "invalid format badge")
+        try waitForHidden(documentText(containing: "waytoolong"), "overlong format badge")
     }
 
     func testSupportedProviderWithoutAFileKeepsTranslateOffWithItsReason() async throws {
@@ -128,13 +128,13 @@ final class DocumentsCapabilityTests: OpenTranslateUITestCase {
             targetLanguage: "ru"
         ))
         try launchApp()
-        openDocumentsWindow()
-        waitCapability("Document translation available")
-        waitForVisible(documentText(equalTo: "Drop a document here"), "drop zone hint")
-        waitForHidden(documentAnyElement("Selected document"), "selected document name")
+        try openDocumentsWindow()
+        try waitCapability("Document translation available")
+        try waitForVisible(documentText(equalTo: "Drop a document here"), "drop zone hint")
+        try waitForHidden(documentAnyElement("Selected document"), "selected document name")
         let translateButton = documentButton("Translate document")
-        waitForEnabled(translateButton, false, "Translate document button")
+        try waitForEnabled(translateButton, false, "Translate document button")
         XCTAssertEqual(translateButton.label, "Translate to Russian")
-        waitTranslateBlocked(reason: "Choose or drop a document first.")
+        try waitTranslateBlocked(reason: "Choose or drop a document first.")
     }
 }

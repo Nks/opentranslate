@@ -6,15 +6,15 @@ final class HistoryWindowBrowseTests: OpenTranslateUITestCase {
     func testEmptyHistoryShowsCopyHidesClearAllAndCloses() throws {
         try seedSettings(.noProviders())
         try launchApp()
-        openHistoryWindow()
-        waitForVisible(
+        try openHistoryWindow()
+        try waitForVisible(
             textElement(equalTo: "No translation history yet"),
             "history empty state"
         )
-        waitForHidden(button("Clear all history"), "Clear All button")
-        waitForVisible(textField("Search history"), "history search field")
-        closeHistoryWindow()
-        waitForVisible(mainWindow, "main window after closing history")
+        try waitForHidden(button("Clear all history"), "Clear All button")
+        try waitForVisible(textField("Search history"), "history search field")
+        try closeHistoryWindow()
+        try waitForVisible(mainWindow, "main window after closing history")
     }
 
     func testSuccessfulTranslationAppearsAsRowWithMetaLineAndControls() async throws {
@@ -25,10 +25,10 @@ final class HistoryWindowBrowseTests: OpenTranslateUITestCase {
             bodyJSON: LibreTranslateFixtures.translatedHolaDetectedSpanish,
             text: "cat food"
         )
-        waitTranslatedValue("Hola")
-        openHistoryWindow()
-        assertHistoryRowCount(1)
-        waitForVisible(
+        try waitTranslatedValue("Hola")
+        try openHistoryWindow()
+        try assertHistoryRowCount(1)
+        try waitForVisible(
             textElement(
                 containing: LibreTranslateFixtures.historyMetaLine(
                     source: "es",
@@ -38,34 +38,34 @@ final class HistoryWindowBrowseTests: OpenTranslateUITestCase {
             ),
             "history meta line"
         )
-        waitForVisible(textElement(equalTo: "cat food"), "entry source text")
-        waitForVisible(
+        try waitForVisible(textElement(equalTo: "cat food"), "entry source text")
+        try waitForVisible(
             textElement(equalTo: "Hola", excludingIdentifier: "Translated text"),
             "entry translated text"
         )
-        waitForHidden(
+        try waitForHidden(
             textElement(equalTo: "No translation history yet"),
             "history empty state"
         )
         let reopenButton = button("Reopen in editor")
-        waitForVisible(reopenButton, "Reopen in editor button")
+        try waitForVisible(reopenButton, "Reopen in editor button")
         XCTAssertEqual(reopenButton.label, "Open")
         let deleteButton = button("Delete entry")
-        waitForVisible(deleteButton, "Delete entry button")
+        try waitForVisible(deleteButton, "Delete entry button")
         XCTAssertEqual(deleteButton.label, "Delete")
         let clearButton = button("Clear all history")
-        waitForVisible(clearButton, "Clear all history button")
+        try waitForVisible(clearButton, "Clear all history button")
         XCTAssertEqual(clearButton.label, "Clear All")
     }
 
     func testSearchingAMatchingSubstringNarrowsTheListToOneRow() async throws {
         let server = try await bootHistorySession(sourceSelection: .auto)
         try await runTwoTranslations(server: server)
-        openHistoryWindow()
-        assertHistoryRowCount(2)
-        enterText("cat", into: textField("Search history"), "history search field")
-        assertHistoryRowCount(1)
-        waitForVisible(textElement(equalTo: "cat food"), "matching entry source text")
+        try openHistoryWindow()
+        try assertHistoryRowCount(2)
+        try enterText("cat", into: textField("Search history"), "history search field")
+        try assertHistoryRowCount(1)
+        try waitForVisible(textElement(equalTo: "cat food"), "matching entry source text")
     }
 
     func testASearchWithNoMatchShowsQuotedNoResultsLineAndHidesClearAll() async throws {
@@ -76,25 +76,25 @@ final class HistoryWindowBrowseTests: OpenTranslateUITestCase {
             bodyJSON: LibreTranslateFixtures.translatedHolaDetectedSpanish,
             text: "cat food"
         )
-        waitTranslatedValue("Hola")
-        openHistoryWindow()
-        assertHistoryRowCount(1)
-        enterText("zzz", into: textField("Search history"), "history search field")
-        waitForVisible(textElement(equalTo: "No results for \"zzz\""), "quoted no-results line")
-        assertHistoryRowCount(0)
-        waitForHidden(button("Clear all history"), "Clear All button")
+        try waitTranslatedValue("Hola")
+        try openHistoryWindow()
+        try assertHistoryRowCount(1)
+        try enterText("zzz", into: textField("Search history"), "history search field")
+        try waitForVisible(textElement(equalTo: "No results for \"zzz\""), "quoted no-results line")
+        try assertHistoryRowCount(0)
+        try waitForHidden(button("Clear all history"), "Clear All button")
     }
 
     func testAWhitespaceOnlyQueryReloadsTheFullList() async throws {
         let server = try await bootHistorySession(sourceSelection: .auto)
         try await runTwoTranslations(server: server)
-        openHistoryWindow()
-        enterText("zzz", into: textField("Search history"), "history search field")
-        waitForVisible(textElement(equalTo: "No results for \"zzz\""), "quoted no-results line")
-        assertHistoryRowCount(0)
-        enterText(" ", into: textField("Search history"), "history search field")
-        assertHistoryRowCount(2)
-        waitForHidden(textElement(containing: "No results for"), "quoted no-results line")
+        try openHistoryWindow()
+        try enterText("zzz", into: textField("Search history"), "history search field")
+        try waitForVisible(textElement(equalTo: "No results for \"zzz\""), "quoted no-results line")
+        try assertHistoryRowCount(0)
+        try enterText(" ", into: textField("Search history"), "history search field")
+        try assertHistoryRowCount(2)
+        try waitForHidden(textElement(containing: "No results for"), "quoted no-results line")
     }
 
     func testSearchMatchesTranslatedTextAndFoldsASCIICase() async throws {
@@ -105,14 +105,14 @@ final class HistoryWindowBrowseTests: OpenTranslateUITestCase {
             bodyJSON: LibreTranslateFixtures.translatedHolaDetectedSpanish,
             text: "cat food"
         )
-        waitTranslatedValue("Hola")
-        openHistoryWindow()
-        assertHistoryRowCount(1)
-        enterText("zzz", into: textField("Search history"), "history search field")
-        waitForVisible(textElement(equalTo: "No results for \"zzz\""), "quoted no-results line")
-        assertHistoryRowCount(0)
-        enterText("hola", into: textField("Search history"), "history search field")
-        assertHistoryRowCount(1)
+        try waitTranslatedValue("Hola")
+        try openHistoryWindow()
+        try assertHistoryRowCount(1)
+        try enterText("zzz", into: textField("Search history"), "history search field")
+        try waitForVisible(textElement(equalTo: "No results for \"zzz\""), "quoted no-results line")
+        try assertHistoryRowCount(0)
+        try enterText("hola", into: textField("Search history"), "history search field")
+        try assertHistoryRowCount(1)
     }
 
     func testPercentAndUnderscoreInQueriesAreMatchedAsPlainCharacters() async throws {
@@ -123,26 +123,26 @@ final class HistoryWindowBrowseTests: OpenTranslateUITestCase {
             bodyJSON: LibreTranslateFixtures.translatedDetected(text: "Descuento", language: "es"),
             text: "50% off"
         )
-        waitTranslatedValue("Descuento")
+        try waitTranslatedValue("Descuento")
         try await runTranslation(
             server: server,
             baseRoutes: LibreTranslateFixtures.wideBaseRoutes,
             bodyJSON: LibreTranslateFixtures.translatedGuauDetectedSpanish,
             text: "dog"
         )
-        waitTranslatedValue("Guau")
-        openHistoryWindow()
-        assertHistoryRowCount(2)
-        enterText("zzz", into: textField("Search history"), "history search field")
-        waitForVisible(textElement(equalTo: "No results for \"zzz\""), "quoted no-results line")
-        assertHistoryRowCount(0)
-        enterText("%", into: textField("Search history"), "history search field")
-        assertHistoryRowCount(1)
-        waitForVisible(textElement(equalTo: "50% off"), "row whose source contains a percent sign")
-        waitForHidden(textElement(equalTo: "dog"), "row whose source lacks a percent sign")
-        enterText("_", into: textField("Search history"), "history search field")
-        waitForVisible(textElement(equalTo: "No results for \"_\""), "quoted no-results line")
-        assertHistoryRowCount(0)
+        try waitTranslatedValue("Guau")
+        try openHistoryWindow()
+        try assertHistoryRowCount(2)
+        try enterText("zzz", into: textField("Search history"), "history search field")
+        try waitForVisible(textElement(equalTo: "No results for \"zzz\""), "quoted no-results line")
+        try assertHistoryRowCount(0)
+        try enterText("%", into: textField("Search history"), "history search field")
+        try assertHistoryRowCount(1)
+        try waitForVisible(textElement(equalTo: "50% off"), "row whose source contains a percent sign")
+        try waitForHidden(textElement(equalTo: "dog"), "row whose source lacks a percent sign")
+        try enterText("_", into: textField("Search history"), "history search field")
+        try waitForVisible(textElement(equalTo: "No results for \"_\""), "quoted no-results line")
+        try assertHistoryRowCount(0)
     }
 
     private func bootHistorySession(
@@ -153,7 +153,7 @@ final class HistoryWindowBrowseTests: OpenTranslateUITestCase {
         let origin = try fakeOriginString()
         try seedSettings(.libreHistorySession(endpoint: origin, sourceSelection: sourceSelection))
         try launchApp()
-        waitForVisible(textView("Source text"), "source text pane")
+        try waitForVisible(textView("Source text"), "source text pane")
         return server
     }
 
@@ -164,13 +164,13 @@ final class HistoryWindowBrowseTests: OpenTranslateUITestCase {
             bodyJSON: LibreTranslateFixtures.translatedHolaDetectedSpanish,
             text: "cat food"
         )
-        waitTranslatedValue("Hola")
+        try waitTranslatedValue("Hola")
         try await runTranslation(
             server: server,
             baseRoutes: LibreTranslateFixtures.wideBaseRoutes,
             bodyJSON: LibreTranslateFixtures.translatedGuauDetectedSpanish,
             text: "dog"
         )
-        waitTranslatedValue("Guau")
+        try waitTranslatedValue("Guau")
     }
 }

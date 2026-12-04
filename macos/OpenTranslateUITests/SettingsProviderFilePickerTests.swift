@@ -10,9 +10,9 @@ final class SettingsProviderFilePickerTests: OpenTranslateUITestCase {
     private func openCredentialsRow() throws {
         try seedSettings(.noProviders())
         try launchApp()
-        openSettings()
-        openSettingsTab("Providers")
-        waitForEmptyValue(on: credentialsField, "credentials path field")
+        try openSettings()
+        try openSettingsTab("Providers")
+        try waitForEmptyValue(on: credentialsField, "credentials path field")
     }
 
     func testBrowsingToANonJsonFileShowsTheValidatorLineAndStoresNoPath() throws {
@@ -21,11 +21,11 @@ final class SettingsProviderFilePickerTests: OpenTranslateUITestCase {
             named: "credentials-not-json.json",
             contents: "{ not valid json"
         )
-        waitForVisible(
+        try waitForVisible(
             textElement(equalTo: "File is not valid JSON."),
             "invalid JSON validator line"
         )
-        waitForEmptyValue(on: credentialsField, "credentials path field after rejection")
+        try waitForEmptyValue(on: credentialsField, "credentials path field after rejection")
     }
 
     func testServiceAccountFileMissingOneRequiredKeyReportsTheSingularForm() throws {
@@ -36,11 +36,11 @@ final class SettingsProviderFilePickerTests: OpenTranslateUITestCase {
             {"client_email":"tester@example.com","private_key":"test-private-key"}
             """
         )
-        waitForVisible(
+        try waitForVisible(
             textElement(equalTo: "Missing required key: project_id."),
             "singular missing-key validator line"
         )
-        waitForEmptyValue(on: credentialsField, "credentials path field after rejection")
+        try waitForEmptyValue(on: credentialsField, "credentials path field after rejection")
     }
 
     func testServiceAccountFileMissingTwoKeysListsThemInRequiredKeyOrder() throws {
@@ -49,10 +49,10 @@ final class SettingsProviderFilePickerTests: OpenTranslateUITestCase {
             named: "credentials-missing-two-keys.json",
             contents: #"{"client_email":"tester@example.com"}"#
         )
-        waitForVisible(
+        try waitForVisible(
             textElement(equalTo: "Missing required keys: private_key, project_id."),
             "plural missing-keys validator line"
         )
-        waitForEmptyValue(on: credentialsField, "credentials path field after rejection")
+        try waitForEmptyValue(on: credentialsField, "credentials path field after rejection")
     }
 }

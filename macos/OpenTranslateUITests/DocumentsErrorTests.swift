@@ -13,12 +13,12 @@ final class DocumentsErrorTests: OpenTranslateUITestCase {
             targetLanguage: "ru"
         ))
         try launchApp()
-        openDocumentsWindow()
-        waitCapability("Document translation available")
+        try openDocumentsWindow()
+        try waitCapability("Document translation available")
         try pickDocumentFixture(named: "notes.txt", contents: "Hello world")
-        waitForSelectedDocument("notes.txt")
-        waitForEnabled(documentButton("Translate document"), true, "Translate document button")
-        translateDocument()
+        try waitForSelectedDocument("notes.txt")
+        try waitForEnabled(documentButton("Translate document"), true, "Translate document button")
+        try translateDocument()
     }
 
     func testUnauthorizedCatalogShowsADismissibleProviderBanner() async throws {
@@ -34,11 +34,11 @@ final class DocumentsErrorTests: OpenTranslateUITestCase {
             targetLanguage: "ru"
         ))
         try launchApp()
-        openDocumentsWindow()
+        try openDocumentsWindow()
         let bannerLine = "libretranslate: http 401 \u{2014} Invalid API key"
-        waitForVisible(documentText(equalTo: bannerLine), "provider error banner")
-        documentsClick(documentButton("Dismiss provider error"), "dismiss provider error button")
-        waitForHidden(documentText(equalTo: bannerLine), "provider error banner after dismiss")
+        try waitForVisible(documentText(equalTo: bannerLine), "provider error banner")
+        try documentsClick(documentButton("Dismiss provider error"), "dismiss provider error button")
+        try waitForHidden(documentText(equalTo: bannerLine), "provider error banner after dismiss")
     }
 
     func testRateLimitedUploadShowsTheRateLimitLineAndCategory() async throws {
@@ -48,11 +48,11 @@ final class DocumentsErrorTests: OpenTranslateUITestCase {
                 bodyJSON: #"{"error":"Too many requests"}"#
             ),
         ])
-        waitDocumentsError(
+        try waitDocumentsError(
             "Provider rate-limited the request. Wait a moment and retry.",
             categoryLabel: "Rate limited"
         )
-        openDocumentsErrorDetails(assertDetail: """
+        try openDocumentsErrorDetails(assertDetail: """
         libretranslate: http 429 \u{2014} Too many requests
         """)
     }
@@ -61,11 +61,11 @@ final class DocumentsErrorTests: OpenTranslateUITestCase {
         try await bootWithRejectedUpload(script: DocumentsFixtures.enabledBootRoutes() + [
             DocumentsFixtures.translateFileRoute(status: 200, bodyJSON: #"{"ok":true}"#),
         ])
-        waitDocumentsError(
+        try waitDocumentsError(
             "Provider returned an unexpected response.",
             categoryLabel: "Invalid provider response"
         )
-        openDocumentsErrorDetails(assertDetail: """
+        try openDocumentsErrorDetails(assertDetail: """
         libretranslate: /translate_file response missing translatedFileUrl
         """)
     }
@@ -77,13 +77,13 @@ final class DocumentsErrorTests: OpenTranslateUITestCase {
                 bodyJSON: #"{"translatedFileUrl":"http://download.invalid/file/notes.txt"}"#
             ),
         ])
-        waitDocumentsError(
+        try waitDocumentsError(
             "Provider returned an unexpected response.",
             categoryLabel: "Invalid provider response"
         )
-        openDocumentsErrorDetails(assertDetail: """
+        try openDocumentsErrorDetails(assertDetail: """
         libretranslate: download URL is not on the configured endpoint origin
         """)
-        waitForHidden(documentText(equalTo: "Translation saved"), "Translation saved notice")
+        try waitForHidden(documentText(equalTo: "Translation saved"), "Translation saved notice")
     }
 }

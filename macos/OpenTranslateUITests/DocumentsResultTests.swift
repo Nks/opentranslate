@@ -18,23 +18,23 @@ final class DocumentsResultTests: OpenTranslateUITestCase {
             targetLanguage: "ru"
         ))
         try launchApp()
-        openDocumentsWindow()
-        waitCapability("Document translation available")
+        try openDocumentsWindow()
+        try waitCapability("Document translation available")
     }
 
     func testSupportedDeploymentTranslatesAPickedFileAndReportsTheSavedOutput() async throws {
         try await bootSupportedDeploymentForResults()
-        waitForVisible(documentText(equalTo: ".txt"), "txt badge")
-        waitForVisible(documentText(equalTo: ".odt"), "odt badge")
+        try waitForVisible(documentText(equalTo: ".txt"), "txt badge")
+        try waitForVisible(documentText(equalTo: ".odt"), "odt badge")
         let inputURL = try pickDocumentFixture(named: "notes.txt", contents: "Hello world")
-        waitForSelectedDocument("notes.txt")
+        try waitForSelectedDocument("notes.txt")
         XCTAssertEqual(documentButton("Choose file").label, "Choose another file")
         let translateButton = documentButton("Translate document")
-        waitForEnabled(translateButton, true, "Translate document button")
+        try waitForEnabled(translateButton, true, "Translate document button")
         XCTAssertEqual(translateButton.label, "Translate to Russian")
-        translateDocument()
-        waitTranslationSaved()
-        waitForVisible(
+        try translateDocument()
+        try waitTranslationSaved()
+        try waitForVisible(
             documentText(containing: "notes.ru.translated.txt"),
             "output path line"
         )
@@ -45,8 +45,8 @@ final class DocumentsResultTests: OpenTranslateUITestCase {
             FileManager.default.fileExists(atPath: outputURL.path),
             "the translated file was never written next to the input"
         )
-        waitForVisible(documentButton("Show in folder"), "Show in folder button")
-        documentsClick(documentButton("Copy output path"), "Copy output path button")
+        try waitForVisible(documentButton("Show in folder"), "Show in folder button")
+        try documentsClick(documentButton("Copy output path"), "Copy output path button")
         let flippedCopyButton = documentsWindow.buttons.matching(
             NSPredicate(
                 format: "identifier == %@ AND label == %@",
@@ -54,20 +54,20 @@ final class DocumentsResultTests: OpenTranslateUITestCase {
                 "Copied"
             )
         ).firstMatch
-        waitForVisible(flippedCopyButton, "copy output path button flipped to Copied")
+        try waitForVisible(flippedCopyButton, "copy output path button flipped to Copied")
     }
 
     func testSelectingASecondFileDropsThePreviousResultPanel() async throws {
         try await bootSupportedDeploymentForResults()
         try pickDocumentFixture(named: "notes.txt", contents: "Hello world")
-        waitForSelectedDocument("notes.txt")
-        waitForEnabled(documentButton("Translate document"), true, "Translate document button")
-        translateDocument()
-        waitTranslationSaved()
+        try waitForSelectedDocument("notes.txt")
+        try waitForEnabled(documentButton("Translate document"), true, "Translate document button")
+        try translateDocument()
+        try waitTranslationSaved()
         try pickDocumentFixture(named: "notes2.txt", contents: "Good evening")
-        waitForSelectedDocument("notes2.txt")
-        waitForHidden(documentText(equalTo: "Translation saved"), "Translation saved notice")
-        waitForHidden(documentButton("Show in folder"), "Show in folder button")
-        waitForHidden(documentAnyElement("Translated document"), "translated document result panel")
+        try waitForSelectedDocument("notes2.txt")
+        try waitForHidden(documentText(equalTo: "Translation saved"), "Translation saved notice")
+        try waitForHidden(documentButton("Show in folder"), "Show in folder button")
+        try waitForHidden(documentAnyElement("Translated document"), "translated document result panel")
     }
 }
