@@ -52,11 +52,15 @@ extension OpenTranslateUITestCase {
     }
 
     func popupButton(_ identifier: String) -> XCUIElement {
-        let popup = app.popUpButtons.matching(identifier: identifier).firstMatch
-        if popup.exists {
-            return popup
-        }
-        return app.menuButtons.matching(identifier: identifier).firstMatch
+        let roles = NSPredicate(
+            format: "elementType == %@ OR elementType == %@",
+            NSNumber(value: XCUIElement.ElementType.popUpButton.rawValue),
+            NSNumber(value: XCUIElement.ElementType.menuButton.rawValue)
+        )
+        return app.descendants(matching: .any)
+            .matching(identifier: identifier)
+            .matching(roles)
+            .firstMatch
     }
 
     func menuOption(_ title: String, in popup: XCUIElement) -> XCUIElement {

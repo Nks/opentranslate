@@ -68,6 +68,26 @@ final class SettingsPendingEditsTests: XCTestCase {
         XCTAssertTrue(core.settingsPatches.isEmpty)
     }
 
+    func testAWritebackOfACommittedValueDoesNotResurfaceAfterAReset() async {
+        let (core, bridge, model, _) = await makeSetup()
+        model.general.beginDebounceEdit(value: 5)
+        model.general.beginDebounceEdit(value: 500)
+        await model.commitPendingEdits()
+        let patchesAfterTheCommittedEdit = core.settingsPatches.count
+        model.general.beginDebounceEdit(value: 500)
+        var resetSnapshot = core.snapshotValue
+        resetSnapshot.app.debounceMs = 40
+        core.snapshotValue = resetSnapshot
+        await model.advanced.confirmReset()
+        XCTAssertEqual(model.general.theme, .system)
+        XCTAssertEqual(model.general.debounceValue, 40)
+        XCTAssertNil(bridge.alertNotice)
+        XCTAssertFalse(model.advanced.resetting)
+        await model.commitPendingEdits()
+        XCTAssertEqual(core.settingsPatches.count, patchesAfterTheCommittedEdit)
+        XCTAssertEqual(model.general.displayedDebounceValue, 40)
+    }
+
     func testCommitPendingEditsTwiceSavesEachDraftOnce() async {
         let (core, _, model, _) = await makeSetup()
         model.general.beginDebounceEdit(value: 500)

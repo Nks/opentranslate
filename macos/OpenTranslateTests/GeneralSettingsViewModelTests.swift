@@ -189,6 +189,29 @@ final class GeneralSettingsViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.debounceValue, 350)
     }
 
+    func testFieldFocusedBeforeTheSnapshotLoadsShowsTheLoadedValueAndSavesNothing() async {
+        let (viewModel, core, _) = makeSetup()
+        var stored = core.snapshotValue
+        stored.app.debounceMs = 500
+        core.snapshotValue = stored
+        viewModel.beginDebounceEdit(value: 350)
+        XCTAssertEqual(viewModel.displayedDebounceValue, 350)
+        await viewModel.reload()
+        XCTAssertEqual(viewModel.displayedDebounceValue, 500)
+        await viewModel.commitDebounceEdit()
+        XCTAssertTrue(core.settingsPatches.isEmpty)
+    }
+
+    func testTypedDebounceStillLatchesAndSavesAfterAFocusWritebackWasIgnored() async {
+        let (viewModel, core, _) = makeSetup()
+        viewModel.beginDebounceEdit(value: 350)
+        viewModel.beginDebounceEdit(value: 500)
+        XCTAssertEqual(viewModel.displayedDebounceValue, 500)
+        await viewModel.commitDebounceEdit()
+        XCTAssertEqual(core.settingsPatches.count, 1)
+        XCTAssertEqual(lastAppPatch(core)?.debounceMs, 500)
+    }
+
     func testDebounceStepperValueMapsIntoTheCoreRange() {
         let range = GeneralSettingsViewModel.debounceRange
         XCTAssertEqual(range.stepperValue(for: nil), 0)

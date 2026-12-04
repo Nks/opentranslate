@@ -100,6 +100,36 @@ final class ProviderNumberCommitTests: XCTestCase {
         XCTAssertTrue(core.settingsPatches.isEmpty)
     }
 
+    func testFieldFocusedBeforeTheSnapshotLoadsShowsTheLoadedValueAndSavesNothing() async {
+        let descriptor = makeDescriptor(
+            id: "libretranslate",
+            settingsFields: [
+                makeField(
+                    key: "requestTimeoutMs",
+                    label: "Request timeout (milliseconds)",
+                    type: .number,
+                    group: .advanced
+                ),
+            ]
+        )
+        let (core, bridge) = makeProvidersSetup(
+            descriptors: [descriptor],
+            providers: makeProvidersFile(
+                libretranslate: makeLibreSettings(requestTimeoutMs: 25_000)
+            )
+        )
+        let viewModel = ProvidersSettingsViewModel(bridge: bridge)
+        let field = descriptor.settingsFields[0]
+        viewModel.beginNumberEdit(providerId: "libretranslate", field: field, value: nil)
+        await viewModel.reload()
+        XCTAssertEqual(
+            viewModel.displayedNumberValue(providerId: "libretranslate", field: field),
+            25_000
+        )
+        await viewModel.commitNumberEdit(providerId: "libretranslate", field: field)
+        XCTAssertTrue(core.settingsPatches.isEmpty)
+    }
+
     func testCommittingRefusedProviderNumberShowsCoreMessageAndKeepsStoredValue() async {
         let (core, bridge, viewModel, field) = await makeSetup()
         core.settingsUpdateError = makeCoreError(

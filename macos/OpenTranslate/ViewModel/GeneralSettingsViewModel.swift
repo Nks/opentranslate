@@ -47,6 +47,9 @@ final class GeneralSettingsViewModel {
     }
 
     func beginDebounceEdit(value: UInt32?) {
+        if !debounceEditing, value == debounceValue {
+            return
+        }
         debounceEditing = true
         debounceDraft = value
     }

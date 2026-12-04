@@ -64,7 +64,11 @@ final class ProvidersSettingsViewModel {
     }
 
     func beginNumberEdit(providerId: String, field: ProviderSettingsField, value: UInt32?) {
-        numberDrafts[formKey(providerId, field.key)] = PendingNumberEdit(
+        let key = formKey(providerId, field.key)
+        if numberDrafts[key] == nil, value == numberValue(providerId: providerId, field: field) {
+            return
+        }
+        numberDrafts[key] = PendingNumberEdit(
             providerId: providerId,
             fieldKey: field.key,
             value: value

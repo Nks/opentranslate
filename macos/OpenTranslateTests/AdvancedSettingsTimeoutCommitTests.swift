@@ -60,6 +60,25 @@ final class AdvancedSettingsTimeoutCommitTests: XCTestCase {
         XCTAssertEqual(viewModel.displayedTimeoutValue, 24)
     }
 
+    func testFieldFocusedBeforeTheSnapshotLoadsShowsTheLoadedValueAndSavesNothing() async {
+        let core = FakeCore()
+        var stored = core.snapshotValue
+        stored.app.advanced = AdvancedSettings(requestTimeoutMs: 25_000)
+        core.snapshotValue = stored
+        let bridge = SettingsDataBridge(
+            core: core,
+            picker: StubPicker(path: nil),
+            session: ProviderSessionModel(core: core)
+        )
+        let viewModel = AdvancedSettingsViewModel(bridge: bridge)
+        viewModel.beginTimeoutEdit(value: 15_000)
+        XCTAssertEqual(viewModel.displayedTimeoutValue, 15_000)
+        await viewModel.reload()
+        XCTAssertEqual(viewModel.displayedTimeoutValue, 25_000)
+        await viewModel.commitTimeoutEdit()
+        XCTAssertTrue(core.settingsPatches.isEmpty)
+    }
+
     func testCommittingRefusedTimeoutShowsCoreMessageAndKeepsStoredValue() async {
         let (core, bridge, viewModel) = await makeSetup()
         core.settingsUpdateError = makeCoreError(

@@ -52,6 +52,9 @@ final class AdvancedSettingsViewModel {
     }
 
     func beginTimeoutEdit(value: UInt32?) {
+        if !timeoutEditing, value == timeoutValue {
+            return
+        }
         timeoutEditing = true
         timeoutDraft = value
     }
