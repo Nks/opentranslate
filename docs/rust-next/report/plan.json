@@ -171,6 +171,8 @@
     "NC15b",
     "NME2a",
     "NMAC18",
+    "NLD",
+    "NLF",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -1304,7 +1306,8 @@
       "ticket": "RN-28",
       "title": "Linux: model text rules",
       "status": "progress",
-      "branch": "rn/nlind"
+      "branch": "rn/nlind",
+      "mr": "https://github.com/Nks/opentranslate/commit/128e9077a96857caf12f06b8c7d1d15f2191a581"
     },
     {
       "id": "NLE",
@@ -1317,7 +1320,8 @@
       "ticket": "RN-28",
       "title": "Linux: scenario runner without coordinates and tables; exit code and bus start",
       "status": "progress",
-      "branch": "rn/nlinf"
+      "branch": "rn/nlinf",
+      "mr": "https://github.com/Nks/opentranslate/commit/128e9077a96857caf12f06b8c7d1d15f2191a581"
     },
     {
       "id": "NME",
@@ -1416,6 +1420,13 @@
       "status": "progress",
       "branch": "rn/nme2a",
       "mr": "https://github.com/Nks/opentranslate/commit/d3e5515b65b812172684767c46e5821c2a8b817e"
+    },
+    {
+      "id": "NME2b",
+      "ticket": "RN-28",
+      "title": "macOS: XCUITest coverage of the Documents window",
+      "status": "progress",
+      "branch": "rn/nme2b"
     },
     {
       "id": "NMF",
