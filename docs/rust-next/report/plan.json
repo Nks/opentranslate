@@ -184,6 +184,7 @@
     "NR1",
     "NFT",
     "NME2h",
+    "NME2i",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -1505,6 +1506,17 @@
         "NME2f"
       ],
       "mr": "https://github.com/Nks/opentranslate/commit/310cf8a8c4927cf8e6dbe128eb8399510b1cb323"
+    },
+    {
+      "id": "NME2i",
+      "ticket": "RN-28",
+      "title": "macOS UI tests: open panel, reset, endpoint rejection",
+      "status": "progress",
+      "branch": "rn/nme2i",
+      "depends": [
+        "NME2h"
+      ],
+      "mr": "https://github.com/Nks/opentranslate/commit/09501e426e9cfe4f749815c88d9dea5752a7153a"
     },
     {
       "id": "NFT",
