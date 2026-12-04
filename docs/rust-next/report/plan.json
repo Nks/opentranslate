@@ -182,6 +182,8 @@
     "NLE",
     "NME2f",
     "NR1",
+    "NME2h",
+    "NFT",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -1490,7 +1492,26 @@
       "branch": "rn/nme2f",
       "depends": [
         "NME2d"
+      ],
+      "mr": "https://github.com/Nks/opentranslate/commit/ad6ac6fb5747f8c47c08707b503d941f57d3cb83"
+    },
+    {
+      "id": "NME2h",
+      "ticket": "RN-28",
+      "title": "macOS settings: debounce survives restart, refused endpoint shows its rejection",
+      "status": "progress",
+      "branch": "rn/nme2h",
+      "depends": [
+        "NME2f"
       ]
+    },
+    {
+      "id": "NFT",
+      "ticket": "RN-21",
+      "title": "ffi quick-translate test without wall time",
+      "status": "progress",
+      "branch": "rn/nft",
+      "mr": "https://github.com/Nks/opentranslate/commit/ad6ac6fb5747f8c47c08707b503d941f57d3cb83"
     },
     {
       "id": "NMF",
