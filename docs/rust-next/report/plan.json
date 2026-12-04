@@ -177,6 +177,10 @@
     "M12",
     "NME2b",
     "NME2c",
+    "NME2d",
+    "NLC",
+    "NLE",
+    "NLE3",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -1301,7 +1305,8 @@
       "id": "NLC",
       "ticket": "RN-28",
       "title": "Linux: shortcuts as GActions",
-      "status": "todo"
+      "status": "progress",
+      "branch": "rn/nlc"
     },
     {
       "id": "NLD",
@@ -1315,7 +1320,27 @@
       "id": "NLE",
       "ticket": "RN-28",
       "title": "Linux: scenarios with native names",
-      "status": "todo"
+      "status": "progress",
+      "branch": "rn/nle-orphan",
+      "mr": "https://github.com/Nks/opentranslate/commit/e0362829151197433eb87a404f884300e8c43ba8"
+    },
+    {
+      "id": "NLE2",
+      "ticket": "RN-29",
+      "title": "Linux: settings and documents scenarios with native names",
+      "status": "dropped",
+      "branch": "rn/nle2",
+      "note": "Covered by the NLE finisher on rn/nle-orphan; stopped with an unverified start kept on rn/nle2."
+    },
+    {
+      "id": "NLE3",
+      "ticket": "RN-29",
+      "title": "Linux: runner without binding, differences and role aliases",
+      "status": "todo",
+      "depends": [
+        "NLE",
+        "NLE2"
+      ]
     },
     {
       "id": "NLF",
@@ -1442,6 +1467,17 @@
       ],
       "note": "First GitHub run of the Settings UI tests: 21 of 25 failed; fixes from the result bundle, merged together with NME2b.",
       "mr": "https://github.com/Nks/opentranslate/commit/43b0f92288e3f7981a5a5aabadb051b9008d67f6"
+    },
+    {
+      "id": "NME2d",
+      "ticket": "RN-28",
+      "title": "macOS: Documents and Settings UI tests green on GitHub (round 2)",
+      "status": "progress",
+      "branch": "rn/nme2d",
+      "depends": [
+        "NME2c"
+      ],
+      "mr": "https://github.com/Nks/opentranslate/commit/e0362829151197433eb87a404f884300e8c43ba8"
     },
     {
       "id": "NMF",
