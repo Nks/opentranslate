@@ -22,6 +22,8 @@ enum UITestSetupError: Error, CustomStringConvertible {
 class OpenTranslateUITestCase: XCTestCase {
     static let mainWindowTitle = "OpenTranslate Desktop"
 
+    static let boundedExecutionTimeAllowance: TimeInterval = 120
+
     static let refusalOutsideGitHubActions =
         "UI test refused: the macOS UI scenarios run only on a GitHub Actions "
         + "runner and never on this Mac; the test process does not have GITHUB_ACTIONS=true, "
@@ -37,6 +39,7 @@ class OpenTranslateUITestCase: XCTestCase {
     override func setUp() async throws {
         try Self.refuseUnlessGitHubActionsRunner()
         continueAfterFailure = false
+        executionTimeAllowance = Self.boundedExecutionTimeAllowance
         fakeOrigin = Self.configuredFakeOrigin()
         dataDirectory = try Self.makePrivateDataDirectory()
         if let fakeOrigin {
@@ -45,6 +48,7 @@ class OpenTranslateUITestCase: XCTestCase {
     }
 
     override func tearDown() async throws {
+        dismissOpenModalSurfaces()
         terminateApp()
         if let dataDirectory {
             if FileManager.default.fileExists(atPath: dataDirectory.path) {
@@ -97,6 +101,24 @@ class OpenTranslateUITestCase: XCTestCase {
         if app.state == .runningBackground || app.state == .runningForeground {
             app.terminate()
         }
+    }
+
+    private func dismissOpenModalSurfaces() {
+        guard app.state == .runningBackground || app.state == .runningForeground else {
+            return
+        }
+        var dismissalTries = 0
+        while anyModalSurfaceOpen(), dismissalTries < 4 {
+            dismissalTries += 1
+            app.typeKey(.escape, modifierFlags: [])
+        }
+    }
+
+    private func anyModalSurfaceOpen() -> Bool {
+        app.dialogs.firstMatch.exists
+            || app.sheets.firstMatch.exists
+            || app.alerts.firstMatch.exists
+            || app.descendants(matching: .menu).firstMatch.exists
     }
 
     func seedSettings(_ seed: SettingsSeed) throws {

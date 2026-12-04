@@ -53,7 +53,7 @@ final class SettingsShortcutsTabTests: OpenTranslateUITestCase {
         waitForValue(Self.recordingPromptText, on: recorder, "recorder button recording")
         app.typeKey(XCUIKeyboardKey(rawValue: "k"), modifierFlags: [])
         waitForVisible(textElement(equalTo: Self.missingModifierText), "missing modifier alert")
-        click(labeledButton("OK"), "alert OK button")
+        click(alertButton("OK"), "alert OK button")
         waitForValue(Self.recordingPromptText, on: recorder, "recorder button still recording")
         app.typeKey(XCUIKeyboardKey(rawValue: "k"), modifierFlags: [.control, .shift])
         app.typeKey(XCUIKeyboardKey(rawValue: "k"), modifierFlags: [.control, .shift])
@@ -66,7 +66,7 @@ final class SettingsShortcutsTabTests: OpenTranslateUITestCase {
         waitForValue(Self.defaultChordText, on: recorder, "recorder button before clearing")
         settingsClick(button("Clear shortcut"), "Clear shortcut button")
         waitForVisible(textElement(equalTo: Self.emptyShortcutText), "empty shortcut alert")
-        click(labeledButton("OK"), "alert OK button")
+        click(alertButton("OK"), "alert OK button")
         waitForValue(Self.defaultChordText, on: recorder, "recorder button after refused clear")
         waitForHidden(anyElement(identifier: "Save message"), "Saved notice after refused clear")
     }

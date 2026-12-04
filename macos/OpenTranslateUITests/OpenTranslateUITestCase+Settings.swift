@@ -59,8 +59,8 @@ extension OpenTranslateUITestCase {
         return app.menuButtons.matching(identifier: identifier).firstMatch
     }
 
-    func menuOption(_ title: String) -> XCUIElement {
-        app.menuItems.matching(
+    func menuOption(_ title: String, in popup: XCUIElement) -> XCUIElement {
+        popup.descendants(matching: .menuItem).matching(
             NSPredicate(format: "title == %@ OR label == %@", title, title)
         ).firstMatch
     }
@@ -69,7 +69,7 @@ extension OpenTranslateUITestCase {
         let control = popupButton(identifier)
         revealInSettings(control, label)
         click(control, label)
-        let optionItem = menuOption(option)
+        let optionItem = menuOption(option, in: control)
         guard optionItem.waitForExistence(timeout: stepTimeout) else {
             app.typeKey(.escape, modifierFlags: [])
             XCTFail(
@@ -85,8 +85,8 @@ extension OpenTranslateUITestCase {
         app.secureTextFields.matching(identifier: identifier).firstMatch
     }
 
-    func labeledButton(_ title: String) -> XCUIElement {
-        app.buttons.matching(
+    func alertButton(_ title: String) -> XCUIElement {
+        settingsWindow.sheets.firstMatch.buttons.matching(
             NSPredicate(format: "label == %@ OR title == %@", title, title)
         ).firstMatch
     }
@@ -107,23 +107,12 @@ extension OpenTranslateUITestCase {
     }
 
     func pickFixtureThroughOpenPanel(named fileName: String, contents: String) throws {
-        let fileURL = try testDataDirectory.appendingPathComponent(fileName)
-        try contents.write(to: fileURL, atomically: true, encoding: .utf8)
-        click(button("google.credentialsJsonPath.browse"), "credentials Browse button")
-        let panel = app.dialogs.firstMatch
-        waitForVisible(panel, "credentials file open panel")
-        app.typeKey(XCUIKeyboardKey(rawValue: "g"), modifierFlags: [.command, .shift])
-        let gotoSheet = panel.sheets.firstMatch
-        waitForVisible(gotoSheet, "go to folder sheet")
-        let gotoField = gotoSheet.textFields.firstMatch
-        waitForVisible(gotoField, "go to folder field")
-        click(gotoField, "go to folder field")
-        gotoField.typeText(fileURL.path)
-        app.typeKey(.return, modifierFlags: [])
-        let openButton = panel.buttons.matching(
-            NSPredicate(format: "label == %@ OR title == %@", "Open", "Open")
-        ).firstMatch
-        waitForEnabled(openButton, true, "file open panel Open button")
-        click(openButton, "file open panel Open button")
+        let fileURL = try stageFixtureFile(named: fileName, contents: contents)
+        selectStagedFileThroughOpenPanel(
+            browseButton: button("google.credentialsJsonPath.browse"),
+            browseLabel: "credentials Browse button",
+            fileURL: fileURL,
+            revealTypeFilter: false
+        )
     }
 }

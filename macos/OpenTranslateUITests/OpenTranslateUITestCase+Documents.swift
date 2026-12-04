@@ -70,51 +70,18 @@ extension OpenTranslateUITestCase {
         waitForVisible(documentText(equalTo: reason), "blocked reason \(reason)")
     }
 
-    func stageDocumentFixture(named name: String, contents: String) throws -> URL {
-        let fileURL = try testDataDirectory.appendingPathComponent(name)
-        try contents.write(to: fileURL, atomically: true, encoding: .utf8)
-        return fileURL
-    }
-
     func pickDocumentFixture(
         named name: String,
         contents: String,
         allowAllFilesFilter: Bool = false
     ) throws -> URL {
-        let fileURL = try stageDocumentFixture(named: name, contents: contents)
-        click(documentButton("Choose file"), "Choose file button")
-        let panel = app.dialogs.firstMatch
-        waitForVisible(panel, "document open panel")
-        if allowAllFilesFilter {
-            let filterPopup = panel.descendants(matching: .popUpButton).matching(
-                NSPredicate(
-                    format: "label == %@ OR value == %@",
-                    "Supported documents",
-                    "Supported documents"
-                )
-            ).firstMatch
-            waitForVisible(filterPopup, "document type filter popup")
-            click(filterPopup, "document type filter popup")
-            let allFilesOption = app.menuItems.matching(
-                NSPredicate(format: "title == %@ OR label == %@", "All Files", "All Files")
-            ).firstMatch
-            waitForVisible(allFilesOption, "All Files filter option")
-            click(allFilesOption, "All Files filter option")
-        }
-        app.typeKey(XCUIKeyboardKey(rawValue: "g"), modifierFlags: [.command, .shift])
-        let gotoSheet = panel.sheets.firstMatch
-        waitForVisible(gotoSheet, "go to folder sheet")
-        let gotoField = gotoSheet.textFields.firstMatch
-        waitForVisible(gotoField, "go to folder field")
-        click(gotoField, "go to folder field")
-        gotoField.typeText(fileURL.path)
-        app.typeKey(.return, modifierFlags: [])
-        let openButton = panel.buttons.matching(
-            NSPredicate(format: "label == %@ OR title == %@", "Open", "Open")
-        ).firstMatch
-        waitForEnabled(openButton, true, "document open panel Open button")
-        click(openButton, "document open panel Open button")
-        waitForHidden(panel, "document open panel after Open")
+        let fileURL = try stageFixtureFile(named: name, contents: contents)
+        selectStagedFileThroughOpenPanel(
+            browseButton: documentButton("Choose file"),
+            browseLabel: "Choose file button",
+            fileURL: fileURL,
+            revealTypeFilter: allowAllFilesFilter
+        )
         return fileURL
     }
 

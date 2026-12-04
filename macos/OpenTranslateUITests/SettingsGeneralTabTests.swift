@@ -58,6 +58,7 @@ final class SettingsGeneralTabTests: OpenTranslateUITestCase {
         settingsEnterText("500", into: debounceField, "debounce field")
         debounceField.typeText("\r")
         waitSaved()
+        waitForValue("500", on: debounceField, "debounce field before restart")
         try restartApp()
         openSettings()
         waitForValue("500", on: textField("Debounce milliseconds"), "debounce field after restart")

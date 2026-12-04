@@ -79,7 +79,7 @@ enum DocumentsFixtures {
     static var notesUploadedRoute: FakeTranslationServer.Route {
         translateFileRoute(
             status: 200,
-            bodyJSON: #"{"translatedFileUrl":"<fake>"# + notesDownloadPath + "}"
+            bodyJSON: #"{"translatedFileUrl":"<fake>"# + notesDownloadPath + #""}"#
         )
     }
 
