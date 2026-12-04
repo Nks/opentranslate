@@ -169,6 +169,8 @@
     "NMAC16",
     "NR4d",
     "NC15b",
+    "NME2a",
+    "NMAC18",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -1394,6 +1396,14 @@
       "mr": "https://github.com/Nks/opentranslate/commit/d3ed3684b0ea3a9f3d8d3e5fe4f075729916e281"
     },
     {
+      "id": "NMAC18",
+      "ticket": "RN-28",
+      "title": "macOS: settings number fields save on commit",
+      "status": "progress",
+      "branch": "rn/nmac18",
+      "mr": "https://github.com/Nks/opentranslate/commit/d3e5515b65b812172684767c46e5821c2a8b817e"
+    },
+    {
       "id": "NME2",
       "ticket": "RN-28",
       "title": "macOS: plain XCUITest suite, settings and documents windows",
@@ -1404,7 +1414,8 @@
       "ticket": "RN-28",
       "title": "macOS: XCUITest coverage of the Settings window",
       "status": "progress",
-      "branch": "rn/nme2a"
+      "branch": "rn/nme2a",
+      "mr": "https://github.com/Nks/opentranslate/commit/d3e5515b65b812172684767c46e5821c2a8b817e"
     },
     {
       "id": "NMF",
