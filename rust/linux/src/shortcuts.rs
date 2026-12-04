@@ -48,28 +48,41 @@ pub(crate) fn install_main_window_shortcuts(
     window: &gtk::ApplicationWindow,
     on_preferences: Handler,
 ) {
-    window.add_action(&close_action(window));
+    window.add_action(&stateless_action("close", window_close_handler(window)));
     window.add_action(&stateless_action("preferences", on_preferences));
 }
 
 pub(crate) fn install_history_window_shortcuts(window: &gtk::ApplicationWindow, on_find: Handler) {
-    window.add_action(&close_action(window));
-    window.add_action(&stateless_action("find", on_find));
+    let (group, _close) = build_window_actions(window_close_handler(window), Some(on_find));
+    window.insert_action_group("win", Some(&group));
 }
 
 pub(crate) fn install_documents_window_shortcuts(window: &gtk::ApplicationWindow) {
-    window.add_action(&close_action(window));
+    let (group, _close) = build_window_actions(window_close_handler(window), None);
+    window.insert_action_group("win", Some(&group));
 }
 
 #[must_use]
 pub(crate) fn install_settings_window_shortcuts(
     window: &libadwaita::PreferencesWindow,
 ) -> gio::SimpleAction {
-    let close = close_action(window);
-    let actions = gio::SimpleActionGroup::new();
-    actions.add_action(&close);
-    window.insert_action_group("win", Some(&actions));
+    let (group, close) = build_window_actions(window_close_handler(window), None);
+    window.insert_action_group("win", Some(&group));
     close
+}
+
+#[must_use]
+fn build_window_actions(
+    on_close: Handler,
+    on_find: Option<Handler>,
+) -> (gio::SimpleActionGroup, gio::SimpleAction) {
+    let group = gio::SimpleActionGroup::new();
+    let close = stateless_action("close", on_close);
+    group.add_action(&close);
+    if let Some(on_find) = on_find {
+        group.add_action(&stateless_action("find", on_find));
+    }
+    (group, close)
 }
 
 #[must_use]
@@ -80,32 +93,26 @@ fn stateless_action(name: &str, handler: Handler) -> gio::SimpleAction {
 }
 
 #[must_use]
-fn close_action(window: &impl IsA<gtk::Window>) -> gio::SimpleAction {
+fn window_close_handler(window: &impl IsA<gtk::Window>) -> Handler {
     let weak_window = window.downgrade();
-    stateless_action(
-        "close",
-        Rc::new(move || {
-            if let Some(window) = weak_window.upgrade() {
-                window.close();
-            }
-        }),
-    )
+    Rc::new(move || {
+        if let Some(window) = weak_window.upgrade() {
+            window.close();
+        }
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::{
-        CLOSE_ACCEL, FIND_ACCEL, PREFERENCES_ACCEL, QUIT_ACCEL, install_application_shortcuts,
-        install_documents_window_shortcuts, install_history_window_shortcuts,
-        install_settings_window_shortcuts, stateless_action,
+        CLOSE_ACCEL, FIND_ACCEL, Handler, PREFERENCES_ACCEL, QUIT_ACCEL, build_window_actions,
+        install_application_shortcuts, stateless_action,
     };
     use gtk::prelude::*;
     use std::cell::Cell;
     use std::rc::Rc;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
-
-    const SMOKE_ENV: &str = "OPENTRANSLATE_SMOKE_DISPLAY";
 
     fn unit_application() -> libadwaita::Application {
         libadwaita::Application::new(
@@ -118,11 +125,10 @@ mod tests {
         action.name().to_string()
     }
 
-    fn display_ready() -> bool {
-        if std::env::var(SMOKE_ENV).is_err() || gtk::is_initialized() {
-            return false;
-        }
-        libadwaita::init().is_ok()
+    fn fired_flag() -> (Rc<Cell<bool>>, Handler) {
+        let fired = Rc::new(Cell::new(false));
+        let fired_from_handler = Rc::clone(&fired);
+        (fired, Rc::new(move || fired_from_handler.set(true)))
     }
 
     fn action_names(application: &libadwaita::Application, accel: &str) -> Vec<String> {
@@ -182,48 +188,55 @@ mod tests {
     }
 
     #[test]
-    fn the_history_window_registers_close_and_find_by_name() {
-        if !display_ready() {
-            return;
-        }
-        let application = unit_application();
-        let window = gtk::ApplicationWindow::new(&application);
-        install_history_window_shortcuts(&window, Rc::new(|| {}));
+    fn the_history_actions_group_carries_close_and_find() {
+        let (close_fired, on_close) = fired_flag();
+        let (find_fired, on_find) = fired_flag();
+        let (group, close) = build_window_actions(on_close, Some(on_find));
+        assert_eq!(close.name(), "close");
         assert_eq!(
-            window.lookup_action("close").as_ref().map(action_name),
+            group.lookup_action("close").as_ref().map(action_name),
             Some("close".to_owned())
         );
         assert_eq!(
-            window.lookup_action("find").as_ref().map(action_name),
+            group.lookup_action("find").as_ref().map(action_name),
             Some("find".to_owned())
         );
+        group
+            .lookup_action("close")
+            .expect("the close action")
+            .activate(None);
+        assert!(close_fired.get());
+        group
+            .lookup_action("find")
+            .expect("the find action")
+            .activate(None);
+        assert!(find_fired.get());
     }
 
     #[test]
-    fn the_documents_window_registers_only_close_by_name() {
-        if !display_ready() {
-            return;
-        }
-        let application = unit_application();
-        let window = gtk::ApplicationWindow::new(&application);
-        install_documents_window_shortcuts(&window);
+    fn the_documents_actions_group_carries_only_close() {
+        let (close_fired, on_close) = fired_flag();
+        let (group, _close) = build_window_actions(on_close, None);
         assert_eq!(
-            window.lookup_action("close").as_ref().map(action_name),
+            group.lookup_action("close").as_ref().map(action_name),
             Some("close".to_owned())
         );
-        assert!(window.lookup_action("find").is_none());
-        assert!(window.lookup_action("preferences").is_none());
+        assert!(group.lookup_action("find").is_none());
+        assert!(group.lookup_action("preferences").is_none());
+        group
+            .lookup_action("close")
+            .expect("the close action")
+            .activate(None);
+        assert!(close_fired.get());
     }
 
     #[test]
-    fn the_settings_window_answers_win_close_by_name() {
-        if !display_ready() {
-            return;
-        }
-        let window = libadwaita::PreferencesWindow::new();
-        let close = install_settings_window_shortcuts(&window);
+    fn the_settings_close_action_reaches_its_handler_through_the_returned_handle() {
+        let (close_fired, on_close) = fired_flag();
+        let (group, close) = build_window_actions(on_close, None);
         assert_eq!(close.name(), "close");
-        assert!(window.activate_action("win.not_installed", None).is_err());
-        assert!(window.activate_action("win.close", None).is_ok());
+        assert!(group.lookup_action("find").is_none());
+        close.activate(None);
+        assert!(close_fired.get());
     }
 }
