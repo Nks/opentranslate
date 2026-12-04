@@ -107,6 +107,15 @@ class OpenTranslateUITestCase: XCTestCase {
         try encoded.write(to: dataDirectory.appendingPathComponent("settings.json"))
     }
 
+    var testDataDirectory: URL {
+        get throws {
+            guard let dataDirectory else {
+                throw UITestSetupError.missingDataDirectory
+            }
+            return dataDirectory
+        }
+    }
+
     func fakeServer() throws -> FakeTranslationServer {
         guard let fakeOrigin else {
             throw UITestSetupError.missingFakeOrigin

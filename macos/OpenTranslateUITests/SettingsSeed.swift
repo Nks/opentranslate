@@ -71,6 +71,16 @@ struct SettingsSeed: Encodable {
         )
     }
 
+    static func libreTranslateDisabled(endpoint: String) -> SettingsSeed {
+        SettingsSeed(
+            schemaVersion: 1,
+            app: App(activeProvider: nil, targetHistory: nil, shortcuts: quickTranslateDisabled),
+            providers: Providers(
+                libretranslate: LibreTranslate(enabled: false, endpoint: endpoint)
+            )
+        )
+    }
+
     static func libreTranslateActive(
         endpoint: String,
         providerId: String,
