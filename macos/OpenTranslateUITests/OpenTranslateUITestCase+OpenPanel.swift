@@ -53,29 +53,80 @@ extension OpenTranslateUITestCase {
         try click(allFilesOption, "All Files filter option")
     }
 
-    private func commitGoToFolderPath(_ path: String, in panel: XCUIElement) throws {
+    private var completionRowProbeBound: TimeInterval {
+        stepTimeout / 6
+    }
+
+    private var goToCommitBound: TimeInterval {
+        stepTimeout / 2
+    }
+
+    private func goToSheet(in panel: XCUIElement) -> XCUIElement {
+        panel.sheets.firstMatch
+    }
+
+    private func goToCompletionRows(in sheet: XCUIElement) -> XCUIElement {
+        sheet.descendants(matching: .cell).firstMatch
+    }
+
+    private func goToFieldHolding(_ path: String, in sheet: XCUIElement) -> XCUIElement {
+        sheet.textFields.matching(
+            NSPredicate(
+                format: "value BEGINSWITH %@ AND value ENDSWITH %@",
+                String(path.prefix(16)),
+                (path as NSString).lastPathComponent
+            )
+        ).firstMatch
+    }
+
+    private func showGoToSheet(in panel: XCUIElement) throws {
         app.typeKey(XCUIKeyboardKey(rawValue: "g"), modifierFlags: [.command, .shift])
-        let gotoSheet = panel.sheets.firstMatch
-        try waitForVisible(gotoSheet, "go to folder sheet")
-        let gotoField = gotoSheet.textFields.firstMatch
+        try waitForVisible(goToSheet(in: panel), "go to folder sheet")
+    }
+
+    private func enterGoToPath(_ path: String, in panel: XCUIElement) throws {
+        let sheet = goToSheet(in: panel)
+        let gotoField = sheet.textFields.firstMatch
         try waitForVisible(gotoField, "go to folder field")
+        guard !goToFieldHolding(path, in: sheet).exists else {
+            return
+        }
         try click(gotoField, "go to folder field")
         gotoField.typeText(path)
+        try waitForVisible(
+            goToFieldHolding(path, in: sheet),
+            "go to folder field holding the staged path"
+        )
+    }
+
+    private func commitGoToFolderPath(_ path: String, in panel: XCUIElement) throws {
+        try showGoToSheet(in: panel)
+        try enterGoToPath(path, in: panel)
         var commitTries = 0
-        while gotoSheet.exists, commitTries < goToCommitTries {
+        while commitTries < goToCommitTries {
             commitTries += 1
-            gotoField.typeText("\r")
-            if gotoSheet.waitForNonExistence(timeout: stepTimeout) {
+            let sheet = goToSheet(in: panel)
+            if !sheet.exists {
+                try showGoToSheet(in: panel)
+                try enterGoToPath(path, in: panel)
+            }
+            if goToCompletionRows(in: sheet).waitForExistence(timeout: completionRowProbeBound) {
+                app.typeKey(.escape, modifierFlags: [])
+                guard sheet.exists, goToFieldHolding(path, in: sheet).exists else {
+                    continue
+                }
+            }
+            app.typeKey(.return, modifierFlags: [])
+            if sheet.waitForNonExistence(timeout: goToCommitBound) {
                 return
             }
         }
-        if gotoSheet.exists {
-            throw UIStepFailure(
-                message: "expected the go to folder sheet closed after \(goToCommitTries) Returns "
-                    + "so no later Return can reach the panel's default button; "
-                    + "state after waiting: \(elementState(gotoSheet))"
-            )
-        }
+        let stalledSheet = goToSheet(in: panel)
+        throw UIStepFailure(
+            message: "expected the go to folder sheet closed after \(goToCommitTries) "
+                + "completion-dismissed Returns; sheet state: \(elementState(stalledSheet)); "
+                + "completion state: \(elementState(goToCompletionRows(in: stalledSheet)))"
+        )
     }
 
     private func confirmPanelOpenButton(_ panel: XCUIElement) throws {

@@ -98,6 +98,12 @@ extension OpenTranslateUITestCase {
         }
     }
 
+    func attachAppStateOnWaitFailure() {
+        let attachment = XCTAttachment(string: app.debugDescription)
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
     func waitForValue(
         _ value: String,
         on element: XCUIElement,
@@ -109,6 +115,7 @@ extension OpenTranslateUITestCase {
         let expectation = XCTNSPredicateExpectation(predicate: predicate, object: element)
         let result = XCTWaiter().wait(for: [expectation], timeout: stepTimeout)
         guard result == .completed else {
+            attachAppStateOnWaitFailure()
             throw UIStepFailure(
                 message: "expected value '\(value)' on \(label); "
                     + "state after waiting: \(elementState(element))",

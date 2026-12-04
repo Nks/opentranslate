@@ -48,7 +48,7 @@ final class DocumentsChooseTests: OpenTranslateUITestCase {
             allowAllFilesFilter: true
         )
         try waitDocumentsError(
-            "This file type is not supported for translation.",
+            "This file type is not supported for translation. Supported formats: .txt, .odt",
             categoryLabel: "Unsupported document type"
         )
         try openDocumentsErrorDetails(assertDetail: """
@@ -75,7 +75,7 @@ final class DocumentsChooseTests: OpenTranslateUITestCase {
         try waitCapability("Document translation available")
         try pickDocumentFixture(named: "empty.txt", contents: "")
         try waitDocumentsError(
-            "This file type is not supported for translation.",
+            "This file type is not supported for translation. Pick a non-empty document.",
             categoryLabel: "Unsupported document type"
         )
         try openDocumentsErrorDetails(assertDetail: """
@@ -97,13 +97,13 @@ final class DocumentsChooseTests: OpenTranslateUITestCase {
         try waitCapability("Document translation available")
         try pickDocumentFixture(named: "empty.txt", contents: "")
         try waitDocumentsError(
-            "This file type is not supported for translation.",
+            "This file type is not supported for translation. Pick a non-empty document.",
             categoryLabel: "Unsupported document type"
         )
         app.activate()
         app.typeKey(.escape, modifierFlags: [])
         try waitForHidden(
-            documentText(equalTo: "This file type is not supported for translation."),
+            documentText(equalTo: "This file type is not supported for translation. Pick a non-empty document."),
             "document error line after Escape"
         )
         try waitForHidden(documentAnyElement("Error category"), "error category after Escape")

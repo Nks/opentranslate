@@ -49,7 +49,7 @@ final class DocumentsErrorTests: OpenTranslateUITestCase {
             ),
         ])
         try waitDocumentsError(
-            "Provider rate-limited the request. Wait a moment and retry.",
+            "Provider rate-limited the request. Wait a moment and retry. Too many requests",
             categoryLabel: "Rate limited"
         )
         try openDocumentsErrorDetails(assertDetail: """
