@@ -69,11 +69,36 @@ final class SettingsGeneralTabTests: OpenTranslateUITestCase {
         try assertSettingsFileDebounce(500)
         try restartApp()
         try openSettings()
-        try waitForValue(
-            "500",
-            on: textField("Debounce milliseconds"),
-            "debounce field after restart"
-        )
+        do {
+            try waitForValue(
+                "500",
+                on: textField("Debounce milliseconds"),
+                "debounce field after restart"
+            )
+        } catch let failure as UIStepFailure {
+            throw UIStepFailure(
+                message: "\(failure.message); \(settingsFileDebounceDiagnostic())"
+            )
+        }
+    }
+
+    private func settingsFileDebounceDiagnostic() -> String {
+        let settingsURL = (try? testDataDirectory)?.appendingPathComponent("settings.json")
+        guard let settingsURL, let data = try? Data(contentsOf: settingsURL) else {
+            return "settings file after restart: no file"
+        }
+        do {
+            let root = try JSONSerialization.jsonObject(with: data)
+            guard let app = (root as? [String: Any])?["app"] as? [String: Any] else {
+                return "settings file after restart: no app section"
+            }
+            guard let debounceMs = app["debounceMs"] else {
+                return "settings file after restart: no debounceMs key"
+            }
+            return "settings file after restart: debounceMs \(debounceMs)"
+        } catch {
+            return "settings file after restart: parse error \(error)"
+        }
     }
 
     func testHistoryRetentionChoicePersistsAcrossRestart() throws {

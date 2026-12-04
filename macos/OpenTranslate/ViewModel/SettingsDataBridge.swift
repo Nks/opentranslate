@@ -27,7 +27,14 @@ final class SettingsDataBridge {
     @ObservationIgnored private(set) var statusNoticeClearTask: Task<Void, Never>?
     private let statusNoticeLifetimeNanoseconds: UInt64
     private let statusNoticeSleep: @Sendable (Duration) async throws -> Void
+    private let saveMessageClearDelayNanoseconds: UInt64
+    private let saveMessageSleep: @Sendable (Duration) async throws -> Void
     private var pendingSaves = SettingsPendingSaves()
+    private let saveMessageTimer: SaveMessageTimer
+
+    var saveMessageClearTask: Task<Void, Never>? {
+        saveMessageTimer.clearTask
+    }
 
     init(
         core: CoreObjectProtocol,
@@ -37,6 +44,10 @@ final class SettingsDataBridge {
             .defaultStatusNoticeLifetimeNanoseconds,
         statusNoticeSleep: @escaping @Sendable (Duration) async throws -> Void = { duration in
             try await Task.sleep(for: duration)
+        },
+        saveMessageClearDelayNanoseconds: UInt64 = SaveMessageTimer.defaultClearDelayNanoseconds,
+        saveMessageSleep: @escaping @Sendable (Duration) async throws -> Void = { duration in
+            try await Task.sleep(for: duration)
         }
     ) {
         self.core = core
@@ -44,6 +55,12 @@ final class SettingsDataBridge {
         self.session = session
         self.statusNoticeLifetimeNanoseconds = statusNoticeLifetimeNanoseconds
         self.statusNoticeSleep = statusNoticeSleep
+        self.saveMessageClearDelayNanoseconds = saveMessageClearDelayNanoseconds
+        self.saveMessageSleep = saveMessageSleep
+        self.saveMessageTimer = SaveMessageTimer(
+            clearDelayNanoseconds: saveMessageClearDelayNanoseconds,
+            sleep: saveMessageSleep
+        )
     }
 
     var descriptors: [ProviderDescriptorDto] { session.descriptors }
@@ -227,8 +244,8 @@ final class SettingsDataBridge {
         providers: [String: ProviderSettingsPatch],
         sent: SettingsSaveItems
     ) async -> SettingsSaveOutcome {
-        saveMessage = nil
         return await writeChain.run {
+            self.saveMessage = nil
             do {
                 let snapshot = try await self.core.settingsUpdate(patch: SettingsPatch(
                     app: app,
@@ -239,7 +256,11 @@ final class SettingsDataBridge {
                     self.readOnlyNote = nil
                 }
                 self.saveMessage = "Saved"
-                self.scheduleSaveMessageClear()
+                self.saveMessageTimer.scheduleClear(
+                    message: "Saved",
+                    currentMessage: { [weak self] in self?.saveMessage },
+                    setMessage: { [weak self] message in self?.saveMessage = message }
+                )
                 self.reportSavedSettings(sent: sent, snapshot: snapshot)
                 return .saved
             } catch {
@@ -274,12 +295,5 @@ final class SettingsDataBridge {
             pendingSaves.retain(sent: sent)
         }
         saveMessage = "Error: \(errorMessage(of: failure))"
-    }
-
-    private func scheduleSaveMessageClear() {
-        Task { [weak self] in
-            try? await Task.sleep(nanoseconds: 2_000_000_000)
-            self?.saveMessage = nil
-        }
     }
 }

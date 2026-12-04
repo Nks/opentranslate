@@ -21,20 +21,20 @@ final class SettingsProvidersTabTests: OpenTranslateUITestCase {
         try launchApp()
         try openProvidersTab()
         let googleHeading = staticText(identifier: "google heading")
-        try waitForVisible(googleHeading, "Google heading")
+        try revealInSettings(googleHeading, "Google heading")
         XCTAssertEqual(googleHeading.label, "Google Cloud Translation")
         let libreHeading = staticText(identifier: "libretranslate heading")
-        try waitForVisible(libreHeading, "LibreTranslate heading")
+        try revealInSettings(libreHeading, "LibreTranslate heading")
         XCTAssertEqual(libreHeading.label, "LibreTranslate")
         let googleDescription = staticText(identifier: "google description")
-        try waitForVisible(googleDescription, "Google description")
+        try revealInSettings(googleDescription, "Google description")
         try waitForValue(
             Self.googleDescriptionText,
             on: googleDescription,
             "Google description text"
         )
         let libreDescription = staticText(identifier: "libretranslate description")
-        try waitForVisible(libreDescription, "LibreTranslate description")
+        try revealInSettings(libreDescription, "LibreTranslate description")
         try waitForValue(
             Self.libreDescriptionText,
             on: libreDescription,
