@@ -157,8 +157,8 @@ mod tests {
         let stale = ValueReads {
             own_text: Some("stale input".to_owned()),
             description: Some(String::new()),
-            channel_texts: vec!["Source text".to_owned(), "Clear input".to_owned()],
-            displayed: "Source text Clear input".to_owned(),
+            channel_texts: vec![String::new(), "Source text".to_owned()],
+            displayed: String::new(),
             ..ValueReads::default()
         };
         assert!(!value_shows("text", &stale, ""));
