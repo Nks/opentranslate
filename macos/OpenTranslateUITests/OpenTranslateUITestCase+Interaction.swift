@@ -235,7 +235,7 @@ extension OpenTranslateUITestCase {
             }
         }
         let rowAfterBound = rows.element(boundBy: count)
-        guard !rowAfterBound.waitForNonExistence(timeout: stepTimeout) else {
+        guard rowAfterBound.waitForNonExistence(timeout: stepTimeout) else {
             throw UIStepFailure(
                 message: "history still shows more than \(count) rows; state of row \(count + 1): "
                     + elementState(rowAfterBound),

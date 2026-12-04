@@ -5,7 +5,7 @@ import XCTest
 final class SettingsShortcutsTabTests: OpenTranslateUITestCase {
     private static let defaultChordText = "\u{2318}+C+C"
     private static let recordingPromptText = "Type the shortcut\u{2026} (Esc to cancel)"
-    private static let committedChordText = "\u{2303}\u{21E7}K+K"
+    private static let committedChordText = "\u{2303}+\u{21E7}+K+K"
     private static let helpText =
         "Click the field, then press the key combination you want. "
         + "The shortcut is always the same key pressed twice."

@@ -64,7 +64,7 @@ extension OpenTranslateUITestCase {
         var commitTries = 0
         while gotoSheet.exists, commitTries < goToCommitTries {
             commitTries += 1
-            app.typeKey(.return, modifierFlags: [])
+            gotoField.typeText("\r")
             if gotoSheet.waitForNonExistence(timeout: stepTimeout) {
                 return
             }
