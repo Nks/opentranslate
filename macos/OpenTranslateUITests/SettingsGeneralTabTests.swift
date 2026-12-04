@@ -58,7 +58,7 @@ final class SettingsGeneralTabTests: OpenTranslateUITestCase {
         settingsEnterText("500", into: debounceField, "debounce field")
         debounceField.typeText("\r")
         waitSaved()
-        waitForValue("500", on: debounceField, "debounce field before restart")
+        try assertSettingsFileDebounce(500)
         try restartApp()
         openSettings()
         waitForValue("500", on: textField("Debounce milliseconds"), "debounce field after restart")
@@ -110,5 +110,37 @@ final class SettingsGeneralTabTests: OpenTranslateUITestCase {
         openHistoryWindow()
         assertHistoryRowCount(0)
         waitForVisible(textElement(equalTo: "No translation history yet"), "history empty state")
+    }
+
+    private func assertSettingsFileDebounce(
+        _ expected: UInt64,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) throws {
+        let settingsURL = try testDataDirectory.appendingPathComponent("settings.json")
+        guard FileManager.default.fileExists(atPath: settingsURL.path) else {
+            XCTFail(
+                "settings.json missing from the test data directory after the Saved notice",
+                file: file,
+                line: line
+            )
+            return
+        }
+        let root = try JSONSerialization.jsonObject(with: Data(contentsOf: settingsURL))
+        guard let app = (root as? [String: Any])?["app"] as? [String: Any] else {
+            XCTFail(
+                "settings.json held no app section after the Saved notice",
+                file: file,
+                line: line
+            )
+            return
+        }
+        XCTAssertEqual(
+            app["debounceMs"] as? UInt64,
+            expected,
+            "settings.json debounceMs in the test data directory after the Saved notice",
+            file: file,
+            line: line
+        )
     }
 }

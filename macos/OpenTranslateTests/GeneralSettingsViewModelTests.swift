@@ -153,6 +153,25 @@ final class GeneralSettingsViewModelTests: XCTestCase {
         XCTAssertTrue(core.settingsPatches.isEmpty)
     }
 
+    func testCommittingDebounceSendsOnlyTheDebounceKeyCarryingTheDraft() async {
+        let (viewModel, core, bridge) = makeSetup()
+        viewModel.beginDebounceEdit(value: 500)
+        await viewModel.commitDebounceEdit()
+        XCTAssertEqual(core.settingsPatches.count, 1)
+        XCTAssertEqual(lastAppPatch(core)?.debounceMs, 500)
+        XCTAssertEqual(sentAppKeys(of: lastAppPatch(core)), [.debounceMs])
+        XCTAssertEqual(bridge.saveMessage, "Saved")
+    }
+
+    func testCommitWithoutDraftSendsNoPatchAndNeverShowsSaved() async {
+        let (viewModel, core, bridge) = makeSetup()
+        viewModel.beginDebounceEdit(value: nil)
+        await viewModel.commitDebounceEdit()
+        await viewModel.commitDebounceEdit()
+        XCTAssertTrue(core.settingsPatches.isEmpty)
+        XCTAssertNil(bridge.saveMessage)
+    }
+
     func testStepperChangeClearsPendingDebounceDraft() async {
         let (viewModel, core, _) = makeSetup()
         viewModel.beginDebounceEdit(value: 600)

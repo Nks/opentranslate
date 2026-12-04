@@ -3,6 +3,14 @@ import XCTest
 
 @MainActor
 extension OpenTranslateUITestCase {
+    var optionsDisclosureProbeBound: TimeInterval {
+        stepTimeout / 6
+    }
+
+    private var goToCommitTries: Int {
+        3
+    }
+
     func stageFixtureFile(named name: String, contents: String) throws -> URL {
         let fileURL = try testDataDirectory.appendingPathComponent(name)
         try contents.write(to: fileURL, atomically: true, encoding: .utf8)
@@ -35,7 +43,7 @@ extension OpenTranslateUITestCase {
             )
         ).firstMatch
         let optionsButton = panel.buttons.matching(identifier: "OptionsButton").firstMatch
-        if !filterPopup.waitForExistence(timeout: 5), optionsButton.exists {
+        if !filterPopup.waitForExistence(timeout: optionsDisclosureProbeBound), optionsButton.exists {
             click(optionsButton, "open panel options disclosure")
         }
         waitForVisible(filterPopup, "document type filter popup")
@@ -54,14 +62,28 @@ extension OpenTranslateUITestCase {
         click(gotoField, "go to folder field")
         gotoField.typeText(path)
         var commitTries = 0
-        while gotoSheet.exists, commitTries < 3 {
+        while gotoSheet.exists, commitTries < goToCommitTries {
             commitTries += 1
             app.typeKey(.return, modifierFlags: [])
+            if gotoSheet.waitForNonExistence(timeout: stepTimeout) {
+                return
+            }
+        }
+        if gotoSheet.exists {
+            XCTFail(
+                "expected the go to folder sheet closed after \(goToCommitTries) Returns "
+                    + "so no later Return can reach the panel's default button; "
+                    + "state after waiting: \(elementState(gotoSheet))"
+            )
         }
     }
 
     private func confirmPanelOpenButton(_ panel: XCUIElement) {
         guard panel.exists else {
+            XCTFail(
+                "expected the file open panel still open here so its Open button confirms "
+                    + "the staged file; a closed panel means the go to folder path never reached it"
+            )
             return
         }
         let openButton = panel.buttons.matching(

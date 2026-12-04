@@ -22,7 +22,11 @@ enum UITestSetupError: Error, CustomStringConvertible {
 class OpenTranslateUITestCase: XCTestCase {
     static let mainWindowTitle = "OpenTranslate Desktop"
 
-    static let boundedExecutionTimeAllowance: TimeInterval = 120
+    static let stepTimeout: TimeInterval = 30
+    static let launchTimeout: TimeInterval = 60
+
+    static let boundedExecutionTimeAllowance: TimeInterval =
+        2 * (2 * launchTimeout) + 8 * stepTimeout
 
     static let refusalOutsideGitHubActions =
         "UI test refused: the macOS UI scenarios run only on a GitHub Actions "
@@ -30,8 +34,13 @@ class OpenTranslateUITestCase: XCTestCase {
         + "so running it here would launch and drive the app on the owner's machine"
 
     let app = XCUIApplication()
-    let stepTimeout: TimeInterval = 30
-    let launchTimeout: TimeInterval = 60
+    var stepTimeout: TimeInterval {
+        Self.stepTimeout
+    }
+
+    var launchTimeout: TimeInterval {
+        Self.launchTimeout
+    }
 
     private var dataDirectory: URL?
     private var fakeOrigin: String?
