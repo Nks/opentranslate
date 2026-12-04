@@ -96,7 +96,7 @@ extension OpenTranslateUITestCase {
             waitForVisible(filterPopup, "document type filter popup")
             click(filterPopup, "document type filter popup")
             let allFilesOption = app.menuItems.matching(
-                NSPredicate(format: "label == %@", "All Files")
+                NSPredicate(format: "title == %@ OR label == %@", "All Files", "All Files")
             ).firstMatch
             waitForVisible(allFilesOption, "All Files filter option")
             click(allFilesOption, "All Files filter option")
@@ -110,7 +110,7 @@ extension OpenTranslateUITestCase {
         gotoField.typeText(fileURL.path)
         app.typeKey(.return, modifierFlags: [])
         let openButton = panel.buttons.matching(
-            NSPredicate(format: "label == %@", "Open")
+            NSPredicate(format: "label == %@ OR title == %@", "Open", "Open")
         ).firstMatch
         waitForEnabled(openButton, true, "document open panel Open button")
         click(openButton, "document open panel Open button")

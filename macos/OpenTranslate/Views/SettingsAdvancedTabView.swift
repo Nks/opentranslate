@@ -49,7 +49,7 @@ struct SettingsAdvancedTabView: View {
             TextField(
                 AdvancedSettingsViewModel.timeoutLabel,
                 value: timeoutOptionalBinding,
-                format: .number
+                format: .number.grouping(.never)
             )
             .labelsHidden()
             .frame(width: 120)

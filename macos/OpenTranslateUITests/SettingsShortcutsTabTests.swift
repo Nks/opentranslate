@@ -15,7 +15,7 @@ final class SettingsShortcutsTabTests: OpenTranslateUITestCase {
         "Shortcut can't be empty. Record a new shortcut or keep the current one."
 
     private var recorder: XCUIElement {
-        anyElement(identifier: "Quick translate shortcut")
+        button("Quick translate shortcut")
     }
 
     private func openShortcutsTab() throws {
@@ -29,9 +29,9 @@ final class SettingsShortcutsTabTests: OpenTranslateUITestCase {
         try openShortcutsTab()
         waitForVisible(textElement(equalTo: Self.helpText), "shortcuts help text")
         waitForValue(Self.defaultChordText, on: recorder, "recorder button")
-        waitForVisible(anyElement(identifier: "Clear shortcut"), "Clear shortcut button")
+        waitForVisible(button("Clear shortcut"), "Clear shortcut button")
         waitForVisible(
-            anyElement(identifier: "Enable quick translate"),
+            toggleElement("Enable quick translate"),
             "quick translate switch"
         )
     }
@@ -40,10 +40,10 @@ final class SettingsShortcutsTabTests: OpenTranslateUITestCase {
         try openShortcutsTab()
         settingsClick(recorder, "recorder button")
         waitForValue(Self.recordingPromptText, on: recorder, "recorder button recording")
-        waitForVisible(anyElement(identifier: "Cancel recording"), "Cancel recording button")
+        waitForVisible(button("Cancel recording"), "Cancel recording button")
         app.typeKey(.escape, modifierFlags: [])
         waitForValue(Self.defaultChordText, on: recorder, "recorder button after Escape")
-        waitForHidden(anyElement(identifier: "Cancel recording"), "Cancel recording button after Escape")
+        waitForHidden(button("Cancel recording"), "Cancel recording button after Escape")
         waitForHidden(anyElement(identifier: "Save message"), "Saved notice after cancelled recording")
     }
 
@@ -64,7 +64,7 @@ final class SettingsShortcutsTabTests: OpenTranslateUITestCase {
     func testClearShortcutCannotClearAndKeepsTheOldChord() throws {
         try openShortcutsTab()
         waitForValue(Self.defaultChordText, on: recorder, "recorder button before clearing")
-        settingsClick(anyElement(identifier: "Clear shortcut"), "Clear shortcut button")
+        settingsClick(button("Clear shortcut"), "Clear shortcut button")
         waitForVisible(textElement(equalTo: Self.emptyShortcutText), "empty shortcut alert")
         click(labeledButton("OK"), "alert OK button")
         waitForValue(Self.defaultChordText, on: recorder, "recorder button after refused clear")

@@ -28,10 +28,18 @@ final class SettingsProvidersTabTests: OpenTranslateUITestCase {
         XCTAssertEqual(libreHeading.label, "LibreTranslate")
         let googleDescription = staticText(identifier: "google description")
         waitForVisible(googleDescription, "Google description")
-        XCTAssertEqual(googleDescription.label, Self.googleDescriptionText)
+        waitForValue(
+            Self.googleDescriptionText,
+            on: googleDescription,
+            "Google description text"
+        )
         let libreDescription = staticText(identifier: "libretranslate description")
         waitForVisible(libreDescription, "LibreTranslate description")
-        XCTAssertEqual(libreDescription.label, Self.libreDescriptionText)
+        waitForValue(
+            Self.libreDescriptionText,
+            on: libreDescription,
+            "LibreTranslate description text"
+        )
     }
 
     func testGoogleAuthenticationMovingToApiKeyHidesServiceAccountFields() throws {
@@ -114,7 +122,11 @@ final class SettingsProvidersTabTests: OpenTranslateUITestCase {
         )
         let result = staticText(identifier: "libretranslate test result")
         waitForVisible(result, "LibreTranslate test result")
-        XCTAssertEqual(result.label, "OK \u{2014} 5 languages loaded")
+        waitForValue(
+            "OK \u{2014} 5 languages loaded",
+            on: result,
+            "LibreTranslate test result text"
+        )
     }
 
     func testTestConnectionOnKeyRejectingFakeShowsTheProviderLine() async throws {
@@ -142,7 +154,11 @@ final class SettingsProvidersTabTests: OpenTranslateUITestCase {
         )
         let result = staticText(identifier: "libretranslate test result")
         waitForVisible(result, "LibreTranslate rejection result")
-        XCTAssertEqual(result.label, "libretranslate: http 401 \u{2014} Invalid API key")
+        waitForValue(
+            "libretranslate: http 401 \u{2014} Invalid API key",
+            on: result,
+            "LibreTranslate rejection result text"
+        )
     }
 
     func testEnablingLibreTranslateMakesTheTranslatorUsableOnTheNextMount() async throws {
@@ -156,7 +172,7 @@ final class SettingsProvidersTabTests: OpenTranslateUITestCase {
         )
         openProvidersTab()
         settingsClick(
-            anyElement(identifier: "libretranslate.enabled"),
+            toggleElement("libretranslate.enabled"),
             "Enable LibreTranslate switch"
         )
         waitSaved()

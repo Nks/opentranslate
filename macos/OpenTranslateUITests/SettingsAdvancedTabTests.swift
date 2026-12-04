@@ -7,6 +7,10 @@ final class SettingsAdvancedTabTests: OpenTranslateUITestCase {
         "Erases saved settings. Translation history and keys in the Keychain are kept."
     private static let resetNoticeText =
         "Settings reset. Settings cleared. History and Keychain keys were not affected."
+    private static let resetDialogBodyText =
+        "This erases the settings saved on this Mac, including cached languages and "
+        + "the last-used provider. Translation history and keys in the Keychain are "
+        + "not affected."
 
     private var timeoutField: XCUIElement {
         textField("Request timeout")
@@ -42,9 +46,10 @@ final class SettingsAdvancedTabTests: OpenTranslateUITestCase {
         waitSaved()
         openSettingsTab("Advanced")
         settingsClick(button("Reset all local data"), "reset button")
-        waitForVisible(anyElement(identifier: "advanced.reset.body"), "reset dialog body")
+        let cancelBodyLine = textElement(equalTo: Self.resetDialogBodyText)
+        waitForVisible(cancelBodyLine, "reset dialog body")
         click(labeledButton("Cancel"), "reset dialog cancel button")
-        waitForHidden(anyElement(identifier: "advanced.reset.body"), "reset dialog after cancel")
+        waitForHidden(cancelBodyLine, "reset dialog after cancel")
         openSettingsTab("General")
         waitForValue("Dark", on: popupButton("Theme"), "theme picker after cancelled reset")
     }
@@ -82,9 +87,10 @@ final class SettingsAdvancedTabTests: OpenTranslateUITestCase {
         )
         openSettingsTab("Advanced")
         settingsClick(button("Reset all local data"), "reset button")
-        waitForVisible(anyElement(identifier: "advanced.reset.body"), "reset dialog body")
+        let confirmBodyLine = textElement(equalTo: Self.resetDialogBodyText)
+        waitForVisible(confirmBodyLine, "reset dialog body")
         click(labeledButton("Reset Settings"), "reset dialog confirm button")
-        waitForHidden(anyElement(identifier: "advanced.reset.body"), "reset dialog after confirm")
+        waitForHidden(confirmBodyLine, "reset dialog after confirm")
         waitForVisible(textElement(equalTo: Self.resetNoticeText), "reset status notice")
         openSettingsTab("General")
         waitForValue("System", on: popupButton("Theme"), "theme picker after reset")

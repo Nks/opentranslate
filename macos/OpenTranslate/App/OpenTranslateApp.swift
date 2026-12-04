@@ -41,6 +41,7 @@ struct OpenTranslateApp: App {
             }
         }
         .defaultSize(width: 680, height: 520)
+        .restorationBehavior(.disabled)
 
         Window("History", id: "history") {
             if let historyViewModel {
@@ -51,6 +52,7 @@ struct OpenTranslateApp: App {
             }
         }
         .defaultSize(width: 640, height: 480)
+        .restorationBehavior(.disabled)
 
         Window("Documents", id: "documents") {
             if let documentsViewModel {
@@ -61,6 +63,7 @@ struct OpenTranslateApp: App {
             }
         }
         .defaultSize(width: 760, height: 600)
+        .restorationBehavior(.disabled)
 
         MenuBarExtra(
             "OpenTranslate Desktop",

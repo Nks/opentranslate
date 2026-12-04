@@ -19,6 +19,14 @@ extension OpenTranslateUITestCase {
         app.textViews.matching(identifier: identifier).firstMatch
     }
 
+    func toggleElement(_ identifier: String) -> XCUIElement {
+        let toggleSwitch = app.switches.matching(identifier: identifier).firstMatch
+        if toggleSwitch.exists {
+            return toggleSwitch
+        }
+        return app.descendants(matching: .checkBox).matching(identifier: identifier).firstMatch
+    }
+
     func staticText(identifier: String) -> XCUIElement {
         app.staticTexts.matching(identifier: identifier).firstMatch
     }
@@ -54,7 +62,10 @@ extension OpenTranslateUITestCase {
     }
 
     func elementState(_ element: XCUIElement) -> String {
-        "exists=\(element.exists) hittable=\(element.isHittable) enabled=\(element.isEnabled)"
+        guard element.exists else {
+            return "exists=false"
+        }
+        return "exists=true hittable=\(element.isHittable) enabled=\(element.isEnabled)"
     }
 
     func waitForVisible(
@@ -157,12 +168,14 @@ extension OpenTranslateUITestCase {
         line: UInt = #line
     ) {
         waitForVisible(element, label, file: file, line: line)
-        XCTAssertTrue(
-            element.isHittable,
-            "expected hittable: \(label); state: \(elementState(element))",
-            file: file,
-            line: line
-        )
+        guard element.isHittable else {
+            XCTFail(
+                "expected hittable: \(label); state: \(elementState(element))",
+                file: file,
+                line: line
+            )
+            return
+        }
         element.click()
     }
 

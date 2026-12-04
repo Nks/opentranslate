@@ -10,18 +10,20 @@ final class SettingsAboutTabTests: OpenTranslateUITestCase {
         openSettingsTab("About")
         let nameElement = anyElement(identifier: "about.name")
         waitForVisible(nameElement, "product name")
-        XCTAssertEqual(nameElement.label, "OpenTranslate Desktop")
+        waitForValue("OpenTranslate Desktop", on: nameElement, "product name")
         let summaryElement = anyElement(identifier: "about.summary")
         waitForVisible(summaryElement, "summary line")
-        XCTAssertEqual(
-            summaryElement.label,
-            "MIT-licensed desktop translator with a two-pane workflow."
+        waitForValue(
+            "MIT-licensed desktop translator with a two-pane workflow.",
+            on: summaryElement,
+            "summary line"
         )
         let stackElement = anyElement(identifier: "about.stack")
         waitForVisible(stackElement, "stack line")
-        XCTAssertEqual(
-            stackElement.label,
-            "Built with Swift, SwiftUI, and the OpenTranslate Rust core."
+        waitForValue(
+            "Built with Swift, SwiftUI, and the OpenTranslate Rust core.",
+            on: stackElement,
+            "stack line"
         )
         waitForVisible(textElement(equalTo: "License"), "license label")
         waitForVisible(textElement(equalTo: "MIT"), "license value")

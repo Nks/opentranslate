@@ -45,7 +45,11 @@ struct ProviderFieldControlView: View {
 
     private var numberField: some View {
         HStack(spacing: 8) {
-            TextField(field.label, value: numberOptionalBinding, format: .number)
+            TextField(
+                field.label,
+                value: numberOptionalBinding,
+                format: .number.grouping(.never)
+            )
                 .labelsHidden()
                 .frame(width: 120)
                 .focused($numberFocused)

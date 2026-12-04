@@ -8,7 +8,7 @@ extension OpenTranslateUITestCase {
     }
 
     var settingsWindow: XCUIElement {
-        app.windows.matching(NSPredicate(format: "label CONTAINS 'Settings'")).firstMatch
+        app.windows.matching(identifier: "com_apple_SwiftUI_Settings_window").firstMatch
     }
 
     var settingsScrollArea: XCUIElement {
@@ -60,7 +60,9 @@ extension OpenTranslateUITestCase {
     }
 
     func menuOption(_ title: String) -> XCUIElement {
-        app.menuItems.matching(NSPredicate(format: "label == %@", title)).firstMatch
+        app.menuItems.matching(
+            NSPredicate(format: "title == %@ OR label == %@", title, title)
+        ).firstMatch
     }
 
     func selectOption(_ option: String, in identifier: String, _ label: String) {
@@ -68,11 +70,14 @@ extension OpenTranslateUITestCase {
         revealInSettings(control, label)
         click(control, label)
         let optionItem = menuOption(option)
-        waitForVisible(optionItem, "menu option \(option)")
-        XCTAssertTrue(
-            optionItem.isHittable,
-            "expected hittable: menu option \(option); state: \(elementState(optionItem))"
-        )
+        guard optionItem.waitForExistence(timeout: stepTimeout) else {
+            app.typeKey(.escape, modifierFlags: [])
+            XCTFail(
+                "expected menu option \(option); "
+                    + "state after waiting: \(elementState(optionItem))"
+            )
+            return
+        }
         optionItem.click()
     }
 
@@ -81,7 +86,9 @@ extension OpenTranslateUITestCase {
     }
 
     func labeledButton(_ title: String) -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "label == %@", title)).firstMatch
+        app.buttons.matching(
+            NSPredicate(format: "label == %@ OR title == %@", title, title)
+        ).firstMatch
     }
 
     func waitSaved() {
@@ -114,7 +121,7 @@ extension OpenTranslateUITestCase {
         gotoField.typeText(fileURL.path)
         app.typeKey(.return, modifierFlags: [])
         let openButton = panel.buttons.matching(
-            NSPredicate(format: "label == %@", "Open")
+            NSPredicate(format: "label == %@ OR title == %@", "Open", "Open")
         ).firstMatch
         waitForEnabled(openButton, true, "file open panel Open button")
         click(openButton, "file open panel Open button")

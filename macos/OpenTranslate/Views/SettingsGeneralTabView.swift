@@ -73,7 +73,7 @@ struct SettingsGeneralTabView: View {
                 TextField(
                     "Translation debounce (ms)",
                     value: debounceOptionalBinding,
-                    format: .number
+                    format: .number.grouping(.never)
                 )
                 .labelsHidden()
                 .frame(width: 120)
