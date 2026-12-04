@@ -168,6 +168,7 @@
     "NC16",
     "NMAC16",
     "NR4d",
+    "NC15b",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -1263,7 +1264,8 @@
       "ticket": "RN-28",
       "title": "Core: an inline key left in an old settings.json is removed at startup",
       "status": "progress",
-      "branch": "rn/ncore15b"
+      "branch": "rn/ncore15b",
+      "mr": "https://github.com/Nks/opentranslate/commit/163af87ea902593c14943cc4044a982b20ae8a98"
     },
     {
       "id": "NC16",
@@ -1312,7 +1314,8 @@
       "id": "NLF",
       "ticket": "RN-28",
       "title": "Linux: scenario runner without coordinates and tables; exit code and bus start",
-      "status": "todo"
+      "status": "progress",
+      "branch": "rn/nlinf"
     },
     {
       "id": "NME",
@@ -1395,6 +1398,13 @@
       "ticket": "RN-28",
       "title": "macOS: plain XCUITest suite, settings and documents windows",
       "status": "todo"
+    },
+    {
+      "id": "NME2a",
+      "ticket": "RN-28",
+      "title": "macOS: XCUITest coverage of the Settings window",
+      "status": "progress",
+      "branch": "rn/nme2a"
     },
     {
       "id": "NMF",
