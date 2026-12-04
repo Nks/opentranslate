@@ -15,6 +15,13 @@ enum SettingsResetResult: Equatable, Sendable {
     case refused(String)
 }
 
+enum SettingsSaveOutcome: Equatable, Sendable {
+    case saved
+    case refused(message: String)
+    case readOnly(message: String)
+    case skipped
+}
+
 struct SettingsPendingSaves {
     private(set) var appKeys: [AppSettingKey] = []
     private(set) var providerIds: Set<String> = []

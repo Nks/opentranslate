@@ -19,6 +19,8 @@ final class ProvidersSettingsViewModel {
     private(set) var fileFieldErrors: [String: String] = [:]
     private(set) var pickingForField: String?
     private(set) var secretValues: [String: String] = [:]
+    private var numberDrafts: [String: UInt32?] = [:]
+    private var numberEditingKeys: Set<String> = []
 
     init(bridge: SettingsDataBridge) {
         self.bridge = bridge
@@ -46,6 +48,42 @@ final class ProvidersSettingsViewModel {
 
     func numberValue(providerId: String, field: ProviderSettingsField) -> UInt32? {
         slice(providerId)[field.key]?.numberValue
+    }
+
+    func displayedNumberValue(providerId: String, field: ProviderSettingsField) -> UInt32? {
+        let key = formKey(providerId, field.key)
+        guard numberEditingKeys.contains(key) else {
+            return numberValue(providerId: providerId, field: field)
+        }
+        return numberDrafts[key] ?? nil
+    }
+
+    func beginNumberEdit(providerId: String, field: ProviderSettingsField, value: UInt32?) {
+        let key = formKey(providerId, field.key)
+        numberEditingKeys.insert(key)
+        numberDrafts[key] = value
+    }
+
+    func commitNumberEdit(providerId: String, field: ProviderSettingsField) async {
+        let key = formKey(providerId, field.key)
+        guard numberEditingKeys.contains(key) else {
+            return
+        }
+        let draft = numberDrafts[key] ?? nil
+        guard let draft, draft != numberValue(providerId: providerId, field: field) else {
+            endNumberEdit(providerId: providerId, field: field)
+            return
+        }
+        let storedSlice = slice(providerId)
+        let outcome = await applyField(
+            providerId: providerId,
+            key: field.key,
+            value: .number(value: draft)
+        )
+        if case .refused = outcome {
+            bridge.storeProviderSlice(providerId: providerId, slice: storedSlice)
+        }
+        endNumberEdit(providerId: providerId, field: field)
     }
 
     func booleanValue(providerId: String, field: ProviderSettingsField) -> Bool {
@@ -92,13 +130,19 @@ final class ProvidersSettingsViewModel {
     func changeNumber(
         providerId: String,
         field: ProviderSettingsField,
-        value: UInt32?
+        value: UInt32
     ) async {
         await applyField(
             providerId: providerId,
             key: field.key,
-            value: .number(value: value ?? 0)
+            value: .number(value: value)
         )
+    }
+
+    private func endNumberEdit(providerId: String, field: ProviderSettingsField) {
+        let key = formKey(providerId, field.key)
+        numberEditingKeys.remove(key)
+        numberDrafts[key] = nil
     }
 
     func browse(providerId: String, field: ProviderSettingsField) async {
@@ -208,15 +252,16 @@ final class ProvidersSettingsViewModel {
         return slice(providerId)[dependency.key] == dependency.equals
     }
 
+    @discardableResult
     private func applyField(
         providerId: String,
         key: String,
         value: ProviderValue
-    ) async {
+    ) async -> SettingsSaveOutcome {
         var updated = slice(providerId)
         updated[key] = value
         bridge.storeProviderSlice(providerId: providerId, slice: updated)
-        await bridge.saveProviderSlice(providerId: providerId)
+        return await bridge.saveProviderSlice(providerId: providerId)
     }
 
     private func formKey(_ providerId: String, _ fieldKey: String) -> String {

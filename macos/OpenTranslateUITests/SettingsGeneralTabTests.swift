@@ -34,11 +34,13 @@ final class SettingsGeneralTabTests: OpenTranslateUITestCase {
         try seedSettings(.noProviders())
         try launchApp()
         openSettings()
+        let debounceField = textField("Debounce milliseconds")
         settingsEnterText(
             "6000",
-            into: textField("Debounce milliseconds"),
+            into: debounceField,
             "debounce field"
         )
+        debounceField.typeText("\r")
         waitForVisible(
             saveMessageContaining("Invalid settings update at app.debounceMs"),
             "debounce rejection message"
@@ -52,7 +54,9 @@ final class SettingsGeneralTabTests: OpenTranslateUITestCase {
         try seedSettings(.noProviders())
         try launchApp()
         openSettings()
-        settingsEnterText("500", into: textField("Debounce milliseconds"), "debounce field")
+        let debounceField = textField("Debounce milliseconds")
+        settingsEnterText("500", into: debounceField, "debounce field")
+        debounceField.typeText("\r")
         waitSaved()
         try restartApp()
         openSettings()

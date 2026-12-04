@@ -24,6 +24,7 @@ final class SettingsAdvancedTabTests: OpenTranslateUITestCase {
         waitForVisible(textElement(equalTo: Self.resetHelperText), "reset helper text")
         waitForValue("15000", on: timeoutField, "request timeout field")
         settingsEnterText("0", into: timeoutField, "request timeout field")
+        timeoutField.typeText("\r")
         waitForVisible(
             saveMessageContaining("Invalid settings update at app.advanced.requestTimeoutMs"),
             "zero timeout rejection"

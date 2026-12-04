@@ -8,6 +8,9 @@ final class GeneralSettingsViewModel {
 
     let bridge: SettingsDataBridge
 
+    private(set) var debounceDraft: UInt32?
+    private(set) var debounceEditing = false
+
     init(bridge: SettingsDataBridge) {
         self.bridge = bridge
     }
@@ -20,6 +23,10 @@ final class GeneralSettingsViewModel {
     var debounceValue: UInt32? { bridge.app.debounceMs }
     var historyEnabled: Bool { bridge.app.historyEnabled }
     var retentionMode: HistoryRetentionMode { bridge.app.historyRetentionMode }
+
+    var displayedDebounceValue: UInt32? {
+        debounceEditing ? debounceDraft : debounceValue
+    }
 
     var closeBehaviorChoice: CloseBehavior {
         bridge.app.closeBehavior == .quit ? .quit : .hide
@@ -39,11 +46,40 @@ final class GeneralSettingsViewModel {
         await bridge.saveAppKeys([.theme])
     }
 
-    func changeDebounce(value: UInt32?) async {
+    func beginDebounceEdit(value: UInt32?) {
+        debounceEditing = true
+        debounceDraft = value
+    }
+
+    func commitDebounceEdit() async {
+        guard debounceEditing else {
+            return
+        }
+        guard let draft = debounceDraft, draft != bridge.app.debounceMs else {
+            endDebounceEdit()
+            return
+        }
+        let stored = bridge.app
         var updated = bridge.app
-        updated.debounceMs = value ?? 0
+        updated.debounceMs = draft
+        bridge.replaceApp(updated)
+        let outcome = await bridge.saveAppKeys([.debounceMs])
+        if case .refused = outcome {
+            bridge.replaceApp(stored)
+        }
+        endDebounceEdit()
+    }
+
+    func changeDebounce(value: UInt32) async {
+        var updated = bridge.app
+        updated.debounceMs = value
         bridge.replaceApp(updated)
         await bridge.saveAppKeys([.debounceMs])
+    }
+
+    private func endDebounceEdit() {
+        debounceEditing = false
+        debounceDraft = nil
     }
 
     func changeHistoryEnabled(_ enabled: Bool) async {

@@ -3,6 +3,8 @@ import SwiftUI
 struct SettingsGeneralTabView: View {
     let viewModel: GeneralSettingsViewModel
 
+    @FocusState private var debounceFocused: Bool
+
     var body: some View {
         Form {
             Section {
@@ -75,6 +77,15 @@ struct SettingsGeneralTabView: View {
                 )
                 .labelsHidden()
                 .frame(width: 120)
+                .focused($debounceFocused)
+                .onSubmit {
+                    commitDebounceField()
+                }
+                .onChange(of: debounceFocused) { _, isFocused in
+                    if !isFocused {
+                        commitDebounceField()
+                    }
+                }
                 .accessibilityLabel("Debounce milliseconds")
                 .accessibilityIdentifier("Debounce milliseconds")
                 Stepper(
@@ -124,13 +135,17 @@ struct SettingsGeneralTabView: View {
 
     private var debounceOptionalBinding: Binding<UInt32?> {
         Binding(
-            get: { viewModel.debounceValue },
+            get: { viewModel.displayedDebounceValue },
             set: { newValue in
-                Task {
-                    await viewModel.changeDebounce(value: newValue)
-                }
+                viewModel.beginDebounceEdit(value: newValue)
             }
         )
+    }
+
+    private func commitDebounceField() {
+        Task {
+            await viewModel.commitDebounceEdit()
+        }
     }
 
     private var debounceStepperBinding: Binding<UInt32> {

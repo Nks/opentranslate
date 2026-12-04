@@ -5,6 +5,8 @@ struct ProviderFieldControlView: View {
     let providerId: String
     let field: ProviderSettingsField
 
+    @FocusState private var numberFocused: Bool
+
     private var controlIdentifier: String {
         "\(providerId).\(field.key)"
     }
@@ -46,6 +48,15 @@ struct ProviderFieldControlView: View {
             TextField(field.label, value: numberOptionalBinding, format: .number)
                 .labelsHidden()
                 .frame(width: 120)
+                .focused($numberFocused)
+                .onSubmit {
+                    commitNumberField()
+                }
+                .onChange(of: numberFocused) { _, isFocused in
+                    if !isFocused {
+                        commitNumberField()
+                    }
+                }
                 .accessibilityLabel(field.label)
                 .accessibilityIdentifier(controlIdentifier)
             Stepper(
@@ -124,17 +135,17 @@ struct ProviderFieldControlView: View {
 
     private var numberOptionalBinding: Binding<UInt32?> {
         Binding(
-            get: { viewModel.numberValue(providerId: providerId, field: field) },
+            get: { viewModel.displayedNumberValue(providerId: providerId, field: field) },
             set: { newValue in
-                Task {
-                    await viewModel.changeNumber(
-                        providerId: providerId,
-                        field: field,
-                        value: newValue
-                    )
-                }
+                viewModel.beginNumberEdit(providerId: providerId, field: field, value: newValue)
             }
         )
+    }
+
+    private func commitNumberField() {
+        Task {
+            await viewModel.commitNumberEdit(providerId: providerId, field: field)
+        }
     }
 
     private var numberStepperBinding: Binding<UInt32> {

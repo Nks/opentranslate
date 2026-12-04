@@ -3,6 +3,8 @@ import SwiftUI
 struct SettingsAdvancedTabView: View {
     let viewModel: AdvancedSettingsViewModel
 
+    @FocusState private var timeoutFocused: Bool
+
     var body: some View {
         Form {
             Section {
@@ -51,6 +53,15 @@ struct SettingsAdvancedTabView: View {
             )
             .labelsHidden()
             .frame(width: 120)
+            .focused($timeoutFocused)
+            .onSubmit {
+                commitTimeoutField()
+            }
+            .onChange(of: timeoutFocused) { _, isFocused in
+                if !isFocused {
+                    commitTimeoutField()
+                }
+            }
             .accessibilityLabel(AdvancedSettingsViewModel.timeoutName)
             .accessibilityIdentifier(AdvancedSettingsViewModel.timeoutName)
             Stepper(
@@ -80,13 +91,17 @@ struct SettingsAdvancedTabView: View {
 
     private var timeoutOptionalBinding: Binding<UInt32?> {
         Binding(
-            get: { viewModel.timeoutValue },
+            get: { viewModel.displayedTimeoutValue },
             set: { newValue in
-                Task {
-                    await viewModel.changeTimeout(value: newValue)
-                }
+                viewModel.beginTimeoutEdit(value: newValue)
             }
         )
+    }
+
+    private func commitTimeoutField() {
+        Task {
+            await viewModel.commitTimeoutEdit()
+        }
     }
 
     private var timeoutStepperBinding: Binding<UInt32> {

@@ -36,19 +36,55 @@ final class AdvancedSettingsViewModel {
         self.bridge = bridge
     }
 
+    private(set) var timeoutDraft: UInt32?
+    private(set) var timeoutEditing = false
+
     var timeoutValue: UInt32? {
         bridge.app.advanced.requestTimeoutMs
+    }
+
+    var displayedTimeoutValue: UInt32? {
+        timeoutEditing ? timeoutDraft : timeoutValue
     }
 
     func reload() async {
         await bridge.loadIfNeeded()
     }
 
-    func changeTimeout(value: UInt32?) async {
+    func beginTimeoutEdit(value: UInt32?) {
+        timeoutEditing = true
+        timeoutDraft = value
+    }
+
+    func commitTimeoutEdit() async {
+        guard timeoutEditing else {
+            return
+        }
+        guard let draft = timeoutDraft, draft != bridge.app.advanced.requestTimeoutMs else {
+            endTimeoutEdit()
+            return
+        }
+        let stored = bridge.app
         var updated = bridge.app
-        updated.advanced.requestTimeoutMs = value ?? 0
+        updated.advanced.requestTimeoutMs = draft
+        bridge.replaceApp(updated)
+        let outcome = await bridge.saveAppKeys([.advanced])
+        if case .refused = outcome {
+            bridge.replaceApp(stored)
+        }
+        endTimeoutEdit()
+    }
+
+    func changeTimeout(value: UInt32) async {
+        var updated = bridge.app
+        updated.advanced.requestTimeoutMs = value
         bridge.replaceApp(updated)
         await bridge.saveAppKeys([.advanced])
+    }
+
+    private func endTimeoutEdit() {
+        timeoutEditing = false
+        timeoutDraft = nil
     }
 
     func openResetDialog() {

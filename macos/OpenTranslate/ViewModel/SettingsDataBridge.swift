@@ -122,10 +122,11 @@ final class SettingsDataBridge {
         providerSlices[providerId] = slice
     }
 
-    func saveAppKeys(_ keys: [AppSettingKey]) async {
+    @discardableResult
+    func saveAppKeys(_ keys: [AppSettingKey]) async -> SettingsSaveOutcome {
         let sentKeys = pendingSaves.mergedAppKeys(keys)
         let sentProviderIds = pendingSaves.providerIds
-        await save(
+        return await save(
             app: AppSettingsPatch.keyed(from: app, keys: sentKeys),
             providers: providersPatch(for: sentProviderIds),
             sent: SettingsSaveItems(
@@ -135,12 +136,13 @@ final class SettingsDataBridge {
         )
     }
 
-    func saveProviderSlice(providerId: String) async {
+    @discardableResult
+    func saveProviderSlice(providerId: String) async -> SettingsSaveOutcome {
         guard providerSlices[providerId] != nil else {
-            return
+            return .skipped
         }
         let sentProviderIds = pendingSaves.providerIds.union([providerId])
-        await save(
+        return await save(
             app: pendingSaves.appKeys.isEmpty
                 ? nil
                 : AppSettingsPatch.keyed(from: app, keys: pendingSaves.appKeys),
@@ -224,9 +226,9 @@ final class SettingsDataBridge {
         app: AppSettingsPatch?,
         providers: [String: ProviderSettingsPatch],
         sent: SettingsSaveItems
-    ) async {
+    ) async -> SettingsSaveOutcome {
         saveMessage = nil
-        await writeChain.run {
+        return await writeChain.run {
             do {
                 let snapshot = try await self.core.settingsUpdate(patch: SettingsPatch(
                     app: app,
@@ -239,10 +241,19 @@ final class SettingsDataBridge {
                 self.saveMessage = "Saved"
                 self.scheduleSaveMessageClear()
                 self.reportSavedSettings(sent: sent, snapshot: snapshot)
+                return .saved
             } catch {
                 self.noteSettingsSaveFailure(error, sent: sent)
+                return self.outcome(ofSaveFailure: error)
             }
         }
+    }
+
+    private func outcome(ofSaveFailure failure: Error) -> SettingsSaveOutcome {
+        if case CoreError.SettingsReadOnly(let message)? = failure as? CoreError {
+            return .readOnly(message: message)
+        }
+        return .refused(message: errorMessage(of: failure))
     }
 
     private func reportSavedSettings(

@@ -201,7 +201,7 @@ final class SettingsBridgeTests: XCTestCase {
             return makeSnapshot()
         }
         let bridge = makeBridge(core: core)
-        async let savedTheme: Void = bridge.saveAppKeys([.theme])
+        async let savedTheme = bridge.saveAppKeys([.theme])
         for await _ in themeArrivedStream {
             break
         }

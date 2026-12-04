@@ -93,11 +93,64 @@ final class GeneralSettingsViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.debounceValue, 600)
     }
 
-    func testDebounceClearedFieldSavesZero() async {
+    func testTypingDebounceDoesNotSave() {
         let (viewModel, core, _) = makeSetup()
-        await viewModel.changeDebounce(value: nil)
-        XCTAssertEqual(lastAppPatch(core)?.debounceMs, 0)
-        XCTAssertEqual(viewModel.debounceValue, 0)
+        viewModel.beginDebounceEdit(value: 6)
+        viewModel.beginDebounceEdit(value: 60)
+        viewModel.beginDebounceEdit(value: 600)
+        XCTAssertTrue(core.settingsPatches.isEmpty)
+        XCTAssertEqual(viewModel.displayedDebounceValue, 600)
+        XCTAssertEqual(viewModel.debounceValue, 350)
+    }
+
+    func testCommittingDebounceSavesOnce() async {
+        let (viewModel, core, _) = makeSetup()
+        viewModel.beginDebounceEdit(value: 6)
+        viewModel.beginDebounceEdit(value: 600)
+        await viewModel.commitDebounceEdit()
+        XCTAssertEqual(core.settingsPatches.count, 1)
+        XCTAssertEqual(lastAppPatch(core)?.debounceMs, 600)
+        XCTAssertEqual(viewModel.debounceValue, 600)
+        XCTAssertEqual(viewModel.displayedDebounceValue, 600)
+    }
+
+    func testCommittingEmptyDebounceKeepsStoredValue() async {
+        let (viewModel, core, _) = makeSetup()
+        viewModel.beginDebounceEdit(value: nil)
+        await viewModel.commitDebounceEdit()
+        XCTAssertTrue(core.settingsPatches.isEmpty)
+        XCTAssertEqual(viewModel.debounceValue, 350)
+        XCTAssertEqual(viewModel.displayedDebounceValue, 350)
+    }
+
+    func testCommittingUnchangedDebounceSavesNothing() async {
+        let (viewModel, core, _) = makeSetup()
+        viewModel.beginDebounceEdit(value: 350)
+        await viewModel.commitDebounceEdit()
+        XCTAssertTrue(core.settingsPatches.isEmpty)
+        XCTAssertEqual(viewModel.displayedDebounceValue, 350)
+    }
+
+    func testCommittingRefusedDebounceShowsCoreMessageAndKeepsStoredValue() async {
+        let (viewModel, core, bridge) = makeSetup()
+        core.settingsUpdateError = makeCoreError(
+            message: "Invalid settings update at app.debounceMs: must be a whole number of milliseconds from 0 to 5000"
+        )
+        viewModel.beginDebounceEdit(value: 6000)
+        await viewModel.commitDebounceEdit()
+        XCTAssertEqual(core.settingsPatches.count, 1)
+        XCTAssertEqual(
+            bridge.saveMessage,
+            "Error: Invalid settings update at app.debounceMs: must be a whole number of milliseconds from 0 to 5000"
+        )
+        XCTAssertEqual(viewModel.debounceValue, 350)
+        XCTAssertEqual(viewModel.displayedDebounceValue, 350)
+    }
+
+    func testCommitWithoutEditSavesNothing() async {
+        let (viewModel, core, _) = makeSetup()
+        await viewModel.commitDebounceEdit()
+        XCTAssertTrue(core.settingsPatches.isEmpty)
     }
 
     func testDebounceValueExposesRawNumber() {
