@@ -450,7 +450,7 @@ Hard rules from past feedback:
 - No one-char var names (`event`, `index`, not `e`, `i`).
 - GTK: standard libadwaita controls within the GTK 4.6 / libadwaita 1.1 floor; CI fails any higher `v4_*` or `v1_*` feature in the dependency graph.
 - SwiftUI: standard controls, system fonts and colors, SF Symbols per Apple's HIG.
-- Accessibility identifiers are product surface: the scenario bindings (`tests/parity/scenario-runner/bindings/linux.json`) read them, keep them stable.
+- Accessibility identifiers are product surface: the scenario groups in `rust/scenarios/` name controls by role and visible name, keep them stable.
 - Inject the clock and ids instead of sleeping on wall time; runs stay reproducible.
 
 ---

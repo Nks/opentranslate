@@ -47,7 +47,7 @@ Status: accepted (2026-11-30, S5, S7)
 Decision: no tickets, no issues, no per-task PRs. Each task: Qwen writes, Codex reviews, gates green, the coordinator commits to `feature/rust-next` and pushes. One final PR into develop after the full parity run and the owner's approval.
 
 ## ADR-009: Repository layout
-Status: superseded (2026-12-03) by the built workspace in `rust/Cargo.toml`: members `app` (the core), `ffi` (UniFFI surface for macOS), `linux` (GTK4 app), `scenario-linux` (AT-SPI runner), `fake-provider` (scripted provider server); plus `macos/` for the Swift app and `rust/scenarios/` for the scenario JSON, the runner's bindings and fixtures. There is no `rust/harness`, no `rust/<unit>-rs` crates and no Node oracle. Historical text kept for the record.
+Status: superseded (2026-12-03) by the built workspace in `rust/Cargo.toml`: members `app` (the core), `ffi` (UniFFI surface for macOS), `linux` (GTK4 app), `scenario-linux` (AT-SPI runner), `fake-provider` (scripted provider server); plus `macos/` for the Swift app and `rust/scenarios/` for the scenario JSON and fixtures. There is no `rust/harness`, no `rust/<unit>-rs` crates and no Node oracle. Historical text kept for the record.
 Decision: `rust/` is a cargo workspace. `rust/app`: the core library crate (`opentranslate_core`), also rust-anything's front door. `rust/ffi`: UniFFI bindings. `rust/harness`: the parity binary. `rust/linux`: the GTK4 app. `macos/`: the Swift app. `tests/parity/`: the Node oracle, fake providers and the scenario list. rust-anything unit crates sit in `rust/<unit>-rs` until the lift folds them into `rust/app`.
 
 ## ADR-010: Security boundary carried over

@@ -147,10 +147,15 @@ async fn main_run(args: Args) -> Result<(), String> {
             .map(str::to_owned)
             .collect::<Vec<String>>()
     });
-    let group_file = flag(&args.flags, "scenario-file").map_or_else(
-        || data::scenarios_dir(&root).join(format!("{group}.json")),
-        PathBuf::from,
-    );
+    let group_file = if let Some(path) = flag(&args.flags, "scenario-file") {
+        PathBuf::from(path)
+    } else {
+        let candidate = data::scenarios_dir(&root).join(format!("{group}.json"));
+        if !candidate.exists() {
+            return Err(data::MissingScenarioGroup { path: candidate }.to_string());
+        }
+        candidate
+    };
     let options = RunOptions {
         root: root.clone(),
         group_file,
