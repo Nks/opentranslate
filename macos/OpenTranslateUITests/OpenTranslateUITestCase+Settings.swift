@@ -103,11 +103,19 @@ extension OpenTranslateUITestCase {
         let fileURL = try testDataDirectory.appendingPathComponent(fileName)
         try contents.write(to: fileURL, atomically: true, encoding: .utf8)
         click(button("google.credentialsJsonPath.browse"), "credentials Browse button")
-        waitForVisible(app.sheets.firstMatch, "credentials file open panel")
+        let panel = app.dialogs.firstMatch
+        waitForVisible(panel, "credentials file open panel")
         app.typeKey(XCUIKeyboardKey(rawValue: "g"), modifierFlags: [.command, .shift])
-        app.typeText(fileURL.path)
+        let gotoSheet = panel.sheets.firstMatch
+        waitForVisible(gotoSheet, "go to folder sheet")
+        let gotoField = gotoSheet.textFields.firstMatch
+        waitForVisible(gotoField, "go to folder field")
+        click(gotoField, "go to folder field")
+        gotoField.typeText(fileURL.path)
         app.typeKey(.return, modifierFlags: [])
-        let openButton = labeledButton("Open")
+        let openButton = panel.buttons.matching(
+            NSPredicate(format: "label == %@", "Open")
+        ).firstMatch
         waitForEnabled(openButton, true, "file open panel Open button")
         click(openButton, "file open panel Open button")
     }
