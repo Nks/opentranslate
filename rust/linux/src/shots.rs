@@ -144,6 +144,7 @@ fn run(app: &libadwaita::Application, log: &Rc<ShotLog>, dir: &Path, data_dir: &
         translator,
         None,
         Arc::new(crate::tray::TrayState::new()),
+        None,
     );
     settings.wire_signals();
     settings.show();

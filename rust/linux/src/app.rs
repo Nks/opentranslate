@@ -28,6 +28,7 @@ pub(crate) struct Session {
     pub(crate) quitting: Arc<AtomicBool>,
     pub(crate) close: RefCell<Option<Rc<CloseCoordinator>>>,
     pub(crate) application: RefCell<Option<libadwaita::Application>>,
+    pub(crate) quit_action: RefCell<Option<gtk::gio::SimpleAction>>,
     pub(crate) window: RefCell<Option<Rc<TranslatorApp>>>,
     pub(crate) settings: RefCell<Option<Rc<SettingsWindow>>>,
     pub(crate) history: RefCell<Option<Rc<HistoryWindow>>>,
@@ -78,6 +79,7 @@ pub fn run() -> glib::ExitCode {
         quitting: Arc::new(AtomicBool::new(false)),
         close: RefCell::new(None),
         application: RefCell::new(None),
+        quit_action: RefCell::new(None),
         window: RefCell::new(None),
         settings: RefCell::new(None),
         history: RefCell::new(None),
@@ -87,7 +89,9 @@ pub fn run() -> glib::ExitCode {
     app_startup::attach_tray_actions(&glib::MainContext::default(), &session, actions_receiver);
     let application =
         libadwaita::Application::new(Some(APPLICATION_ID), gtk::gio::ApplicationFlags::empty());
-    crate::shortcuts::install_application_shortcuts(&application, &session.quitting);
+    let quit_action =
+        crate::shortcuts::install_application_shortcuts(&application, &session.quitting);
+    *session.quit_action.borrow_mut() = Some(quit_action);
     {
         let session = Rc::clone(&session);
         application.connect_activate(move |app| {

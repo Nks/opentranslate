@@ -126,6 +126,7 @@ mod reset_edits_smoke {
             translator,
             None,
             Arc::clone(&tray),
+            None,
         );
         window.wire_signals();
         window.show();

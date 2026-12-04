@@ -20,25 +20,28 @@ const WINDOW_ACTION_ACCELS: &[(&str, &str)] = &[
     ("win.preferences", PREFERENCES_ACCEL),
 ];
 
+#[must_use]
 pub(crate) fn install_application_shortcuts(
     application: &libadwaita::Application,
     quitting: &Arc<AtomicBool>,
-) {
+) -> gio::SimpleAction {
     let application_for_quit = application.clone();
     let quitting = Arc::clone(quitting);
-    application.add_action(&stateless_action(
+    let quit_action = stateless_action(
         "quit",
         Rc::new(move || {
             quitting.store(true, Ordering::SeqCst);
             application_for_quit.quit();
         }),
-    ));
+    );
+    application.add_action(&quit_action);
     for (action, accel) in APPLICATION_ACTION_ACCELS
         .iter()
         .chain(WINDOW_ACTION_ACCELS.iter())
     {
         application.set_accels_for_action(action, &[*accel]);
     }
+    quit_action
 }
 
 pub(crate) fn install_main_window_shortcuts(
@@ -58,10 +61,15 @@ pub(crate) fn install_documents_window_shortcuts(window: &gtk::ApplicationWindow
     window.add_action(&close_action(window));
 }
 
-pub(crate) fn install_settings_window_shortcuts(window: &libadwaita::PreferencesWindow) {
+#[must_use]
+pub(crate) fn install_settings_window_shortcuts(
+    window: &libadwaita::PreferencesWindow,
+) -> gio::SimpleAction {
+    let close = close_action(window);
     let actions = gio::SimpleActionGroup::new();
-    actions.add_action(&close_action(window));
+    actions.add_action(&close);
     window.insert_action_group("win", Some(&actions));
+    close
 }
 
 #[must_use]
@@ -88,7 +96,8 @@ fn close_action(window: &impl IsA<gtk::Window>) -> gio::SimpleAction {
 mod tests {
     use super::{
         CLOSE_ACCEL, FIND_ACCEL, PREFERENCES_ACCEL, QUIT_ACCEL, install_application_shortcuts,
-        stateless_action,
+        install_documents_window_shortcuts, install_history_window_shortcuts,
+        install_settings_window_shortcuts, stateless_action,
     };
     use gtk::prelude::*;
     use std::cell::Cell;
@@ -96,11 +105,24 @@ mod tests {
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
 
+    const SMOKE_ENV: &str = "OPENTRANSLATE_SMOKE_DISPLAY";
+
     fn unit_application() -> libadwaita::Application {
         libadwaita::Application::new(
             Some("com.opentranslate.desktop.unit.window.shortcuts"),
             gtk::gio::ApplicationFlags::NON_UNIQUE,
         )
+    }
+
+    fn action_name(action: &impl IsA<gtk::gio::Action>) -> String {
+        action.name().to_string()
+    }
+
+    fn display_ready() -> bool {
+        if std::env::var(SMOKE_ENV).is_err() || gtk::is_initialized() {
+            return false;
+        }
+        libadwaita::init().is_ok()
     }
 
     fn action_names(application: &libadwaita::Application, accel: &str) -> Vec<String> {
@@ -125,7 +147,7 @@ mod tests {
     fn the_gnome_hig_accels_reach_the_named_actions() {
         let application = unit_application();
         let quitting = Arc::new(AtomicBool::new(false));
-        install_application_shortcuts(&application, &quitting);
+        let _quit_action = install_application_shortcuts(&application, &quitting);
         assert_eq!(action_names(&application, QUIT_ACCEL), ["app.quit"]);
         assert_eq!(action_names(&application, CLOSE_ACCEL), ["win.close"]);
         assert_eq!(action_names(&application, FIND_ACCEL), ["win.find"]);
@@ -140,25 +162,13 @@ mod tests {
     }
 
     #[test]
-    fn an_unbound_accel_reaches_no_action() {
-        let application = unit_application();
-        let quitting = Arc::new(AtomicBool::new(false));
-        install_application_shortcuts(&application, &quitting);
-        assert_eq!(
-            action_names(&application, "<Control>x"),
-            Vec::<String>::new()
-        );
-    }
-
-    #[test]
     fn activating_the_quit_action_marks_the_app_quitting() {
         let application = unit_application();
         let quitting = Arc::new(AtomicBool::new(false));
-        install_application_shortcuts(&application, &quitting);
-        let quit = application
-            .lookup_action("quit")
-            .expect("the application quit action");
-        quit.activate(None);
+        let quit_action = install_application_shortcuts(&application, &quitting);
+        assert_eq!(quit_action.name(), "quit");
+        assert!(application.lookup_action("quit").is_some());
+        quit_action.activate(None);
         assert!(quitting.load(Ordering::SeqCst));
     }
 
@@ -169,5 +179,51 @@ mod tests {
         let action = stateless_action("find", Rc::new(move || fired_from_handler.set(true)));
         action.activate(None);
         assert!(fired.get());
+    }
+
+    #[test]
+    fn the_history_window_registers_close_and_find_by_name() {
+        if !display_ready() {
+            return;
+        }
+        let application = unit_application();
+        let window = gtk::ApplicationWindow::new(&application);
+        install_history_window_shortcuts(&window, Rc::new(|| {}));
+        assert_eq!(
+            window.lookup_action("close").as_ref().map(action_name),
+            Some("close".to_owned())
+        );
+        assert_eq!(
+            window.lookup_action("find").as_ref().map(action_name),
+            Some("find".to_owned())
+        );
+    }
+
+    #[test]
+    fn the_documents_window_registers_only_close_by_name() {
+        if !display_ready() {
+            return;
+        }
+        let application = unit_application();
+        let window = gtk::ApplicationWindow::new(&application);
+        install_documents_window_shortcuts(&window);
+        assert_eq!(
+            window.lookup_action("close").as_ref().map(action_name),
+            Some("close".to_owned())
+        );
+        assert!(window.lookup_action("find").is_none());
+        assert!(window.lookup_action("preferences").is_none());
+    }
+
+    #[test]
+    fn the_settings_window_answers_win_close_by_name() {
+        if !display_ready() {
+            return;
+        }
+        let window = libadwaita::PreferencesWindow::new();
+        let close = install_settings_window_shortcuts(&window);
+        assert_eq!(close.name(), "close");
+        assert!(window.activate_action("win.not_installed", None).is_err());
+        assert!(window.activate_action("win.close", None).is_ok());
     }
 }

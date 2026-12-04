@@ -87,6 +87,8 @@ pub struct SettingsWindow {
     pub(super) reset_flow: RefCell<ResetFlow>,
     pub(super) chord_unavailable: Option<String>,
     tray: Arc<crate::tray::TrayState>,
+    quit_action: Option<gtk::gio::SimpleAction>,
+    close_action: RefCell<Option<gtk::gio::SimpleAction>>,
 }
 
 impl SettingsWindow {
@@ -97,6 +99,7 @@ impl SettingsWindow {
         main: Rc<TranslatorApp>,
         chord_unavailable: Option<String>,
         tray: Arc<crate::tray::TrayState>,
+        quit_action: Option<gtk::gio::SimpleAction>,
     ) -> Rc<Self> {
         let port: Rc<dyn SettingsPort> = Rc::new(CorePort::new(core, bridge));
         let descriptors = port.providers_list();
@@ -126,6 +129,8 @@ impl SettingsWindow {
             reset_flow: RefCell::new(ResetFlow::default()),
             chord_unavailable,
             tray,
+            quit_action,
+            close_action: RefCell::new(None),
         })
     }
 
@@ -147,7 +152,9 @@ impl SettingsWindow {
         wiring::wire_providers(self);
         pages_wiring::wire_shortcuts(self);
         pages_wiring::wire_advanced(self);
-        crate::shortcuts::install_settings_window_shortcuts(&self.widgets.window);
+        let close_action =
+            crate::shortcuts::install_settings_window_shortcuts(&self.widgets.window);
+        *self.close_action.borrow_mut() = Some(close_action);
         self.attach_tray_watcher();
     }
 
@@ -198,6 +205,11 @@ impl SettingsWindow {
 
     fn sync_recorder_controller(&self) {
         let recording = self.recorder.borrow().is_recording();
+        pages_wiring::set_recording_enabled(
+            recording,
+            self.quit_action.as_ref(),
+            self.close_action.borrow().as_ref(),
+        );
         let existing = self.recorder_controller.borrow_mut().take();
         match (existing, recording) {
             (None, true) => {

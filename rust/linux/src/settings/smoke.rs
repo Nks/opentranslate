@@ -89,6 +89,7 @@ mod display_smoke {
             translator,
             None,
             Arc::clone(&tray),
+            None,
         );
         settings.wire_signals();
         settings.show();

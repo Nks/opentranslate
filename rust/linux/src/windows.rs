@@ -71,12 +71,14 @@ impl Session {
             .borrow()
             .as_ref()
             .and_then(|runtime| runtime.unavailable_note());
+        let quit_action = self.quit_action.borrow().clone();
         let created = SettingsWindow::new(
             Arc::clone(&self.core),
             Rc::clone(&self.bridge),
             Rc::clone(translator),
             unavailable_note,
             Arc::clone(&self.tray_state),
+            quit_action,
         );
         created.wire_signals();
         *self.settings.borrow_mut() = Some(Rc::clone(&created));

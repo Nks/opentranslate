@@ -110,6 +110,7 @@ mod translate_rows_smoke {
             Rc::clone(&translator),
             None,
             tray,
+            None,
         );
         window.wire_signals();
         window.show();

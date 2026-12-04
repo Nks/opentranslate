@@ -124,6 +124,16 @@ fn consumed_recorder_key(outcome: &RecorderOutcome) -> bool {
     !matches!(outcome, RecorderOutcome::Ignored)
 }
 
+pub(crate) fn set_recording_enabled(
+    recording: bool,
+    quit_action: Option<&gtk::gio::SimpleAction>,
+    close_action: Option<&gtk::gio::SimpleAction>,
+) {
+    for action in [quit_action, close_action].into_iter().flatten() {
+        action.set_enabled(!recording);
+    }
+}
+
 fn recorder_input(key: gtk::gdk::Key, state: gtk::gdk::ModifierType) -> RecorderKeyInput {
     RecorderKeyInput {
         name: key.name().map_or_else(String::new, |name| name.to_string()),
