@@ -167,6 +167,7 @@
     "NMAC17",
     "NC16",
     "NMAC16",
+    "NR4d",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -1467,7 +1468,8 @@
       "ticket": "RN-28",
       "title": "Docs: packaging, signing, install and rust/*.md for the native stack",
       "status": "progress",
-      "branch": "rn/nr4d"
+      "branch": "rn/nr4d",
+      "mr": "https://github.com/Nks/opentranslate/commit/ba715bb5a5ea5efc898ce3a2ccd0f1e0facb455d"
     },
     {
       "id": "K1",
