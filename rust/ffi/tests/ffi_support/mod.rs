@@ -124,6 +124,8 @@ impl Clipboard for ScriptedClipboard {
     }
 }
 
+const READ_HOLD_LIMIT: Duration = Duration::from_secs(10);
+
 pub struct GatedClipboard {
     text: String,
     gate: Mutex<ClipboardGate>,
@@ -182,9 +184,9 @@ impl Clipboard for GatedClipboard {
         state.reads += 1;
         state.started = true;
         self.condvar.notify_all();
-        let _held = self
+        let (_held, _timed_out) = self
             .condvar
-            .wait_while(state, |gate| !gate.released)
+            .wait_timeout_while(state, READ_HOLD_LIMIT, |gate| !gate.released)
             .unwrap_or_else(PoisonError::into_inner);
         self.text.clone()
     }

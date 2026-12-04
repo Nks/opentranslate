@@ -3,9 +3,8 @@ mod ffi_support;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::sync::Arc;
-use std::thread::yield_now;
+use std::thread::sleep;
 use std::time::Duration;
-use std::time::Instant;
 
 use ffi_support::{
     EventRecorder, GatedClipboard, ScriptedClipboard, TranslateTextSink, close_behavior_patch,
@@ -65,10 +64,7 @@ fn chord_key_down_answers_at_once_and_delivers_on_the_bridge_runtime() {
         .expect("accepted");
     core.chord_key_down(ctrl_tap("C"))
         .expect("the first tap is accepted");
-    let first_tap = Instant::now();
-    while first_tap.elapsed() < Duration::from_millis(1) {
-        yield_now();
-    }
+    sleep(Duration::from_millis(1));
     core.chord_key_down(ctrl_tap("C"))
         .expect("the chord is accepted");
     assert!(
