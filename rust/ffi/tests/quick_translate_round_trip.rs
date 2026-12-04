@@ -3,13 +3,13 @@ mod ffi_support;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::sync::Arc;
-use std::thread::sleep;
+use std::thread::yield_now;
 use std::time::Duration;
 use std::time::Instant;
 
 use ffi_support::{
-    EventRecorder, ScriptedClipboard, TranslateTextSink, close_behavior_patch, debounce_patch,
-    open_core,
+    EventRecorder, GatedClipboard, ScriptedClipboard, TranslateTextSink, close_behavior_patch,
+    debounce_patch, open_core,
 };
 use opentranslate_core::Clipboard;
 use opentranslate_core::CloseDecision;
@@ -57,25 +57,32 @@ fn set_shortcut_accepts_the_shape_and_throws_the_registrar_reason() {
 fn chord_key_down_answers_at_once_and_delivers_on_the_bridge_runtime() {
     let recorder = Arc::new(EventRecorder::default());
     let (_temp, core) = open_core("qt-chord", recorder);
-    let clipboard = Arc::new(ScriptedClipboard::new(&["Hola"]));
+    let clipboard = Arc::new(GatedClipboard::armed("Hola"));
     let (receiver, sink) = TranslateTextSink::pair();
     core.set_clipboard(Arc::clone(&clipboard) as Arc<dyn Clipboard>);
     core.set_quick_translate_events(sink as Arc<dyn QuickTranslateEvents>);
     core.set_shortcut("Ctrl+C+C".to_owned(), true)
         .expect("accepted");
     core.chord_key_down(ctrl_tap("C"))
-        .expect("the first tap is scheduled");
-    sleep(Duration::from_millis(100));
-    let started = Instant::now();
+        .expect("the first tap is accepted");
+    let first_tap = Instant::now();
+    while first_tap.elapsed() < Duration::from_millis(1) {
+        yield_now();
+    }
     core.chord_key_down(ctrl_tap("C"))
-        .expect("the chord is scheduled");
+        .expect("the chord is accepted");
     assert!(
-        started.elapsed() < Duration::from_millis(50),
-        "the key tap must not wait on the 100 ms read"
+        clipboard.wait_for_read_to_start(Duration::from_secs(10)),
+        "the chord fired within the five hundred millisecond window and scheduled the read"
     );
+    assert!(
+        receiver.try_recv().is_err(),
+        "the key tap returned while the clipboard read is still held"
+    );
+    clipboard.release_reads();
     let text = receiver
         .recv_timeout(Duration::from_secs(5))
-        .expect("the delayed read delivers its text on the bridge runtime");
+        .expect("the released read delivers its text on the bridge runtime");
     assert_eq!(text, "Hola");
     assert_eq!(clipboard.reads(), 1);
 }

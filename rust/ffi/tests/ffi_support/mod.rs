@@ -7,11 +7,14 @@ use std::path::Path;
 use std::path::PathBuf;
 use std::process;
 use std::sync::Arc;
+use std::sync::Condvar;
 use std::sync::Mutex;
 use std::sync::PoisonError;
 use std::sync::atomic::AtomicU32;
 use std::sync::atomic::Ordering;
 use std::sync::mpsc;
+use std::time::Duration;
+use std::time::Instant;
 
 use opentranslate_core::Clipboard;
 use opentranslate_core::CoreEvents;
@@ -118,6 +121,72 @@ impl Clipboard for ScriptedClipboard {
             .unwrap_or_else(PoisonError::into_inner)
             .pop_front()
             .unwrap_or_default()
+    }
+}
+
+pub struct GatedClipboard {
+    text: String,
+    gate: Mutex<ClipboardGate>,
+    condvar: Condvar,
+}
+
+#[derive(Default)]
+struct ClipboardGate {
+    reads: usize,
+    started: bool,
+    released: bool,
+}
+
+impl GatedClipboard {
+    pub fn armed(text: &str) -> Self {
+        Self {
+            text: text.to_owned(),
+            gate: Mutex::new(ClipboardGate::default()),
+            condvar: Condvar::new(),
+        }
+    }
+
+    pub fn reads(&self) -> usize {
+        self.gate
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .reads
+    }
+
+    pub fn wait_for_read_to_start(&self, limit: Duration) -> bool {
+        let deadline = Instant::now() + limit;
+        let mut held = self.gate.lock().unwrap_or_else(PoisonError::into_inner);
+        while !held.started {
+            let Some(remaining) = deadline.checked_duration_since(Instant::now()) else {
+                return false;
+            };
+            let (next, _outcome) = self
+                .condvar
+                .wait_timeout(held, remaining)
+                .unwrap_or_else(PoisonError::into_inner);
+            held = next;
+        }
+        true
+    }
+
+    pub fn release_reads(&self) {
+        let mut gate = self.gate.lock().unwrap_or_else(PoisonError::into_inner);
+        gate.released = true;
+        self.condvar.notify_all();
+    }
+}
+
+impl Clipboard for GatedClipboard {
+    fn read_text(&self) -> String {
+        let mut state = self.gate.lock().unwrap_or_else(PoisonError::into_inner);
+        state.reads += 1;
+        state.started = true;
+        self.condvar.notify_all();
+        let _held = self
+            .condvar
+            .wait_while(state, |gate| !gate.released)
+            .unwrap_or_else(PoisonError::into_inner);
+        self.text.clone()
     }
 }
 
