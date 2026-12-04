@@ -185,6 +185,7 @@
     "NFT",
     "NME2h",
     "NME2i",
+    "NME2j",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -1517,6 +1518,17 @@
         "NME2h"
       ],
       "mr": "https://github.com/Nks/opentranslate/commit/09501e426e9cfe4f749815c88d9dea5752a7153a"
+    },
+    {
+      "id": "NME2j",
+      "ticket": "RN-28",
+      "title": "macOS settings: number fields show the loaded value; theme picker after reset",
+      "status": "progress",
+      "branch": "rn/nme2j",
+      "depends": [
+        "NME2i"
+      ],
+      "mr": "https://github.com/Nks/opentranslate/commit/0f9545d1a142e1379ea5f64361c3001e797c5d98"
     },
     {
       "id": "NFT",
