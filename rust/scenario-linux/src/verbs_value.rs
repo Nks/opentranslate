@@ -6,6 +6,47 @@ use crate::scenario::StepTarget;
 use crate::timeouts;
 use crate::tree;
 
+const LABEL_VALUE_ROLES: [&str; 3] = ["toggle button", "combo box", "list item"];
+
+#[derive(Default)]
+struct ValueReads {
+    numeric: Option<String>,
+    own_text: Option<String>,
+    description: Option<String>,
+    channel_texts: Vec<String>,
+    displayed: String,
+}
+
+#[must_use]
+fn value_shows(role: &str, reads: &ValueReads, expected: &str) -> bool {
+    if reads.numeric.is_some() && expected.parse::<f64>().is_ok() {
+        return reads.numeric.as_deref() == Some(expected);
+    }
+    if let Some(contents) = &reads.own_text {
+        if contents == expected {
+            return true;
+        }
+        if !LABEL_VALUE_ROLES.contains(&role) {
+            return false;
+        }
+    }
+    if !expected.is_empty()
+        && reads
+            .description
+            .as_deref()
+            .is_some_and(|description| tree::exact_text_matches(description, expected))
+    {
+        return true;
+    }
+    if !LABEL_VALUE_ROLES.contains(&role) {
+        return false;
+    }
+    if combo::exact_any(&reads.channel_texts, expected) {
+        return true;
+    }
+    tree::exact_text_matches(&reads.displayed, expected)
+}
+
 impl Session {
     pub async fn expect_value(&self, target: &StepTarget, value: &str) -> Result<(), String> {
         let expected = self.resolved(value);
@@ -31,74 +72,31 @@ impl Session {
         node: &AccessibleProxy<'static>,
         expected: &str,
     ) -> Result<bool, String> {
-        if combo::exact_any(&self.tree.candidate_values(node).await, expected) {
-            return Ok(true);
-        }
-        if let Some(reads) = self.numeric_value_is(node, expected).await? {
-            return Ok(reads);
-        }
-        if let Some(reads) = self.text_value_is(node, expected).await? {
-            return Ok(reads);
-        }
-        if self.description_is(node, expected).await? {
-            return Ok(true);
-        }
-        if combo::exact_any(&self.tree.own_label_texts(node).await, expected) {
-            return Ok(true);
-        }
-        let displayed = self.tree.displayed_text(node).await;
-        Ok(tree::exact_text_matches(&displayed, expected))
-    }
-
-    async fn numeric_value_is(
-        &self,
-        node: &AccessibleProxy<'static>,
-        expected: &str,
-    ) -> Result<Option<bool>, String> {
-        if !self.node_has_interface(node, "Value").await? {
-            return Ok(None);
-        }
-        if expected.parse::<f64>().is_err() {
-            return Ok(None);
-        }
-        let value = tree::numeric_value(node).await?;
-        Ok(Some(value.to_string() == expected))
-    }
-
-    async fn text_value_is(
-        &self,
-        node: &AccessibleProxy<'static>,
-        expected: &str,
-    ) -> Result<Option<bool>, String> {
-        if !self.node_has_interface(node, "Text").await? {
-            return Ok(None);
-        }
-        let contents = tree::text_content(node).await?;
-        Ok(Some(contents == expected))
-    }
-
-    async fn description_is(
-        &self,
-        node: &AccessibleProxy<'static>,
-        expected: &str,
-    ) -> Result<bool, String> {
-        if expected.is_empty() {
-            return Ok(false);
-        }
-        let description = node
-            .description()
-            .await
-            .map_err(|error| format!("description read failed: {error}"))?;
-        Ok(tree::exact_text_matches(&description, expected))
-    }
-
-    async fn node_has_interface(
-        &self,
-        node: &AccessibleProxy<'static>,
-        wanted: &str,
-    ) -> Result<bool, String> {
         let inspected = tree::inspect(node).await?;
-        Ok(inspected.interfaces.iter().any(|iface| iface == wanted))
+        let mut reads = ValueReads::default();
+        if inspected.interfaces.iter().any(|iface| iface == "Value")
+            && expected.parse::<f64>().is_ok()
+        {
+            reads.numeric = Some(tree::numeric_value(node).await?.to_string());
+        }
+        if inspected.interfaces.iter().any(|iface| iface == "Text") {
+            reads.own_text = Some(tree::text_content(node).await?);
+        }
+        if !expected.is_empty() {
+            reads.description = Some(
+                node.description()
+                    .await
+                    .map_err(|error| format!("description read failed: {error}"))?,
+            );
+        }
+        if LABEL_VALUE_ROLES.contains(&inspected.role.as_str()) {
+            reads.channel_texts = self.tree.candidate_values(node).await;
+            reads
+                .channel_texts
+                .extend(self.tree.own_label_texts(node).await);
+            reads.displayed = self.tree.displayed_text(node).await;
+        }
+        Ok(value_shows(&inspected.role, &reads, expected))
     }
 
     async fn value_evidence_note(&self, target: &StepTarget, expected: &str) -> String {
@@ -147,5 +145,80 @@ impl Session {
             "; {}",
             combo::value_evidence(&inspected.role, &name, &inspected.interfaces, &reads)
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ValueReads, value_shows};
+
+    #[test]
+    fn a_text_entry_with_a_non_empty_related_label_does_not_pass_an_empty_expectation() {
+        let stale = ValueReads {
+            own_text: Some("stale input".to_owned()),
+            description: Some(String::new()),
+            channel_texts: vec!["Source text".to_owned(), "Clear input".to_owned()],
+            displayed: "Source text Clear input".to_owned(),
+            ..ValueReads::default()
+        };
+        assert!(!value_shows("text", &stale, ""));
+    }
+
+    #[test]
+    fn a_text_entry_passes_only_on_its_own_contents() {
+        let filled = ValueReads {
+            own_text: Some("Hola mundo".to_owned()),
+            ..ValueReads::default()
+        };
+        assert!(value_shows("text", &filled, "Hola mundo"));
+        assert!(!value_shows("text", &filled, "Hola"));
+        let emptied = ValueReads {
+            own_text: Some(String::new()),
+            channel_texts: vec![String::new()],
+            ..ValueReads::default()
+        };
+        assert!(value_shows("text", &emptied, ""));
+    }
+
+    #[test]
+    fn a_selector_falls_back_to_its_displayed_option_when_own_text_disagrees() {
+        let selector = ValueReads {
+            own_text: Some("Target language".to_owned()),
+            channel_texts: vec!["Spanish".to_owned()],
+            ..ValueReads::default()
+        };
+        assert!(value_shows("toggle button", &selector, "Spanish"));
+    }
+
+    #[test]
+    fn a_row_shows_its_value_from_label_channels_only_for_label_roles() {
+        let row = ValueReads {
+            channel_texts: vec!["No file selected".to_owned()],
+            ..ValueReads::default()
+        };
+        assert!(value_shows("list item", &row, "No file selected"));
+        assert!(value_shows("combo box", &row, "No file selected"));
+        assert!(!value_shows("button", &row, "No file selected"));
+    }
+
+    #[test]
+    fn a_button_announces_a_non_empty_value_through_its_description() {
+        let copied = ValueReads {
+            description: Some("Copied".to_owned()),
+            ..ValueReads::default()
+        };
+        assert!(value_shows("button", &copied, "Copied"));
+        assert!(!value_shows("button", &copied, ""));
+    }
+
+    #[test]
+    fn a_number_reads_the_value_interface_before_any_text() {
+        let spinner = ValueReads {
+            numeric: Some("350".to_owned()),
+            own_text: Some("350 milliseconds".to_owned()),
+            ..ValueReads::default()
+        };
+        assert!(value_shows("spin button", &spinner, "350"));
+        assert!(!value_shows("spin button", &spinner, "500"));
     }
 }

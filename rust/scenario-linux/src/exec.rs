@@ -20,22 +20,24 @@ pub fn with_fake_origin(text: &str, fake_origin: &str) -> String {
     text.replace(FAKE_ORIGIN_TOKEN, fake_origin)
 }
 
-#[must_use]
 pub fn rewrite_provider_payload(
     payload: &Map<String, Value>,
     fake_origin: &str,
-) -> Map<String, Value> {
+) -> Result<Map<String, Value>, String> {
     let serialized = Value::Object(payload.clone()).to_string();
     let patched_text = with_fake_origin(&serialized, fake_origin);
     let Ok(Value::Object(mut patched)) = serde_json::from_str::<Value>(&patched_text) else {
-        return payload.clone();
+        return Err(
+            "configure-provider: substituting the fake origin left a payload that is not a JSON object"
+                .to_owned(),
+        );
     };
     if let Some(Value::Object(providers_map)) = patched.get_mut("providers")
         && let Some(Value::Object(libre_map)) = providers_map.get_mut("libretranslate")
     {
         libre_map.insert("endpoint".to_owned(), Value::String(fake_origin.to_owned()));
     }
-    patched
+    Ok(patched)
 }
 
 pub struct Session {
@@ -191,7 +193,7 @@ impl Session {
         &mut self,
         payload: &serde_json::Map<String, serde_json::Value>,
     ) -> Result<(), String> {
-        let patched = rewrite_provider_payload(payload, &self.fake_origin);
+        let patched = rewrite_provider_payload(payload, &self.fake_origin)?;
         coreconfig::apply_settings_patch(&self.xdg_dir, &patched)?;
         if self.app.is_some() {
             self.restart().await?;
@@ -217,4 +219,57 @@ pub fn fresh_dir(path: &Path) -> Result<(), String> {
         std::fs::remove_dir_all(path).map_err(|error| format!("fresh dir: {error}"))?;
     }
     std::fs::create_dir_all(path).map_err(|error| format!("fresh dir: {error}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{rewrite_provider_payload, with_fake_origin};
+    use serde_json::{Map, json};
+
+    fn object(text: &str) -> Map<String, serde_json::Value> {
+        serde_json::from_str(text).expect("object")
+    }
+
+    #[test]
+    fn rewrites_the_libretranslate_endpoint_and_the_fake_token() {
+        let payload = object(
+            r#"{ "providers": { "libretranslate": { "enabled": true, "endpoint": "http://<fake>" } } }"#,
+        );
+        let rewritten =
+            rewrite_provider_payload(&payload, "http://127.0.0.1:9999").expect("object");
+        assert_eq!(
+            rewritten["providers"]["libretranslate"]["endpoint"],
+            json!("http://127.0.0.1:9999")
+        );
+        assert_eq!(
+            rewritten["providers"]["libretranslate"]["enabled"],
+            json!(true)
+        );
+    }
+
+    #[test]
+    fn leaves_a_payload_without_providers_unchanged() {
+        let payload = object(r#"{ "app": { "debounceMs": 400 } }"#);
+        let rewritten = rewrite_provider_payload(&payload, "http://127.0.0.1:1").expect("object");
+        assert_eq!(rewritten["app"]["debounceMs"], json!(400));
+        assert!(!rewritten.contains_key("providers"));
+    }
+
+    #[test]
+    fn reports_an_error_when_the_substitution_breaks_the_json_shape() {
+        let payload = object(r#"{ "providers": { "libretranslate": { "endpoint": "<fake>" } } }"#);
+        let broken = rewrite_provider_payload(&payload, "http://x:1\"}");
+        assert!(
+            broken.is_err(),
+            "a broken substitution must surface, not be dropped"
+        );
+    }
+
+    #[test]
+    fn replaces_the_fake_token_in_scenario_text() {
+        assert_eq!(
+            with_fake_origin("at <fake> now", "http://x:1"),
+            "at http://x:1 now"
+        );
+    }
 }

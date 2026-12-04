@@ -229,7 +229,7 @@
       { "do": "type", "into": { "role": "text", "name": "Source text" }, "text": "Hello world" },
       { "do": "wait-for", "target": { "role": "text", "name": "Translated text" } },
       { "do": "press", "target": { "role": "button", "name": "Copy translation" } },
-      { "do": "expect-text", "target": { "role": "button", "name": "Translation copied" }, "text": "Translation copied" }
+      { "do": "expect-value", "target": { "role": "button", "name": "Translation copied" }, "value": "Copied" }
     ]
   },
   {
