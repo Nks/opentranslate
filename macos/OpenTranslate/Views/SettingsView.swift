@@ -93,6 +93,9 @@ struct SettingsWindowView: View {
                     }
                     .tag(SettingsTab.about)
             }
+            .onChange(of: selection) { _, _ in
+                commitPendingEdits()
+            }
         }
         .frame(minWidth: 680, minHeight: 520)
         .alert(
@@ -117,11 +120,18 @@ struct SettingsWindowView: View {
             }
         }
         .onDisappear {
+            commitPendingEdits()
             model.unregisterActivationRefresh()
             bridge.dismissAlert()
             bridge.markStale()
             model.providers.clearTypedSecrets()
             model.shortcuts.recorder.cancelRecording()
+        }
+    }
+
+    private func commitPendingEdits() {
+        Task {
+            await model.commitPendingEdits()
         }
     }
 

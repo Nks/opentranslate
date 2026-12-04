@@ -50,4 +50,10 @@ final class SettingsWindowModel {
         await shortcuts.reload()
         await advanced.reload()
     }
+
+    func commitPendingEdits() async {
+        await general.commitDebounceEdit()
+        await advanced.commitTimeoutEdit()
+        await providers.commitPendingNumberEdits()
+    }
 }

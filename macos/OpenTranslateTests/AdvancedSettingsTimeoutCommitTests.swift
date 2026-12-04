@@ -48,6 +48,18 @@ final class AdvancedSettingsTimeoutCommitTests: XCTestCase {
         XCTAssertEqual(viewModel.displayedTimeoutValue, 30_000)
     }
 
+    func testStepperChangeClearsPendingTimeoutDraft() async {
+        let (core, _, viewModel) = await makeSetup()
+        viewModel.beginTimeoutEdit(value: 25)
+        await viewModel.changeTimeout(value: 24)
+        XCTAssertEqual(core.settingsPatches.count, 1)
+        XCTAssertEqual(core.settingsPatches[0].app?.advanced?.requestTimeoutMs, 24)
+        await viewModel.commitTimeoutEdit()
+        XCTAssertEqual(core.settingsPatches.count, 1)
+        XCTAssertEqual(viewModel.timeoutValue, 24)
+        XCTAssertEqual(viewModel.displayedTimeoutValue, 24)
+    }
+
     func testCommittingRefusedTimeoutShowsCoreMessageAndKeepsStoredValue() async {
         let (core, bridge, viewModel) = await makeSetup()
         core.settingsUpdateError = makeCoreError(

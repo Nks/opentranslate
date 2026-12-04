@@ -76,6 +76,7 @@ final class AdvancedSettingsViewModel {
     }
 
     func changeTimeout(value: UInt32) async {
+        endTimeoutEdit()
         var updated = bridge.app
         updated.advanced.requestTimeoutMs = value
         bridge.replaceApp(updated)

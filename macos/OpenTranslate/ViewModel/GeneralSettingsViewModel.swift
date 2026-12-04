@@ -71,6 +71,7 @@ final class GeneralSettingsViewModel {
     }
 
     func changeDebounce(value: UInt32) async {
+        endDebounceEdit()
         var updated = bridge.app
         updated.debounceMs = value
         bridge.replaceApp(updated)

@@ -73,6 +73,26 @@ final class ProviderNumberCommitTests: XCTestCase {
         )
     }
 
+    func testStepperChangeClearsPendingNumberDraft() async {
+        let (core, _, viewModel, field) = await makeSetup()
+        viewModel.beginNumberEdit(providerId: "libretranslate", field: field, value: 2000)
+        await viewModel.changeNumber(providerId: "libretranslate", field: field, value: 2001)
+        let patches = core.settingsPatches.filter { patch in
+            !patch.providers.isEmpty
+        }
+        XCTAssertEqual(patches.count, 1)
+        XCTAssertEqual(lastProviderValue(core, fieldKey: field.key), .number(value: 2001))
+        await viewModel.commitNumberEdit(providerId: "libretranslate", field: field)
+        let patchesAfterCommit = core.settingsPatches.filter { patch in
+            !patch.providers.isEmpty
+        }
+        XCTAssertEqual(patchesAfterCommit.count, 1)
+        XCTAssertEqual(
+            viewModel.displayedNumberValue(providerId: "libretranslate", field: field),
+            2001
+        )
+    }
+
     func testCommittingUnchangedProviderNumberSavesNothing() async {
         let (core, _, viewModel, field) = await makeSetup()
         viewModel.beginNumberEdit(providerId: "libretranslate", field: field, value: 15_000)

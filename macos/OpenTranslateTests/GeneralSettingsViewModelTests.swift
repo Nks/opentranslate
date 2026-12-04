@@ -153,6 +153,18 @@ final class GeneralSettingsViewModelTests: XCTestCase {
         XCTAssertTrue(core.settingsPatches.isEmpty)
     }
 
+    func testStepperChangeClearsPendingDebounceDraft() async {
+        let (viewModel, core, _) = makeSetup()
+        viewModel.beginDebounceEdit(value: 600)
+        await viewModel.changeDebounce(value: 400)
+        XCTAssertEqual(core.settingsPatches.count, 1)
+        XCTAssertEqual(lastAppPatch(core)?.debounceMs, 400)
+        await viewModel.commitDebounceEdit()
+        XCTAssertEqual(core.settingsPatches.count, 1)
+        XCTAssertEqual(viewModel.debounceValue, 400)
+        XCTAssertEqual(viewModel.displayedDebounceValue, 400)
+    }
+
     func testDebounceValueExposesRawNumber() {
         let (viewModel, _, _) = makeSetup()
         XCTAssertEqual(viewModel.debounceValue, 350)
