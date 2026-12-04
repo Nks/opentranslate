@@ -19,14 +19,14 @@ fn language(code: &str, name: &str) -> Language {
 }
 
 #[test]
-fn checking_message_wins_while_a_status_call_is_in_flight_use_document_translation_43_46() {
+fn checking_message_wins_while_a_status_call_is_in_flight() {
     let mut state = DocumentsState::initial();
     state.checking = true;
     assert_eq!(state.status_message(), "Checking provider capability...");
 }
 
 #[test]
-fn known_status_errors_show_their_friendly_short_use_document_translation_48_52() {
+fn known_status_errors_show_their_friendly_short() {
     let mut state = DocumentsState::initial();
     state.status_error = Some(crate::documents::test_support::formatted(
         "Could not reach the translation provider. Check the endpoint URL in Settings.",
@@ -40,14 +40,14 @@ fn known_status_errors_show_their_friendly_short_use_document_translation_48_52(
 }
 
 #[test]
-fn unknown_status_errors_fall_back_to_the_check_failure_line_use_document_translation_55_57() {
+fn unknown_status_errors_fall_back_to_the_check_failure_line() {
     let mut state = DocumentsState::initial();
     state.status_error = Some(crate::documents::test_support::formatted("boom", "unknown"));
     assert_eq!(state.status_message(), "Unable to check document support");
 }
 
 #[test]
-fn provider_message_is_shown_when_status_lands_use_document_translation_59_62() {
+fn provider_message_is_shown_when_status_lands() {
     let mut state = DocumentsState::initial();
     state.status = Some(status(true, &[".txt"], "Document translation available"));
     assert_eq!(state.status_message(), "Document translation available");
@@ -63,7 +63,7 @@ fn provider_message_is_shown_when_status_lands_use_document_translation_59_62() 
 }
 
 #[test]
-fn blocked_reason_follows_the_renderer_order_use_document_translation_68_88() {
+fn blocked_reason_reports_the_first_failed_check() {
     let mut state = DocumentsState::initial();
     assert_eq!(
         state.blocked_reason(Some("de")).as_deref(),
@@ -96,7 +96,7 @@ fn blocked_reason_follows_the_renderer_order_use_document_translation_68_88() {
 }
 
 #[test]
-fn drop_zone_is_disabled_while_unsupported_or_translating_documents_vue_122_127() {
+fn drop_zone_is_disabled_while_unsupported_or_translating() {
     let mut state = DocumentsState::initial();
     assert!(!state.supported());
     state.status = Some(status(true, &[".txt"], ""));
@@ -106,7 +106,7 @@ fn drop_zone_is_disabled_while_unsupported_or_translating_documents_vue_122_127(
 }
 
 #[test]
-fn target_label_names_the_target_language_documents_vue_53_65() {
+fn target_label_names_the_target_language() {
     let languages = vec![language("de", "German")];
     assert_eq!(
         target_label(&languages, Some("de")).as_deref(),
@@ -117,7 +117,7 @@ fn target_label_names_the_target_language_documents_vue_53_65() {
 }
 
 #[test]
-fn status_line_keeps_the_today_fallback_documents_vue_23_25() {
+fn status_line_names_the_target_or_the_generic_phrase() {
     assert_eq!(
         status_line("notes.txt", Some("German")),
         "Translating notes.txt to German\u{2026}"
@@ -129,14 +129,14 @@ fn status_line_keeps_the_today_fallback_documents_vue_23_25() {
 }
 
 #[test]
-fn selection_errors_carry_the_document_type_category_use_document_translation_20_26() {
+fn selection_errors_carry_the_document_type_category() {
     let error = selection_error("Drop exactly one file.");
     assert_eq!(error.category, "unsupported_document_type");
     assert_eq!(error.short, "Drop exactly one file.");
 }
 
 #[test]
-fn picker_offers_supported_formats_then_all_files_handlers_ts_64_81() {
+fn picker_offers_supported_formats_then_all_files() {
     let filters = pick_filters(&[".txt".to_owned(), ".docx".to_owned()]);
     assert_eq!(filters.len(), 2);
     assert_eq!(filters[0].name, "Supported documents");
@@ -152,7 +152,7 @@ fn picker_offers_supported_formats_then_all_files_handlers_ts_64_81() {
 }
 
 #[test]
-fn filter_patterns_pair_lower_and_upper_case_like_the_today_dialog_handlers_ts_77() {
+fn filter_patterns_pair_lower_and_upper_case() {
     let patterns = file_patterns(&["txt".to_owned(), "docx".to_owned()]);
     assert_eq!(patterns, vec!["*.txt", "*.TXT", "*.docx", "*.DOCX"]);
     assert_eq!(file_patterns(&[]), Vec::<String>::new());

@@ -50,7 +50,7 @@ mod tests {
     use crate::copy;
 
     #[test]
-    fn not_applied_copy_matches_electron() {
+    fn not_applied_notice_carries_the_title_and_message() {
         assert_eq!(
             copy::QT_NOT_APPLIED_TITLE,
             "Quick Translate shortcut not applied"
@@ -62,7 +62,7 @@ mod tests {
     }
 
     #[test]
-    fn unavailable_copy_matches_electron() {
+    fn unavailable_notice_carries_the_title_message_and_detail() {
         assert_eq!(copy::QT_UNAVAILABLE_TITLE, "Quick Translate unavailable");
         assert_eq!(
             copy::QT_UNAVAILABLE_MESSAGE,
@@ -75,7 +75,7 @@ mod tests {
     }
 
     #[test]
-    fn not_applied_detail_matches_electron_wording() {
+    fn not_applied_detail_names_the_previous_shortcut_and_reason() {
         assert_eq!(
             copy::qt_not_applied_detail("Ctrl+C+C", "some reason"),
             "The previous shortcut \"Ctrl+C+C\" remains active.\n\nDetails: some reason"

@@ -136,7 +136,7 @@ fn handled_keys_do_nothing_before_recording_starts() {
 }
 
 #[test]
-fn a_new_accelerator_value_drops_recording_like_the_vue_watch() {
+fn a_new_accelerator_value_drops_recording() {
     let mut model = recording_model();
     model.set_accelerator("Ctrl+K+K");
     assert!(!model.is_recording());

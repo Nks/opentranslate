@@ -2,7 +2,8 @@ use super::{
     ControlSnapshot, general_snapshot, providers_snapshot, retention_at, retention_index, theme_at,
     theme_index,
 };
-use crate::settings::state::SettingsState;
+use crate::settings::copy;
+use crate::settings::state::{ProviderTestOutcome, SettingsState};
 use crate::settings::test_support::{google_descriptor, saved_snapshot};
 use opentranslate_core::types::providers::ProviderDescriptorDto;
 use opentranslate_core::types::settings::{HistoryRetentionMode, Theme};
@@ -36,7 +37,7 @@ fn field_of<'a>(snapshot: &'a super::ProvidersSnapshot, key: &str) -> &'a super:
 }
 
 #[test]
-fn general_snapshot_indexes_match_the_vue_option_orders() {
+fn general_snapshot_indexes_match_the_option_orders() {
     let mut state = SettingsState::initial();
     assert_eq!(general_snapshot(&state, false).theme_index, 0);
     assert_eq!(general_snapshot(&state, false).retention_index, 0);
@@ -95,7 +96,7 @@ fn file_and_edition_rows_hide_for_api_key_mode_and_location_for_basic() {
 }
 
 #[test]
-fn control_snapshots_carry_the_renderer_values() {
+fn control_snapshots_carry_the_field_values() {
     let snapshot = providers_snapshot(&state_with_google());
     assert_eq!(
         field_of(&snapshot, "enabled").control,
@@ -210,19 +211,28 @@ fn secret_rows_show_stored_state_notes_and_typed_text_only() {
 }
 
 #[test]
-fn test_result_coloring_follows_the_ok_prefix() {
+fn test_result_coloring_follows_the_typed_check_outcome() {
     let mut state = state_with_google();
     state.start_test("google");
     let snapshot = providers_snapshot(&state);
     assert!(snapshot.providers[0].testing);
     assert!(snapshot.providers[0].test_result.is_none());
-    state.finish_test("google", "OK \u{2014} 3 languages loaded".to_owned());
+    state.finish_test(
+        "google",
+        ProviderTestOutcome {
+            message: copy::test_result_ok(3),
+            healthy: true,
+        },
+    );
     let snapshot = providers_snapshot(&state);
     assert!(!snapshot.providers[0].testing);
     assert!(snapshot.providers[0].test_result_green);
     state.finish_test(
         "google",
-        "google: no access token returned by auth client".to_owned(),
+        ProviderTestOutcome {
+            message: "google: no access token returned by auth client".to_owned(),
+            healthy: false,
+        },
     );
     let snapshot = providers_snapshot(&state);
     assert!(!snapshot.providers[0].test_result_green);

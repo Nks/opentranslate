@@ -389,29 +389,28 @@
   },
   {
     "id": "main-14",
-    "title": "Provider returning zero languages: selectors disabled with tooltip reason; translate still runs with en fallback",
+    "title": "Provider returning zero languages: empty state replaces the editor with the reason; selectors disabled with tooltip reason; Open Settings opens Settings",
     "spec": "10.1",
-    "sources": ["rust/research/ui-main.md: 6 Layer-3 scenarios item 13", "rust/research/ui-main.md: 9 Brief corrections item 5", "rust/DECISIONS.md: ADR-012"],
+    "sources": ["docs/rust-next/STATE.md: Decisions taken while the owner is offline (empty catalog replaces the editor with the reason and opens Settings)", "docs/rust-next/STATE.md: Character counts and target rule (Linux follows in NLD)"],
     "tags": ["libretranslate"],
     "fake_provider": {
       "routes": [
         { "match": "GET /languages", "status": 200, "headers": {}, "body": [] },
-        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } },
-        { "match": "POST /translate", "status": 200, "headers": {}, "body": { "translatedText": "Hola mundo", "detectedLanguage": { "language": "es" } } }
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } }
       ]
     },
     "steps": [
       { "do": "launch", "fresh": true },
       { "do": "configure-provider", "payload": { "providers": { "libretranslate": { "enabled": true } } } },
       { "do": "restart" },
-      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
+      { "do": "wait-for", "target": { "role": "label", "name": "This provider has no languages" } },
+      { "do": "expect-text", "target": { "role": "label", "name": "This provider has no languages" }, "text": "This provider has no languages" },
+      { "do": "expect-text", "text": "Active provider returned no languages — pick another provider in Settings" },
       { "do": "expect-enabled", "target": { "role": "combobox", "name": "Source language" }, "enabled": false, "reason": "Active provider returned no languages — pick another provider in Settings" },
       { "do": "expect-enabled", "target": { "role": "combobox", "name": "Target language" }, "enabled": false, "reason": "Active provider returned no languages — pick another provider in Settings" },
       { "do": "expect-text", "text": "Provider has no languages" },
-      { "do": "expect-enabled", "target": { "role": "textbox", "name": "Source text" }, "enabled": true, "reason": "" },
-      { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "Hello" },
-      { "do": "wait-for", "target": { "role": "textbox", "name": "Translated text" } },
-      { "do": "expect-value", "target": { "role": "textbox", "name": "Translated text" }, "value": "Hola mundo" }
+      { "do": "press", "target": { "role": "button", "name": "Open provider settings" } },
+      { "do": "wait-for", "target": { "role": "heading", "name": "Settings" } }
     ]
   },
   {

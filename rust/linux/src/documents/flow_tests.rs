@@ -24,7 +24,7 @@ fn a_healthy_status_call_lands_the_provider_answer() {
 }
 
 #[test]
-fn a_failed_status_call_clears_the_result_and_toasts_use_document_translation_106_119() {
+fn a_failed_status_call_clears_the_result_and_toasts() {
     let port = FakeDocumentsPort::default();
     port.status_outcomes
         .borrow_mut()
@@ -40,7 +40,7 @@ fn a_failed_status_call_clears_the_result_and_toasts_use_document_translation_10
 }
 
 #[test]
-fn a_provider_change_resets_the_document_state_use_document_translation_121_126() {
+fn a_provider_change_resets_the_document_state() {
     let port = FakeDocumentsPort::default();
     port.status_outcomes.borrow_mut().push(Ok(status(
         true,
@@ -59,7 +59,7 @@ fn a_provider_change_resets_the_document_state_use_document_translation_121_126(
 }
 
 #[test]
-fn picking_a_file_selects_it_and_clears_the_previous_result_use_document_translation_100_104() {
+fn picking_a_file_selects_it_and_clears_the_previous_result() {
     let port = FakeDocumentsPort::default();
     port.select_outcomes
         .borrow_mut()
@@ -75,7 +75,7 @@ fn picking_a_file_selects_it_and_clears_the_previous_result_use_document_transla
 }
 
 #[test]
-fn a_pick_while_translating_is_ignored_use_document_translation_129_131() {
+fn a_pick_while_translating_is_ignored() {
     let port = FakeDocumentsPort::default();
     port.select_outcomes
         .borrow_mut()
@@ -88,7 +88,7 @@ fn a_pick_while_translating_is_ignored_use_document_translation_129_131() {
 }
 
 #[test]
-fn a_drop_on_an_unsupported_provider_reports_the_status_message_use_document_translation_144_177() {
+fn a_drop_on_an_unsupported_provider_reports_the_status_message() {
     let h = harness(FakeDocumentsPort::default());
     h.session
         .drop(vec![DroppedItem::File("/tmp/notes.txt".to_owned())]);
@@ -104,7 +104,7 @@ fn a_drop_on_an_unsupported_provider_reports_the_status_message_use_document_tra
 }
 
 #[test]
-fn two_dropped_files_ask_for_exactly_one_use_document_translation_158_162() {
+fn two_dropped_files_ask_for_exactly_one() {
     let port = FakeDocumentsPort::default();
     port.status_outcomes.borrow_mut().push(Ok(status(
         true,
@@ -200,7 +200,7 @@ fn translate_uses_the_selected_file_and_reports_the_output_path() {
 }
 
 #[test]
-fn translate_blocked_reasons_keep_the_request_from_the_core_use_document_translation_179_185() {
+fn translate_blocked_reasons_keep_the_request_from_the_core() {
     let h = harness(FakeDocumentsPort::default());
     let request = crate::documents::state::translate_request(
         "/tmp/notes.txt",

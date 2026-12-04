@@ -8,7 +8,7 @@ use opentranslate_core::types::settings::{
 
 use super::copy;
 use super::flow::{SaveItems, SettingsSession, app_patch_for, push_unique};
-use super::state::SettingsState;
+use super::state::{ProviderTestOutcome, SettingsState};
 
 impl SettingsSession {
     pub fn change_provider_field(
@@ -91,10 +91,20 @@ impl SettingsSession {
             provider_id,
             Box::new(move |outcome| {
                 let result = match outcome {
-                    Ok(response) => response
-                        .error
-                        .unwrap_or_else(|| copy::test_result_ok(response.language_count)),
-                    Err(error) => error.message().to_owned(),
+                    Ok(response) => match response.error {
+                        Some(message) => ProviderTestOutcome {
+                            message,
+                            healthy: false,
+                        },
+                        None => ProviderTestOutcome {
+                            message: copy::test_result_ok(response.language_count),
+                            healthy: true,
+                        },
+                    },
+                    Err(error) => ProviderTestOutcome {
+                        message: error.message().to_owned(),
+                        healthy: false,
+                    },
                 };
                 session
                     .state

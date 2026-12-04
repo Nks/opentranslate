@@ -1,4 +1,11 @@
-use super::{ProviderSlice, SettingsState};
+use super::{ProviderSlice, ProviderTestOutcome, SettingsState};
+
+fn outcome(message: &str, healthy: bool) -> ProviderTestOutcome {
+    ProviderTestOutcome {
+        message: message.to_owned(),
+        healthy,
+    }
+}
 use opentranslate_core::types::providers::ProviderValue;
 use opentranslate_core::types::settings::{AppSettings, ProvidersFile, SettingsSnapshot, Theme};
 
@@ -33,7 +40,7 @@ fn stale_window_drops_typed_secrets_but_keeps_results() {
     state.set_typed_secret("google", "apiKey", "abc");
     state
         .test_results
-        .insert("google".to_owned(), "OK".to_owned());
+        .insert("google".to_owned(), outcome("OK", true));
     state.set_stale();
     assert!(state.typed_secrets.is_empty());
     assert!(!state.loaded);
@@ -85,11 +92,11 @@ fn starting_a_test_clears_the_previous_result() {
     let mut state = SettingsState::initial();
     state
         .test_results
-        .insert("google".to_owned(), "old".to_owned());
+        .insert("google".to_owned(), outcome("old", false));
     state.start_test("google");
     assert!(state.is_testing("google"));
     assert!(!state.test_results.contains_key("google"));
-    state.finish_test("google", "new".to_owned());
+    state.finish_test("google", outcome("new", true));
     assert!(!state.is_testing("google"));
-    assert_eq!(state.test_results["google"], "new".to_owned());
+    assert_eq!(state.test_results["google"], outcome("new", true));
 }

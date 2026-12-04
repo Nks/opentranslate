@@ -1,5 +1,6 @@
 use crate::settings::copy;
 use crate::settings::ports::{FakePort, OutcomeQueue, SettingsPort};
+use crate::settings::state::ProviderTestOutcome;
 use crate::settings::test_support::{
     HeldPickPort, app_error, check_response, google_descriptor, harness, pick_response,
     saved_snapshot, secret_set_response, session_with_port,
@@ -9,7 +10,7 @@ use opentranslate_core::types::settings::{CredentialProfile, PickFileValidation,
 use std::rc::Rc;
 
 #[test]
-fn test_connection_reports_ok_error_or_failure_text() {
+fn test_connection_reports_a_typed_outcome_per_core_response() {
     let port = FakePort {
         check_outcomes: OutcomeQueue::new(vec![
             Ok(check_response(3, None)),
@@ -25,15 +26,27 @@ fn test_connection_reports_ok_error_or_failure_text() {
     harness.session.test_connection("google");
     assert_eq!(
         harness.state.borrow().test_results["google"],
-        copy::test_result_ok(3)
+        ProviderTestOutcome {
+            message: copy::test_result_ok(3),
+            healthy: true,
+        }
     );
     harness.session.test_connection("google");
     assert_eq!(
         harness.state.borrow().test_results["google"],
-        "google: no access token returned by auth client"
+        ProviderTestOutcome {
+            message: "google: no access token returned by auth client".to_owned(),
+            healthy: false,
+        }
     );
     harness.session.test_connection("google");
-    assert_eq!(harness.state.borrow().test_results["google"], "down");
+    assert_eq!(
+        harness.state.borrow().test_results["google"],
+        ProviderTestOutcome {
+            message: "down".to_owned(),
+            healthy: false,
+        }
+    );
     assert!(harness.state.borrow().testing_provider.is_none());
     assert!(harness.port.update_patches.borrow().is_empty());
     assert!(harness.port.secret_set_requests.borrow().is_empty());

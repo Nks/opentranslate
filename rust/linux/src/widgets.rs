@@ -33,6 +33,11 @@ pub struct EmptyProviderWidgets {
     pub open_settings: gtk::Button,
 }
 
+pub struct EmptyCatalogWidgets {
+    pub container: libadwaita::StatusPage,
+    pub open_settings: gtk::Button,
+}
+
 pub struct BannerWidgets {
     pub container: gtk::Box,
     pub text: Label,
@@ -58,6 +63,7 @@ pub struct TranslatorWidgets {
     pub input: InputWidgets,
     pub output: OutputWidgets,
     pub empty: EmptyProviderWidgets,
+    pub empty_catalog: EmptyCatalogWidgets,
     pub banner: BannerWidgets,
     pub status: StatusWidgets,
 }

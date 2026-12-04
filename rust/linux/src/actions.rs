@@ -80,10 +80,14 @@ impl TranslatorApp {
         );
     }
 
-    pub(crate) fn finish_translate_success(self: &Rc<Self>, output: &TranslationOutput) {
+    pub(crate) fn finish_translate_success(
+        self: &Rc<Self>,
+        output: &TranslationOutput,
+        target_language: &str,
+    ) {
         self.state.borrow_mut().translate_loading = false;
         apply_success(&mut self.state.borrow_mut(), output);
-        let history = history_request(&self.state.borrow());
+        let history = history_request(&self.state.borrow(), target_language);
         let core = Arc::clone(&self.core);
         let app = Rc::clone(self);
         self.bridge

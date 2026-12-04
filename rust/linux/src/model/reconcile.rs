@@ -92,27 +92,27 @@ mod tests {
     }
 
     #[test]
-    fn reconcile_target_null_takes_main_selection_reconcile_ts_4_8() {
+    fn reconcile_target_null_takes_main_selection() {
         let result = reconcile_target(None, Some(&"de".to_owned()), &[]);
         assert_eq!(result.as_deref(), Some("de"));
     }
 
     #[test]
-    fn reconcile_target_keeps_previous_when_still_supported_reconcile_ts_12_17() {
+    fn reconcile_target_keeps_previous_when_still_supported() {
         let languages = vec![language("fr", true, true)];
         let result = reconcile_target(Some(&"fr".to_owned()), Some(&"de".to_owned()), &languages);
         assert_eq!(result.as_deref(), Some("fr"));
     }
 
     #[test]
-    fn reconcile_target_falls_to_main_when_unsupported_reconcile_ts_12_17() {
+    fn reconcile_target_falls_to_main_when_unsupported() {
         let languages = vec![language("fr", true, false)];
         let result = reconcile_target(Some(&"de".to_owned()), Some(&"es".to_owned()), &languages);
         assert_eq!(result.as_deref(), Some("es"));
     }
 
     #[test]
-    fn reconcile_source_auto_takes_main_reconcile_ts_24_27() {
+    fn reconcile_source_auto_takes_main() {
         let result = reconcile_source(
             &SourceLanguageSelection::Auto,
             &explicit("de"),
@@ -122,7 +122,7 @@ mod tests {
     }
 
     #[test]
-    fn reconcile_source_explicit_keeps_when_supported_reconcile_ts_29_33() {
+    fn reconcile_source_explicit_keeps_when_supported() {
         let result = reconcile_source(
             &explicit("en"),
             &explicit("de"),
@@ -132,27 +132,27 @@ mod tests {
     }
 
     #[test]
-    fn reconcile_source_explicit_falls_to_main_when_lost_reconcile_ts_29_33() {
+    fn reconcile_source_explicit_falls_to_main_when_lost() {
         let result = reconcile_source(&explicit("en"), &explicit("de"), &[]);
         assert_eq!(result, explicit("de"));
     }
 
     #[test]
-    fn fallback_target_skips_detected_and_current_reconcile_ts_36_51() {
+    fn fallback_target_skips_detected_and_current() {
         let history = ["de".to_owned(), "es".to_owned(), "fr".to_owned()];
         let picked = pick_fallback_target(&history, "es", Some(&"de".to_owned()));
         assert_eq!(picked.as_deref(), Some("fr"));
     }
 
     #[test]
-    fn fallback_target_null_without_candidate_reconcile_ts_41_50() {
+    fn fallback_target_null_without_candidate() {
         let history = ["es".to_owned()];
         let picked = pick_fallback_target(&history, "es", Some(&"es".to_owned()));
         assert_eq!(picked, None);
     }
 
     #[test]
-    fn first_supported_target_only_when_reconciled_null_use_translation_148_159() {
+    fn first_supported_target_only_when_reconciled_null() {
         let languages = vec![language("en", true, false), language("de", true, true)];
         assert_eq!(
             pick_first_supported_target(Some("fr".to_owned()), &languages).as_deref(),

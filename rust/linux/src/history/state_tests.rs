@@ -3,7 +3,7 @@ use crate::history::state::HistoryContent;
 use crate::history::test_support::{entry, entry_with_codes};
 
 #[test]
-fn loading_precedes_every_other_state_history_vue_75_114() {
+fn loading_precedes_every_other_state() {
     let mut state = HistoryState::initial();
     state.error = Some("boom".to_owned());
     state.entries = vec![entry("a", "Hello", "Hallo")];
@@ -12,7 +12,7 @@ fn loading_precedes_every_other_state_history_vue_75_114() {
 }
 
 #[test]
-fn error_state_replaces_rows_even_when_entries_remain_pn_3() {
+fn error_state_replaces_rows_even_when_entries_remain() {
     let mut state = HistoryState::initial();
     state.entries = vec![entry("a", "Hello", "Hallo")];
     state.error = Some("boom".to_owned());
@@ -23,13 +23,13 @@ fn error_state_replaces_rows_even_when_entries_remain_pn_3() {
 }
 
 #[test]
-fn empty_history_shows_the_today_copy_history_vue_100_102() {
+fn empty_history_shows_the_empty_content_state() {
     let state = HistoryState::initial();
     assert!(matches!(content_snapshot(&state), HistoryContent::Empty));
 }
 
 #[test]
-fn no_results_names_the_query_history_vue_97_99() {
+fn no_results_names_the_query() {
     let mut state = HistoryState::initial();
     state.search_query = "zzz".to_owned();
     match content_snapshot(&state) {
@@ -66,7 +66,7 @@ fn list_state_snapshots_the_rows_in_order() {
 }
 
 #[test]
-fn meta_line_keeps_the_arrow_and_dot_separators_history_entry_vue_26_28() {
+fn meta_line_keeps_the_arrow_and_dot_separators() {
     let row = super::entry_row_snapshot(&entry("a", "Hello", "Hallo"));
     assert!(row.meta.contains('→'));
     assert!(row.meta.contains('·'));

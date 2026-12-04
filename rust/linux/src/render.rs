@@ -4,7 +4,7 @@ use gtk::{Button, TextView};
 use crate::a11y::set_named_button_text;
 use crate::copy;
 use crate::model::controls::{self, CopyButton};
-use crate::model::flow::character_count;
+use crate::model::flow::{character_count, input_placeholder};
 use crate::model::language_rows::{AUTO_PAYLOAD, PickRow, language_rows};
 use crate::model::state::UiState;
 use crate::picker::Picker;
@@ -27,8 +27,10 @@ pub fn set_text_view(view: &TextView, text: &str) {
 pub fn render_all(w: &TranslatorWidgets, state: &UiState) {
     render_header(w, state);
     let configured = state.has_configured_provider();
-    w.panes.set_visible(configured);
+    let catalog_empty = state.has_empty_catalog();
+    w.panes.set_visible(configured && !catalog_empty);
     w.empty.container.set_visible(!configured);
+    w.empty_catalog.container.set_visible(catalog_empty);
     render_input(w, state);
     render_output(w, state);
     render_banner(w, state);
@@ -138,11 +140,7 @@ fn render_input(w: &TranslatorWidgets, state: &UiState) {
     let disabled = !state.can_translate();
     w.input.view.set_editable(!disabled);
     set_text_view(&w.input.view, &state.source_text);
-    w.input.placeholder.set_label(if disabled {
-        copy::PANE_DISABLED_PLACEHOLDER
-    } else {
-        copy::SOURCE_PLACEHOLDER
-    });
+    w.input.placeholder.set_label(input_placeholder(state));
     w.input
         .placeholder
         .set_visible(state.source_text.is_empty());

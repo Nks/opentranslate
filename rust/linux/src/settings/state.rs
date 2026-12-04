@@ -7,6 +7,12 @@ use opentranslate_core::types::settings::{
 
 pub type ProviderSlice = HashMap<String, ProviderValue>;
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct ProviderTestOutcome {
+    pub message: String,
+    pub healthy: bool,
+}
+
 #[derive(Clone, Debug)]
 pub struct SettingsState {
     pub descriptors: Vec<ProviderDescriptorDto>,
@@ -16,7 +22,7 @@ pub struct SettingsState {
     pub ephemeral_providers: HashSet<String>,
     pub typed_secrets: HashMap<String, String>,
     pub file_errors: HashMap<String, String>,
-    pub test_results: HashMap<String, String>,
+    pub test_results: HashMap<String, ProviderTestOutcome>,
     pub testing_provider: Option<String>,
     pub picking_field: Option<String>,
     pub read_only_note: Option<String>,
@@ -136,9 +142,9 @@ impl SettingsState {
         self.test_results.remove(provider_id);
     }
 
-    pub fn finish_test(&mut self, provider_id: &str, result: String) {
+    pub fn finish_test(&mut self, provider_id: &str, outcome: ProviderTestOutcome) {
         self.testing_provider = None;
-        self.test_results.insert(provider_id.to_owned(), result);
+        self.test_results.insert(provider_id.to_owned(), outcome);
     }
 
     pub fn note_read_only(&mut self, note: &str) {

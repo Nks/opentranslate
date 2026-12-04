@@ -1,5 +1,7 @@
 use opentranslate_core::types::translation::{SourceLanguageSelection, TranslationInput};
 
+use crate::copy;
+
 use super::pair::swap_pair;
 use super::state::UiState;
 
@@ -10,31 +12,36 @@ pub fn is_blank(text: &str) -> bool {
 
 #[must_use]
 pub fn character_count(text: &str) -> usize {
-    text.encode_utf16().count()
+    text.chars().count()
 }
 
 #[must_use]
-pub fn translate_input(state: &UiState) -> TranslationInput {
-    TranslationInput {
-        text: state.source_text.clone(),
-        source: state.pair.source.clone(),
-        target_language: state.pair.target.clone().unwrap_or_else(|| "en".to_owned()),
-        format: None,
+pub fn input_placeholder(state: &UiState) -> &'static str {
+    if !state.can_translate() {
+        return copy::PANE_DISABLED_PLACEHOLDER;
     }
+    if state.pair.target.is_none() {
+        return copy::NO_TARGET_PLACEHOLDER;
+    }
+    copy::SOURCE_PLACEHOLDER
 }
 
-pub fn prepare_translate_request(state: &mut UiState) -> bool {
-    if state.active_provider_id.is_none() {
-        return false;
-    }
+pub fn prepare_translate_request(state: &mut UiState) -> Option<TranslationInput> {
+    state.active_provider_id.as_ref()?;
     if is_blank(&state.source_text) {
         clear_output(state);
-        return false;
+        return None;
     }
+    let target_language = state.pair.target.clone()?;
     state.translate_loading = true;
     state.status_error = None;
     state.status_detail = None;
-    true
+    Some(TranslationInput {
+        text: state.source_text.clone(),
+        source: state.pair.source.clone(),
+        target_language,
+        format: None,
+    })
 }
 
 pub fn clear_output(state: &mut UiState) {
@@ -74,9 +81,10 @@ pub fn swap(state: &mut UiState) -> bool {
 #[cfg(test)]
 mod tests {
     use super::{
-        apply_translate_error, clear_input, is_blank, needs_translate_after_switch,
-        prepare_translate_request, swap, translate_input,
+        apply_translate_error, character_count, clear_input, input_placeholder, is_blank,
+        needs_translate_after_switch, prepare_translate_request, swap,
     };
+    use crate::copy;
     use crate::model::state::UiState;
     use opentranslate_core::types::translation::SourceLanguageSelection;
 
@@ -86,42 +94,72 @@ mod tests {
         }
     }
 
+    fn text_capable(state: &mut UiState, provider: &str) {
+        state.active_provider_id = Some(provider.to_owned());
+        state.capabilities = Some(opentranslate_core::types::providers::ProviderCapabilities {
+            text_translation: true,
+            language_detection: true,
+            supported_languages_discovery: true,
+            document_translation: false,
+        });
+    }
+
     #[test]
-    fn blank_input_sends_no_request_and_clears_output_use_translation_34_42() {
+    fn blank_input_sends_no_request_and_clears_output() {
         let mut state = UiState::initial();
         state.active_provider_id = Some("google".to_owned());
         state.translated_text = "stale".to_owned();
         state.source_text = "   ".to_owned();
-        assert!(!prepare_translate_request(&mut state));
+        assert!(prepare_translate_request(&mut state).is_none());
         assert_eq!(state.translated_text, "");
         assert!(!state.translate_loading);
     }
 
     #[test]
-    fn no_active_provider_skips_the_run_use_translation_30_32() {
+    fn no_active_provider_skips_the_run() {
         let mut state = UiState::initial();
         state.source_text = "Hello".to_owned();
-        assert!(!prepare_translate_request(&mut state));
+        assert!(prepare_translate_request(&mut state).is_none());
         assert!(!state.translate_loading);
     }
 
     #[test]
-    fn request_sends_untrimmed_text_with_target_fallback_en_use_translation_49_53() {
+    fn request_carries_untrimmed_text_and_the_chosen_target() {
         let mut state = UiState::initial();
-        state.active_provider_id = Some("google".to_owned());
+        text_capable(&mut state, "google");
         state.source_text = "  Hi  ".to_owned();
-        assert!(prepare_translate_request(&mut state));
-        let request = translate_input(&state);
+        state.pair.target = Some("fr".to_owned());
+        let request = prepare_translate_request(&mut state).expect("a target was chosen");
         assert_eq!(request.text, "  Hi  ");
-        assert_eq!(request.target_language, "en");
+        assert_eq!(request.target_language, "fr");
         assert_eq!(request.source, SourceLanguageSelection::Auto);
         assert!(request.format.is_none());
-        state.pair.target = Some("fr".to_owned());
-        assert_eq!(translate_input(&state).target_language, "fr");
+        assert!(state.translate_loading);
     }
 
     #[test]
-    fn failure_keeps_previous_output_use_translation_62_68() {
+    fn no_target_sends_nothing_and_asks_for_a_target_in_the_placeholder() {
+        let mut state = UiState::initial();
+        text_capable(&mut state, "google");
+        state.source_text = "Hello".to_owned();
+        assert_eq!(input_placeholder(&state), copy::NO_TARGET_PLACEHOLDER);
+        assert!(prepare_translate_request(&mut state).is_none());
+        assert!(!state.translate_loading);
+        state.pair.target = Some("de".to_owned());
+        assert_eq!(input_placeholder(&state), copy::SOURCE_PLACEHOLDER);
+        assert!(prepare_translate_request(&mut state).is_some());
+    }
+
+    #[test]
+    fn placeholder_asks_for_provider_setup_until_the_provider_can_translate() {
+        assert_eq!(
+            input_placeholder(&UiState::initial()),
+            copy::PANE_DISABLED_PLACEHOLDER
+        );
+    }
+
+    #[test]
+    fn failure_keeps_previous_output() {
         let mut state = UiState::initial();
         state.translated_text = "Hola".to_owned();
         apply_translate_error(
@@ -138,7 +176,7 @@ mod tests {
     }
 
     #[test]
-    fn clear_input_resets_text_output_and_detection_use_translation_139_146() {
+    fn clear_input_resets_text_output_and_detection() {
         let mut state = UiState::initial();
         state.source_text = "Hello".to_owned();
         state.translated_text = "Hola".to_owned();
@@ -150,7 +188,7 @@ mod tests {
     }
 
     #[test]
-    fn switch_schedules_only_with_can_translate_and_text_use_translation_197_202() {
+    fn switch_schedules_only_with_can_translate_and_text() {
         let mut state = UiState::initial();
         state.source_text = "Hi".to_owned();
         assert!(!needs_translate_after_switch(&state));
@@ -167,7 +205,7 @@ mod tests {
     }
 
     #[test]
-    fn swap_moves_output_into_input_index_vue_111_128() {
+    fn swap_moves_output_into_input() {
         let mut state = UiState::initial();
         state.pair.source = explicit("en");
         state.pair.target = Some("de".to_owned());
@@ -181,7 +219,7 @@ mod tests {
     }
 
     #[test]
-    fn swap_on_auto_does_nothing_index_vue_106_110() {
+    fn swap_on_auto_does_nothing() {
         let mut state = UiState::initial();
         state.source_text = "Hello".to_owned();
         state.translated_text = "Hallo".to_owned();
@@ -191,15 +229,17 @@ mod tests {
     }
 
     #[test]
-    fn blank_check_trims_like_javascript() {
+    fn blank_check_treats_whitespace_only_text_as_blank() {
         assert!(is_blank(" \n\t "));
         assert!(!is_blank(" x "));
     }
 
     #[test]
-    fn counter_counts_untrimmed_utf16_units_translation_input_16() {
-        assert_eq!(super::character_count("Hello"), 5);
-        assert_eq!(super::character_count("  Hi  "), 6);
-        assert_eq!(super::character_count("\u{1F600}"), 2);
+    fn counter_counts_unicode_scalars_in_untrimmed_text() {
+        assert_eq!(character_count("Hello"), 5);
+        assert_eq!(character_count("  Hi  "), 6);
+        assert_eq!(character_count("\u{1F600}"), 1);
+        assert_eq!(character_count("\u{1F600}\u{1F601}"), 2);
+        assert_eq!(character_count("e\u{0301}"), 2);
     }
 }

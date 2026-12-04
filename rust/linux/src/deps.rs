@@ -143,7 +143,7 @@ mod tests {
     }
 
     #[test]
-    fn xdg_config_home_wins_for_the_electron_user_data_folder() {
+    fn xdg_config_home_wins_for_the_data_folder() {
         assert_eq!(
             resolve_data_dir(Some("/tmp/translator-rn-gtkmain-xdg"), Some("/home/dev")),
             PathBuf::from("/tmp/translator-rn-gtkmain-xdg/opentranslate-desktop")

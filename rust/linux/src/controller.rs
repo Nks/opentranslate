@@ -10,7 +10,7 @@ use opentranslate_core::types::translation::SourceLanguageSelection;
 
 use crate::bridge::AsyncBridge;
 use crate::build::build_window;
-use crate::model::flow::{prepare_translate_request, translate_input};
+use crate::model::flow::prepare_translate_request;
 use crate::model::language_rows::AUTO_PAYLOAD;
 use crate::model::notice::failure_toast;
 use crate::model::state::UiState;
@@ -215,15 +215,14 @@ impl TranslatorApp {
     }
 
     pub fn execute_translate(self: &Rc<Self>) {
-        let prepared = prepare_translate_request(&mut self.state.borrow_mut());
-        if !prepared {
+        let Some(input) = prepare_translate_request(&mut self.state.borrow_mut()) else {
             self.render();
             return;
-        }
-        let input = translate_input(&self.state.borrow());
+        };
         self.render();
         let core = Arc::clone(&self.core);
         let app = Rc::clone(self);
+        let target_language = input.target_language.clone();
         self.bridge.submit(
             async move { core.translate(&input).await },
             move |outcome| match outcome {
@@ -231,7 +230,7 @@ impl TranslatorApp {
                     app.state.borrow_mut().translate_loading = false;
                     app.render();
                 }
-                Ok(Some(output)) => app.finish_translate_success(&output),
+                Ok(Some(output)) => app.finish_translate_success(&output, &target_language),
                 Err(error) => app.finish_translate_error(&error),
             },
         );

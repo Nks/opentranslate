@@ -82,7 +82,7 @@ mod tests {
     }
 
     #[test]
-    fn auto_detect_is_pinned_first_for_source_language_selector_17_50() {
+    fn auto_detect_is_pinned_first_for_source() {
         let rows = language_rows(
             &[
                 language("en", "English", true),
@@ -97,14 +97,14 @@ mod tests {
     }
 
     #[test]
-    fn target_rows_have_no_auto_option_language_selector_44_50() {
+    fn target_rows_have_no_auto_option() {
         let rows = language_rows(&[language("de", "German", true)], false);
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].payload, "de");
     }
 
     #[test]
-    fn empty_query_returns_all_rows_in_order_language_selector_63_65() {
+    fn empty_query_returns_all_rows_in_order() {
         let rows = language_rows(
             &[
                 language("en", "English", true),
@@ -116,7 +116,7 @@ mod tests {
     }
 
     #[test]
-    fn filter_matches_name_or_code_substrings_case_insensitively_language_selector_67_72() {
+    fn filter_matches_name_or_code_substrings_case_insensitively() {
         let rows = language_rows(
             &[
                 language("en", "English", true),
@@ -144,7 +144,7 @@ mod tests {
     }
 
     #[test]
-    fn filtered_source_list_pins_auto_then_selected_language_selector_74_88() {
+    fn filtered_source_list_pins_auto_then_selected() {
         let rows = language_rows(
             &[
                 language("en", "English", true),
@@ -159,7 +159,7 @@ mod tests {
     }
 
     #[test]
-    fn filter_prefix_excludes_selected_from_matches_language_selector_75_77() {
+    fn filter_prefix_excludes_selected_from_matches() {
         let rows = language_rows(
             &[
                 language("fr", "French", true),

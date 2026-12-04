@@ -1,7 +1,7 @@
 use super::about_lines;
 
 #[test]
-fn about_keeps_todays_text_and_adds_the_app_version() {
+fn about_lists_the_name_tagline_license_and_version() {
     let lines = about_lines("9.9.9");
     let texts: Vec<&str> = lines.iter().map(|line| line.text.as_str()).collect();
     assert_eq!(texts[0], "OpenTranslate Desktop");
@@ -14,7 +14,7 @@ fn about_keeps_todays_text_and_adds_the_app_version() {
 }
 
 #[test]
-fn built_with_line_drops_the_electron_stack() {
+fn built_with_line_names_the_native_toolkit() {
     let texts: Vec<String> = about_lines("0").into_iter().map(|line| line.text).collect();
     let joined = texts.join("\n");
     assert!(!joined.contains("Electron"));

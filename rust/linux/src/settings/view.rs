@@ -182,11 +182,14 @@ fn provider_snapshot(
             })
             .collect(),
         testing: state.is_testing(&descriptor.id),
-        test_result: state.test_results.get(&descriptor.id).cloned(),
+        test_result: state
+            .test_results
+            .get(&descriptor.id)
+            .map(|outcome| outcome.message.clone()),
         test_result_green: state
             .test_results
             .get(&descriptor.id)
-            .is_some_and(|text| text.starts_with("OK")),
+            .is_some_and(|outcome| outcome.healthy),
         fields,
         picking: state.picking_field.clone(),
     }

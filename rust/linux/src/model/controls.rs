@@ -44,7 +44,7 @@ mod tests {
     }
 
     #[test]
-    fn copied_output_state_shows_the_copied_button_translation_output_71() {
+    fn copied_output_state_shows_the_copied_button() {
         assert_eq!(copy_button_active(&UiState::initial()), CopyButton::Normal);
         let mut state = UiState::initial();
         state.copied_output = true;
@@ -52,7 +52,7 @@ mod tests {
     }
 
     #[test]
-    fn copy_button_shown_needs_translation_and_can_translate_translation_output_67() {
+    fn copy_button_shown_needs_translation_and_can_translate() {
         assert!(!copy_button_shown(&UiState::initial()));
         let mut state = text_capable_state();
         assert!(!copy_button_shown(&state));
@@ -63,7 +63,7 @@ mod tests {
     }
 
     #[test]
-    fn details_toggle_shown_needs_error_and_detail_status_bar_47() {
+    fn details_toggle_shown_needs_error_and_detail() {
         let mut state = UiState::initial();
         assert!(!details_toggle_shown(&UiState::initial()));
         state.status_error = Some("boom".to_owned());

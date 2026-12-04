@@ -87,7 +87,7 @@ mod tests {
     }
 
     #[test]
-    fn enabled_only_when_the_slice_is_enabled_providers_ts_44_45() {
+    fn enabled_only_when_the_slice_is_enabled() {
         let descriptors = vec![descriptor("google"), descriptor("libretranslate")];
         let settings = ProvidersFile {
             google: GoogleSettings {
@@ -103,7 +103,7 @@ mod tests {
     }
 
     #[test]
-    fn unknown_restored_provider_id_drops_to_null_providers_ts_57_65() {
+    fn unknown_restored_provider_id_drops_to_null() {
         let descriptors = vec![descriptor("google")];
         let saved = selection(Some("ghost"), SourceLanguageSelection::Auto, Some("de"));
         let hydrated = hydrate_selection(&descriptors, &saved);
@@ -112,7 +112,7 @@ mod tests {
     }
 
     #[test]
-    fn known_restored_selection_hydrates_as_stored_providers_ts_57_65() {
+    fn known_restored_selection_hydrates_as_stored() {
         let descriptors = vec![descriptor("google")];
         let saved = selection(
             Some("google"),
@@ -133,7 +133,7 @@ mod tests {
     }
 
     #[test]
-    fn restored_known_provider_wins_bootstrap_use_provider_bootstrap_9_14() {
+    fn restored_known_provider_wins_bootstrap() {
         let descriptors = vec![descriptor("google"), descriptor("libretranslate")];
         let enabled = ["libretranslate".to_owned()];
         let choice = bootstrap_choice(&descriptors, &enabled, Some(&"google".to_owned()));
@@ -141,7 +141,7 @@ mod tests {
     }
 
     #[test]
-    fn unknown_restored_falls_to_first_enabled_use_provider_bootstrap_19_25() {
+    fn unknown_restored_falls_to_first_enabled() {
         let descriptors = vec![descriptor("google"), descriptor("libretranslate")];
         let enabled = ["libretranslate".to_owned(), "google".to_owned()];
         let choice = bootstrap_choice(&descriptors, &enabled, Some(&"ghost".to_owned()));
@@ -149,7 +149,7 @@ mod tests {
     }
 
     #[test]
-    fn no_enabled_and_no_restored_bootstraps_to_nothing_use_provider_bootstrap_21_23() {
+    fn no_enabled_and_no_restored_bootstraps_to_nothing() {
         let descriptors = vec![descriptor("google")];
         assert_eq!(bootstrap_choice(&descriptors, &[], None), None);
     }

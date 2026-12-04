@@ -8,12 +8,13 @@ use crate::copy;
 use crate::picker::Picker;
 use crate::status_bar::build_status_bar;
 use crate::widgets::{
-    BannerWidgets, EmptyProviderWidgets, HeaderWidgets, InputWidgets, OutputWidgets,
-    TranslatorWidgets,
+    BannerWidgets, EmptyCatalogWidgets, EmptyProviderWidgets, HeaderWidgets, InputWidgets,
+    OutputWidgets, TranslatorWidgets,
 };
 
 const ICON_SWAP: &str = "object-flip-horizontal-symbolic";
 const ICON_EMPTY: &str = "network-offline-symbolic";
+const ICON_NO_LANGUAGES: &str = "preferences-desktop-locale-symbolic";
 const ICON_WARNING: &str = "dialog-warning-symbolic";
 const ICON_HISTORY: &str = "document-open-recent-symbolic";
 const ICON_DOCUMENTS: &str = "text-x-generic-symbolic";
@@ -40,11 +41,13 @@ pub fn build_window(application: &libadwaita::Application) -> TranslatorWidgets 
     panes.append(&input.container);
     panes.append(&output.container);
     let empty = build_empty_provider();
+    let empty_catalog = build_empty_catalog();
     let banner = build_banner();
     let status = build_status_bar();
     let content = Box::new(gtk::Orientation::Vertical, 0);
     content.append(&panes);
     content.append(&empty.container);
+    content.append(&empty_catalog.container);
     content.append(&banner.container);
     content.append(&status.container);
     let toasts = libadwaita::ToastOverlay::new();
@@ -58,6 +61,7 @@ pub fn build_window(application: &libadwaita::Application) -> TranslatorWidgets 
         input: input.widgets,
         output: output.widgets,
         empty,
+        empty_catalog,
         banner,
         status,
     }
@@ -227,6 +231,23 @@ fn build_empty_provider() -> EmptyProviderWidgets {
         .build();
     container.set_child(Some(&open_settings));
     EmptyProviderWidgets {
+        container,
+        open_settings,
+    }
+}
+
+fn build_empty_catalog() -> EmptyCatalogWidgets {
+    let open_settings = gtk::Button::builder()
+        .label(copy::OPEN_SETTINGS_LABEL)
+        .build();
+    open_settings.add_css_class("suggested-action");
+    let container = libadwaita::StatusPage::builder()
+        .icon_name(ICON_NO_LANGUAGES)
+        .title(copy::EMPTY_CATALOG_HEADING)
+        .description(copy::NO_LANGUAGES_REASON)
+        .build();
+    container.set_child(Some(&open_settings));
+    EmptyCatalogWidgets {
         container,
         open_settings,
     }

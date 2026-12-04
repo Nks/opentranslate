@@ -116,28 +116,28 @@ mod tests {
     }
 
     #[test]
-    fn source_null_resets_to_auto_and_keeps_target_language_pair_14_18() {
+    fn source_null_resets_to_auto_and_keeps_target() {
         let next = apply_source_change(&pair(explicit("en"), Some("de")), None);
         assert_eq!(next.source, SourceLanguageSelection::Auto);
         assert_eq!(next.target.as_deref(), Some("de"));
     }
 
     #[test]
-    fn source_pick_without_conflict_keeps_target_language_pair_23_31() {
+    fn source_pick_without_conflict_keeps_target() {
         let next = apply_source_change(&pair(explicit("en"), Some("de")), Some("fr"));
         assert_eq!(next.source, explicit("fr"));
         assert_eq!(next.target.as_deref(), Some("de"));
     }
 
     #[test]
-    fn source_pick_equal_to_target_moves_explicit_source_to_target_language_pair_33_43() {
+    fn source_pick_equal_to_target_moves_explicit_source_to_target() {
         let next = apply_source_change(&pair(explicit("en"), Some("de")), Some("de"));
         assert_eq!(next.source, explicit("de"));
         assert_eq!(next.target.as_deref(), Some("en"));
     }
 
     #[test]
-    fn source_pick_equal_to_target_from_auto_nulls_target_language_pair_33_43() {
+    fn source_pick_equal_to_target_from_auto_nulls_target() {
         let next =
             apply_source_change(&pair(SourceLanguageSelection::Auto, Some("de")), Some("de"));
         assert_eq!(next.source, explicit("de"));
@@ -145,48 +145,48 @@ mod tests {
     }
 
     #[test]
-    fn target_null_clears_target_language_pair_50_54() {
+    fn target_null_clears_target() {
         let next = apply_target_change(&pair(explicit("en"), Some("de")), None);
         assert_eq!(next.source, explicit("en"));
         assert_eq!(next.target, None);
     }
 
     #[test]
-    fn target_pick_without_conflict_keeps_source_language_pair_60_65() {
+    fn target_pick_without_conflict_keeps_source() {
         let next = apply_target_change(&pair(explicit("en"), Some("de")), Some("fr"));
         assert_eq!(next.source, explicit("en"));
         assert_eq!(next.target.as_deref(), Some("fr"));
     }
 
     #[test]
-    fn target_pick_equal_to_explicit_source_promotes_old_target_language_pair_67_77() {
+    fn target_pick_equal_to_explicit_source_promotes_old_target() {
         let next = apply_target_change(&pair(explicit("en"), Some("de")), Some("en"));
         assert_eq!(next.source, explicit("de"));
         assert_eq!(next.target.as_deref(), Some("en"));
     }
 
     #[test]
-    fn target_pick_equal_to_explicit_source_without_target_falls_to_auto_language_pair_67_77() {
+    fn target_pick_equal_to_explicit_source_without_target_falls_to_auto() {
         let next = apply_target_change(&pair(explicit("en"), None), Some("en"));
         assert_eq!(next.source, SourceLanguageSelection::Auto);
         assert_eq!(next.target.as_deref(), Some("en"));
     }
 
     #[test]
-    fn swap_on_auto_is_a_no_op_index_vue_106_110() {
+    fn swap_on_auto_is_a_no_op() {
         let next = swap_pair(&pair(SourceLanguageSelection::Auto, Some("de")));
         assert_eq!(next, pair(SourceLanguageSelection::Auto, Some("de")));
     }
 
     #[test]
-    fn swap_exchanges_explicit_codes_index_vue_111_120() {
+    fn swap_exchanges_explicit_codes() {
         let next = swap_pair(&pair(explicit("en"), Some("de")));
         assert_eq!(next.source, explicit("de"));
         assert_eq!(next.target.as_deref(), Some("en"));
     }
 
     #[test]
-    fn swap_without_target_keeps_source_and_sets_target_index_vue_114_120() {
+    fn swap_without_target_keeps_source_and_sets_target() {
         let next = swap_pair(&pair(explicit("en"), None));
         assert_eq!(next.source, explicit("en"));
         assert_eq!(next.target.as_deref(), Some("en"));

@@ -132,6 +132,17 @@ fn on_activate(session: &Rc<Session>, app: &libadwaita::Application) {
                 session_for_click.open_empty_settings(&translator_for_click);
             });
     }
+    {
+        let session_for_click = Rc::clone(session);
+        let translator_for_click = Rc::clone(&translator);
+        translator
+            .widgets
+            .empty_catalog
+            .open_settings
+            .connect_clicked(move |_| {
+                session_for_click.open_empty_settings(&translator_for_click);
+            });
+    }
     let core_source: Arc<Core> = Arc::clone(&session.core);
     let decision_source: Arc<dyn crate::close::CloseDecisionPort> = core_source;
     let coordinator = CloseCoordinator::new(

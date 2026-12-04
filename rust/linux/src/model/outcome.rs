@@ -14,7 +14,7 @@ pub fn apply_success(state: &mut UiState, output: &TranslationOutput) {
 }
 
 #[must_use]
-pub fn history_request(state: &UiState) -> HistoryAddRequest {
+pub fn history_request(state: &UiState, target_language: &str) -> HistoryAddRequest {
     let source_language_code = state.detected.clone().or_else(|| match &state.pair.source {
         SourceLanguageSelection::Explicit { code } => Some(code.clone()),
         SourceLanguageSelection::Auto => None,
@@ -23,7 +23,7 @@ pub fn history_request(state: &UiState) -> HistoryAddRequest {
         source_text: state.source_text.clone(),
         translated_text: state.translated_text.clone(),
         source_language_code: source_language_code.unwrap_or_else(|| "auto".to_owned()),
-        target_language_code: state.pair.target.clone().unwrap_or_else(|| "en".to_owned()),
+        target_language_code: target_language.to_owned(),
         provider: state
             .active_provider_id
             .clone()
@@ -73,23 +73,23 @@ mod tests {
     }
 
     #[test]
-    fn history_payload_falls_back_through_detected_explicit_auto() {
+    fn history_records_the_used_target_and_falls_back_through_detected_explicit_auto() {
         let mut state = UiState::initial();
         state.source_text = "Hello".to_owned();
         state.translated_text = "Hola".to_owned();
-        let entry = history_request(&state);
+        let entry = history_request(&state, "fr");
         assert_eq!(entry.source_language_code, "auto");
-        assert_eq!(entry.target_language_code, "en");
+        assert_eq!(entry.target_language_code, "fr");
         assert_eq!(entry.provider, "unknown");
         state.pair.source = explicit("en");
-        let entry = history_request(&state);
+        let entry = history_request(&state, "fr");
         assert_eq!(entry.source_language_code, "en");
         state.detected = Some("es".to_owned());
         state.pair.target = Some("fr".to_owned());
         state.active_provider_id = Some("libretranslate".to_owned());
-        let entry = history_request(&state);
+        let entry = history_request(&state, "de");
         assert_eq!(entry.source_language_code, "es");
-        assert_eq!(entry.target_language_code, "fr");
+        assert_eq!(entry.target_language_code, "de");
         assert_eq!(entry.provider, "libretranslate");
         assert_eq!(entry.source_text, "Hello");
     }
