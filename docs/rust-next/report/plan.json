@@ -182,8 +182,8 @@
     "NLE",
     "NME2f",
     "NR1",
-    "NME2h",
     "NFT",
+    "NME2h",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -1503,7 +1503,8 @@
       "branch": "rn/nme2h",
       "depends": [
         "NME2f"
-      ]
+      ],
+      "mr": "https://github.com/Nks/opentranslate/commit/310cf8a8c4927cf8e6dbe128eb8399510b1cb323"
     },
     {
       "id": "NFT",
