@@ -180,7 +180,8 @@
     "NME2d",
     "NLC",
     "NLE",
-    "NLE3",
+    "NME2f",
+    "NR1",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -1306,7 +1307,8 @@
       "ticket": "RN-28",
       "title": "Linux: shortcuts as GActions",
       "status": "progress",
-      "branch": "rn/nlc"
+      "branch": "rn/nlc",
+      "mr": "https://github.com/Nks/opentranslate/commit/3cdaeef0274be38cc4d5cab9199939421728ae7d"
     },
     {
       "id": "NLD",
@@ -1336,11 +1338,12 @@
       "id": "NLE3",
       "ticket": "RN-29",
       "title": "Linux: runner without binding, differences and role aliases",
-      "status": "todo",
+      "status": "dropped",
       "depends": [
         "NLE",
         "NLE2"
-      ]
+      ],
+      "note": "Done inside NLE."
     },
     {
       "id": "NLF",
@@ -1480,6 +1483,16 @@
       "mr": "https://github.com/Nks/opentranslate/commit/e0362829151197433eb87a404f884300e8c43ba8"
     },
     {
+      "id": "NME2f",
+      "ticket": "RN-28",
+      "title": "macOS UI tests green on GitHub (round 4)",
+      "status": "progress",
+      "branch": "rn/nme2f",
+      "depends": [
+        "NME2d"
+      ]
+    },
+    {
       "id": "NMF",
       "ticket": "RN-28",
       "title": "macOS: shortcut plumbing",
@@ -1494,8 +1507,10 @@
     {
       "id": "NR1",
       "ticket": "RN-28",
-      "title": "Repository: scenario data and icons move out of the old app",
-      "status": "todo"
+      "title": "Repository: scenario data moves under rust/scenarios",
+      "status": "progress",
+      "branch": "rn/nr1",
+      "mr": "https://github.com/Nks/opentranslate/commit/3cdaeef0274be38cc4d5cab9199939421728ae7d"
     },
     {
       "id": "NR2",
