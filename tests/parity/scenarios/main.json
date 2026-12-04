@@ -482,9 +482,9 @@
   },
   {
     "id": "main-17",
-    "title": "Provider switch with failing connection: banner shows raw main message, input disabled with placeholder",
+    "title": "Provider switch with failing connection: unavailable page replaces the editor with the reason; the banner does not repeat it",
     "spec": "15",
-    "sources": ["rust/research/ui-main.md: 1.5 Provider error banner", "rust/research/ui-main.md: 6 Layer-3 scenarios item 16", "rust/research/ipc-translation.md: 3.1 Google Cloud Translation"],
+    "sources": ["docs/rust-next/STATE.md: Decisions taken while the owner is offline (Linux follows in NLD)", "macos: MainViewModel workspaceState providerUnavailable order and ProviderUnavailableStateView"],
     "tags": ["google"],
     "fake_provider": {
       "routes": [
@@ -495,31 +495,38 @@
       { "do": "launch", "fresh": true },
       { "do": "configure-provider", "payload": { "providers": { "google": { "enabled": true, "authMode": "api-key" } } } },
       { "do": "restart" },
-      { "do": "wait-for", "text": "google: Invalid API Key" },
-      { "do": "wait-for", "target": { "role": "button", "name": "Dismiss error" } },
-      { "do": "expect-enabled", "target": { "role": "textbox", "name": "Source text" }, "enabled": false, "reason": "" },
-      { "do": "expect-text", "text": "Configure a provider to translate" }
+      { "do": "wait-for", "target": { "role": "label", "name": "Provider unavailable" } },
+      { "do": "expect-text", "target": { "role": "label", "name": "Provider unavailable" }, "text": "Provider unavailable" },
+      { "do": "expect-text", "text": "google: Invalid API Key" },
+      { "do": "expect-absent", "target": { "role": "button", "name": "Dismiss error" } },
+      { "do": "expect-absent", "target": { "role": "textbox", "name": "Source text" } }
     ]
   },
   {
     "id": "main-18",
-    "title": "Dismissing the banner removes it while panes stay disabled",
+    "title": "Switching to a working provider lifts the unavailable page and returns the editor",
     "spec": "15",
-    "sources": ["rust/research/ui-main.md: 1.5 Provider error banner", "rust/research/ui-main.md: 6 Layer-3 scenarios item 17"],
-    "tags": ["google"],
+    "sources": ["docs/rust-next/STATE.md: Decisions taken while the owner is offline (Linux follows in NLD)", "macos: ProviderSessionModel clears the unavailable reason at switch start"],
+    "tags": ["google", "libretranslate"],
     "fake_provider": {
       "routes": [
-        { "match": "GET /language/translate/v2/languages", "status": 401, "headers": {}, "body": { "error": { "message": "Invalid API Key", "status": "UNAUTHENTICATED" } } }
+        { "match": "GET /language/translate/v2/languages", "status": 401, "headers": {}, "body": { "error": { "message": "Invalid API Key", "status": "UNAUTHENTICATED" } } },
+        { "match": "GET /languages", "status": 200, "headers": {}, "body": [
+          { "code": "en", "name": "English", "targets": ["es"] },
+          { "code": "es", "name": "Spanish", "targets": ["en"] }
+        ] },
+        { "match": "GET /frontend/settings", "status": 200, "headers": {}, "body": { "filesTranslation": false, "supportedFilesFormat": [] } }
       ]
     },
     "steps": [
       { "do": "launch", "fresh": true },
-      { "do": "configure-provider", "payload": { "providers": { "google": { "enabled": true, "authMode": "api-key" } } } },
+      { "do": "configure-provider", "payload": { "providers": { "google": { "enabled": true, "authMode": "api-key" }, "libretranslate": { "enabled": true } } } },
       { "do": "restart" },
-      { "do": "wait-for", "target": { "role": "button", "name": "Dismiss error" } },
-      { "do": "press", "target": { "role": "button", "name": "Dismiss error" } },
-      { "do": "expect-absent", "target": { "role": "button", "name": "Dismiss error" } },
-      { "do": "expect-enabled", "target": { "role": "textbox", "name": "Source text" }, "enabled": false, "reason": "" }
+      { "do": "wait-for", "target": { "role": "label", "name": "Provider unavailable" } },
+      { "do": "select", "target": { "role": "combobox", "name": "Translation provider" }, "option": "LibreTranslate" },
+      { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
+      { "do": "expect-absent", "target": { "role": "label", "name": "Provider unavailable" } },
+      { "do": "expect-enabled", "target": { "role": "textbox", "name": "Source text" }, "enabled": true, "reason": "" }
     ]
   },
   {

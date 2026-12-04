@@ -6,6 +6,14 @@ use opentranslate_core::types::translation::SourceLanguageSelection;
 
 use super::pair::LanguagePair;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WorkspaceState {
+    ProviderUnavailable,
+    EmptyCatalog,
+    Editor,
+    ConfigureProvider,
+}
+
 #[derive(Clone, Debug)]
 #[allow(clippy::struct_excessive_bools)]
 pub struct UiState {
@@ -23,6 +31,7 @@ pub struct UiState {
     pub status_error: Option<String>,
     pub status_detail: Option<String>,
     pub banner_error: Option<String>,
+    pub provider_unavailable_reason: Option<String>,
     pub translate_loading: bool,
     pub provider_loading: bool,
     pub details_open: bool,
@@ -48,6 +57,7 @@ impl UiState {
             status_error: None,
             status_detail: None,
             banner_error: None,
+            provider_unavailable_reason: None,
             translate_loading: false,
             provider_loading: false,
             details_open: false,
@@ -84,6 +94,20 @@ impl UiState {
             && self.capabilities.is_some()
             && !self.provider_loading
             && self.languages.is_empty()
+    }
+
+    #[must_use]
+    pub fn workspace_state(&self) -> WorkspaceState {
+        if self.provider_unavailable_reason.is_some() && self.has_configured_provider() {
+            return WorkspaceState::ProviderUnavailable;
+        }
+        if self.has_empty_catalog() {
+            return WorkspaceState::EmptyCatalog;
+        }
+        if self.has_configured_provider() {
+            return WorkspaceState::Editor;
+        }
+        WorkspaceState::ConfigureProvider
     }
 
     #[must_use]

@@ -23,7 +23,7 @@ mod tests {
     }
 
     #[test]
-    fn null_or_empty_target_leaves_history_unchanged_use() {
+    fn null_or_empty_target_leaves_history_unchanged() {
         let previous = codes(&["fr", "de"]);
         assert_eq!(push_target_history(&previous, None), previous);
         assert_eq!(
@@ -33,7 +33,7 @@ mod tests {
     }
 
     #[test]
-    fn push_moves_code_to_front_and_dedupes_use() {
+    fn push_moves_code_to_front_and_dedupes() {
         let next = push_target_history(&codes(&["de", "fr", "es"]), Some(&"fr".to_owned()));
         assert_eq!(next, codes(&["fr", "de", "es"]));
     }

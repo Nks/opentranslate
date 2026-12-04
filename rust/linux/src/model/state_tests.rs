@@ -1,4 +1,4 @@
-use super::UiState;
+use super::{UiState, WorkspaceState};
 use opentranslate_core::types::languages::Language;
 use opentranslate_core::types::providers::{ProviderCapabilities, ProviderDescriptorDto};
 use opentranslate_core::types::translation::SourceLanguageSelection;
@@ -104,6 +104,51 @@ fn swap_is_locked_while_source_is_auto() {
         code: "en".to_owned(),
     };
     assert_eq!(state.source_selection_code(), Some("en"));
+}
+
+#[test]
+fn a_configured_provider_without_languages_shows_the_empty_catalog() {
+    let mut state = UiState::initial();
+    state.descriptors = vec![descriptor("google")];
+    state.enabled_provider_ids = vec!["google".to_owned()];
+    state.active_provider_id = Some("google".to_owned());
+    state.capabilities = Some(capabilities(true));
+    assert_eq!(state.workspace_state(), WorkspaceState::EmptyCatalog);
+    state.languages = vec![Language {
+        code: "en".to_owned(),
+        name: "English".to_owned(),
+        provider_code: "en".to_owned(),
+        supports_source: true,
+        supports_target: true,
+    }];
+    assert_eq!(state.workspace_state(), WorkspaceState::Editor);
+}
+
+#[test]
+fn unconfigured_app_shows_the_configure_provider_page() {
+    assert_eq!(
+        UiState::initial().workspace_state(),
+        WorkspaceState::ConfigureProvider
+    );
+}
+
+#[test]
+fn unavailable_reason_beats_the_empty_catalog_and_the_editor() {
+    let mut state = UiState::initial();
+    state.descriptors = vec![descriptor("google")];
+    state.enabled_provider_ids = vec!["google".to_owned()];
+    state.active_provider_id = Some("google".to_owned());
+    state.provider_unavailable_reason = Some("google: Invalid API Key".to_owned());
+    assert_eq!(state.workspace_state(), WorkspaceState::ProviderUnavailable);
+    state.capabilities = Some(capabilities(true));
+    assert_eq!(state.workspace_state(), WorkspaceState::ProviderUnavailable);
+}
+
+#[test]
+fn an_unavailable_reason_without_a_configured_provider_still_asks_to_configure() {
+    let mut state = UiState::initial();
+    state.provider_unavailable_reason = Some("older switch error".to_owned());
+    assert_eq!(state.workspace_state(), WorkspaceState::ConfigureProvider);
 }
 
 #[test]

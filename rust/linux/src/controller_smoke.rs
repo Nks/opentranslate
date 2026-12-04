@@ -99,6 +99,7 @@ mod display_smoke {
         {
             let mut state = translator.state.borrow_mut();
             state.active_provider_id = Some("libretranslate".to_owned());
+            state.pair.target = Some("es".to_owned());
             state.source_text = "Hello".to_owned();
         }
         run_rounds(log, &translator);

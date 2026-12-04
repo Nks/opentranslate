@@ -1,6 +1,7 @@
 mod a11y;
 mod actions;
 mod app;
+mod app_startup;
 mod bridge;
 mod build;
 #[cfg(test)]
@@ -34,6 +35,7 @@ mod smoke_press;
 #[cfg(test)]
 mod smoke_support;
 mod status_bar;
+mod status_pages;
 mod tray;
 mod widgets;
 mod windows;

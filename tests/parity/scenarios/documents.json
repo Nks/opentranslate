@@ -503,11 +503,11 @@
   },
   {
     "id": "documents-18",
-    "title": "A provider switch whose catalog call is rejected shows the dismissible banner",
+    "title": "A provider switch whose catalog call is rejected: the documents banner dismisses away while the main window keeps the reason on the unavailable page",
     "spec": "10.4",
     "sources": [
-      "rust/research/ui-screens.md: 7.6 Provider error banner (app/components/ProviderErrorBanner.vue, app/pages/documents.vue:149-152)",
-      "rust/research/ipc-translation.md: 2.2 result error field (electron/services/translation/handlers.ts:117-122)",
+      "docs/rust-next/STATE.md: Decisions taken while the owner is offline (Linux follows in NLD)",
+      "macos: MainViewModel suppresses the provider notice while the unavailable page shows",
       "rust/research/ipc-translation.md: 6. case 27 translate_libre_401"
     ],
     "tags": ["libretranslate"],
@@ -523,9 +523,12 @@
       { "do": "restart" },
       { "do": "press", "target": { "role": "link", "name": "Documents" } },
       { "do": "wait-for", "text": "libretranslate: http 401 — Invalid API key" },
+      { "do": "expect-text", "target": { "role": "label", "name": "Provider unavailable" }, "text": "Provider unavailable" },
       { "do": "wait-for", "target": { "role": "button", "name": "Dismiss error" } },
       { "do": "press", "target": { "role": "button", "name": "Dismiss error" } },
-      { "do": "expect-absent", "target": { "role": "text", "name": "libretranslate: http 401 — Invalid API key" } }
+      { "do": "expect-absent", "target": { "role": "button", "name": "Dismiss error" } },
+      { "do": "expect-text", "target": { "role": "label", "name": "Provider unavailable" }, "text": "Provider unavailable" },
+      { "do": "expect-text", "text": "libretranslate: http 401 — Invalid API key" }
     ]
   },
   {

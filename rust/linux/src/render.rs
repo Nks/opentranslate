@@ -4,9 +4,9 @@ use gtk::{Button, TextView};
 use crate::a11y::set_named_button_text;
 use crate::copy;
 use crate::model::controls::{self, CopyButton};
-use crate::model::flow::{character_count, input_placeholder};
+use crate::model::flow::{character_count, input_placeholder, status_label_text};
 use crate::model::language_rows::{AUTO_PAYLOAD, PickRow, language_rows};
-use crate::model::state::UiState;
+use crate::model::state::{UiState, WorkspaceState};
 use crate::picker::Picker;
 use crate::widgets::TranslatorWidgets;
 
@@ -26,15 +26,26 @@ pub fn set_text_view(view: &TextView, text: &str) {
 
 pub fn render_all(w: &TranslatorWidgets, state: &UiState) {
     render_header(w, state);
-    let configured = state.has_configured_provider();
-    let catalog_empty = state.has_empty_catalog();
-    w.panes.set_visible(configured && !catalog_empty);
-    w.empty.container.set_visible(!configured);
-    w.empty_catalog.container.set_visible(catalog_empty);
+    render_workspace(w, state);
     render_input(w, state);
     render_output(w, state);
     render_banner(w, state);
     render_status(w, state);
+}
+
+fn render_workspace(w: &TranslatorWidgets, state: &UiState) {
+    let workspace = state.workspace_state();
+    let editor = workspace == WorkspaceState::Editor;
+    let configure = workspace == WorkspaceState::ConfigureProvider;
+    let catalog_empty = workspace == WorkspaceState::EmptyCatalog;
+    let unavailable = workspace == WorkspaceState::ProviderUnavailable;
+    w.panes.set_visible(editor);
+    w.empty.container.set_visible(configure);
+    w.empty_catalog.container.set_visible(catalog_empty);
+    w.unavailable.container.set_visible(unavailable);
+    w.unavailable
+        .container
+        .set_description(state.provider_unavailable_reason.as_deref());
 }
 
 fn render_header(w: &TranslatorWidgets, state: &UiState) {
@@ -153,14 +164,7 @@ fn render_input(w: &TranslatorWidgets, state: &UiState) {
 }
 
 fn render_output(w: &TranslatorWidgets, state: &UiState) {
-    let disabled = !state.can_translate();
     set_text_view(&w.output.view, &state.translated_text);
-    w.output
-        .placeholder
-        .set_label(copy::PANE_DISABLED_PLACEHOLDER);
-    w.output
-        .placeholder
-        .set_visible(state.translated_text.is_empty() && disabled);
     w.output.spinner.set_visible(state.translate_loading);
     w.output.spinner.set_spinning(state.translate_loading);
     w.output
@@ -178,7 +182,10 @@ fn render_output(w: &TranslatorWidgets, state: &UiState) {
 }
 
 fn render_banner(w: &TranslatorWidgets, state: &UiState) {
-    w.banner.container.set_visible(state.banner_error.is_some());
+    let page_shows_the_reason = state.workspace_state() == WorkspaceState::ProviderUnavailable;
+    w.banner
+        .container
+        .set_visible(state.banner_error.is_some() && !page_shows_the_reason);
     w.banner
         .text
         .set_label(state.banner_error.as_deref().unwrap_or(""));
@@ -198,6 +205,7 @@ fn render_status(w: &TranslatorWidgets, state: &UiState) {
         .set_visible(controls::details_toggle_shown(state));
     w.status.details.set_expanded(state.details_open);
     w.status.retry.set_visible(has_error);
+    w.status.ready.set_label(status_label_text(state));
     w.status.ready.set_visible(!busy && !has_error);
     w.status
         .detail

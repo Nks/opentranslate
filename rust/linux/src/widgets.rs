@@ -21,7 +21,6 @@ pub struct InputWidgets {
 
 pub struct OutputWidgets {
     pub view: TextView,
-    pub placeholder: Label,
     pub spinner: Spinner,
     pub provider_badge: Label,
     pub copy: Button,
@@ -34,6 +33,11 @@ pub struct EmptyProviderWidgets {
 }
 
 pub struct EmptyCatalogWidgets {
+    pub container: libadwaita::StatusPage,
+    pub open_settings: gtk::Button,
+}
+
+pub struct UnavailableWidgets {
     pub container: libadwaita::StatusPage,
     pub open_settings: gtk::Button,
 }
@@ -64,6 +68,7 @@ pub struct TranslatorWidgets {
     pub output: OutputWidgets,
     pub empty: EmptyProviderWidgets,
     pub empty_catalog: EmptyCatalogWidgets,
+    pub unavailable: UnavailableWidgets,
     pub banner: BannerWidgets,
     pub status: StatusWidgets,
 }

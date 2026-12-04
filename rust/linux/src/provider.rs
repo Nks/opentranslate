@@ -135,6 +135,7 @@ fn apply_reset_state(state: &mut UiState, snapshot: &SettingsSnapshot) -> Option
         state.languages = Vec::new();
         state.capabilities = None;
         state.banner_error = None;
+        state.provider_unavailable_reason = None;
     }
     choice
 }

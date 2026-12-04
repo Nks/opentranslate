@@ -7,15 +7,15 @@ use crate::a11y::{named_icon_button, named_text_view};
 use crate::copy;
 use crate::picker::Picker;
 use crate::status_bar::build_status_bar;
+use crate::status_pages::{build_empty_catalog, build_empty_provider, build_unavailable};
 use crate::widgets::{
-    BannerWidgets, EmptyCatalogWidgets, EmptyProviderWidgets, HeaderWidgets, InputWidgets,
-    OutputWidgets, TranslatorWidgets,
+    BannerWidgets, HeaderWidgets, InputWidgets, OutputWidgets, TranslatorWidgets,
 };
 
 const ICON_SWAP: &str = "object-flip-horizontal-symbolic";
-const ICON_EMPTY: &str = "network-offline-symbolic";
-const ICON_NO_LANGUAGES: &str = "preferences-desktop-locale-symbolic";
-const ICON_WARNING: &str = "dialog-warning-symbolic";
+pub(crate) const ICON_EMPTY: &str = "network-offline-symbolic";
+pub(crate) const ICON_NO_LANGUAGES: &str = "preferences-desktop-locale-symbolic";
+pub(crate) const ICON_WARNING: &str = "dialog-warning-symbolic";
 const ICON_HISTORY: &str = "document-open-recent-symbolic";
 const ICON_DOCUMENTS: &str = "text-x-generic-symbolic";
 const ICON_SETTINGS: &str = "emblem-system-symbolic";
@@ -42,12 +42,14 @@ pub fn build_window(application: &libadwaita::Application) -> TranslatorWidgets 
     panes.append(&output.container);
     let empty = build_empty_provider();
     let empty_catalog = build_empty_catalog();
+    let unavailable = build_unavailable();
     let banner = build_banner();
     let status = build_status_bar();
     let content = Box::new(gtk::Orientation::Vertical, 0);
     content.append(&panes);
     content.append(&empty.container);
     content.append(&empty_catalog.container);
+    content.append(&unavailable.container);
     content.append(&banner.container);
     content.append(&status.container);
     let toasts = libadwaita::ToastOverlay::new();
@@ -62,6 +64,7 @@ pub fn build_window(application: &libadwaita::Application) -> TranslatorWidgets 
         output: output.widgets,
         empty,
         empty_catalog,
+        unavailable,
         banner,
         status,
     }
@@ -112,7 +115,7 @@ struct BuiltPane<W> {
 const TEXT_INNER_MARGIN: i32 = 12;
 const PANE_SPACING: i32 = 12;
 
-fn pane_overlay(view: &TextView, placeholder: &Label, extra: Option<&Spinner>) -> Box {
+fn pane_overlay(view: &TextView, placeholder: Option<&Label>, extra: Option<&Spinner>) -> Box {
     view.set_wrap_mode(WrapMode::WordChar);
     view.set_left_margin(TEXT_INNER_MARGIN);
     view.set_right_margin(TEXT_INNER_MARGIN);
@@ -125,13 +128,15 @@ fn pane_overlay(view: &TextView, placeholder: &Label, extra: Option<&Spinner>) -
     overlay.set_child(Some(&scrolled));
     overlay.set_vexpand(true);
     overlay.set_hexpand(true);
-    placeholder.set_halign(Align::Start);
-    placeholder.set_valign(Align::Start);
-    placeholder.set_margin_start(TEXT_INNER_MARGIN);
-    placeholder.set_margin_top(TEXT_INNER_MARGIN);
-    placeholder.set_can_target(false);
-    placeholder.add_css_class("dim-label");
-    overlay.add_overlay(placeholder);
+    if let Some(placeholder) = placeholder {
+        placeholder.set_halign(Align::Start);
+        placeholder.set_valign(Align::Start);
+        placeholder.set_margin_start(TEXT_INNER_MARGIN);
+        placeholder.set_margin_top(TEXT_INNER_MARGIN);
+        placeholder.set_can_target(false);
+        placeholder.add_css_class("dim-label");
+        overlay.add_overlay(placeholder);
+    }
     if let Some(spinner) = extra {
         spinner.set_halign(Align::Center);
         spinner.set_valign(Align::Center);
@@ -158,7 +163,7 @@ fn build_input() -> BuiltPane<InputWidgets> {
     let view = named_text_view(copy::SOURCE_TEXT_LABEL);
     view.set_editable(true);
     let placeholder = Label::new(None);
-    let container = pane_overlay(&view, &placeholder, None);
+    let container = pane_overlay(&view, Some(&placeholder), None);
     let footer_row = pane_footer();
     let char_count = Label::new(Some(&copy::characters_label(0)));
     char_count.set_hexpand(true);
@@ -186,9 +191,8 @@ fn build_output() -> BuiltPane<OutputWidgets> {
     let view = named_text_view(copy::OUTPUT_TEXT_LABEL);
     view.set_editable(false);
     view.set_cursor_visible(false);
-    let placeholder = Label::new(None);
     let spinner = Spinner::new();
-    let container = pane_overlay(&view, &placeholder, Some(&spinner));
+    let container = pane_overlay(&view, None, Some(&spinner));
     let footer_row = pane_footer();
     let provider_badge = Label::new(None);
     provider_badge.set_hexpand(true);
@@ -209,47 +213,12 @@ fn build_output() -> BuiltPane<OutputWidgets> {
     BuiltPane {
         widgets: OutputWidgets {
             view,
-            placeholder,
             spinner,
             provider_badge,
             copy: copy_button,
             copied: copied_button,
         },
         container,
-    }
-}
-
-fn build_empty_provider() -> EmptyProviderWidgets {
-    let open_settings = gtk::Button::builder()
-        .label(copy::OPEN_SETTINGS_LABEL)
-        .build();
-    open_settings.add_css_class("suggested-action");
-    let container = libadwaita::StatusPage::builder()
-        .icon_name(ICON_EMPTY)
-        .title(copy::EMPTY_HEADING)
-        .description(copy::EMPTY_BODY)
-        .build();
-    container.set_child(Some(&open_settings));
-    EmptyProviderWidgets {
-        container,
-        open_settings,
-    }
-}
-
-fn build_empty_catalog() -> EmptyCatalogWidgets {
-    let open_settings = gtk::Button::builder()
-        .label(copy::OPEN_SETTINGS_LABEL)
-        .build();
-    open_settings.add_css_class("suggested-action");
-    let container = libadwaita::StatusPage::builder()
-        .icon_name(ICON_NO_LANGUAGES)
-        .title(copy::EMPTY_CATALOG_HEADING)
-        .description(copy::NO_LANGUAGES_REASON)
-        .build();
-    container.set_child(Some(&open_settings));
-    EmptyCatalogWidgets {
-        container,
-        open_settings,
     }
 }
 

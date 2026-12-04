@@ -2,11 +2,26 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use opentranslate_core::format_error_message;
+use opentranslate_core::types::providers::ProviderSwitchResponse;
 
 use crate::controller::{SwitchOrigin, TranslatorApp};
+use crate::copy;
 use crate::model::flow::needs_translate_after_switch;
 use crate::model::reconcile::{pick_first_supported_target, reconcile_source, reconcile_target};
 use crate::settings::SavedChange;
+
+#[must_use]
+pub(crate) fn unavailable_reason(response: &ProviderSwitchResponse) -> Option<String> {
+    if response.capabilities.text_translation {
+        return None;
+    }
+    Some(
+        response
+            .error
+            .clone()
+            .unwrap_or_else(|| copy::TEXT_TRANSLATION_UNSUPPORTED.to_owned()),
+    )
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum SaveEffect {
@@ -86,6 +101,7 @@ impl TranslatorApp {
             let mut state = self.state.borrow_mut();
             state.provider_loading = true;
             state.banner_error = None;
+            state.provider_unavailable_reason = None;
         }
         if origin == SwitchOrigin::User {
             self.remembered_save.borrow_mut().forget();
@@ -121,18 +137,22 @@ impl TranslatorApp {
                             &result.languages,
                         );
                         let target = pick_first_supported_target(reconciled, &result.languages);
+                        let unavailable = unavailable_reason(&result);
                         state.active_provider_id = Some(settled_provider.clone());
                         state.languages = result.languages;
                         state.capabilities = Some(result.capabilities);
                         state.pair.source = source;
                         state.pair.target = target;
                         state.banner_error = result.error;
+                        state.provider_unavailable_reason = unavailable;
                         true
                     }
                     Err(error) => {
+                        let formatted = format_error_message(&error);
                         state.capabilities = None;
                         state.languages = Vec::new();
-                        state.banner_error = Some(format_error_message(&error).short);
+                        state.banner_error = Some(formatted.short.clone());
+                        state.provider_unavailable_reason = Some(formatted.short);
                         false
                     }
                 };
@@ -235,3 +255,7 @@ pub(crate) fn saved_switch_choice(
     }
     enabled_ids.first().cloned()
 }
+
+#[cfg(test)]
+#[path = "provider_switch_reason_tests.rs"]
+mod reason_tests;
