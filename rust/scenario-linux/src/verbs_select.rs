@@ -1,7 +1,6 @@
 use atspi::proxy::accessible::AccessibleProxy;
 
 use crate::exec::{Session, alias_roles};
-use crate::pointer;
 use crate::scenario::StepTarget;
 use crate::timeouts;
 use crate::tree;
@@ -117,9 +116,30 @@ impl Session {
             tokio::time::sleep(timeouts::PRESS_SETTLE).await;
             return Ok(());
         }
-        pointer::click_centered(self.tree.bus(), combo).await?;
-        tokio::time::sleep(timeouts::PRESS_SETTLE).await;
-        Ok(())
+        let inspected = tree::inspect(combo).await?;
+        self.open_combo_by_keyboard(combo)
+            .await
+            .map_err(|walk_error| {
+                format!(
+                    "combo {:?} exposes no accessibility action: {walk_error}",
+                    inspected.name
+                )
+            })
+    }
+
+    async fn open_combo_by_keyboard(&self, combo: &AccessibleProxy<'static>) -> Result<(), String> {
+        self.retry(timeouts::STEP_TIMEOUT, || async {
+            if !self.tree.own_option_lists(combo).await.is_empty() {
+                return Ok(Some(()));
+            }
+            if node_has_focus(combo).await? {
+                tree::press_key(self.tree.bus(), tree::KEY_ENTER).await?;
+                return Ok(None);
+            }
+            tree::press_key(self.tree.bus(), crate::keyboard::KEY_TAB).await?;
+            Ok(None)
+        })
+        .await
     }
 
     async fn pick_option(
@@ -229,8 +249,8 @@ impl Session {
     ) -> Result<(), String> {
         let mut last_error = String::new();
         for role in roles {
-            for node in self.tree.find_named_visible(list, role, name).await {
-                match pointer::click_centered(self.tree.bus(), &node).await {
+            for row in self.tree.find_named_visible(list, role, name).await {
+                match tree::press(&row).await {
                     Ok(()) => {
                         tokio::time::sleep(timeouts::PRESS_SETTLE).await;
                         return Ok(());
@@ -240,9 +260,11 @@ impl Session {
             }
         }
         if last_error.is_empty() {
-            return Err(format!("no visible row named {name:?} to click"));
+            return Err(format!("no visible row named {name:?} to activate"));
         }
-        Err(last_error)
+        Err(format!(
+            "no visible row named {name:?} could be activated: {last_error}"
+        ))
     }
 
     async fn selection_committed(
@@ -258,4 +280,11 @@ async fn is_expanded(node: &AccessibleProxy<'static>) -> bool {
     tree::inspect(node)
         .await
         .is_ok_and(|inspected| inspected.states.contains(atspi::State::Expanded))
+}
+
+async fn node_has_focus(node: &AccessibleProxy<'static>) -> Result<bool, String> {
+    Ok(tree::inspect(node)
+        .await?
+        .states
+        .contains(atspi::State::Focused))
 }

@@ -22,6 +22,31 @@ fn rejects_unknown_verb() {
     let text = MINIMAL.replace("\"launch\"", "\"fly\"");
     let error = parse_scenarios(&text, "x.json").expect_err("invalid");
     assert!(error.contains("unknown verb"));
+    assert!(error.contains("fly"), "{error}");
+    assert!(error.contains("x-01"), "{error}");
+}
+
+#[test]
+fn build_step_rejects_a_verb_without_an_arm() {
+    let error =
+        crate::step_load::build_step("fly", &serde_json::Map::new(), "scenario x-01 step 0")
+            .expect_err("no verb arm");
+    assert!(error.contains("unknown verb"), "{error}");
+    assert!(error.contains("fly"), "{error}");
+    assert!(error.contains("x-01"), "{error}");
+}
+
+#[test]
+fn expect_file_exists_parses_its_own_verb() {
+    let text = r#"[{
+        "id": "x", "title": "t", "spec": "1", "sources": [], "tags": [],
+        "steps": [{ "do": "expect-file-exists", "name": "notes.txt" }]
+    }]"#;
+    let scenarios = parse_scenarios(text, "x.json").expect("valid");
+    assert!(matches!(
+        &scenarios[0].steps[0],
+        Step::ExpectFileExists { name } if name == "notes.txt"
+    ));
 }
 
 #[test]

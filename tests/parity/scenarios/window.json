@@ -8,7 +8,7 @@
     "steps": [
       { "do": "launch", "fresh": true },
       { "do": "wait-for", "text": "Configure a provider to start translating" },
-      { "do": "press-key", "key": "W", "modifiers": ["CommandOrControl"] },
+      { "do": "press-key", "key": "W", "modifiers": ["Ctrl"] },
       { "do": "wait-for", "target": { "role": "dialog", "name": "Hide to tray or quit?" } },
       { "do": "wait-for", "text": "OpenTranslate keeps a system-tray icon for quick access. Closing the window can either keep the app running in the tray or quit entirely." },
       { "do": "wait-for", "target": { "role": "checkbox", "name": "Remember this choice" } },
@@ -25,12 +25,12 @@
     "steps": [
       { "do": "launch", "fresh": true },
       { "do": "wait-for", "text": "Configure a provider to start translating" },
-      { "do": "press-key", "key": "W", "modifiers": ["CommandOrControl"] },
+      { "do": "press-key", "key": "W", "modifiers": ["Ctrl"] },
       { "do": "wait-for", "target": { "role": "dialog", "name": "Hide to tray or quit?" } },
       { "do": "press-key", "key": "Escape", "modifiers": [] },
       { "do": "expect-absent", "target": { "role": "dialog", "name": "Hide to tray or quit?" } },
       { "do": "expect-text", "text": "Configure a provider to start translating" },
-      { "do": "press-key", "key": "W", "modifiers": ["CommandOrControl"] },
+      { "do": "press-key", "key": "W", "modifiers": ["Ctrl"] },
       { "do": "wait-for", "target": { "role": "dialog", "name": "Hide to tray or quit?" } },
       { "do": "press-key", "key": "Escape", "modifiers": [] }
     ]
@@ -44,13 +44,13 @@
     "steps": [
       { "do": "launch", "fresh": true },
       { "do": "wait-for", "text": "Configure a provider to start translating" },
-      { "do": "press-key", "key": "W", "modifiers": ["CommandOrControl"] },
+      { "do": "press-key", "key": "W", "modifiers": ["Ctrl"] },
       { "do": "wait-for", "target": { "role": "dialog", "name": "Hide to tray or quit?" } },
       { "do": "press", "target": { "role": "checkbox", "name": "Remember this choice" } },
       { "do": "press", "target": { "role": "button", "name": "Hide window to tray" } },
       { "do": "press", "target": { "role": "button", "name": "Open OpenTranslate" } },
       { "do": "wait-for", "text": "Configure a provider to start translating" },
-      { "do": "press-key", "key": "W", "modifiers": ["CommandOrControl"] },
+      { "do": "press-key", "key": "W", "modifiers": ["Ctrl"] },
       { "do": "expect-absent", "target": { "role": "dialog", "name": "Hide to tray or quit?" } }
     ]
   },
@@ -63,13 +63,13 @@
     "steps": [
       { "do": "launch", "fresh": true },
       { "do": "wait-for", "text": "Configure a provider to start translating" },
-      { "do": "press-key", "key": "W", "modifiers": ["CommandOrControl"] },
+      { "do": "press-key", "key": "W", "modifiers": ["Ctrl"] },
       { "do": "wait-for", "target": { "role": "dialog", "name": "Hide to tray or quit?" } },
       { "do": "press", "target": { "role": "checkbox", "name": "Remember this choice" } },
       { "do": "press", "target": { "role": "button", "name": "Quit OpenTranslate" } },
       { "do": "restart" },
       { "do": "wait-for", "text": "Configure a provider to start translating" },
-      { "do": "press-key", "key": "W", "modifiers": ["CommandOrControl"] },
+      { "do": "press-key", "key": "W", "modifiers": ["Ctrl"] },
       { "do": "expect-absent", "target": { "role": "dialog", "name": "Hide to tray or quit?" } }
     ]
   },
@@ -83,7 +83,7 @@
       { "do": "launch", "fresh": true },
       { "do": "wait-for", "text": "Configure a provider to start translating" },
       { "do": "configure-provider", "payload": { "app": { "closeBehavior": "hide" } } },
-      { "do": "press-key", "key": "W", "modifiers": ["CommandOrControl"] },
+      { "do": "press-key", "key": "W", "modifiers": ["Ctrl"] },
       { "do": "expect-absent", "target": { "role": "dialog", "name": "Hide to tray or quit?" } },
       { "do": "press", "target": { "role": "button", "name": "Open OpenTranslate" } },
       { "do": "wait-for", "text": "Configure a provider to start translating" }
@@ -99,7 +99,7 @@
       { "do": "launch", "fresh": true },
       { "do": "wait-for", "text": "Configure a provider to start translating" },
       { "do": "configure-provider", "payload": { "app": { "closeBehavior": "quit" } } },
-      { "do": "press-key", "key": "W", "modifiers": ["CommandOrControl"] },
+      { "do": "press-key", "key": "W", "modifiers": ["Ctrl"] },
       { "do": "expect-absent", "target": { "role": "dialog", "name": "Hide to tray or quit?" } }
     ]
   },
@@ -113,7 +113,7 @@
       { "do": "launch", "fresh": true },
       { "do": "wait-for", "text": "Configure a provider to start translating" },
       { "do": "configure-provider", "payload": { "app": { "showTray": false, "closeBehavior": "ask" } } },
-      { "do": "press-key", "key": "W", "modifiers": ["CommandOrControl"] },
+      { "do": "press-key", "key": "W", "modifiers": ["Ctrl"] },
       { "do": "expect-absent", "target": { "role": "dialog", "name": "Hide to tray or quit?" } }
     ]
   },
@@ -182,7 +182,7 @@
     "steps": [
       { "do": "launch", "fresh": true },
       { "do": "wait-for", "text": "Configure a provider to start translating" },
-      { "do": "press-key", "key": "W", "modifiers": ["CommandOrControl"] },
+      { "do": "press-key", "key": "W", "modifiers": ["Ctrl"] },
       { "do": "wait-for", "target": { "role": "dialog", "name": "Hide to tray or quit?" } },
       { "do": "press", "target": { "role": "button", "name": "Hide window to tray" } },
       { "do": "press", "target": { "role": "button", "name": "OpenTranslate Desktop" } },
@@ -199,7 +199,7 @@
       { "do": "launch", "fresh": true },
       { "do": "wait-for", "text": "Configure a provider to start translating" },
       { "do": "configure-provider", "payload": { "app": { "showTray": false, "closeBehavior": "hide" } } },
-      { "do": "press-key", "key": "W", "modifiers": ["CommandOrControl"] },
+      { "do": "press-key", "key": "W", "modifiers": ["Ctrl"] },
       { "do": "expect-absent", "target": { "role": "dialog", "name": "Hide to tray or quit?" } },
       { "do": "launch", "fresh": false },
       { "do": "wait-for", "text": "Configure a provider to start translating" }
@@ -254,7 +254,7 @@
       { "do": "restart" },
       { "do": "wait-for", "target": { "role": "textbox", "name": "Source text" } },
       { "do": "type", "into": { "role": "textbox", "name": "Source text" }, "text": "Hello" },
-      { "do": "press-key", "key": "W", "modifiers": ["CommandOrControl"] },
+      { "do": "press-key", "key": "W", "modifiers": ["Ctrl"] },
       { "do": "wait-for", "target": { "role": "dialog", "name": "Hide to tray or quit?" } },
       { "do": "press-key", "key": "Escape", "modifiers": [] },
       { "do": "expect-absent", "target": { "role": "dialog", "name": "Hide to tray or quit?" } },
@@ -271,12 +271,12 @@
     "steps": [
       { "do": "launch", "fresh": true },
       { "do": "wait-for", "text": "Configure a provider to start translating" },
-      { "do": "press-key", "key": "W", "modifiers": ["CommandOrControl"] },
+      { "do": "press-key", "key": "W", "modifiers": ["Ctrl"] },
       { "do": "wait-for", "target": { "role": "dialog", "name": "Hide to tray or quit?" } },
       { "do": "press", "target": { "role": "checkbox", "name": "Remember this choice" } },
       { "do": "press-key", "key": "Escape", "modifiers": [] },
       { "do": "expect-absent", "target": { "role": "dialog", "name": "Hide to tray or quit?" } },
-      { "do": "press-key", "key": "W", "modifiers": ["CommandOrControl"] },
+      { "do": "press-key", "key": "W", "modifiers": ["Ctrl"] },
       { "do": "wait-for", "target": { "role": "dialog", "name": "Hide to tray or quit?" } },
       { "do": "press-key", "key": "Escape", "modifiers": [] }
     ]

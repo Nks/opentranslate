@@ -45,6 +45,7 @@ pub(crate) fn parse_scenario(value: &Value, where_: &str) -> Result<Scenario, St
             routes.push(parse_route(route, &format!("{where_}.route {index}"))?);
         }
     }
+    let id = string_of(record.get("id"), &format!("{where_}.id"))?;
     let steps_value = record
         .get("steps")
         .and_then(Value::as_array)
@@ -52,10 +53,10 @@ pub(crate) fn parse_scenario(value: &Value, where_: &str) -> Result<Scenario, St
         .ok_or_else(|| load_fail(&format!("{where_}.steps must be a non-empty array")))?;
     let mut steps = Vec::new();
     for (index, step) in steps_value.iter().enumerate() {
-        steps.push(parse_step(step, index)?);
+        steps.push(parse_step(step, index, &id)?);
     }
     Ok(Scenario {
-        id: string_of(record.get("id"), &format!("{where_}.id"))?,
+        id,
         title: string_of(record.get("title"), &format!("{where_}.title"))?,
         tags: string_array_of(record.get("tags"), &format!("{where_}.tags"))?,
         routes,
@@ -166,8 +167,8 @@ fn step_fields(verb: &str) -> Option<&'static [&'static str]> {
     }
 }
 
-fn parse_step(value: &Value, index: usize) -> Result<Step, String> {
-    let where_ = format!("step {index}");
+fn parse_step(value: &Value, index: usize, scenario_id: &str) -> Result<Step, String> {
+    let where_ = format!("scenario {scenario_id} step {index}");
     let record = object_of(value, &where_)?;
     let verb = string_of(record.get("do"), &format!("{where_}.do"))?;
     let fields = step_fields(&verb)

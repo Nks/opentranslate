@@ -1,74 +1,50 @@
 use atspi::proxy::device_event_controller::{DeviceEventControllerProxy, KeySynthType};
 use atspi::zbus::Connection;
 
-pub(crate) const KEY_TAB: i32 = 23;
-pub const KEY_ENTER: i32 = 36;
-const KEY_LEFT: i32 = 113;
-const KEY_RIGHT: i32 = 114;
-pub(crate) const KEY_UP: i32 = 111;
-pub(crate) const KEY_DOWN: i32 = 116;
+pub(crate) const KEY_TAB: i32 = 0xFF09;
+pub const KEY_ENTER: i32 = 0xFF0D;
+pub(crate) const KEY_UP: i32 = 0xFF52;
+pub(crate) const KEY_DOWN: i32 = 0xFF54;
 
-const LETTER_CODES: [(&str, i32); 26] = [
-    ("q", 24),
-    ("w", 25),
-    ("e", 26),
-    ("r", 27),
-    ("t", 28),
-    ("y", 29),
-    ("u", 30),
-    ("i", 31),
-    ("o", 32),
-    ("p", 33),
-    ("a", 38),
-    ("s", 39),
-    ("d", 40),
-    ("f", 41),
-    ("g", 42),
-    ("h", 43),
-    ("j", 44),
-    ("k", 45),
-    ("l", 46),
-    ("z", 52),
-    ("x", 53),
-    ("c", 54),
-    ("v", 55),
-    ("b", 56),
-    ("n", 57),
-    ("m", 58),
-];
+pub const MODIFIER_SHIFT: i32 = 0x1;
+pub const MODIFIER_CONTROL: i32 = 0x4;
+pub const MODIFIER_ALT: i32 = 0x8;
+pub const MODIFIER_SUPER: i32 = 0x40;
 
 #[must_use]
-pub fn x11_keycode(key: &str) -> Option<i32> {
+pub fn keysym_of(key: &str) -> Option<i32> {
     let lowered = key.to_lowercase();
-    if lowered.chars().count() == 1 && lowered.chars().any(|ch| ch.is_ascii_digit()) {
-        let digit = lowered.chars().next().unwrap_or('0');
-        return Some(if digit == '0' {
-            19
-        } else {
-            9 + digit as i32 - 48
-        });
-    }
-    if lowered.chars().count() == 1
-        && let Some((_, code)) = LETTER_CODES.iter().find(|(name, _)| *name == lowered)
-    {
-        return Some(*code);
+    let mut chars = lowered.chars();
+    if let (Some(character), None) = (chars.next(), chars.next()) {
+        return char_keysym(character);
     }
     match lowered.as_str() {
-        "escape" | "esc" => Some(9),
-        "backspace" => Some(22),
+        "escape" | "esc" => Some(0xFF1B),
+        "backspace" => Some(0xFF08),
         "tab" => Some(KEY_TAB),
         "return" | "enter" => Some(KEY_ENTER),
-        "space" | " " => Some(65),
-        "/" | "slash" => Some(61),
+        "space" => Some(0x20),
+        "slash" => Some(0x2F),
         "up" => Some(KEY_UP),
         "down" => Some(KEY_DOWN),
-        "left" => Some(KEY_LEFT),
-        "right" => Some(KEY_RIGHT),
-        _ => function_keycode(&lowered).or_else(|| letter_alias(&lowered)),
+        "left" => Some(0xFF51),
+        "right" => Some(0xFF53),
+        "shift" => Some(0xFFE1),
+        "alt" => Some(0xFFE9),
+        "control" | "ctrl" => Some(0xFFE3),
+        "meta" | "super" => Some(0xFFEB),
+        _ => function_keysym(&lowered),
     }
 }
 
-fn function_keycode(lowered: &str) -> Option<i32> {
+fn char_keysym(character: char) -> Option<i32> {
+    if character.is_ascii_alphanumeric() || matches!(character, ' ' | '/' | '.' | '-' | ',') {
+        return i32::try_from(u32::from(character)).ok();
+    }
+    None
+}
+
+fn function_keysym(lowered: &str) -> Option<i32> {
     let digits = lowered.strip_prefix('f')?;
     if digits.is_empty() || digits.len() > 2 || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
         return None;
@@ -77,22 +53,62 @@ fn function_keycode(lowered: &str) -> Option<i32> {
     if !(1..=12).contains(&number) {
         return None;
     }
-    Some(66 + number)
+    Some(0xFFBE + number - 1)
 }
 
-fn letter_alias(lowered: &str) -> Option<i32> {
-    match lowered {
-        "commandorcontrol" | "control" | "ctrl" => Some(37),
-        "shift" => Some(50),
-        "alt" => Some(64),
-        "meta" | "super" | "win" => Some(133),
+#[must_use]
+pub fn modifier_mask(modifier: &str) -> Option<i32> {
+    match modifier.to_lowercase().as_str() {
+        "shift" => Some(MODIFIER_SHIFT),
+        "control" | "ctrl" => Some(MODIFIER_CONTROL),
+        "alt" => Some(MODIFIER_ALT),
+        "meta" | "super" => Some(MODIFIER_SUPER),
         _ => None,
     }
 }
 
 #[must_use]
-pub fn modifier_keycode(modifier: &str) -> Option<i32> {
-    letter_alias(&modifier.to_lowercase())
+pub fn combine_modifier_masks(modifiers: &[String]) -> Option<i32> {
+    let mut mask = 0;
+    for modifier in modifiers {
+        mask |= modifier_mask(modifier)?;
+    }
+    Some(mask)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ComboEventKind {
+    LockModifiers,
+    Trigger,
+    UnlockModifiers,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct ComboEvent {
+    pub code: i32,
+    pub kind: ComboEventKind,
+}
+
+#[must_use]
+pub fn combo_events(mask: i32, keysym: i32) -> Vec<ComboEvent> {
+    let mut events = Vec::new();
+    if mask != 0 {
+        events.push(ComboEvent {
+            code: mask,
+            kind: ComboEventKind::LockModifiers,
+        });
+    }
+    events.push(ComboEvent {
+        code: keysym,
+        kind: ComboEventKind::Trigger,
+    });
+    if mask != 0 {
+        events.push(ComboEvent {
+            code: mask,
+            kind: ComboEventKind::UnlockModifiers,
+        });
+    }
+    events
 }
 
 async fn controller(
@@ -103,47 +119,12 @@ async fn controller(
         .map_err(|error| error.to_string())
 }
 
-pub async fn press_key(bus: &'static Connection, keycode: i32) -> Result<(), String> {
+pub async fn press_key(bus: &'static Connection, keysym: i32) -> Result<(), String> {
     controller(bus)
         .await?
-        .generate_keyboard_event(keycode, "", KeySynthType::Pressrelease)
+        .generate_keyboard_event(keysym, "", KeySynthType::Sym)
         .await
         .map_err(|error| error.to_string())
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum ComboEventKind {
-    Press,
-    Trigger,
-    Release,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct ComboEvent {
-    pub code: i32,
-    pub kind: ComboEventKind,
-}
-
-#[must_use]
-pub fn combo_events(modifiers: &[i32], keycode: i32) -> Vec<ComboEvent> {
-    let mut events = Vec::with_capacity(modifiers.len() * 2 + 1);
-    for code in modifiers {
-        events.push(ComboEvent {
-            code: *code,
-            kind: ComboEventKind::Press,
-        });
-    }
-    events.push(ComboEvent {
-        code: keycode,
-        kind: ComboEventKind::Trigger,
-    });
-    for code in modifiers.iter().rev() {
-        events.push(ComboEvent {
-            code: *code,
-            kind: ComboEventKind::Release,
-        });
-    }
-    events
 }
 
 pub async fn press_key_combo(
@@ -151,29 +132,23 @@ pub async fn press_key_combo(
     key: &str,
     modifiers: &[String],
 ) -> Result<(), String> {
-    let keycode = x11_keycode(key).ok_or_else(|| format!("press-key: no key code for {key:?}"))?;
-    let mut codes = Vec::new();
-    for modifier in modifiers {
-        let code = modifier_keycode(modifier)
-            .ok_or_else(|| format!("press-key: no key code for modifier {modifier:?}"))?;
-        codes.push(code);
-    }
+    let keysym = keysym_of(key).ok_or_else(|| format!("press-key: no keysym for {key:?}"))?;
+    let mask = combine_modifier_masks(modifiers)
+        .ok_or_else(|| format!("press-key: no modifier mask in {modifiers:?}"))?;
     let controller = controller(bus).await?;
     let mut failure: Option<String> = None;
-    for event in combo_events(&codes, keycode) {
+    for event in combo_events(mask, keysym) {
         let synth = match event.kind {
-            ComboEventKind::Press => KeySynthType::Press,
-            ComboEventKind::Trigger => KeySynthType::Pressrelease,
-            ComboEventKind::Release => KeySynthType::Release,
+            ComboEventKind::LockModifiers => KeySynthType::Lockmodifiers,
+            ComboEventKind::Trigger => KeySynthType::Sym,
+            ComboEventKind::UnlockModifiers => KeySynthType::Unlockmodifiers,
         };
         if let Err(error) = controller
             .generate_keyboard_event(event.code, "", synth)
             .await
+            && failure.is_none()
         {
-            // The plan always ends in releases, so a mid-plan failure never strands a held modifier.
-            if failure.is_none() {
-                failure = Some(error.to_string());
-            }
+            failure = Some(error.to_string());
         }
     }
     match failure {
@@ -184,101 +159,105 @@ pub async fn press_key_combo(
     }
 }
 
-pub async fn mouse_click(bus: &'static Connection, x: i32, y: i32) -> Result<(), String> {
-    controller(bus)
-        .await?
-        .generate_mouse_event(x, y, "b1c")
-        .await
-        .map_err(|error| error.to_string())
-}
-
 #[cfg(test)]
 mod tests {
     use super::{
-        ComboEvent, ComboEventKind, combo_events, function_keycode, modifier_keycode, x11_keycode,
+        ComboEvent, ComboEventKind, combine_modifier_masks, combo_events, function_keysym,
+        keysym_of, modifier_mask,
     };
 
     #[test]
-    fn combo_plan_presses_modifiers_triggers_then_releases_in_reverse() {
-        let plan = combo_events(&[37, 50], 46);
+    fn combo_plan_without_modifiers_is_a_single_trigger() {
         assert_eq!(
-            plan,
-            vec![
-                ComboEvent {
-                    code: 37,
-                    kind: ComboEventKind::Press
-                },
-                ComboEvent {
-                    code: 50,
-                    kind: ComboEventKind::Press
-                },
-                ComboEvent {
-                    code: 46,
-                    kind: ComboEventKind::Trigger
-                },
-                ComboEvent {
-                    code: 50,
-                    kind: ComboEventKind::Release
-                },
-                ComboEvent {
-                    code: 37,
-                    kind: ComboEventKind::Release
-                },
-            ]
-        );
-    }
-
-    #[test]
-    fn combo_plan_always_ends_with_every_modifier_released() {
-        let plan = combo_events(&[37], 9);
-        assert_eq!(
-            plan.iter()
-                .filter(|event| event.kind == ComboEventKind::Release)
-                .count(),
-            1
-        );
-        let empty = combo_events(&[], 9);
-        assert_eq!(
-            empty,
+            combo_events(0, 0x2F),
             vec![ComboEvent {
-                code: 9,
+                code: 0x2F,
                 kind: ComboEventKind::Trigger
             }]
         );
     }
 
     #[test]
-    fn escape_enter_tab_and_letters_use_x11_keycodes() {
-        assert_eq!(x11_keycode("Escape"), Some(9));
-        assert_eq!(x11_keycode("Return"), Some(36));
-        assert_eq!(x11_keycode("Tab"), Some(23));
-        assert_eq!(x11_keycode("k"), Some(45));
-        assert_eq!(x11_keycode("K"), Some(45));
-        assert_eq!(x11_keycode("q"), Some(24));
-        assert_eq!(x11_keycode("m"), Some(58));
-        assert_eq!(x11_keycode("1"), Some(10));
-        assert_eq!(x11_keycode("0"), Some(19));
-        assert_eq!(x11_keycode("/"), Some(61));
-        assert_eq!(x11_keycode("space"), Some(65));
+    fn combo_plan_locks_modifiers_triggers_then_unlocks() {
+        assert_eq!(
+            combo_events(0x5, 0x6B),
+            vec![
+                ComboEvent {
+                    code: 0x5,
+                    kind: ComboEventKind::LockModifiers
+                },
+                ComboEvent {
+                    code: 0x6B,
+                    kind: ComboEventKind::Trigger
+                },
+                ComboEvent {
+                    code: 0x5,
+                    kind: ComboEventKind::UnlockModifiers
+                },
+            ]
+        );
     }
 
     #[test]
-    fn function_keys_and_unknown_keys_are_handled() {
-        assert_eq!(function_keycode("f4"), Some(70));
-        assert_eq!(function_keycode("f12"), Some(78));
-        assert_eq!(function_keycode("f13"), None);
-        assert_eq!(x11_keycode("f1"), Some(67));
-        assert_eq!(x11_keycode("help"), None);
-        assert_eq!(x11_keycode(""), None);
+    fn keysyms_are_layout_free_values() {
+        assert_eq!(keysym_of("Escape"), Some(0xFF1B));
+        assert_eq!(keysym_of("esc"), Some(0xFF1B));
+        assert_eq!(keysym_of("Return"), Some(0xFF0D));
+        assert_eq!(keysym_of("enter"), Some(0xFF0D));
+        assert_eq!(keysym_of("Tab"), Some(0xFF09));
+        assert_eq!(keysym_of("BackSpace"), Some(0xFF08));
+        assert_eq!(keysym_of("k"), Some(0x6B));
+        assert_eq!(keysym_of("W"), Some(0x77));
+        assert_eq!(keysym_of("1"), Some(0x31));
+        assert_eq!(keysym_of("0"), Some(0x30));
+        assert_eq!(keysym_of("space"), Some(0x20));
+        assert_eq!(keysym_of(" "), Some(0x20));
+        assert_eq!(keysym_of("/"), Some(0x2F));
+        assert_eq!(keysym_of("up"), Some(0xFF52));
+        assert_eq!(keysym_of("down"), Some(0xFF54));
+        assert_eq!(keysym_of("left"), Some(0xFF51));
+        assert_eq!(keysym_of("right"), Some(0xFF53));
     }
 
     #[test]
-    fn modifier_names_map_to_x11_modifiers() {
-        assert_eq!(modifier_keycode("Ctrl"), Some(37));
-        assert_eq!(modifier_keycode("CommandOrControl"), Some(37));
-        assert_eq!(modifier_keycode("Shift"), Some(50));
-        assert_eq!(modifier_keycode("Alt"), Some(64));
-        assert_eq!(modifier_keycode("Meta"), Some(133));
-        assert_eq!(modifier_keycode("Hyper"), None);
+    fn function_keysyms_follow_the_x11_range() {
+        assert_eq!(function_keysym("f1"), Some(0xFFBE));
+        assert_eq!(function_keysym("f4"), Some(0xFFC1));
+        assert_eq!(function_keysym("f12"), Some(0xFFC9));
+        assert_eq!(function_keysym("f13"), None);
+        assert_eq!(keysym_of("f1"), Some(0xFFBE));
+    }
+
+    #[test]
+    fn unknown_and_empty_key_names_have_no_keysym() {
+        assert_eq!(keysym_of("help"), None);
+        assert_eq!(keysym_of(""), None);
+        assert_eq!(keysym_of("\\"), None);
+    }
+
+    #[test]
+    fn modifier_names_map_to_x11_masks_without_electron_aliases() {
+        assert_eq!(modifier_mask("Ctrl"), Some(0x4));
+        assert_eq!(modifier_mask("control"), Some(0x4));
+        assert_eq!(modifier_mask("Shift"), Some(0x1));
+        assert_eq!(modifier_mask("Alt"), Some(0x8));
+        assert_eq!(modifier_mask("Meta"), Some(0x40));
+        assert_eq!(modifier_mask("Super"), Some(0x40));
+        assert_eq!(modifier_mask("CommandOrControl"), None);
+        assert_eq!(modifier_mask("Hyper"), None);
+    }
+
+    #[test]
+    fn modifier_masks_combine_by_or() {
+        assert_eq!(
+            combine_modifier_masks(&["Ctrl".to_owned(), "Shift".to_owned()]),
+            Some(0x5)
+        );
+        assert_eq!(combine_modifier_masks(&[]), Some(0));
+        assert_eq!(
+            combine_modifier_masks(&["Hyper".to_owned()]),
+            None,
+            "an unknown modifier must fail the step"
+        );
     }
 }

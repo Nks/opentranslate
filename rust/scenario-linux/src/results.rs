@@ -81,15 +81,20 @@ impl ScenarioResult {
 }
 
 #[must_use]
+pub fn failed_count(results: &[ScenarioResult]) -> usize {
+    results
+        .iter()
+        .filter(|entry| entry.status == Status::Fail)
+        .count()
+}
+
+#[must_use]
 pub fn summarize(results: &[ScenarioResult]) -> String {
     let pass = results
         .iter()
         .filter(|entry| entry.status == Status::Pass)
         .count();
-    let fail = results
-        .iter()
-        .filter(|entry| entry.status == Status::Fail)
-        .count();
+    let fail = failed_count(results);
     let skip = results
         .iter()
         .filter(|entry| entry.status == Status::Skip)
@@ -164,7 +169,8 @@ pub fn default_results_path(root: &Path, run_id: &str) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::{
-        AppliedDifference, ScenarioResult, Status, run_id_from_env, summarize, timestamp_run_id,
+        AppliedDifference, ScenarioResult, Status, failed_count, run_id_from_env, summarize,
+        timestamp_run_id,
     };
     use crate::difference::DifferenceCheck;
     use crate::scenario::StepTarget;
@@ -224,6 +230,28 @@ mod tests {
             record(Status::Skip),
         ]);
         assert_eq!(line, "scenarios=4 pass=2 fail=1 skip=1");
+    }
+
+    #[test]
+    fn failed_count_ignores_passes_and_skips() {
+        assert_eq!(failed_count(&[]), 0);
+        assert_eq!(
+            failed_count(&[
+                record(Status::Pass),
+                record(Status::Skip),
+                record(Status::Pass)
+            ]),
+            0
+        );
+        assert_eq!(
+            failed_count(&[
+                record(Status::Pass),
+                record(Status::Fail),
+                record(Status::Skip),
+                record(Status::Fail),
+            ]),
+            2
+        );
     }
 
     #[test]

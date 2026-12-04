@@ -1,3 +1,4 @@
+mod a11y_startup;
 mod actionable;
 mod appctl;
 mod binding;
@@ -15,7 +16,6 @@ mod keyboard;
 mod lane;
 mod node;
 mod pickfile;
-mod pointer;
 mod popover;
 mod procctl;
 mod results;

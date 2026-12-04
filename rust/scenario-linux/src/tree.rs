@@ -37,6 +37,7 @@ pub struct Tree {
 
 impl Tree {
     pub async fn connect() -> Result<Self, String> {
+        crate::a11y_startup::wait_for_registry().await?;
         let connection = AccessibilityConnection::new()
             .await
             .map_err(|error| format!("atspi connect failed: {error}"))?;
@@ -223,26 +224,6 @@ async fn dump_into(
     for child in walk_children(node_proxy, bus).await {
         Box::pin(dump_into(&child, depth + 1, bus, lines)).await;
     }
-}
-
-pub async fn subtree_contains_path(
-    node_proxy: &AccessibleProxy<'_>,
-    needle: &atspi::zbus::zvariant::ObjectPath<'_>,
-    bus: &'static Connection,
-) -> bool {
-    let mut nodes = vec![node_proxy.clone()];
-    let mut seen = 0_usize;
-    while let Some(current) = nodes.pop() {
-        seen += 1;
-        if seen > timeouts::TREE_NODE_LIMIT {
-            return false;
-        }
-        if current.inner().path() == needle {
-            return true;
-        }
-        nodes.extend(walk_children(&current, bus).await);
-    }
-    false
 }
 
 pub async fn parent_of(

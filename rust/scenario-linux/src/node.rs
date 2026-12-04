@@ -214,13 +214,6 @@ pub async fn component_extents(
         .map_err(|error| error.to_string())
 }
 
-pub async fn center_on_screen(node: &AccessibleProxy<'_>) -> Result<Option<(i32, i32)>, String> {
-    let screen = component_extents(node, atspi::CoordType::Screen).await?;
-    let window = component_extents(node, atspi::CoordType::Window).await?;
-    // GTK 4.14 reports the screen anchor without the widget offset, so combine screen origin with window-relative placement.
-    Ok(crate::pointer::center_of_extents(screen, window))
-}
-
 pub async fn set_editable_text(node: &AccessibleProxy<'_>, contents: &str) -> Result<(), String> {
     let proxies = node.proxies().await.map_err(|error| error.to_string())?;
     let editable = proxies

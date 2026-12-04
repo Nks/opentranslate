@@ -158,8 +158,9 @@ pub(crate) fn build_step(
             )?)
             .map_err(|_| load_fail("expect-history-rows.count must not be negative"))?,
         },
-        _ => Step::ExpectFileExists {
+        "expect-file-exists" => Step::ExpectFileExists {
             name: string_of(record.get("name"), "expect-file-exists.name")?,
         },
+        _ => return Err(load_fail(&format!("{where_}: unknown verb \"{verb}\""))),
     })
 }

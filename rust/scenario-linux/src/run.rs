@@ -104,6 +104,13 @@ async fn run_all(
     }
     results::write_results(&options.results_path, &records)?;
     println!("{}", results::summarize(&records));
+    let failures = results::failed_count(&records);
+    if failures > 0 {
+        return Err(format!(
+            "run finished with {failures} failed scenario(s), see {}",
+            options.results_path.display()
+        ));
+    }
     Ok(())
 }
 
