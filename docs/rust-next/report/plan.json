@@ -186,6 +186,7 @@
     "NME2h",
     "NME2i",
     "NME2j",
+    "NME2k",
     {
       "title": "Feature branch into develop",
       "mr": null
@@ -1529,6 +1530,17 @@
         "NME2i"
       ],
       "mr": "https://github.com/Nks/opentranslate/commit/0f9545d1a142e1379ea5f64361c3001e797c5d98"
+    },
+    {
+      "id": "NME2k",
+      "ticket": "RN-28",
+      "title": "macOS UI tests: picking a file through the open panel",
+      "status": "progress",
+      "branch": "rn/nme2k",
+      "depends": [
+        "NME2j"
+      ],
+      "mr": "https://github.com/Nks/opentranslate/commit/6b4e66d2ef8809e2438c0e349e67f3f0a509328e"
     },
     {
       "id": "NFT",
