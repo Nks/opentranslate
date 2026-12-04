@@ -128,18 +128,17 @@ impl Session {
     }
 
     async fn open_combo_by_keyboard(&self, combo: &AccessibleProxy<'static>) -> Result<(), String> {
-        self.retry(timeouts::STEP_TIMEOUT, || async {
-            if !self.tree.own_option_lists(combo).await.is_empty() {
-                return Ok(Some(()));
-            }
-            if node_has_focus(combo).await? {
-                tree::press_key(self.tree.bus(), tree::KEY_ENTER).await?;
-                return Ok(None);
-            }
-            tree::press_key(self.tree.bus(), crate::keyboard::KEY_TAB).await?;
-            Ok(None)
+        self.focus_walk_to(combo).await?;
+        tree::press_key(self.tree.bus(), tree::KEY_ENTER).await?;
+        self.await_option_popover(combo).await
+    }
+
+    async fn await_option_popover(&self, combo: &AccessibleProxy<'static>) -> Result<(), String> {
+        self.retry(timeouts::POPOVER_SHOW_TIMEOUT, || async {
+            Ok((!self.tree.own_option_lists(combo).await.is_empty()).then_some(()))
         })
         .await
+        .map_err(|timeout_error| format!("Enter did not bring up an option list: {timeout_error}"))
     }
 
     async fn pick_option(
@@ -280,11 +279,4 @@ async fn is_expanded(node: &AccessibleProxy<'static>) -> bool {
     tree::inspect(node)
         .await
         .is_ok_and(|inspected| inspected.states.contains(atspi::State::Expanded))
-}
-
-async fn node_has_focus(node: &AccessibleProxy<'static>) -> Result<bool, String> {
-    Ok(tree::inspect(node)
-        .await?
-        .states
-        .contains(atspi::State::Focused))
 }

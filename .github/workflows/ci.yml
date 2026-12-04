@@ -121,7 +121,11 @@ jobs:
           for group in main settings history documents; do
             results_file="tests/parity/results/${group}-linux.json"
             if ! ./rust/target/release/opentranslate-scenario-linux run --root . --group "$group" --results "$results_file"; then
-              echo "scenario group $group aborted before writing results" >&2
+              if [ -f "$results_file" ]; then
+                echo "scenario group $group has failures" >&2
+              else
+                echo "scenario group $group aborted before writing results" >&2
+              fi
               outcome=1
               continue
             fi

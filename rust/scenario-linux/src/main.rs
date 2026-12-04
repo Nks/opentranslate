@@ -10,6 +10,7 @@ mod events;
 mod evidence;
 mod exec;
 mod fake;
+mod focus_walk;
 mod gating;
 mod inspect;
 mod keyboard;
