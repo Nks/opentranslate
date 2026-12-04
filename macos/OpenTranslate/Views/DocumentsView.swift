@@ -76,7 +76,9 @@ struct DocumentsView: View {
             }
             Section {
                 DocumentsDropZoneView(
-                    disabled: !viewModel.supported || viewModel.translating,
+                    disabled: viewModel.dropZoneDisabled,
+                    hint: viewModel.dropZoneHint,
+                    buttonText: viewModel.dropZoneButtonText,
                     fileName: viewModel.fileName,
                     onPick: {
                         Task {
@@ -87,8 +89,8 @@ struct DocumentsView: View {
                 DocumentsTranslateActionView(
                     canTranslate: viewModel.canTranslateDocument,
                     translating: viewModel.translating,
-                    fileName: viewModel.fileName,
-                    targetLabel: viewModel.targetLabel,
+                    buttonTitle: viewModel.translateButtonTitle,
+                    progressText: viewModel.translatingProgressText,
                     blockedReason: viewModel.blockedReason,
                     onTranslate: {
                         Task {

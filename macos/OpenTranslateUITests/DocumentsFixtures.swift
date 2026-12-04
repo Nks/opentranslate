@@ -13,8 +13,8 @@ enum DocumentsFixtures {
 
     static let noTargetCatalogJSON = #"[{"code":"en","name":"English","targets":[]}]"#
 
-    static let txtFormatsJSON = #"["TXT"]"#
-    static let txtOdtFormatsJSON = #"["TXT","odt"]"#
+    static let txtFormatsJSON = #"[".TXT"]"#
+    static let txtOdtFormatsJSON = #"[".TXT","odt"]"#
     static let messyFormatsJSON =
         #"["TXT","pdf","pdf","bad..name","waytoolongextension1234567890"]"#
 

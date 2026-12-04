@@ -119,7 +119,7 @@ final class MainWindowTranslationTests: OpenTranslateUITestCase {
             NSPredicate(
                 format: "identifier == %@ AND label == %@",
                 "Copy translation",
-                "Translation copied"
+                "Copied"
             )
         ).firstMatch
         waitForVisible(flippedCopyButton, "copy button flipped to copied")

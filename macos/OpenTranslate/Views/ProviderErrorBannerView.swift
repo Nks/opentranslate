@@ -40,7 +40,8 @@ struct ProviderErrorBannerView: View {
                                 Spacer()
                                 TextCopyButton(
                                     text: detail,
-                                    accessibilityLabel: "Copy \(detailName) detail"
+                                    identifier: "Copy \(detailName) detail",
+                                    helpText: "Copy \(detailName) detail"
                                 )
                             }
                         }

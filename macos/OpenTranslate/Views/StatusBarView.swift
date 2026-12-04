@@ -54,7 +54,8 @@ struct StatusBarView: View {
                             Spacer()
                             TextCopyButton(
                                 text: errorDetail,
-                                accessibilityLabel: "Copy error detail"
+                                identifier: "Copy error detail",
+                                helpText: "Copy error detail"
                             )
                         }
                     }

@@ -55,15 +55,16 @@ final class TextCopyModel {
 
 struct TextCopyButton: View {
     let text: String
-    let accessibilityLabel: String
-    var copiedAccessibilityLabel: String?
+    let identifier: String
+    var helpText: String?
     var copyTitle: String = "Copy"
 
     @State private var model = TextCopyModel()
     @Environment(\.textCopying) private var textCopying
 
+    @ViewBuilder
     var body: some View {
-        Button {
+        let button = Button {
             model.copyText(text, using: textCopying)
         } label: {
             Label(
@@ -72,14 +73,11 @@ struct TextCopyButton: View {
             )
         }
         .buttonStyle(.borderless)
-        .accessibilityLabel(copiedLabel)
-        .accessibilityIdentifier(accessibilityLabel)
-    }
-
-    private var copiedLabel: String {
-        if model.copied, let copiedAccessibilityLabel {
-            return copiedAccessibilityLabel
+        .accessibilityIdentifier(identifier)
+        if let helpText {
+            button.help(helpText)
+        } else {
+            button
         }
-        return accessibilityLabel
     }
 }

@@ -2,6 +2,8 @@ import SwiftUI
 
 struct DocumentsDropZoneView: View {
     let disabled: Bool
+    let hint: String
+    let buttonText: String
     let fileName: String
     let onPick: () -> Void
 
@@ -23,9 +25,8 @@ struct DocumentsDropZoneView: View {
                     .accessibilityIdentifier("Selected document")
             }
             Spacer(minLength: 8)
-            Button(fileName.isEmpty ? "Choose file" : "Choose another file", action: onPick)
+            Button(buttonText, action: onPick)
                 .disabled(disabled)
-                .accessibilityLabel("Choose file")
                 .accessibilityIdentifier("Choose file")
         }
         .opacity(disabled ? 0.5 : 1)
@@ -33,9 +34,5 @@ struct DocumentsDropZoneView: View {
         .accessibilityLabel("Document drop zone")
         .accessibilityIdentifier("Document drop zone")
         .accessibilityValue(disabled ? "disabled" : "enabled")
-    }
-
-    private var hint: String {
-        disabled ? "Document translation is unavailable" : "Drop a document here"
     }
 }

@@ -19,7 +19,8 @@ struct DocumentsResultView: View {
                     .accessibilityIdentifier("Show in folder")
                 TextCopyButton(
                     text: outputPath,
-                    accessibilityLabel: "Copy output path",
+                    identifier: "Copy output path",
+                    helpText: "Copy output path",
                     copyTitle: "Copy path"
                 )
             }

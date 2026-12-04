@@ -18,7 +18,6 @@ struct DocumentsErrorPanelView: View {
                     Text(errorCategoryLabel(categoryId: error.category))
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                        .accessibilityLabel("Error category")
                         .accessibilityValue(errorCategoryLabel(categoryId: error.category))
                         .accessibilityIdentifier("Error category")
                 }
@@ -40,7 +39,6 @@ struct DocumentsErrorPanelView: View {
                             .foregroundStyle(.red)
                             .textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .accessibilityLabel("Full error detail")
                             .accessibilityValue(error.detail)
                             .accessibilityIdentifier("Full error detail")
                     }
@@ -49,7 +47,8 @@ struct DocumentsErrorPanelView: View {
                         Spacer()
                         TextCopyButton(
                             text: error.detail,
-                            accessibilityLabel: "Copy error details"
+                            identifier: "Copy error details",
+                            helpText: "Copy error details"
                         )
                     }
                 }

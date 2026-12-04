@@ -31,6 +31,12 @@ extension OpenTranslateUITestCase {
         ).firstMatch
     }
 
+    func documentTextQuery(equalTo text: String) -> XCUIElementQuery {
+        documentsWindow.staticTexts.matching(
+            NSPredicate(format: "label == %@ OR value == %@", text, text)
+        )
+    }
+
     func openDocumentsWindow() {
         if !documentsWindow.exists {
             click(button("Documents"), "Documents toolbar button")
@@ -81,7 +87,11 @@ extension OpenTranslateUITestCase {
         waitForVisible(panel, "document open panel")
         if allowAllFilesFilter {
             let filterPopup = panel.descendants(matching: .popUpButton).matching(
-                NSPredicate(format: "label == %@", "Supported documents")
+                NSPredicate(
+                    format: "label == %@ OR value == %@",
+                    "Supported documents",
+                    "Supported documents"
+                )
             ).firstMatch
             waitForVisible(filterPopup, "document type filter popup")
             click(filterPopup, "document type filter popup")

@@ -66,7 +66,7 @@ final class DocumentsCapabilityTests: OpenTranslateUITestCase {
         openDocumentsWindow()
         waitCapability("Document translation not supported by this provider")
         waitForHidden(documentAnyElement("Supported formats"), "supported formats badges")
-        waitForHidden(documentText(equalTo: "Translation saved"), "translation saved notice")
+        waitForHidden(documentAnyElement("Error category"), "document error panel")
     }
 
     func testMalformedCapabilityProbeShowsInvalidResponseLine() async throws {
@@ -106,8 +106,12 @@ final class DocumentsCapabilityTests: OpenTranslateUITestCase {
         openDocumentsWindow()
         waitCapability("Document translation available")
         waitForVisible(documentAnyElement("Supported formats"), "supported formats badges")
-        waitForVisible(documentText(equalTo: ".txt"), "txt badge")
-        waitForVisible(documentText(equalTo: ".pdf"), "pdf badge")
+        let txtBadges = documentTextQuery(equalTo: ".txt")
+        waitForVisible(txtBadges.firstMatch, "txt badge")
+        XCTAssertEqual(txtBadges.count, 1, "the txt badge is not deduped")
+        let pdfBadges = documentTextQuery(equalTo: ".pdf")
+        waitForVisible(pdfBadges.firstMatch, "pdf badge")
+        XCTAssertEqual(pdfBadges.count, 1, "the pdf badge is not deduped")
         waitForHidden(documentText(containing: "bad"), "invalid format badge")
         waitForHidden(documentText(containing: "waytoolong"), "overlong format badge")
     }
@@ -128,6 +132,9 @@ final class DocumentsCapabilityTests: OpenTranslateUITestCase {
         waitCapability("Document translation available")
         waitForVisible(documentText(equalTo: "Drop a document here"), "drop zone hint")
         waitForHidden(documentAnyElement("Selected document"), "selected document name")
+        let translateButton = documentButton("Translate document")
+        waitForEnabled(translateButton, false, "Translate document button")
+        XCTAssertEqual(translateButton.label, "Translate to Russian")
         waitTranslateBlocked(reason: "Choose or drop a document first.")
     }
 }

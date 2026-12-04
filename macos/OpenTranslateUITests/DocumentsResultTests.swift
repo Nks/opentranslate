@@ -28,7 +28,10 @@ final class DocumentsResultTests: OpenTranslateUITestCase {
         waitForVisible(documentText(equalTo: ".odt"), "odt badge")
         let inputURL = try pickDocumentFixture(named: "notes.txt", contents: "Hello world")
         waitForSelectedDocument("notes.txt")
-        waitForEnabled(documentButton("Translate document"), true, "Translate document button")
+        XCTAssertEqual(documentButton("Choose file").label, "Choose another file")
+        let translateButton = documentButton("Translate document")
+        waitForEnabled(translateButton, true, "Translate document button")
+        XCTAssertEqual(translateButton.label, "Translate to Russian")
         translateDocument()
         waitTranslationSaved()
         waitForVisible(
@@ -43,7 +46,15 @@ final class DocumentsResultTests: OpenTranslateUITestCase {
             "the translated file was never written next to the input"
         )
         waitForVisible(documentButton("Show in folder"), "Show in folder button")
-        waitForVisible(documentButton("Copy output path"), "Copy output path button")
+        documentsClick(documentButton("Copy output path"), "Copy output path button")
+        let flippedCopyButton = documentsWindow.buttons.matching(
+            NSPredicate(
+                format: "identifier == %@ AND label == %@",
+                "Copy output path",
+                "Copied"
+            )
+        ).firstMatch
+        waitForVisible(flippedCopyButton, "copy output path button flipped to Copied")
     }
 
     func testSelectingASecondFileDropsThePreviousResultPanel() async throws {

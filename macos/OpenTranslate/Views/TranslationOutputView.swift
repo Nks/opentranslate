@@ -39,8 +39,8 @@ struct TranslationOutputView: View {
                 if !viewModel.translatedText.isEmpty {
                     TextCopyButton(
                         text: viewModel.translatedText,
-                        accessibilityLabel: "Copy translation",
-                        copiedAccessibilityLabel: "Translation copied"
+                        identifier: "Copy translation",
+                        helpText: "Copy translation"
                     )
                 }
             }

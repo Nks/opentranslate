@@ -22,6 +22,9 @@ final class DocumentsChooseTests: OpenTranslateUITestCase {
         waitForEnabled(targetSelector, false, "target selector")
         try pickDocumentFixture(named: "notes.txt", contents: "Hello world")
         waitForSelectedDocument("notes.txt")
+        let translateButton = documentButton("Translate document")
+        waitForEnabled(translateButton, false, "Translate document button")
+        XCTAssertEqual(translateButton.label, "Translate")
         waitTranslateBlocked(reason: "Select a target language.")
     }
 
